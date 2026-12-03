@@ -1,5 +1,5 @@
 // ============================================================
-// security.js (v2.2.3) - NUCLEO INTEGRAL DE SEGURIDAD LUMEN
+// security.js (v2.2.7) - NUCLEO INTEGRAL DE SEGURIDAD LUMEN
 // Cifrado AES-256-GCM + PBKDF2 (210.000 iteraciones), Boveda RAM,
 // Escudo Anti-XSS compatible con CSP estricto, Rate-Limit,
 // Sanitizacion Anti-Prototype-Pollution y Cortafuegos Local-First.
@@ -103,10 +103,36 @@
         'restoreTxFromTrash',
         'permanentlyDeleteTx',
         'removeSplitItem',
-        'openEditModal'
+        'openEditModal',
+        'openReceivablesModal',
+        'openCxcCollectAction',
+        'shareCxcReminder',
+        'openCxcWriteOffAction',
+        'openNotificationsCenter',
+        'openCashProjectionFlow',
+        'openQuickTxFlow',
+        'openCardsOverviewFlow',
+        'openDebtsOverviewFlow',
+        'openDebtPlannerFlow',
+        'openPortfolioBuyoutFlow',
+        'openCardAdvisorModal',
+        'openSmartPurchaseModal',
+        'openCreditSimulatorModal',
+        'openBudgetFlow',
+        'openCdtPortfolioFlow',
+        'openPocketsFlow',
+        'openSubscriptionsFlow',
+        'openHealthFlow',
+        'openAssetsFlow',
+        'openHistoryFilterFlow',
+        'openMonthlyRecapModal',
+        'openLumiPulseTopic',
+        'dismissDailyPulseSignal',
+        'selectTxAccountFromTip',
+        'retryDashboardWidget'
     ]);
 
-    const SAFE_ONCLICK_REGEX = /^(?:if\s*\([^)]+\)\s*)?((?:event\.stopPropagation\(\);\s*)?)((?:forceCloseAllModals\(\);\s*)?)(?:window\.)?([a-zA-Z0-9_]+)\s*\(([^;{}()]*)\)\s*;?\s*$/;
+    const SAFE_ONCLICK_REGEX = /^((?:event\.stopPropagation\(\);\s*)?)((?:forceCloseAllModals\(\);\s*)?)(?:window\.)?([a-zA-Z0-9_]+)\s*\(([^;{}()]*)\)\s*;?\s*$/;
 
     const parsePrimitiveArgs = (rawArgsStr) => {
         const trimmed = String(rawArgsStr || '').trim();
@@ -175,27 +201,45 @@
         return true;
     };
 
+    const MAX_SAFE_CMD_ARGS = 5;
+    const MAX_SAFE_CMD_STR_LEN = 240;
+
+    const isSafeCommandPrimitive = (val) => {
+        if (val === null || typeof val === 'boolean') return true;
+        if (typeof val === 'number') return Number.isFinite(val);
+        if (typeof val === 'string') return val.length <= MAX_SAFE_CMD_STR_LEN;
+        return false;
+    };
+
     // Invocado exclusivamente desde el enrutador global unico de app.js
     const dispatchSafeCommand = (cmdEl, event) => {
-        if (!cmdEl) return false;
+        if (!cmdEl || cmdEl.nodeType !== 1) return false;
+        if (
+            (isPinConfigured() && !vaultUnlocked) ||
+            (typeof document !== 'undefined' && document.body?.classList?.contains('app-locked'))
+        ) {
+            return false;
+        }
         const fnName = cmdEl.getAttribute('data-lumen-cmd');
         if (!fnName || !ALLOWED_CMD_NAMES.has(fnName)) return false;
+
+        let args = [];
+        try {
+            const rawAttr = cmdEl.getAttribute('data-lumen-args');
+            const raw = rawAttr ? JSON.parse(rawAttr) : [];
+            if (!Array.isArray(raw) || raw.length > MAX_SAFE_CMD_ARGS || !raw.every(isSafeCommandPrimitive)) {
+                return false;
+            }
+            args = raw.map((item) => (item === '__LUMEN_SELF__' ? cmdEl : item));
+        } catch {
+            return false;
+        }
 
         if (cmdEl.getAttribute('data-lumen-stop') === '1' && event?.stopPropagation) {
             event.stopPropagation();
         }
         if (cmdEl.getAttribute('data-lumen-close') === '1' && typeof globalThis.forceCloseAllModals === 'function') {
             globalThis.forceCloseAllModals();
-        }
-
-        let args = [];
-        try {
-            const raw = JSON.parse(cmdEl.getAttribute('data-lumen-args') || '[]');
-            if (Array.isArray(raw)) {
-                args = raw.map((item) => (item === '__LUMEN_SELF__' ? cmdEl : item));
-            }
-        } catch {
-            return false;
         }
 
         const targetFn = globalThis[fnName];
@@ -234,14 +278,14 @@
         }
     };
 
-    const scrubNode = (node) => {
-        if (!node || node.nodeType !== 1) return;
+    const scrubNodeSelf = (node) => {
+        if (!node || node.nodeType !== 1) return false;
         const tag = node.tagName ? node.tagName.toUpperCase() : '';
         if (BLOCKED_TAGS.has(tag)) {
-            if ((tag === 'META' || tag === 'LINK') && node.parentElement === document.head) return;
-            if (tag === 'SCRIPT' && isTrustedLocalScript(node)) return;
+            if ((tag === 'META' || tag === 'LINK') && node.parentElement === document.head) return true;
+            if (tag === 'SCRIPT' && isTrustedLocalScript(node)) return true;
             node.remove();
-            return;
+            return false;
         }
         if (node.attributes) {
             const attrs = Array.from(node.attributes);
@@ -263,6 +307,11 @@
                 }
             }
         }
+        return true;
+    };
+
+    const scrubNode = (node) => {
+        if (!scrubNodeSelf(node)) return;
         const children = node.children ? Array.from(node.children) : [];
         for (let i = 0; i < children.length; i++) {
             scrubNode(children[i]);
@@ -280,10 +329,10 @@
             for (const m of mutations) {
                 if (m.type === 'childList') {
                     m.addedNodes.forEach((n) => {
-                        if (n && n.parentElement !== document.head) scrubNode(n);
+                        if (n && n.nodeType === 1) scrubNode(n);
                     });
-                } else if (m.type === 'attributes' && m.target && m.target.parentElement !== document.head) {
-                    scrubNode(m.target);
+                } else if (m.type === 'attributes' && m.target && m.target.nodeType === 1) {
+                    scrubNodeSelf(m.target);
                 }
             }
         });
@@ -291,7 +340,7 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['onclick', 'onerror', 'onload', 'ontoggle', 'onfocus', 'onmouseover', 'href', 'xlink:href', 'src', 'action', 'formaction']
+            attributeFilter: ['onclick', 'onerror', 'onload', 'ontoggle', 'onfocus', 'onmouseover', 'onanimationstart', 'oninput', 'href', 'xlink:href', 'src', 'action', 'formaction']
         });
     };
 
@@ -312,11 +361,12 @@
     ]);
 
     const isLocalAppOrigin = (originStr) => {
-        return (
-            originStr === globalThis.location?.origin ||
-            originStr === 'https://localhost' ||
-            originStr === 'capacitor://localhost'
-        );
+        const curOrigin = globalThis.location?.origin || '';
+        if (originStr === curOrigin) return true;
+        const isNativeOrLocal = Boolean(globalThis.Capacitor?.isNativePlatform?.())
+            || curOrigin === 'https://localhost'
+            || curOrigin === 'capacitor://localhost';
+        return isNativeOrLocal && (originStr === 'https://localhost' || originStr === 'capacitor://localhost');
     };
 
     const resolveFetchRawUrl = (input) => {
@@ -422,6 +472,9 @@
             return protocols !== undefined ? new OrigWebSocket(url, protocols) : new OrigWebSocket(url);
         };
         globalThis.WebSocket.prototype = OrigWebSocket.prototype;
+        ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach((k) => {
+            if (k in OrigWebSocket) globalThis.WebSocket[k] = OrigWebSocket[k];
+        });
     }
 
     if (typeof EventSource !== 'undefined') {
@@ -457,7 +510,7 @@
         return null;
     };
 
-    const sanitizeFinancePayload = (rawJsonStringOrObj) => {
+    const sanitizeFinancePayload = (rawJsonStringOrObj, alreadyCleaned = false) => {
         let parsed = rawJsonStringOrObj;
         if (typeof rawJsonStringOrObj === 'string') {
             if (rawJsonStringOrObj.length > 15 * 1024 * 1024) {
@@ -465,21 +518,40 @@
             }
             parsed = JSON.parse(rawJsonStringOrObj);
         }
-        const cleaned = deepCleanObject(parsed);
+        const cleaned = alreadyCleaned ? parsed : deepCleanObject(parsed);
         if (!cleaned || typeof cleaned !== 'object' || Array.isArray(cleaned)) {
             throw new Error('Estructura de datos financieros invalida.');
         }
         ['transactions', 'customAccounts', 'pockets', 'subscriptions', 'fixedAssets', 'templates', 'dismissedAlerts', 'plannerExtras'].forEach((arrKey) => {
-            if (cleaned[arrKey] !== undefined && !Array.isArray(cleaned[arrKey])) {
+            if (!Array.isArray(cleaned[arrKey])) {
                 cleaned[arrKey] = [];
             }
         });
-        if (cleaned.categoryBudgets !== undefined && (!cleaned.categoryBudgets || typeof cleaned.categoryBudgets !== 'object' || Array.isArray(cleaned.categoryBudgets))) {
+        if (cleaned.customAccounts.length === 0) {
+            cleaned.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
+        }
+        if (!cleaned.categoryBudgets || typeof cleaned.categoryBudgets !== 'object' || Array.isArray(cleaned.categoryBudgets)) {
             cleaned.categoryBudgets = {};
+        }
+        if (!cleaned.preferences || typeof cleaned.preferences !== 'object' || Array.isArray(cleaned.preferences)) {
+            cleaned.preferences = {};
+        }
+        if (!cleaned.tripMode || typeof cleaned.tripMode !== 'object' || Array.isArray(cleaned.tripMode)) {
+            cleaned.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
+        }
+        if (!cleaned.exchangeRates || typeof cleaned.exchangeRates !== 'object' || Array.isArray(cleaned.exchangeRates)) {
+            cleaned.exchangeRates = { USD: 4150, EUR: 4420 };
+        }
+        if (cleaned.categories !== undefined) {
+            if (!cleaned.categories || typeof cleaned.categories !== 'object' || Array.isArray(cleaned.categories)) {
+                delete cleaned.categories;
+            } else {
+                if (!Array.isArray(cleaned.categories.income)) cleaned.categories.income = [];
+                if (!Array.isArray(cleaned.categories.expense)) cleaned.categories.expense = [];
+            }
         }
         return cleaned;
     };
-
     // --- 5. CONTROL DE INTENTOS FALLIDOS (BLOQUEO TEMPORAL PROGRESIVO + ANTI-PARALELISMO) ---
     const rawStorage = globalThis.localStorage;
     const rawGet = Storage.prototype.getItem.bind(rawStorage);
@@ -556,6 +628,124 @@
         memGuard.monoUntil = 0;
         try { rawRemove(LOCKOUT_KEY); } catch {}
     };
+
+    // --- 5B. VALIDACION ANTI-PIN TRIVIAL Y CAJA NEGRA LOCAL SANITIZADA (0 TELEMETRIA) ---
+    const COMMON_WEAK_PINS = new Set([
+        '0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999',
+        '1234', '4321', '1212', '1010', '2020', '2580', '0852', '1122', '6969', '1004',
+        '00000', '12345', '54321', '000000', '123456', '654321', '112233', '121212', '123123'
+    ]);
+
+    const isWeakPin = (rawPin) => {
+        const p = String(rawPin ?? '').trim();
+        if (!/^\d{4,6}$/.test(p)) return false;
+        if (COMMON_WEAK_PINS.has(p)) return true;
+        if (/^(\d)\1+$/.test(p)) return true;
+
+        let isAsc = true;
+        let isDesc = true;
+        for (let i = 1; i < p.length; i++) {
+            const diff = p.charCodeAt(i) - p.charCodeAt(i - 1);
+            if (diff !== 1) isAsc = false;
+            if (diff !== -1) isDesc = false;
+        }
+        if (isAsc || isDesc) return true;
+
+        if (p.length === 4 && p[0] === p[2] && p[1] === p[3]) return true;
+        if (p.length === 6 && p.slice(0, 3) === p.slice(3, 6)) return true;
+        return false;
+    };
+
+    const TECH_DIAG_LOG_KEY = 'lumen_tech_diag_v1';
+    const MAX_TECH_DIAG_ITEMS = 5;
+    let memTechDiagLog = [];
+
+    try {
+        const parsedLog = JSON.parse(rawGet(TECH_DIAG_LOG_KEY) || '[]');
+        if (Array.isArray(parsedLog)) {
+            memTechDiagLog = parsedLog
+                .filter((it) => it && typeof it === 'object')
+                .slice(-MAX_TECH_DIAG_ITEMS);
+        }
+    } catch {
+        memTechDiagLog = [];
+    }
+
+    const extractSafeScriptOrigin = (rawSourceOrStack) => {
+        const str = String(rawSourceOrStack || '');
+        const re = /\b(security|core|info|app|modules|assistant)\.js(?:\?[^:\s)]*)?:(\d{1,6})(?::(\d{1,5}))?/i;
+        const m = re.exec(str);
+        if (!m) return 'runtime:0';
+        return `${m[1].toLowerCase()}.js:${m[2]}`;
+    };
+
+    const extractSafeErrorName = (errObj) => {
+        const rawName = (errObj && typeof errObj === 'object' && typeof errObj.name === 'string')
+            ? errObj.name
+            : (typeof errObj === 'string' ? 'RuntimeError' : 'Error');
+        const cleaned = rawName.replace(/[^a-zA-Z0-9_]/g, '').slice(0, 28);
+        return cleaned || 'Error';
+    };
+
+    const recordTechError = (errObj, contextTag = 'global') => {
+        try {
+            if (!errObj) return;
+            const errName = extractSafeErrorName(errObj);
+            if (errName === 'AbortError') return;
+            if (errObj && typeof errObj === 'object' && errObj.code === 'PASSWORD_REQUIRED') return;
+
+            const safeCtx = String(contextTag || 'global').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28) || 'global';
+            const stackOrSrc = (errObj && typeof errObj === 'object')
+                ? `${errObj.filename || ''} ${errObj.stack || ''}`
+                : '';
+            const loc = extractSafeScriptOrigin(stackOrSrc);
+            const sig = `${safeCtx}|${loc}|${errName}`;
+
+            const nowIsoShort = new Date().toISOString().slice(5, 16).replace('T', ' ');
+            const prev = memTechDiagLog[memTechDiagLog.length - 1];
+            if (prev && prev.sig === sig) {
+                prev.ts = nowIsoShort;
+                prev.n = Math.min(99, (Number(prev.n) || 1) + 1);
+            } else {
+                memTechDiagLog.push({ sig, ctx: safeCtx, loc, err: errName, ts: nowIsoShort, n: 1 });
+                if (memTechDiagLog.length > MAX_TECH_DIAG_ITEMS) {
+                    memTechDiagLog = memTechDiagLog.slice(-MAX_TECH_DIAG_ITEMS);
+                }
+            }
+            try { rawSet(TECH_DIAG_LOG_KEY, JSON.stringify(memTechDiagLog)); } catch {}
+        } catch {}
+    };
+
+    const getTechErrorLog = () => memTechDiagLog.map((item) => ({
+        ctx: String(item.ctx || 'global'),
+        loc: String(item.loc || 'runtime:0'),
+        err: String(item.err || 'Error'),
+        ts: String(item.ts || ''),
+        n: Number(item.n) || 1
+    }));
+
+    const clearTechErrorLog = () => {
+        memTechDiagLog = [];
+        try { rawRemove(TECH_DIAG_LOG_KEY); } catch {}
+    };
+
+    if (typeof globalThis.addEventListener === 'function') {
+        globalThis.addEventListener('error', (ev) => {
+            if (!ev) return;
+            const errPayload = ev.error || {
+                name: 'UncaughtError',
+                filename: ev.filename || '',
+                stack: ev.filename ? `${ev.filename}:${ev.lineno || 0}:${ev.colno || 0}` : ''
+            };
+            recordTechError(errPayload, 'window');
+        });
+
+        globalThis.addEventListener('unhandledrejection', (ev) => {
+            const reason = ev?.reason;
+            if (!reason) return;
+            recordTechError(reason, 'promise');
+        });
+    }
 
     // --- 6. MOTOR CRIPTOGRAFICO (PBKDF2-SHA256 210.000 ITERACIONES + AES-256-GCM) ---
     const PBKDF2_ITERATIONS = 210000;
@@ -673,7 +863,7 @@
         });
     };
 
-    // Hash heredado v2.2.2 SOLO para migrar de forma transparente a usuarios actuales
+    // Hash heredado v2.2.7 SOLO para migrar de forma transparente a usuarios actuales
     const legacyHashV1 = (str) => {
         let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
         for (let i = 0, ch; i < str.length; i++) {
@@ -797,8 +987,10 @@
     };
 
     Storage.prototype.removeItem = function (key) {
+        if (this === rawStorage && isPinConfigured() && !vaultUnlocked) {
+            if (SENSITIVE_KEYS.has(key) || key === 'lumen_vault_v1' || key === 'myFinancesAuth') return;
+        }
         if (this === rawStorage && SENSITIVE_KEYS.has(key) && isPinConfigured()) {
-            if (!vaultUnlocked) return;
             if (isEncryptedVaultActive()) {
                 memoryStore.delete(key);
                 scheduleEncryptedPersist();
@@ -806,6 +998,17 @@
             }
         }
         rawRemove(key);
+    };
+
+    const rawClear = Storage.prototype.clear.bind(rawStorage);
+    Storage.prototype.clear = function () {
+        if (this === rawStorage && isPinConfigured() && !vaultUnlocked) {
+            return;
+        }
+        if (this === rawStorage) {
+            memoryStore.clear();
+        }
+        rawClear();
     };
 
     let lastSelfVaultSerialized = null;
@@ -915,15 +1118,15 @@
     };
 
     const writeAllArchiveRecordsInternal = async (records) => {
-        if (!records || records.length === 0) return;
-        const db = await openArchiveDBInternal().catch(() => null);
-        if (!db) return;
-        return new Promise((resolve) => {
+        if (!records || records.length === 0) return true;
+        const db = await openArchiveDBInternal();
+        if (!db) return false;
+        return new Promise((resolve, reject) => {
             const tx = db.transaction(ARCHIVE_STORE_NAME, 'readwrite');
             const store = tx.objectStore(ARCHIVE_STORE_NAME);
             records.forEach((r) => store.put(r));
             tx.oncomplete = () => { db.close(); resolve(true); };
-            tx.onerror = () => { db.close(); resolve(false); };
+            tx.onerror = () => { db.close(); reject(tx.error || new Error('Error escribiendo archivo historico.')); };
         });
     };
 
@@ -946,9 +1149,12 @@
         const encOnes = all.filter((r) => r && r._encrypted);
         if (encOnes.length === 0) return;
         const decryptedOnes = await Promise.all(
-            encOnes.map((r) => decryptRecordFromArchive(r).catch(() => null))
+            encOnes.map((r) => decryptRecordFromArchive(r))
         );
-        await writeAllArchiveRecordsInternal(decryptedOnes.filter(Boolean));
+        const written = await writeAllArchiveRecordsInternal(decryptedOnes);
+        if (!written) {
+            throw new Error('No se pudo descifrar el archivo historico en IndexedDB.');
+        }
     };
 
     const enableVaultEncryption = async (pin, normalizedRecoveryCode) => {
@@ -1082,10 +1288,24 @@
             if (loadedFin) {
                 const safeData = sanitizeFinancePayload(loadedFin);
                 if (typeof financeData !== 'undefined' && financeData) {
+                    const fallbackCats = financeData.categories;
                     Object.keys(financeData).forEach((k) => delete financeData[k]);
                     Object.assign(financeData, safeData);
+                    if (!financeData.categories && fallbackCats) financeData.categories = fallbackCats;
+                    if (typeof syncCxcRealizedIncomes === 'function' && syncCxcRealizedIncomes()) {
+                        rawStorage.setItem('myFinances', JSON.stringify(financeData));
+                    }
                 }
             }
+            if (typeof getMonthId === 'function' && typeof currentDate !== 'undefined' && typeof viewDate !== 'undefined') {
+                const [cy, cm] = getMonthId(currentDate).split('-').map(Number);
+                if (cy && cm) viewDate = new Date(cy, cm - 1, 1);
+            }
+            if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
+            if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
+            if (typeof updateTrashBadge === 'function') updateTrashBadge();
+            if (typeof renderTaxParamsUI === 'function') renderTaxParamsUI();
+            if (typeof renderSalaryUI === 'function') renderSalaryUI(false);
             if (typeof renderAccountSelects === 'function') renderAccountSelects();
             if (typeof renderCategoryOptions === 'function') renderCategoryOptions('expense');
             if (typeof syncUserUI === 'function') syncUserUI();
@@ -1119,6 +1339,7 @@
             stored.pinEnabled = false;
             delete stored.pinHash;
             delete stored.recoveryHash;
+            delete stored.recoveryLegacyHash;
             stored.vaultVersion = 0;
             stored.pinLength = null;
             stored.secretMode = null;
@@ -1130,6 +1351,7 @@
             authData.pinEnabled = false;
             delete authData.pinHash;
             delete authData.recoveryHash;
+            delete authData.recoveryLegacyHash;
             authData.vaultVersion = 0;
             authData.pinLength = null;
             authData.secretMode = null;
@@ -1147,6 +1369,14 @@
 
         const vaultStr = rawGet(VAULT_STORAGE_KEY);
         if (vaultStr) {
+            if (!hasWebCryptoSubtle()) {
+                return {
+                    ok: false,
+                    locked: false,
+                    remainingSec: 0,
+                    envError: 'Abre Lumen en HTTPS o desde la app instalada para desbloquear tu bóveda cifrada.'
+                };
+            }
             try {
                 const vault = JSON.parse(vaultStr);
                 const salt = fromB64(vault.pinWrap.salt);
@@ -1209,7 +1439,7 @@
         flushScheduled = false;
         vaultEpoch++;
         await persistQueue.catch(() => {});
-        await migrateArchiveToPlaintext().catch(() => {});
+        await migrateArchiveToPlaintext();
 
         const vaultBackupStr = rawGet(VAULT_STORAGE_KEY);
         const entries = Array.from(memoryStore.entries());
@@ -1307,11 +1537,9 @@
                 return { ok: true };
             }
             if (vault.bioWrap.mode === 'idb_hw_key') {
-                if (webAuthnHookInstalled) {
-                    const hasValidCeremony = verifiedBioTokenUntil > monoNow();
-                    verifiedBioTokenUntil = 0;
-                    if (!hasValidCeremony) return { ok: false };
-                }
+                const hasValidCeremony = webAuthnHookInstalled && (verifiedBioTokenUntil > monoNow());
+                verifiedBioTokenUntil = 0;
+                if (!hasValidCeremony) return { ok: false };
                 const hwKey = await loadNonExtractableBioKey();
                 if (!hwKey) return { ok: false };
                 const dekBytes = await aesGcmDecryptBytes(hwKey, vault.bioWrap);
@@ -1343,10 +1571,23 @@
             financeData.fixedAssets = [];
             financeData.templates = [];
             financeData.plannerExtras = [];
+            financeData.dismissedAlerts = [];
             financeData.categoryBudgets = {};
             financeData.tripMode = { active: false };
             financeData.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
         }
+
+        globalThis._lumenPulseBellSignals = [];
+        globalThis._lumenActiveSmartAlerts = [];
+        globalThis._latestAnalyticsRenderState = null;
+
+        if (typeof currentBalances === 'object' && currentBalances) {
+            Object.keys(currentBalances).forEach((k) => delete currentBalances[k]);
+        }
+
+        try {
+            globalThis.LumiEngine?.purgeForLock?.();
+        } catch (_) {}
 
         if (typeof document !== 'undefined') {
             [
@@ -1354,18 +1595,99 @@
                 'balance-sheet-list',
                 'detail-account-history',
                 'accounts-summary-list',
+                'cards-breakdown-list',
+                'debts-breakdown-list',
+                'receivables-breakdown-list',
+                'receivables-summary-meta',
+                'detail-cxc-breakdown',
+                'quick-action-cxc-preview',
+                'dash-receivables-pill-amount',
+                'expenses-category-list',
+                'budget-categories-list',
+                'subscriptions-list-container',
+                'assets-list',
                 'pockets-list-container',
                 'cdt-list-container',
+                'lumen-assistant-response',
+                'lumen-assistant-thread',
+                'lumen-daily-pulse',
+                'tx-live-tips-container',
+                'lumi-quincena-tip-tx',
+                'tx-unusual-expense-alert',
+                'tx-duplicate-warning-box',
+                'tx-gmf-impact-box',
+                'tx-tc-advance-fee-box',
+                'tx-bnpl-impact-box',
+                'tx-budget-variance-box',
+                'tx-budget-info-banner',
+                'lumi-quincena-tip-cat',
+                'lumi-quincena-tip-edit-cat',
+                'lumi-quincena-tip-subcat',
+                'lumi-quincena-tip-card',
+                'lumi-quincena-tip-debt',
+                'lumi-quincena-tip-sub',
+                'card-detail-live-tips-slot',
+                'account-detail-live-tips-slot',
+                'expenses-lumi-tip-slot',
+                'exp-cat-detail-body',
+                'health-nba-slot',
+                'budget-calibrator-body',
+                'cat-median-hint-slot',
+                'history-bento-filter-scroll',
+                'full-cal-kpi-grid',
+                'full-cal-grid',
+                'full-cal-day-panel',
+                'full-cal-milestones-list',
+                'widget-preview-stage',
                 'payroll-quincena-inapp-banner',
+                'ios-alerts-container',
+                'notifications-center-body',
                 'print-report-container'
             ].forEach((id) => {
                 const el = document.getElementById(id);
-                if (el) el.innerHTML = '';
+                if (el) {
+                    el.innerHTML = '';
+                    if (el.dataset && 'lumiTipsSig' in el.dataset) delete el.dataset.lumiTipsSig;
+                }
             });
-            ['login-pin', 'recovery-code-input', 'profile-current-pin', 'profile-new-pin', 'profile-confirm-pin'].forEach((id) => {
+            document.getElementById('unassigned-surplus-banner')?.remove();
+            [
+                'tx-unusual-expense-alert',
+                'tx-duplicate-warning-box',
+                'tx-gmf-impact-box',
+                'tx-tc-advance-fee-box',
+                'tx-bnpl-impact-box',
+                'tx-budget-variance-box'
+            ].forEach((id) => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+            document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+            document.getElementById('budget-calibrator-modal')?.classList.add('hidden');
+            document.getElementById('budget-agile-faq-modal')?.classList.add('hidden');
+            document.getElementById('history-bento-filter-modal')?.classList.add('hidden');
+            document.getElementById('full-calendar-modal')?.classList.add('hidden');
+            document.getElementById('widget-preview-modal')?.classList.add('hidden');
+            document.getElementById('health-modal')?.classList.add('hidden');
+            document.getElementById('btn-open-lumi')?.classList.remove('lumi-thinking');
+            document.getElementById('notif-bell-badge')?.classList.add('hidden');
+            document.getElementById('dash-receivables-pill')?.classList.add('hidden');
+            document.getElementById('lumen-daily-pulse')?.classList.add('hidden');
+            [
+                'login-pin', 'recovery-code-input', 'profile-current-pin', 'profile-new-pin', 'profile-new-pin-confirm', 'profile-confirm-pin',
+                'amount', 'description', 'trans-tags', 'tx-sms-raw-input', 'lumen-assistant-input',
+                'profile-basic-salary', 'cdt-capital', 'cdt-entidad', 'reconcile-real-amount',
+                'new-recv-name', 'new-recv-amount', 'new-recv-due-date', 'detail-cxc-due-date',
+                'quick-action-amount', 'quick-action-desc'
+            ].forEach((id) => {
                 const inp = document.getElementById(id);
                 if (inp) inp.value = '';
             });
+        }
+
+        if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            try {
+                globalThis.dispatchEvent(new CustomEvent('lumen:vault-locked'));
+            } catch (_) {}
         }
     };
 
@@ -1415,10 +1737,12 @@
             rawArchived.map((r) => decryptRecordFromArchive(r).catch(() => null))
         );
 
+        const storedProfileName = String(getStoredAuth()?.name || '').trim().slice(0, 80);
         const bundle = {
             exportDate: new Date().toISOString(),
             app: 'Lumen',
-            version: '2.2.3',
+            version: '2.2.7',
+            ...(storedProfileName ? { auth: { name: storedProfileName } } : {}),
             finances: safeParseOrFallback(rawStorage.getItem('myFinances'), {}),
             salary: safeParseOrFallback(rawStorage.getItem('myFinancesSalary'), null),
             taxParams: safeParseOrFallback(rawStorage.getItem('myFinancesTaxParams'), null),
@@ -1426,14 +1750,16 @@
             archivedTransactions: plainArchived.filter(Boolean),
             theme: rawGet('myFinancesTheme') || 'lumen',
             colorMode: rawGet('myFinancesColorMode') || 'auto',
-            widgetOrder: safeParseOrFallback(rawGet('myFinancesWidgetOrder'), null)
+            navConfig: safeParseOrFallback(rawGet('myFinancesNavConfig'), null),
+            widgetOrder: safeParseOrFallback(rawGet('myFinancesWidgetOrder'), null),
+            analyticsOrder: safeParseOrFallback(rawGet('myFinancesAnalyticsOrder'), null)
         };
 
         const plainBytes = new TextEncoder().encode(JSON.stringify(bundle));
         const enc = await aesGcmEncryptBytes(key, plainBytes);
         return JSON.stringify({
             lumenEncryptedBackup: true,
-            version: '2.2.3',
+            version: '2.2.7',
             kdf: 'PBKDF2-SHA256',
             iterations: PBKDF2_ITERATIONS,
             salt: toB64(salt),
@@ -1473,15 +1799,17 @@
             if (!hasRecognizedKeys) {
                 throw new Error('El archivo JSON seleccionado no corresponde a un respaldo valido de Lumen.');
             }
-            const safeFinances = sanitizeFinancePayload(finObj || {});
+            const safeFinances = sanitizeFinancePayload(finObj || {}, true);
             if (!Array.isArray(safeFinances.transactions)) safeFinances.transactions = [];
             if (!Array.isArray(safeFinances.customAccounts)) {
                 safeFinances.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
             }
             assertSafeLocalStoragePayloadSize(safeFinances);
+            const legacyName = typeof cleanedLegacy?.auth?.name === 'string' ? cleanedLegacy.auth.name.trim().slice(0, 80) : '';
             return {
                 encrypted: false,
                 bundle: {
+                    ...(legacyName ? { auth: { name: legacyName } } : {}),
                     finances: safeFinances,
                     salary: cleanedLegacy?.salary ? deepCleanObject(cleanedLegacy.salary) : null,
                     taxParams: cleanedLegacy?.taxParams ? deepCleanObject(cleanedLegacy.taxParams) : null,
@@ -1493,7 +1821,9 @@
                         : null,
                     theme: typeof cleanedLegacy?.theme === 'string' ? cleanedLegacy.theme.slice(0, 40) : null,
                     colorMode: typeof cleanedLegacy?.colorMode === 'string' ? cleanedLegacy.colorMode.slice(0, 20) : null,
-                    widgetOrder: Array.isArray(cleanedLegacy?.widgetOrder) ? deepCleanObject(cleanedLegacy.widgetOrder) : null
+                    navConfig: (cleanedLegacy?.navConfig && typeof cleanedLegacy.navConfig === 'object') ? deepCleanObject(cleanedLegacy.navConfig) : null,
+                    widgetOrder: Array.isArray(cleanedLegacy?.widgetOrder) ? deepCleanObject(cleanedLegacy.widgetOrder) : null,
+                    analyticsOrder: Array.isArray(cleanedLegacy?.analyticsOrder) ? deepCleanObject(cleanedLegacy.analyticsOrder) : null
                 }
             };
         }
@@ -1516,11 +1846,13 @@
         }
 
         const cleaned = deepCleanObject(decoded);
-        const safeFinances = sanitizeFinancePayload(cleaned?.finances || cleaned?.myFinances || {});
+        const safeFinances = sanitizeFinancePayload(cleaned?.finances || cleaned?.myFinances || {}, true);
         assertSafeLocalStoragePayloadSize(safeFinances);
+        const encName = typeof cleaned?.auth?.name === 'string' ? cleaned.auth.name.trim().slice(0, 80) : '';
         return {
             encrypted: true,
             bundle: {
+                ...(encName ? { auth: { name: encName } } : {}),
                 finances: safeFinances,
                 salary: cleaned?.salary !== undefined ? cleaned.salary : (cleaned?.myFinancesSalary || null),
                 taxParams: cleaned?.taxParams !== undefined ? cleaned.taxParams : (cleaned?.myFinancesTaxParams || null),
@@ -1532,7 +1864,9 @@
                     : [],
                 theme: typeof cleaned?.theme === 'string' ? cleaned.theme.slice(0, 40) : null,
                 colorMode: typeof cleaned?.colorMode === 'string' ? cleaned.colorMode.slice(0, 20) : null,
-                widgetOrder: Array.isArray(cleaned?.widgetOrder) ? cleaned.widgetOrder : null
+                navConfig: (cleaned?.navConfig && typeof cleaned.navConfig === 'object') ? cleaned.navConfig : null,
+                widgetOrder: Array.isArray(cleaned?.widgetOrder) ? cleaned.widgetOrder : null,
+                analyticsOrder: Array.isArray(cleaned?.analyticsOrder) ? cleaned.analyticsOrder : null
             }
         };
     };
@@ -1543,10 +1877,14 @@
         vaultEpoch++;
         verifiedBioTokenUntil = 0;
         vaultUnlocked = false;
+        memTechDiagLog = [];
         memoryStore.clear();
         if (activeRawDekBytes) activeRawDekBytes.fill(0);
         activeRawDekBytes = null;
         activeDekCryptoKey = null;
+        try {
+            globalThis.LumiEngine?.purgeForLock?.();
+        } catch (_) {}
 
         try { rawStorage.clear(); } catch {}
         try { sessionStorage.clear(); } catch {}
@@ -1573,7 +1911,9 @@
     if (typeof document !== 'undefined') {
         document.addEventListener('click', (e) => {
             const target = e.target;
-            if (target && target.tagName === 'INPUT' && String(target.type).toLowerCase() === 'file') {
+            const isFileInp = target && target.tagName === 'INPUT' && String(target.type).toLowerCase() === 'file';
+            const isFileBtn = Boolean(target?.closest?.('#btn-import-trigger, #btn-import-csv-trigger, #btn-unlock-accountant-csv'));
+            if (isFileInp || isFileBtn) {
                 filePickerGraceUntil = monoNow() + FILE_PICKER_GRACE_MS;
             }
         }, true);
@@ -1606,10 +1946,56 @@
             }
         });
 
+        const shouldApplyBgPrivacyCurtain = () => Boolean(
+            globalThis.Capacitor ||
+            globalThis.matchMedia?.('(display-mode: standalone)')?.matches ||
+            globalThis.navigator?.standalone === true ||
+            /Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent || '')
+        );
+
+        const isNativeControlFocused = () => {
+            const el = document.activeElement;
+            if (!el || !el.tagName) return false;
+            if (el.tagName === 'SELECT') return true;
+            if (el.tagName === 'INPUT') {
+                const t = String(el.type || '').toLowerCase();
+                return t === 'date' || t === 'time' || t === 'month' || t === 'week' || t === 'datetime-local' || t === 'color' || t === 'file';
+            }
+            return false;
+        };
+
+        const engageBgShield = () => {
+            if (shouldApplyBgPrivacyCurtain()) {
+                document.body?.classList.add('app-bg-shield');
+            }
+        };
+
+        const releaseBgShield = () => {
+            if (document.visibilityState !== 'hidden') {
+                document.body?.classList.remove('app-bg-shield');
+            }
+        };
+
+        // Captura temprana: salta apenas inicia el gesto de multitarea en iOS/Android (antes de visibilitychange)
+        globalThis.addEventListener?.('blur', () => {
+            if (filePickerGraceUntil > monoNow() || isNativeControlFocused()) return;
+            engageBgShield();
+        });
+
+        globalThis.addEventListener?.('focus', releaseBgShield);
+        globalThis.addEventListener?.('pageshow', releaseBgShield);
+        globalThis.addEventListener?.(' pagehide'.trim(), () => {
+            engageBgShield();
+        });
+
+        // Red de seguridad táctil: si el usuario amaga el gesto en iOS y suelta sin salir, limpia al primer toque
+        document.addEventListener('touchstart', releaseBgShield, { passive: true });
+        document.addEventListener('pointerdown', releaseBgShield, { passive: true });
+
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') {
                 if (flushScheduled) commitSnapshotToQueue();
-                document.body?.classList.add('app-bg-shield');
+                engageBgShield();
                 if (isPinConfigured() && vaultUnlocked) {
                     const effectiveDelay = filePickerGraceUntil > monoNow()
                         ? Math.max(AUTO_LOCK_DELAY_MS, Math.ceil(filePickerGraceUntil - monoNow()))
@@ -1633,7 +2019,7 @@
                 }
                 bgHiddenAt = 0;
                 clearFilePickerGrace();
-                document.body?.classList.remove('app-bg-shield');
+                releaseBgShield();
             }
         });
 
@@ -1669,10 +2055,15 @@
         sanitizeCsvCell,
         deepCleanObject,
         sanitizeFinancePayload,
+        isAllowedCommand: (cmdName) => typeof cmdName === 'string' && ALLOWED_CMD_NAMES.has(cmdName),
         dispatchSafeCommand,
         checkAuthLockout,
         recordAuthFailure,
         resetAuthLockout,
+        isWeakPin,
+        recordTechError,
+        getTechErrorLog,
+        clearTechErrorLog,
         isPinConfigured,
         isVaultLocked: () => isPinConfigured() && !vaultUnlocked,
         getConfiguredPinLength: () => {

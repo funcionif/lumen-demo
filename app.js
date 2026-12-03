@@ -1,13 +1,203 @@
 // ==========================================
-// app.js (v2.2.3 - Fintech Editorial)
+// app.js (v2.2.7) - Fintech Editorial
 // EL PINTOR: INTERFAZ, EVENTOS Y RENDERIZADO
 // ==========================================
 
 let isDashboardEditMode = false;
+let activeMainTab = 'home';
 let historySearchQuery = '';
+
+window.switchMainTab = (tab = 'home', options = {}) => {
+    const next = (tab === 'movements' || tab === 'budget') ? tab : 'home';
+    const changed = activeMainTab !== next;
+    activeMainTab = next;
+
+    if (next !== 'home' && isDashboardEditMode && typeof toggleDashboardEditMode === 'function') {
+        toggleDashboardEditMode(false);
+    }
+    if (next !== 'movements' && typeof isBatchSelectMode !== 'undefined' && isBatchSelectMode && typeof setBatchSelectMode === 'function') {
+        setBatchSelectMode(false);
+    }
+    if (next !== 'budget' && typeof window.resetBudgetEditMode === 'function') {
+        window.resetBudgetEditMode();
+    }
+
+    document.getElementById('quick-calendar-popover')?.classList.add('hidden');
+    document.body?.classList.toggle('movements-view-active', next === 'movements');
+    document.body?.classList.toggle('budget-view-active', next === 'budget');
+
+    document.getElementById('home-month-bar')?.classList.toggle('hidden', next !== 'home');
+    document.getElementById('dashboard-widgets-container')?.classList.toggle('hidden', next !== 'home');
+    document.getElementById('movements-page-view')?.classList.toggle('hidden', next !== 'movements');
+    document.getElementById('budget-page-view')?.classList.toggle('hidden', next !== 'budget');
+
+    if (next === 'budget' && typeof renderBudgetView === 'function') {
+        renderBudgetView();
+    }
+
+    if (typeof setActiveNav === 'function') {
+        const navId = next === 'movements' ? 'nav-movements' : (next === 'budget' ? 'nav-budget' : 'nav-home');
+        setActiveNav(document.getElementById(navId));
+    }
+
+    if (!options.preserveScroll && changed) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+    }
+
+    window._schedulePwaBackSync?.();
+};
 let lastPlannerScheduleText = '';
 let isPrivacyMode = localStorage.getItem('myFinancesPrivacyMode') === 'true';
 let lastGeneratedRecoveryCode = '';
+
+const IS_ANDROID_ENV = Boolean(
+    window.Capacitor?.getPlatform?.() === 'android' ||
+    /Android/i.test(navigator.userAgent || '')
+);
+if (IS_ANDROID_ENV) {
+    document.documentElement.classList.add('is-android');
+}
+
+const getLumenBiometricUI = () => {
+    const cap = window.Capacitor?.getPlatform?.();
+    const ua = navigator.userAgent || '';
+    const isAndroid = cap === 'android' || (cap !== 'ios' && (IS_ANDROID_ENV || /Android/i.test(ua)));
+    const isIOS = cap === 'ios' || (!isAndroid && (
+        /iPhone|iPad|iPod/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)
+    ));
+
+    const faceIdSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="2" ry="2"/></svg>`;
+    const fingerprintSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>`;
+
+    if (isIOS) {
+        return {
+            buttonLabel: 'Face ID',
+            settingLabel: 'Face ID',
+            inlineLabel: 'Face ID',
+            recoveryLabel: 'Usar Face ID en su lugar',
+            svg: faceIdSvg
+        };
+    }
+    if (isAndroid) {
+        return {
+            buttonLabel: 'Huella',
+            settingLabel: 'Huella dactilar',
+            inlineLabel: 'tu Huella',
+            recoveryLabel: 'Usar Huella en su lugar',
+            svg: fingerprintSvg
+        };
+    }
+    return {
+        buttonLabel: 'Face ID / Huella',
+        settingLabel: 'Face ID / Huella',
+        inlineLabel: 'Face ID o Huella',
+        recoveryLabel: 'Usar Biometría en su lugar',
+        svg: faceIdSvg
+    };
+};
+window.getLumenBiometricUI = getLumenBiometricUI;
+
+const syncLumenBiometricLabels = () => {
+    const bioUi = getLumenBiometricUI();
+    const replaceSvg = (container, defaultSize = '18') => {
+        const svg = container?.querySelector('svg');
+        if (!svg || !bioUi.svg) return;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = bioUi.svg;
+        const nextSvg = tmp.firstElementChild;
+        if (nextSvg) {
+            nextSvg.setAttribute('width', svg.getAttribute('width') || defaultSize);
+            nextSvg.setAttribute('height', svg.getAttribute('height') || defaultSize);
+            svg.replaceWith(nextSvg);
+        }
+    };
+
+    const loginBioBtn = document.getElementById('btn-login-biometric');
+    if (loginBioBtn) {
+        const span = loginBioBtn.querySelector('span');
+        if (span) span.textContent = bioUi.buttonLabel;
+        replaceSvg(loginBioBtn, '18');
+    }
+
+    const recBioBtn = document.getElementById('btn-recovery-biometric');
+    if (recBioBtn) {
+        let span = recBioBtn.querySelector('span');
+        if (!span) {
+            Array.from(recBioBtn.childNodes).forEach((node) => {
+                if (node.nodeType === Node.TEXT_NODE) node.remove();
+            });
+            span = document.createElement('span');
+            recBioBtn.appendChild(span);
+        }
+        span.textContent = bioUi.recoveryLabel;
+        replaceSvg(recBioBtn, '15');
+    }
+
+    const forgotBox = document.getElementById('forgot-pin-confirm-box');
+    if (forgotBox) {
+        forgotBox.querySelectorAll('span').forEach((sp) => {
+            if (/Face ID\s*\/\s*Huella/i.test(sp.textContent || '')) {
+                sp.textContent = `Ingresa la clave de recuperación que obtuviste al activar el PIN, o autentica con ${bioUi.inlineLabel}. Tus datos quedarán intactos.`;
+            }
+        });
+        const fallbackSmall = forgotBox.querySelector('#btn-wipe-data-fallback')?.previousElementSibling;
+        if (fallbackSmall && fallbackSmall.tagName === 'SMALL') {
+            fallbackSmall.textContent = `Si no tienes la clave ni ${bioUi.buttonLabel}:`;
+        }
+    }
+
+    const welcomePinHint = document.getElementById('welcome-use-pin')?.closest('.switch-row')?.querySelector('small');
+    if (welcomePinHint) {
+        welcomePinHint.textContent = bioUi.buttonLabel === 'Face ID / Huella'
+            ? 'PIN, Face ID o Huella (Opcional)'
+            : `PIN o ${bioUi.buttonLabel} (Opcional)`;
+    }
+
+    const bioRows = [
+        document.getElementById('welcome-biometric-row'),
+        document.getElementById('profile-biometric-row') || document.getElementById('profile-use-biometric')?.closest('.switch-row')
+    ];
+    bioRows.forEach((row) => {
+        if (!row) return;
+        const strong = row.querySelector('strong');
+        if (strong) strong.textContent = bioUi.settingLabel;
+        replaceSvg(row, '18');
+    });
+};
+
+const syncAndroidNavCustomVisibility = () => {
+    if (!IS_ANDROID_ENV) return;
+    const navSlider = document.getElementById('nav-glass-slider');
+    const styleSel = document.getElementById('nav-style-selector');
+    const elevSwitch = document.getElementById('profile-nav-elevated');
+    if (!navSlider) return;
+
+    let card = navSlider.parentElement;
+    if (styleSel && elevSwitch) {
+        while (card && !(card.contains(styleSel) && card.contains(elevSwitch))) {
+            card = card.parentElement;
+        }
+    } else {
+        card = navSlider.closest('.glass-sub-box, .card, section');
+    }
+
+    const otherThemeSelectors = '#theme-mode-segmented, #custom-theme-color, .trip-color-btn, #back-from-theme-btn';
+    while (
+        card &&
+        card.parentElement &&
+        card.parentElement.id !== 'profile-theme-view' &&
+        !card.parentElement.querySelector(otherThemeSelectors)
+    ) {
+        card = card.parentElement;
+    }
+
+    if (card && card.id !== 'profile-theme-view' && !card.querySelector(otherThemeSelectors)) {
+        card.classList.add('lumen-nav-custom-card');
+    }
+};
 
 // --- PUENTE NATIVO ANDROID SANITIZADO (MOVIDO DESDE CORE.JS PARA CERO DOM EN CORE) ---
 if (window.Capacitor?.isNativePlatform?.()) {
@@ -68,22 +258,22 @@ if (window.Capacitor?.isNativePlatform?.()) {
 
                     if (savedInDocuments) {
                         if (typeof window.openBentoConfirmModal === 'function') {
-                            window.openBentoConfirmModal({
-                                title: 'Archivo Guardado',
-                                subtitle: 'Carpeta Documentos del telefono',
-                                message: `Se guardo <b>${escapedLabel}</b> en la carpeta <b>Documentos</b> de tu dispositivo (puedes verlo en la app <b>Files / Archivos</b>).`,
-                                confirmText: 'Compartir (Drive / Correo)',
-                                cancelText: 'Listo',
-                                danger: false,
-                                onConfirm: () => {
-                                    openShareSheet().catch(() => {});
-                                }
-                            });
-                        } else if (typeof window.openBentoAlertModal === 'function') {
-                            window.openBentoAlertModal(`Archivo guardado en la carpeta Documentos del telefono:\n${safeDlName}`, {
-                                title: 'Archivo Guardado'
-                            });
-                        }
+                        window.openBentoConfirmModal({
+                            title: 'Archivo Guardado',
+                            subtitle: 'Carpeta Documentos del teléfono',
+                            message: `Se guardó <b>${escapedLabel}</b> en la carpeta <b>Documentos</b> de tu dispositivo (puedes verlo en la app <b>Files / Archivos</b>).`,
+                            confirmText: 'Compartir (Drive / Correo)',
+                            cancelText: 'Listo',
+                            danger: false,
+                            onConfirm: () => {
+                                openShareSheet().catch(() => {});
+                            }
+                        });
+                    } else if (typeof window.openBentoAlertModal === 'function') {
+                        window.openBentoAlertModal(`Archivo guardado en la carpeta Documentos del teléfono:\n${safeDlName}`, {
+                            title: 'Archivo Guardado'
+                        });
+                    }
                     } else {
                         await openShareSheet();
                     }
@@ -246,9 +436,9 @@ window.openLumenBackupPasswordModal = ({ mode = 'export', fileName = '', title =
                 return;
             }
             if (isExport && p1 !== p2) {
-                if (errEl) { errEl.textContent = 'Las contrasenas no coinciden.'; errEl.classList.remove('hidden'); }
-                return;
-            }
+                if (errEl) { errEl.textContent = 'Las contraseñas no coinciden.'; errEl.classList.remove('hidden'); }
+            return;
+        }
             cleanup(p1);
         });
 
@@ -257,15 +447,31 @@ window.openLumenBackupPasswordModal = ({ mode = 'export', fileName = '', title =
     });
 };
 
+window.paintBeforeHeavyCrypto = () => new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+    } else {
+        setTimeout(resolve, 16);
+    }
+});
+
 window.runLumenEncryptedExport = async () => {
+    const exportBtn = document.getElementById('btn-export-data');
+    const origExportHtml = exportBtn ? exportBtn.innerHTML : '';
+    let markedBusy = false;
     try {
         const dbData = localStorage.getItem('myFinances');
-        if (!dbData) {
-            alert('No hay datos para exportar.');
-            return;
-        }
+        if (!dbData) { alert('No hay datos para exportar.'); return; }
         const password = await window.openLumenBackupPasswordModal({ mode: 'export' });
         if (!password) return;
+
+        if (exportBtn) {
+            markedBusy = true;
+            exportBtn.disabled = true;
+            exportBtn.classList.add('is-busy-crypto');
+            exportBtn.innerHTML = '<span>Cifrando respaldo...</span>';
+            await window.paintBeforeHeavyCrypto();
+        }
 
         const fData = JSON.parse(dbData);
         fData.lastBackupDate = Date.now();
@@ -287,6 +493,12 @@ window.runLumenEncryptedExport = async () => {
         if (typeof updateDashboard === 'function') updateDashboard();
     } catch (err) {
         alert(err?.message || 'Error al generar el respaldo cifrado.');
+    } finally {
+        if (exportBtn && markedBusy) {
+            exportBtn.innerHTML = origExportHtml;
+            exportBtn.disabled = false;
+            exportBtn.classList.remove('is-busy-crypto');
+        }
     }
 };
 
@@ -297,9 +509,7 @@ window.runLumenEncryptedImport = async (file) => {
     }
     const rawText = await file.text();
     let parsedEnvelope = null;
-    try {
-        parsedEnvelope = JSON.parse(rawText);
-    } catch {
+    try { parsedEnvelope = JSON.parse(rawText); } catch {
         throw new Error('El archivo seleccionado no tiene un formato de respaldo valido.');
     }
 
@@ -309,8 +519,25 @@ window.runLumenEncryptedImport = async (file) => {
         if (!password) return null;
     }
 
-    const res = await window.LumenSecurity.importEncryptedBackup(rawText, password);
-    return res.bundle;
+    const importBtn = document.getElementById('btn-import-trigger');
+    const origImportHtml = importBtn ? importBtn.innerHTML : '';
+    const isEncrypted = Boolean(parsedEnvelope && parsedEnvelope.lumenEncryptedBackup);
+    if (importBtn && isEncrypted) {
+        importBtn.disabled = true;
+        importBtn.classList.add('is-busy-crypto');
+        importBtn.innerHTML = '<span>Descifrando respaldo...</span>';
+        await window.paintBeforeHeavyCrypto();
+    }
+    try {
+        const res = await window.LumenSecurity.importEncryptedBackup(rawText, password);
+        return res.bundle;
+    } finally {
+        if (importBtn && isEncrypted) {
+            importBtn.innerHTML = origImportHtml;
+            importBtn.disabled = false;
+            importBtn.classList.remove('is-busy-crypto');
+        }
+    }
 };
 
 // --- MODAL UNIVERSAL DE AVISOS (REEMPLAZA ALERT NATIVO DEL SISTEMA) ---
@@ -464,6 +691,10 @@ if (demoEntCat) {
 };
 
 const clearDemoDataAndStart = () => {
+    const entCat = (financeData.categories?.expense || []).find(c => stripLeadingEmoji(c.name) === 'Entretenimiento');
+    if (entCat && Array.isArray(entCat.subcategories)) {
+        entCat.subcategories = entCat.subcategories.filter(s => !(s.name === 'Streaming' && s.limit === 39900));
+    }
     financeData = {
         transactions: [],
         customAccounts: [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }],
@@ -552,6 +783,49 @@ window.applyLiveDecimalFormatting = (inputEl) => {
     if (!inputEl) return;
     const rawVal = inputEl.value;
     const selStart = inputEl.selectionStart;
+    const isRateInput = !inputEl.classList.contains('money-input')
+        && /(^|-)rate($|-)|-pct($|-)|^cdt-(tasa|retefuente)$/.test(inputEl.id || '');
+
+    if (isRateInput) {
+        const allowNeg = inputEl.id === 'raise-pct-input';
+        let sigBefore = 0;
+        if (typeof selStart === 'number') {
+            for (let i = 0; i < selStart; i++) {
+                const ch = rawVal[i];
+                if ((ch >= '0' && ch <= '9') || ch === ',' || ch === '.' || (allowNeg && ch === '-' && i === 0)) {
+                    sigBefore++;
+                }
+            }
+        }
+
+        let clean = String(rawVal || '').replace(/[^0-9.,-]/g, '');
+        const isNeg = allowNeg && clean.startsWith('-');
+        clean = clean.replace(/-/g, '').replace(/\./g, ',');
+
+        let formattedRate = '';
+        if (clean.includes(',')) {
+            const firstComma = clean.indexOf(',');
+            let intPart = clean.slice(0, firstComma).replace(/\D/g, '');
+            const decPart = clean.slice(firstComma + 1).replace(/\D/g, '').slice(0, 4);
+            if (intPart.length > 1) intPart = intPart.replace(/^0+/, '') || '0';
+            if (!intPart) intPart = '0';
+            formattedRate = `${isNeg ? '-' : ''}${intPart},${decPart}`;
+        } else {
+            let intPart = clean.replace(/\D/g, '');
+            if (intPart.length > 1) intPart = intPart.replace(/^0+/, '') || '0';
+            formattedRate = intPart ? `${isNeg ? '-' : ''}${intPart}` : (isNeg ? '-' : '');
+        }
+
+        if (formattedRate === rawVal) return;
+        inputEl.value = formattedRate;
+
+        if (typeof selStart === 'number') {
+            const leadZeroShift = (rawVal.startsWith(',') || rawVal.startsWith('.')) ? 1 : 0;
+            const newPos = Math.min(formattedRate.length, sigBefore + leadZeroShift);
+            try { inputEl.setSelectionRange(newPos, newPos); } catch (err) {}
+        }
+        return;
+    }
 
     let sigCharsBefore = 0;
     if (typeof selStart === 'number') {
@@ -581,19 +855,38 @@ window.applyLiveDecimalFormatting = (inputEl) => {
     }
 };
 
+const RESILIENT_GUARD_FORM_IDS = new Set([
+    'transaction-form',
+    'new-debt-form',
+    'edit-debt-form',
+    'new-card-form',
+    'edit-card-form',
+    'salary-config-form',
+    'new-account-form',
+    'new-subscription-form',
+    'new-pocket-form',
+    'new-asset-form',
+    'new-recv-form'
+]);
+
+const shouldTrackUnsavedForm = (formEl) => Boolean(
+    formEl &&
+    formEl.id !== 'safe-delete-form' &&
+    (formEl.classList.contains('data-form') || RESILIENT_GUARD_FORM_IDS.has(formEl.id))
+);
+
 document.addEventListener('input', (e) => {
     if (e.target && (e.target.matches('input[inputmode="decimal"]') || e.target.classList.contains('money-input'))) {
         applyLiveDecimalFormatting(e.target);
     }
-    const parentForm = e.target.closest('form');
-    if (parentForm && parentForm.classList.contains('data-form') && isAnyModalOpen()) {
+    const parentForm = e.target?.closest?.('form');
+    if (e.isTrusted && shouldTrackUnsavedForm(parentForm) && isAnyModalOpen()) {
         hasUnsavedChanges = true;
     }
 }, true);
-
 document.addEventListener('change', (e) => {
-    const parentForm = e.target.closest('form');
-    if (parentForm && parentForm.classList.contains('data-form') && isAnyModalOpen()) {
+    const parentForm = e.target?.closest?.('form');
+    if (e.isTrusted && shouldTrackUnsavedForm(parentForm) && isAnyModalOpen()) {
         hasUnsavedChanges = true;
     }
 });
@@ -613,14 +906,35 @@ document.addEventListener('touchstart', (e) => {
     }
 }, { passive: true });
 
-// --- 3. MODAL UNIVERSAL DE ACCIONES RÁPIDAS ---
+// --- 3. MODAL UNIVERSAL DE ACCIONES RÁPIDAS Y COBRO 1 TOQUE (CxC) ---
+window.showLumenToast = (message, tone = 'success') => {
+    const text = String(message || '').trim();
+    if (!text) return;
+    document.querySelectorAll('.sw-toast').forEach(t => t.remove());
+    const toast = document.createElement('div');
+    toast.className = 'sw-toast';
+    toast.style.gap = '7px';
+    if (tone === 'error') {
+        toast.style.background = 'var(--negative)';
+        toast.style.boxShadow = '0 8px 24px rgba(239, 68, 68, 0.35)';
+    }
+    const escT = window.escapeHtml || ((s) => String(s ?? ''));
+    const iconKey = tone === 'error' ? 'alert' : (tone === 'info' ? 'info' : 'check');
+    const iconHtml = typeof renderIcon === 'function' ? renderIcon(iconKey, 15) : '';
+    toast.innerHTML = `${iconHtml}<span>${escT(text)}</span>`;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2500);
+};
+
 let quickActionHandler = null;
+let quickActionLiveUpdater = null;
 
 const openQuickActionModal = ({
     title, subtitle = 'Completa los datos', infoLabel = '', infoValue = '',
     showAccountSelect = false, accountLabel = 'Cuenta', defaultAccountId = '',
-    showCategorySelect = false, showDescription = false,
-    amountLabel = 'Monto ($)', defaultAmount = 0, submitLabel = 'Confirmar', onConfirm
+    showCategorySelect = false, showDescription = false, defaultDescription = '',
+    amountLabel = 'Monto ($)', defaultAmount = 0, submitLabel = 'Confirmar',
+    onLiveUpdate = null, onConfirm
 }) => {
     const qModal = document.getElementById('quick-action-modal');
     if (!qModal) return;
@@ -645,6 +959,12 @@ const openQuickActionModal = ({
         }
     }
 
+    const cxcPreviewBox = document.getElementById('quick-action-cxc-preview');
+    if (cxcPreviewBox) {
+        cxcPreviewBox.classList.add('hidden');
+        cxcPreviewBox.innerHTML = '';
+    }
+
     const accGroup = document.getElementById('quick-action-account-group');
     const accSelect = document.getElementById('quick-action-account');
     if (accGroup && accSelect) {
@@ -656,6 +976,7 @@ const openQuickActionModal = ({
             accSelect.innerHTML = assetsAcc.map(a => `<option value="${escQA(a.id)}">${escQ(stripLeadingEmoji(a.name))}${a.isDefault ? ' ★' : ''}</option>`).join('');
             const preferredId = defaultAccountId || getDefaultAccountId(true);
             if (preferredId && assetsAcc.some(a => a.id === preferredId)) accSelect.value = preferredId;
+            accSelect.dispatchEvent(new Event('change'));
         } else {
             accGroup.classList.add('hidden');
         }
@@ -699,9 +1020,10 @@ const openQuickActionModal = ({
     if (descGroup && descInput) {
         if (showDescription) {
             descGroup.classList.remove('hidden');
-            descInput.value = '';
+            descInput.value = defaultDescription || '';
         } else {
             descGroup.classList.add('hidden');
+            descInput.value = '';
         }
     }
 
@@ -711,9 +1033,617 @@ const openQuickActionModal = ({
     if (document.getElementById('quick-action-submit-btn')) document.getElementById('quick-action-submit-btn').innerHTML = submitLabel;
 
     quickActionHandler = onConfirm;
+    quickActionLiveUpdater = typeof onLiveUpdate === 'function' ? onLiveUpdate : null;
+
+    if (!qModal.dataset.liveBound) {
+        qModal.dataset.liveBound = '1';
+        const fireLiveUpdate = () => {
+            if (typeof quickActionLiveUpdater !== 'function') return;
+            const curAmt = parseMoneyInput(document.getElementById('quick-action-amount')?.value);
+            const curAcc = document.getElementById('quick-action-account')?.value || '';
+            quickActionLiveUpdater(curAmt, curAcc);
+        };
+        document.getElementById('quick-action-amount')?.addEventListener('input', fireLiveUpdate);
+        document.getElementById('quick-action-account')?.addEventListener('change', fireLiveUpdate);
+        document.getElementById('quick-action-cxc-preview')?.addEventListener('click', (ev) => {
+            const presetBtn = ev.target.closest('[data-qa-cxc-preset]');
+            if (!presetBtn) return;
+            ev.preventDefault();
+            const val = round2(parseFloat(presetBtn.getAttribute('data-qa-cxc-preset')) || 0);
+            const inp = document.getElementById('quick-action-amount');
+            if (inp && val > 0) {
+                inp.value = formatNumberInput(val);
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+        new MutationObserver(() => {
+            if (qModal.classList.contains('hidden')) {
+                quickActionLiveUpdater = null;
+                const prev = document.getElementById('quick-action-cxc-preview');
+                if (prev) { prev.classList.add('hidden'); prev.innerHTML = ''; }
+            }
+        }).observe(qModal, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    if (quickActionLiveUpdater) {
+        quickActionLiveUpdater(
+            parseMoneyInput(amtInput?.value),
+            document.getElementById('quick-action-account')?.value || ''
+        );
+    }
+
     hasUnsavedChanges = false;
     qModal.classList.remove('hidden');
     setTimeout(() => amtInput?.focus(), 80);
+};
+
+window.openCxcCollectAction = (accountId, returnOrigin = 'receivable') => {
+    const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+    const bal = round2(currentBalances[accountId] || 0);
+    if (!acc || bal <= 0.01) {
+        window.showLumenToast?.('Esta cuenta no tiene saldo pendiente por cobrar.', 'info');
+        return;
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const info = typeof getCxcAccountSummary === 'function'
+        ? getCxcAccountSummary(accountId, bal, currentDate)
+        : {
+            id: accountId,
+            name: stripLeadingEmoji(acc.name).replace(/^Me debe:\s*/i, '').trim(),
+            balance: bal,
+            pendingSaleAmt: 0,
+            pendingLoanAmt: bal,
+            originSubtitle: 'Por cobrar',
+            bridgeInfo: { hasActiveBridge: false }
+        };
+
+    const bInfo = info.bridgeInfo || { hasActiveBridge: false };
+    const isBridgeFlow = Boolean(bInfo.hasActiveBridge && round2(info.pendingSaleAmt || 0) <= 0.01);
+    const halfBal = round2(bal / 2);
+
+    // Flujo estándar (Préstamo propio / Gasto compartido / Venta por cobrar)
+    if (!isBridgeFlow) {
+        openQuickActionModal({
+            title: `Cobrar a ${info.name}`,
+            subtitle: info.originSubtitle,
+            infoLabel: 'Saldo pendiente por cobrar:',
+            infoValue: formatMoney(bal),
+            showAccountSelect: true,
+            accountLabel: 'Cuenta donde entra el dinero',
+            defaultAccountId: getDefaultAccountId(true),
+            showDescription: true,
+            defaultDescription: `Pago recibido de ${info.name}`,
+            amountLabel: 'Monto recibido hoy ($)',
+            defaultAmount: bal,
+            submitLabel: `${typeof renderIcon === 'function' ? renderIcon('check', 15) : ''}<span>Confirmar cobro</span>`,
+            onLiveUpdate: (typedAmt) => {
+                const prevEl = document.getElementById('quick-action-cxc-preview');
+                if (!prevEl) return;
+                prevEl.classList.remove('hidden');
+
+                const presetsHtml = halfBal >= 1000
+                    ? `<div style="display:flex; gap:6px; margin-bottom:8px;">
+                        <button type="button" class="pill-btn ${Math.abs(typedAmt - bal) < 0.5 ? 'active' : ''}" data-qa-cxc-preset="${bal}" style="font-size:10.5px; padding:3px 9px;">100% (${formatCompact(bal)})</button>
+                        <button type="button" class="pill-btn ${Math.abs(typedAmt - halfBal) < 0.5 ? 'active' : ''}" data-qa-cxc-preset="${halfBal}" style="font-size:10.5px; padding:3px 9px;">50% (${formatCompact(halfBal)})</button>
+                       </div>`
+                    : '';
+
+                if (typedAmt <= 0) {
+                    prevEl.innerHTML = `${presetsHtml}<small style="display:block; color:var(--text-muted); font-size:11px;">Ingresa el valor recibido (puedes registrar un abono parcial o el pago total).</small>`;
+                    return;
+                }
+
+                if (typedAmt > round2(bal + 0.01)) {
+                    prevEl.innerHTML = `${presetsHtml}<small class="negative" style="display:block; font-size:11px; font-weight:700;">El monto supera el saldo pendiente por ${formatMoney(round2(typedAmt - bal))}.</small>`;
+                    return;
+                }
+
+                const incPart = Math.min(typedAmt, round2(info.pendingSaleAmt || 0));
+                const loanPart = Math.max(0, round2(typedAmt - incPart));
+                const remAfter = Math.max(0, round2(bal - typedAmt));
+
+                let flowLine = '';
+                if (incPart > 0.01 && loanPart > 0.01) {
+                    flowLine = `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Ingreso real reconocido:</span><b class="positive">+${formatMoney(incPart)}</b></div>
+                                <div style="display:flex; justify-content:space-between; font-size:11px;"><span>Recuperación préstamo:</span><b>${formatMoney(loanPart)}</b></div>`;
+                } else if (incPart > 0.01) {
+                    flowLine = `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Se suma a Ingresos del mes:</span><b class="positive">+${formatMoney(incPart)}</b></div>`;
+                } else {
+                    flowLine = `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Flujo de ingresos:</span><b style="color:var(--text-main);">Neutro (recupera liquidez)</b></div>`;
+                }
+
+                prevEl.innerHTML = `
+                    ${presetsHtml}
+                    <div style="display:flex; flex-direction:column; gap:4px; padding:9px 11px; border-radius:11px; background:var(--card-inner-bg); border:1px solid var(--border-color);">
+                        ${flowLine}
+                        <div style="display:flex; justify-content:space-between; font-size:11px; padding-top:4px; border-top:1px dashed var(--border-color);">
+                            <span>Saldo restante del deudor:</span>
+                            <b class="${remAfter <= 0.01 ? 'positive' : ''}">${remAfter <= 0.01 ? '¡Saldado ($ 0,00)!' : formatMoney(remAfter)}</b>
+                        </div>
+                    </div>
+                `;
+            },
+            onConfirm: (receivedAmt, destAccId, _cat, descVal) => {
+                if (receivedAmt <= 0 || !destAccId) {
+                    alert('Ingresa un monto mayor a $0 y selecciona la cuenta destino.');
+                    return false;
+                }
+                if (receivedAmt > round2(bal + 0.01)) {
+                    alert(`El monto cobrado no puede superar el saldo pendiente (${formatMoney(bal)}).`);
+                    return false;
+                }
+
+                const effAmt = round2(Math.min(receivedAmt, bal));
+                const isFullPay = round2(bal - effAmt) <= 0.01;
+                const now = new Date();
+                const mId = getMonthId(now);
+                const txId = typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime()) : now.getTime();
+                const dateFmt = `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+                const finalDesc = descVal || (isFullPay ? `Pago total de ${info.name}` : `Abono parcial de ${info.name}`);
+
+                const collectTx = {
+                    id: txId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: accountId,
+                    toAccount: destAccId,
+                    description: finalDesc,
+                    amount: effAmt,
+                    date: dateFmt,
+                    isAdjustment: false
+                };
+
+                if (isFullPay && acc.cxcDueDate) {
+                    collectTx.prevCxcDueDate = acc.cxcDueDate;
+                    acc.cxcDueDate = '';
+                }
+
+                financeData.transactions.push(collectTx);
+                if (typeof syncCxcRealizedIncomes === 'function') syncCxcRealizedIncomes(accountId);
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+                if (typeof window.playLumenTxSound === 'function') window.playLumenTxSound('income');
+                updateDashboard();
+                if (typeof renderReceivablesBreakdown === 'function') renderReceivablesBreakdown();
+
+                const detailOpen = !document.getElementById('account-detail-view')?.classList.contains('hidden');
+                const activeDetailId = document.getElementById('reconcile-account-id')?.value;
+                if (detailOpen && String(activeDetailId) === String(accountId) && typeof openAccountDetail === 'function') {
+                    openAccountDetail(accountId, returnOrigin);
+                }
+
+                window.showLumenToast?.(`Cobro registrado: +${formatMoney(effAmt)}`, 'success');
+                return true;
+            }
+        });
+        return;
+    }
+
+    // Flujo Crédito Puente (Addi / Tarjeta de Crédito / Préstamo a tu nombre)
+    const sessionUid = `bridge_${Date.now()}`;
+    let collectRoute = bInfo.defaultRepaymentMode === 'via_me' ? 'via_me' : 'direct_to_lender';
+    let interestCovered = round2(bInfo.nextDebtorInterestTotal || 0);
+    let autoPayLenderNow = true;
+    const entityName = bInfo.primaryLiabilityName || 'Crédito';
+    const safeEntity = esc(entityName);
+    const defaultBridgeAmt = bInfo.suggestedCollectAmount > 0 ? bInfo.suggestedCollectAmount : bal;
+    const fullPayoffWithInt = round2(bal + interestCovered);
+    const hasPartialInstallment = bInfo.nextPrincipalTotal > 0 && bInfo.nextPrincipalTotal < round2(bal - 0.5);
+
+    const syncRouteVisibility = () => {
+        const isDirect = collectRoute === 'direct_to_lender';
+        document.getElementById('quick-action-account-group')?.classList.toggle('hidden', isDirect);
+        document.getElementById('qa-cxc-autopay-wrap')?.classList.toggle('hidden', isDirect);
+        const amtLbl = document.getElementById('quick-action-amount-label');
+        if (amtLbl) amtLbl.innerText = isDirect ? `Monto pagado a ${entityName} ($)` : 'Monto recibido en tu cuenta ($)';
+        const descInp = document.getElementById('quick-action-desc');
+        if (descInp && (!descInp.dataset.userEdited || !descInp.value.trim())) {
+            descInp.value = isDirect
+                ? `Pago directo de ${info.name} a ${entityName}`
+                : `Abono de ${info.name} para ${entityName}`;
+        }
+    };
+
+    openQuickActionModal({
+        title: `Cobrar a ${info.name}`,
+        subtitle: info.originSubtitle,
+        infoLabel: `Capital en ${entityName}:`,
+        infoValue: formatMoney(bal),
+        showAccountSelect: true,
+        accountLabel: 'Cuenta donde te transfirió',
+        defaultAccountId: getDefaultAccountId(true),
+        showDescription: true,
+        defaultDescription: collectRoute === 'direct_to_lender'
+            ? `Pago directo de ${info.name} a ${entityName}`
+            : `Abono de ${info.name} para ${entityName}`,
+        amountLabel: collectRoute === 'direct_to_lender' ? `Monto pagado a ${entityName} ($)` : 'Monto recibido en tu cuenta ($)',
+        defaultAmount: defaultBridgeAmt,
+        submitLabel: `${typeof renderIcon === 'function' ? renderIcon('check', 15) : ''}<span>Confirmar pago</span>`,
+        onLiveUpdate: (typedAmt) => {
+            const prevEl = document.getElementById('quick-action-cxc-preview');
+            if (!prevEl) return;
+            prevEl.classList.remove('hidden');
+
+            if (prevEl.dataset.bridgeUid !== sessionUid) {
+                prevEl.dataset.bridgeUid = sessionUid;
+                const presetsTopHtml = hasPartialInstallment
+                    ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                        <button type="button" class="pill-btn qa-bridge-preset" data-b-amt="${defaultBridgeAmt}" data-b-int="${round2(bInfo.nextDebtorInterestTotal || 0)}" style="font-size:10.5px; padding:3px 9px;">${esc(bInfo.installmentsProgressLabel)} (${formatCompact(defaultBridgeAmt)})</button>
+                        <button type="button" class="pill-btn qa-bridge-preset" data-b-amt="${fullPayoffWithInt}" data-b-int="${round2(bInfo.nextDebtorInterestTotal || 0)}" style="font-size:10.5px; padding:3px 9px;">Liquidar todo (${formatCompact(fullPayoffWithInt)})</button>
+                       </div>`
+                    : (halfBal >= 1000
+                        ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                            <button type="button" class="pill-btn qa-bridge-preset" data-b-amt="${defaultBridgeAmt}" data-b-int="${interestCovered}" style="font-size:10.5px; padding:3px 9px;">100% (${formatCompact(defaultBridgeAmt)})</button>
+                            <button type="button" class="pill-btn qa-bridge-preset" data-b-amt="${round2(defaultBridgeAmt / 2)}" data-b-int="${round2(interestCovered / 2)}" style="font-size:10.5px; padding:3px 9px;">50% (${formatCompact(round2(defaultBridgeAmt / 2))})</button>
+                           </div>`
+                        : '');
+
+                prevEl.innerHTML = `
+                    <div class="qa-bridge-controls" style="display:flex; flex-direction:column; gap:8px; margin-bottom:8px;">
+                        <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:6px; background:var(--hover-bg); padding:4px; border-radius:12px; border:1px solid var(--border-color); width:100%; box-sizing:border-box; overflow:hidden;">
+                            <button type="button" class="pill-btn qa-route-btn ${collectRoute === 'direct_to_lender' ? 'active' : ''}" data-qa-route="direct_to_lender" style="width:100%; min-width:0; height:auto; display:flex; align-items:center; justify-content:center; text-align:center; white-space:normal; word-break:break-word; line-height:1.25; font-size:11px; padding:7px 8px; border-radius:9px; box-sizing:border-box;">Pagó directo a ${safeEntity}</button>
+                            <button type="button" class="pill-btn qa-route-btn ${collectRoute === 'via_me' ? 'active' : ''}" data-qa-route="via_me" style="width:100%; min-width:0; height:auto; display:flex; align-items:center; justify-content:center; text-align:center; white-space:normal; word-break:break-word; line-height:1.25; font-size:11px; padding:7px 8px; border-radius:9px; box-sizing:border-box;">Entró a mi cuenta</button>
+                        </div>
+                        ${presetsTopHtml}
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label style="font-size:10px; margin-bottom:3px;">Intereses o cargos incluidos en este pago ($ · Opc.)</label>
+                            <input type="text" id="qa-cxc-interest-input" class="money-input" inputmode="decimal" value="${interestCovered > 0 ? formatNumberInput(interestCovered) : ''}" placeholder="0,00" style="min-height:38px; font-size:12.5px;">
+                        </div>
+                        <label id="qa-cxc-autopay-wrap" class="${collectRoute === 'via_me' ? '' : 'hidden'}" style="display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700; color:var(--text-main); cursor:pointer; padding:4px 2px;">
+                            <input type="checkbox" id="qa-cxc-autopay-check" checked style="width:15px; height:15px; accent-color:var(--accent);">
+                            <span>Descontar de una vez mi pago hacia ${safeEntity}</span>
+                        </label>
+                    </div>
+                    <div id="qa-bridge-live-summary"></div>
+                `;
+
+                const descInp = document.getElementById('quick-action-desc');
+                if (descInp) {
+                    delete descInp.dataset.userEdited;
+                    descInp.oninput = () => { descInp.dataset.userEdited = '1'; };
+                }
+
+                prevEl.querySelectorAll('.qa-route-btn').forEach(btn => {
+                    btn.addEventListener('click', (ev) => {
+                        ev.preventDefault();
+                        collectRoute = btn.getAttribute('data-qa-route') || 'direct_to_lender';
+                        prevEl.querySelectorAll('.qa-route-btn').forEach(b => b.classList.toggle('active', b === btn));
+                        syncRouteVisibility();
+                        const curAmt = parseMoneyInput(document.getElementById('quick-action-amount')?.value);
+                        quickActionLiveUpdater?.(curAmt, document.getElementById('quick-action-account')?.value || '');
+                    });
+                });
+
+                prevEl.querySelectorAll('.qa-bridge-preset').forEach(btn => {
+                    btn.addEventListener('click', (ev) => {
+                        ev.preventDefault();
+                        const bAmt = round2(parseFloat(btn.getAttribute('data-b-amt')) || 0);
+                        const bInt = round2(parseFloat(btn.getAttribute('data-b-int')) || 0);
+                        interestCovered = bInt;
+                        const intInp = prevEl.querySelector('#qa-cxc-interest-input');
+                        if (intInp) intInp.value = bInt > 0 ? formatNumberInput(bInt) : '';
+                        const mainInp = document.getElementById('quick-action-amount');
+                        if (mainInp && bAmt > 0) {
+                            mainInp.value = formatNumberInput(bAmt);
+                            mainInp.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    });
+                });
+
+                const intInp = prevEl.querySelector('#qa-cxc-interest-input');
+                intInp?.addEventListener('input', () => {
+                    applyLiveDecimalFormatting(intInp);
+                    interestCovered = Math.max(0, parseMoneyInput(intInp.value));
+                    const curAmt = parseMoneyInput(document.getElementById('quick-action-amount')?.value);
+                    quickActionLiveUpdater?.(curAmt, document.getElementById('quick-action-account')?.value || '');
+                });
+
+                const autoChk = prevEl.querySelector('#qa-cxc-autopay-check');
+                autoChk?.addEventListener('change', () => {
+                    autoPayLenderNow = !!autoChk.checked;
+                    const curAmt = parseMoneyInput(document.getElementById('quick-action-amount')?.value);
+                    quickActionLiveUpdater?.(curAmt, document.getElementById('quick-action-account')?.value || '');
+                });
+
+                syncRouteVisibility();
+            }
+
+            const sumBox = prevEl.querySelector('#qa-bridge-live-summary');
+            if (!sumBox) return;
+
+            if (typedAmt <= 0) {
+                sumBox.innerHTML = `<small style="display:block; color:var(--text-muted); font-size:11px;">Ingresa el monto total pagado para ver el abono a capital y su efecto fiscal.</small>`;
+                return;
+            }
+
+            const effInt = Math.max(0, round2(interestCovered));
+            if (effInt >= typedAmt) {
+                sumBox.innerHTML = `<small class="negative" style="display:block; font-size:11px; font-weight:700;">Los intereses/cargos (${formatMoney(effInt)}) deben ser menores al monto total.</small>`;
+                return;
+            }
+
+            const capApplied = round2(typedAmt - effInt);
+            if (capApplied > round2(bal + 0.01)) {
+                const excess = round2(capApplied - bal);
+                sumBox.innerHTML = `
+                    <div style="padding:9px 11px; border-radius:11px; background:var(--negative-bg); border:1px solid rgba(239,68,68,0.28);">
+                        <small class="negative" style="display:block; font-size:11px; font-weight:700; margin-bottom:6px;">El abono a capital supera el saldo pendiente por ${formatMoney(excess)}.</small>
+                        <button type="button" id="btn-qa-use-excess-int" class="mini-action-btn" style="width:100%; justify-content:center; font-size:10.5px; padding:5px 8px; font-weight:800;">+ Pasar ${formatMoney(excess)} a intereses/cargos cubiertos</button>
+                    </div>`;
+                sumBox.querySelector('#btn-qa-use-excess-int')?.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    interestCovered = round2(effInt + excess);
+                    const intInp = prevEl.querySelector('#qa-cxc-interest-input');
+                    if (intInp) intInp.value = formatNumberInput(interestCovered);
+                    quickActionLiveUpdater?.(typedAmt, document.getElementById('quick-action-account')?.value || '');
+                });
+                return;
+            }
+
+            const remAfter = Math.max(0, round2(bal - capApplied));
+            const ownWaivedInt = (bInfo.anyWaiveInterest && bInfo.nextBankInterestTotal > 0) ? round2(bInfo.nextBankInterestTotal) : 0;
+            const dianLine = collectRoute === 'direct_to_lender'
+                ? `No toca tus bancos · <b>$ 0</b> en Consignaciones DIAN`
+                : `Suma <b>${formatMoney(typedAmt)}</b> a Consignaciones DIAN (<b>$ 0</b> en Ingresos)`;
+
+            sumBox.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:6px; padding:9px 11px; border-radius:11px; background:var(--card-inner-bg); border:1px solid var(--border-color);">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; font-size:11px; line-height:1.35;">
+                        <span style="min-width:0; flex:1; color:var(--text-muted);">Abono a capital (${safeEntity} y CxC):</span>
+                        <b class="positive" style="text-align:right; white-space:nowrap; flex-shrink:0;">${formatMoney(capApplied)}</b>
+                    </div>
+                    ${effInt > 0 ? `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; font-size:11px; line-height:1.35;"><span style="min-width:0; flex:1; color:var(--text-muted);">Intereses/cargos cubiertos por ${esc(info.name)}:</span><div style="text-align:right; flex-shrink:0;"><b style="display:block; white-space:nowrap;">${formatMoney(effInt)}</b><small style="display:block; font-size:9.5px; color:var(--text-muted);">$ 0 gasto tuyo</small></div></div>` : ''}
+                    ${ownWaivedInt > 0 ? `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; font-size:11px; line-height:1.35; color:#d97706;"><span style="min-width:0; flex:1;">Interés TC asumido por ti:</span><b style="text-align:right; white-space:nowrap; flex-shrink:0;">~${formatMoney(ownWaivedInt)}</b></div>` : ''}
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11px; padding-top:5px; border-top:1px dashed var(--border-color);">
+                        <span style="min-width:0; flex:1; color:var(--text-muted);">Saldo restante de ${esc(info.name)}:</span>
+                        <b class="${remAfter <= 0.01 ? 'positive' : ''}" style="text-align:right; white-space:nowrap; flex-shrink:0;">${remAfter <= 0.01 ? '¡Saldado ($ 0,00)!' : formatMoney(remAfter)}</b>
+                    </div>
+                    <small style="display:block; font-size:10px; color:var(--text-muted); padding-top:2px; line-height:1.35;">${dianLine}</small>
+                </div>
+            `;
+        },
+        onConfirm: (receivedAmt, destAccId, _cat, descVal) => {
+            const effInt = Math.max(0, round2(interestCovered));
+            if (receivedAmt <= 0) {
+                alert('Ingresa un monto mayor a $0.');
+                return false;
+            }
+            if (collectRoute === 'via_me' && !destAccId) {
+                alert('Selecciona la cuenta donde recibiste el dinero.');
+                return false;
+            }
+            if (effInt >= receivedAmt) {
+                alert('Los intereses o cargos cubiertos deben ser menores al monto total pagado.');
+                return false;
+            }
+
+            const capApplied = round2(receivedAmt - effInt);
+            if (capApplied > round2(bal + 0.01)) {
+                alert(`El abono a capital (${formatMoney(capApplied)}) supera el saldo pendiente (${formatMoney(bal)}). Si la diferencia corresponde a intereses o cargos, escríbela en la casilla de intereses cubiertos.`);
+                return false;
+            }
+
+            const effCap = round2(Math.min(capApplied, bal));
+            const isFullPay = round2(bal - effCap) <= 0.01;
+            const now = new Date();
+            const mId = getMonthId(now);
+            const nextId = (off = 0) => (typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime() + off) : (now.getTime() + off));
+            const dateFmt = `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+            const targetLiabId = bInfo.primaryLiabilityId;
+            const intCatObj = (financeData.categories?.expense || []).find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
+            const intCatName = intCatObj ? intCatObj.name : 'Cuotas / Intereses';
+
+            const buildBridgeAllocations = (forceSkipInt) => {
+                let pool = effCap;
+                const list = [];
+                bInfo.items.forEach(it => {
+                    if (pool <= 0.01 || it.liabilityId !== targetLiabId) return;
+                    const take = round2(Math.min(pool, it.remCapital));
+                    if (take <= 0) return;
+                    const closesMulti = take >= round2(it.remCapital - 0.01) && it.remainingInstallments > 1;
+                    if (it.allocKind === 'cc_tx') {
+                        list.push({
+                            kind: 'cc_tx',
+                            txId: it.txId,
+                            mode: closesMulti ? 'extraordinary' : 'installments',
+                            strategy: 'reduce_term',
+                            amountApplied: take,
+                            ...((forceSkipInt || !it.waiveInterest) ? { skipInterestExpense: true } : {})
+                        });
+                    } else {
+                        list.push({
+                            kind: 'debt_quota',
+                            debtId: it.liabilityId,
+                            mode: closesMulti ? 'extraordinary' : 'installments',
+                            strategy: 'reduce_term',
+                            amountApplied: take
+                        });
+                    }
+                    pool = round2(pool - take);
+                });
+                return list;
+            };
+
+            const collectId = nextId(0);
+            const prevDueSaved = acc.cxcDueDate || '';
+
+            if (collectRoute === 'direct_to_lender') {
+                const allocs = buildBridgeAllocations(false);
+                const useExtraMode = allocs.length > 0 && allocs.every(a => a.mode === 'extraordinary');
+                const directTx = {
+                    id: collectId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: accountId,
+                    toAccount: targetLiabId,
+                    description: descVal || `Pago directo de ${info.name} a ${entityName}`,
+                    amount: effCap,
+                    date: dateFmt,
+                    isAdjustment: false,
+                    paymentMode: useExtraMode ? 'extraordinary' : 'installments',
+                    ...(useExtraMode ? { extraStrategy: 'reduce_term' } : {}),
+                    allocatedItems: allocs,
+                    ...(effInt > 0 ? { thirdPartyInterestAssumed: effInt } : {}),
+                    ...(prevDueSaved ? { prevCxcDueDate: prevDueSaved } : {})
+                };
+                financeData.transactions.push(directTx);
+                if (typeof window.applyTransferAllocatedItems === 'function') {
+                    window.applyTransferAllocatedItems(directTx, now);
+                }
+            } else {
+                const collectTx = {
+                    id: collectId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: accountId,
+                    toAccount: destAccId,
+                    description: descVal || `Abono de ${info.name} para ${entityName}`,
+                    amount: effCap,
+                    date: dateFmt,
+                    isAdjustment: false,
+                    ...(effInt > 0 ? { thirdPartyInterestAssumed: effInt } : {}),
+                    ...(prevDueSaved ? { prevCxcDueDate: prevDueSaved } : {})
+                };
+                financeData.transactions.push(collectTx);
+
+                if (effInt > 0) {
+                    financeData.transactions.push({
+                        id: nextId(4),
+                        monthId: mId,
+                        type: 'income',
+                        status: 'closed',
+                        account: destAccId,
+                        category: 'Otros Ingresos',
+                        subcategory: 'Reembolso',
+                        description: `Intereses/cargos cubiertos por ${info.name} (${entityName})`,
+                        amount: effInt,
+                        date: dateFmt,
+                        isAdjustment: false,
+                        isRefund: true,
+                        refundCategory: intCatName,
+                        refundSubcategory: 'General',
+                        tags: ['reembolso'],
+                        parentId: collectId
+                    });
+                }
+
+                if (autoPayLenderNow && targetLiabId) {
+                    const allocs = buildBridgeAllocations(true);
+                    const useExtraMode = allocs.length > 0 && allocs.every(a => a.mode === 'extraordinary');
+                    const ownWaivedInt = (bInfo.anyWaiveInterest && bInfo.nextBankInterestTotal > 0) ? round2(bInfo.nextBankInterestTotal) : 0;
+                    const totalBankInterestOut = round2(effInt + ownWaivedInt);
+                    const payLiabId = nextId(10);
+
+                    const payLiabTx = {
+                        id: payLiabId,
+                        monthId: mId,
+                        type: 'transfer',
+                        status: 'closed',
+                        account: destAccId,
+                        toAccount: targetLiabId,
+                        description: `Pago ${entityName} (cuota de ${info.name})`,
+                        amount: effCap,
+                        ...(totalBankInterestOut > 0 ? { extraCharges: totalBankInterestOut } : {}),
+                        date: dateFmt,
+                        isAdjustment: false,
+                        paymentMode: useExtraMode ? 'extraordinary' : 'installments',
+                        ...(useExtraMode ? { extraStrategy: 'reduce_term' } : {}),
+                        allocatedItems: allocs,
+                        parentId: collectId
+                    };
+                    financeData.transactions.push(payLiabTx);
+                    if (typeof window.applyTransferAllocatedItems === 'function') {
+                        window.applyTransferAllocatedItems(payLiabTx, now);
+                    }
+
+                    if (totalBankInterestOut > 0) {
+                        financeData.transactions.push({
+                            id: nextId(16),
+                            monthId: mId,
+                            type: 'expense',
+                            status: 'closed',
+                            account: destAccId,
+                            category: intCatName,
+                            subcategory: 'General',
+                            description: `Intereses / Cargos (${entityName} • ${info.name})`,
+                            amount: totalBankInterestOut,
+                            date: dateFmt,
+                            isAdjustment: false,
+                            isInterestCharge: true,
+                            linkedToTransfer: payLiabId,
+                            parentId: collectId
+                        });
+                    }
+
+                    if (typeof calculateTransactionGmf === 'function') {
+                        const totalOutFromBank = round2(effCap + totalBankInterestOut);
+                        const gmfRes = calculateTransactionGmf({
+                            accountId: destAccId,
+                            amount: totalOutFromBank,
+                            type: 'transfer',
+                            toAccountId: targetLiabId,
+                            dateObj: now,
+                            excludeTxId: payLiabId
+                        });
+                        if (gmfRes.applies && gmfRes.gmfAmount > 0) {
+                            const taxCat = (financeData.categories?.expense || []).find(c => /impuesto|bancari|financiero/i.test(c.name));
+                            financeData.transactions.push({
+                                id: nextId(22),
+                                monthId: mId,
+                                type: 'expense',
+                                status: 'closed',
+                                account: destAccId,
+                                category: taxCat ? taxCat.name : 'Impuestos / 4x1000',
+                                subcategory: '4x1000 (GMF)',
+                                description: `4x1000 (GMF): Pago ${entityName}`,
+                                amount: gmfRes.gmfAmount,
+                                date: dateFmt,
+                                isAdjustment: false,
+                                isGmfTax: true,
+                                parentId: collectId
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (isFullPay) {
+                acc.cxcDueDate = '';
+            } else if (typeof getCxcBridgeQuotaSnapshot === 'function') {
+                const nextSnap = getCxcBridgeQuotaSnapshot(accountId, null, now);
+                if (nextSnap.hasActiveBridge && nextSnap.nextDueDateStr) {
+                    acc.cxcDueDate = nextSnap.nextDueDateStr;
+                }
+            }
+
+            if (typeof syncCxcRealizedIncomes === 'function') syncCxcRealizedIncomes(accountId);
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+            if (typeof window.playLumenTxSound === 'function') {
+                window.playLumenTxSound(collectRoute === 'direct_to_lender' ? 'transfer' : 'income');
+            }
+            updateDashboard();
+            if (typeof renderReceivablesBreakdown === 'function') renderReceivablesBreakdown();
+
+            const detailOpen = !document.getElementById('account-detail-view')?.classList.contains('hidden');
+            const activeDetailId = document.getElementById('reconcile-account-id')?.value;
+            if (detailOpen && String(activeDetailId) === String(accountId) && typeof openAccountDetail === 'function') {
+                openAccountDetail(accountId, returnOrigin);
+            }
+
+            window.showLumenToast?.(
+                collectRoute === 'direct_to_lender'
+                    ? `Pago directo a ${entityName} registrado (${formatMoney(receivedAmt)})`
+                    : `Cobro registrado (${formatMoney(receivedAmt)})`,
+                'success'
+            );
+            return true;
+        }
+    });
 };
 
 document.getElementById('quick-action-form')?.addEventListener('submit', (e) => {
@@ -729,6 +1659,7 @@ document.getElementById('quick-action-form')?.addEventListener('submit', (e) => 
     }
     hasUnsavedChanges = false;
     quickActionHandler = null;
+    quickActionLiveUpdater = null;
     document.getElementById('quick-action-modal')?.classList.add('hidden');
 });
 
@@ -758,6 +1689,356 @@ document.getElementById('profile-exclusive-mode')?.addEventListener('change', (e
 });
 
 // --- 4. TEMAS, MODO CLARO/OSCURO Y SEGURIDAD ---
+const NAV_BLUR_ANCHORS = [
+    // [pos, label, blurPx, satPct, aGlassLight, aGlassDark, aGlassBlack, aContrast, aTinted, aCustom]
+    [0,   '1/7 · Cristal Nítido',  2.0, 140, 0.24, 0.28, 0.34, 0.58, 0.28, 0.44],
+    [17,  '2/7 · Velo Suave',      4.5, 155, 0.38, 0.42, 0.48, 0.68, 0.42, 0.56],
+    [33,  '3/7 · Cristal Líquido', 8.5, 172, 0.54, 0.58, 0.64, 0.78, 0.58, 0.68],
+    [50,  '4/7 · Equilibrado',    14.0, 182, 0.82, 0.85, 0.90, 0.88, 0.82, 0.84],
+    [67,  '5/7 · Esmerilado',     20.0, 192, 0.89, 0.91, 0.94, 0.93, 0.89, 0.91],
+    [83,  '6/7 · Glaseado',       28.0, 205, 0.95, 0.96, 0.97, 0.97, 0.95, 0.96],
+    [100, '7/7 · Sólido',         28.0, 100, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00]
+];
+
+const DEFAULT_NAV_BAR_CONFIG = Object.freeze({
+    style: 'glass',
+    glass: 'balanced',
+    glassLevel: 50,
+    elevated: false,
+    customColor: '#0f172a'
+});
+
+let navVaultSyncTimer = null;
+
+window.sanitizeNavBarConfig = (raw = {}) => {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    let level = 50;
+    const numLv = Number(src.glassLevel);
+    if (src.glassLevel !== undefined && src.glassLevel !== null && src.glassLevel !== '' && Number.isFinite(numLv)) {
+        level = Math.round(Math.min(100, Math.max(0, numLv)));
+    } else if (src.glass === 'airy') {
+        level = 17;
+    } else if (src.glass === 'solid') {
+        level = 100;
+    }
+    const legacyGlass = level <= 25 ? 'airy' : (level >= 85 ? 'solid' : 'balanced');
+    return {
+        style: ['glass', 'contrast', 'tinted', 'custom'].includes(src.style) ? src.style : 'glass',
+        glass: legacyGlass,
+        glassLevel: level,
+        elevated: Boolean(src.elevated),
+        customColor: (typeof src.customColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(src.customColor))
+            ? src.customColor.toLowerCase()
+            : '#0f172a'
+    };
+};
+
+window.getNavBarConfig = () => {
+    if (window._liveNavBarConfig) return window.sanitizeNavBarConfig(window._liveNavBarConfig);
+    try {
+        const stored = JSON.parse(localStorage.getItem('myFinancesNavConfig') || 'null');
+        if (stored && typeof stored === 'object') return window.sanitizeNavBarConfig(stored);
+    } catch (_) {}
+    if (typeof financeData !== 'undefined' && financeData?.preferences?.navBar) {
+        return window.sanitizeNavBarConfig(financeData.preferences.navBar);
+    }
+    return { ...DEFAULT_NAV_BAR_CONFIG };
+};
+
+window.applyNavBarUI = (overrideCfg = null, persist = false) => {
+    syncAndroidNavCustomVisibility();
+    if (IS_ANDROID_ENV) {
+        const rootStyle = document.documentElement.style;
+        [
+            '--nav-bg', '--nav-bg-solid', '--nav-backdrop', '--nav-border',
+            '--nav-shadow', '--nav-fg-muted', '--nav-hover-bg',
+            '--nav-active-fg', '--nav-active-bg', '--nav-text-shadow'
+        ].forEach((prop) => rootStyle.removeProperty(prop));
+        return;
+    }
+    const cfg = window.sanitizeNavBarConfig(overrideCfg || window.getNavBarConfig());
+    window._liveNavBarConfig = cfg;
+
+    if (persist) {
+        localStorage.setItem('myFinancesNavConfig', JSON.stringify(cfg));
+        if (navVaultSyncTimer) clearTimeout(navVaultSyncTimer);
+        navVaultSyncTimer = setTimeout(() => {
+            if (typeof financeData !== 'undefined' && financeData) {
+                financeData.preferences = financeData.preferences || {};
+                financeData.preferences.navBar = cfg;
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+            }
+        }, 180);
+    }
+
+    const interpAnchor = (lvVal, colIdx) => {
+        const clamped = Math.max(0, Math.min(100, lvVal));
+        for (let i = 0; i < NAV_BLUR_ANCHORS.length - 1; i++) {
+            const p0 = NAV_BLUR_ANCHORS[i][0];
+            const p1 = NAV_BLUR_ANCHORS[i + 1][0];
+            if (clamped >= p0 && clamped <= p1) {
+                const t = p1 > p0 ? (clamped - p0) / (p1 - p0) : 0;
+                return NAV_BLUR_ANCHORS[i][colIdx] + (NAV_BLUR_ANCHORS[i + 1][colIdx] - NAV_BLUR_ANCHORS[i][colIdx]) * t;
+            }
+        }
+        return NAV_BLUR_ANCHORS[NAV_BLUR_ANCHORS.length - 1][colIdx];
+    };
+
+    const hexToRgbObj = (hex) => {
+        const clean = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? hex.slice(1) : '00c49f';
+        return {
+            r: parseInt(clean.slice(0, 2), 16),
+            g: parseInt(clean.slice(2, 4), 16),
+            b: parseInt(clean.slice(4, 6), 16)
+        };
+    };
+    const relLum = ({ r, g, b }) => {
+        const lin = [r, g, b].map((v) => {
+            const c = v / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    };
+    const contrastRatio = (c1, c2) => {
+        const l1 = relLum(c1);
+        const l2 = relLum(c2);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const mixRgb = (a, b, weightA) => ({
+        r: Math.round(a.r * weightA + b.r * (1 - weightA)),
+        g: Math.round(a.g * weightA + b.g * (1 - weightA)),
+        b: Math.round(a.b * weightA + b.b * (1 - weightA))
+    });
+    const distRgb = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+
+    const rawMode = localStorage.getItem('myFinancesColorMode') || 'auto';
+    const screenMode = rawMode === 'auto'
+        ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : rawMode;
+
+    const bgSurfaceRgb = screenMode === 'light'
+        ? { r: 248, g: 250, b: 252 }
+        : (screenMode === 'black' ? { r: 0, g: 0, b: 0 } : { r: 18, g: 22, b: 31 });
+
+    const inlineAccent = document.documentElement.style.getPropertyValue('--accent').trim();
+    const accentHex = /^#[0-9a-fA-F]{6}$/.test(inlineAccent) ? inlineAccent : '#00C49F';
+    const accentRgb = hexToRgbObj(accentHex);
+
+    const lv = cfg.glassLevel;
+    let dockRgb = { r: 255, g: 255, b: 255 };
+    let alpha = 0.82;
+
+    if (cfg.style === 'glass') {
+        if (screenMode === 'light') {
+            dockRgb = { r: 255, g: 255, b: 255 };
+            alpha = interpAnchor(lv, 4);
+        } else if (screenMode === 'black') {
+            dockRgb = (cfg.elevated || lv < 45) ? { r: 18, g: 20, b: 28 } : { r: 0, g: 0, b: 0 };
+            alpha = interpAnchor(lv, 6);
+        } else {
+            dockRgb = { r: 24, g: 29, b: 40 };
+            alpha = interpAnchor(lv, 5);
+        }
+    } else if (cfg.style === 'contrast') {
+        dockRgb = screenMode === 'light' ? { r: 15, g: 23, b: 42 } : { r: 248, g: 250, b: 252 };
+        alpha = interpAnchor(lv, 7);
+    } else if (cfg.style === 'tinted') {
+        if (screenMode === 'light') {
+            dockRgb = mixRgb(accentRgb, { r: 255, g: 255, b: 255 }, 0.22);
+        } else {
+            const darkBase = screenMode === 'black' ? { r: 6, g: 8, b: 12 } : { r: 14, g: 19, b: 28 };
+            dockRgb = mixRgb(accentRgb, darkBase, 0.26);
+        }
+        alpha = interpAnchor(lv, 8);
+    } else if (cfg.style === 'custom') {
+        dockRgb = hexToRgbObj(cfg.customColor);
+        alpha = interpAnchor(lv, 9);
+    }
+
+    const effectiveDockRgb = mixRgb(dockRgb, bgSurfaceRgb, alpha);
+    const crDarkInk = contrastRatio(effectiveDockRgb, { r: 15, g: 23, b: 42 });
+    const crLightInk = contrastRatio(effectiveDockRgb, { r: 248, g: 250, b: 252 });
+    const isDarkDock = crLightInk >= crDarkInk;
+
+    const blurPx = interpAnchor(lv, 2);
+    const satPct = Math.round(interpAnchor(lv, 3));
+    const backdropVal = lv >= 99 ? 'none' : `blur(${blurPx.toFixed(1)}px) saturate(${satPct}%)`;
+
+    const isDefaultUntouched = cfg.style === 'glass' && lv === 50 && !cfg.elevated;
+    const isClearLens = lv < 42;
+    let borderVal = '1px solid var(--border-color)';
+    let shadowVal = '0 4px 20px rgba(0,0,0,0.05)';
+
+    if (!isDefaultUntouched) {
+        if (cfg.style === 'tinted') {
+            borderVal = `1.2px solid rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${cfg.elevated || isClearLens ? 0.48 : 0.32})`;
+        } else if (isDarkDock) {
+            borderVal = `1px solid rgba(255, 255, 255, ${cfg.elevated || isClearLens ? 0.24 : 0.14})`;
+        } else {
+            borderVal = screenMode === 'light'
+                ? `1px solid rgba(15, 23, 42, ${cfg.elevated || isClearLens ? 0.15 : 0.09})`
+                : `1px solid rgba(255, 255, 255, ${cfg.elevated || isClearLens ? 0.72 : 0.45})`;
+        }
+
+        if (cfg.elevated || cfg.style === 'contrast' || cfg.style === 'custom' || isClearLens) {
+            shadowVal = screenMode === 'light'
+                ? '0 10px 28px rgba(15, 23, 42, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.65)'
+                : '0 12px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16)';
+        } else {
+            shadowVal = screenMode === 'light'
+                ? '0 8px 24px rgba(15, 23, 42, 0.10)'
+                : '0 8px 26px rgba(0, 0, 0, 0.38)';
+        }
+    }
+
+    const accentLum = relLum(accentRgb);
+    const crWithAccent = contrastRatio(effectiveDockRgb, accentRgb);
+    const tooCloseToDock = distRgb(effectiveDockRgb, accentRgb) < 95;
+    let fgMuted, hoverBg, activeFg, activeBg;
+
+    if (isDarkDock) {
+        fgMuted = isDefaultUntouched ? 'var(--text-muted)' : 'rgba(248, 250, 252, 0.90)';
+        hoverBg = 'rgba(255, 255, 255, 0.09)';
+        if (tooCloseToDock || crWithAccent < 3.0 || accentLum < 0.14) {
+            activeFg = '#ffffff';
+            activeBg = 'rgba(255, 255, 255, 0.22)';
+        } else {
+            activeFg = accentHex;
+            activeBg = `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${isClearLens ? 0.26 : 0.20})`;
+        }
+    } else {
+        fgMuted = isDefaultUntouched ? 'var(--text-muted)' : '#1e293b';
+        hoverBg = 'rgba(15, 23, 42, 0.06)';
+        if ((cfg.style === 'custom' || isClearLens) && (tooCloseToDock || crWithAccent < 2.3)) {
+            const deepAcc = mixRgb(accentRgb, { r: 11, g: 15, b: 25 }, 0.52);
+            activeFg = contrastRatio(effectiveDockRgb, deepAcc) >= 3.2
+                ? `rgb(${deepAcc.r}, ${deepAcc.g}, ${deepAcc.b})`
+                : '#0B0F19';
+            activeBg = `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${isClearLens ? 0.24 : 0.16})`;
+        } else if (tooCloseToDock) {
+            activeFg = '#0B0F19';
+            activeBg = 'rgba(15, 23, 42, 0.12)';
+        } else if (accentLum > 0.56) {
+            const deepAcc = mixRgb(accentRgb, { r: 11, g: 15, b: 25 }, 0.60);
+            activeFg = `rgb(${deepAcc.r}, ${deepAcc.g}, ${deepAcc.b})`;
+            activeBg = `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, 0.22)`;
+        } else {
+            activeFg = accentHex;
+            activeBg = `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${isClearLens ? 0.22 : 0.14})`;
+        }
+    }
+
+    const textShadowVal = isClearLens
+        ? (isDarkDock ? '0 1px 4px rgba(0, 0, 0, 0.75)' : '0 1px 4px rgba(255, 255, 255, 0.92)')
+        : 'none';
+
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--nav-bg', `rgba(${dockRgb.r}, ${dockRgb.g}, ${dockRgb.b}, ${alpha.toFixed(3)})`);
+    rootStyle.setProperty('--nav-bg-solid', `rgb(${dockRgb.r}, ${dockRgb.g}, ${dockRgb.b})`);
+    rootStyle.setProperty('--nav-backdrop', backdropVal);
+    rootStyle.setProperty('--nav-border', borderVal);
+    rootStyle.setProperty('--nav-shadow', shadowVal);
+    rootStyle.setProperty('--nav-fg-muted', fgMuted);
+    rootStyle.setProperty('--nav-hover-bg', hoverBg);
+    rootStyle.setProperty('--nav-active-fg', activeFg);
+    rootStyle.setProperty('--nav-active-bg', activeBg);
+    rootStyle.setProperty('--nav-text-shadow', textShadowVal);
+
+    document.querySelectorAll('#nav-style-selector .nav-style-chip').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-nav-style') === cfg.style);
+    });
+    const glassSlider = document.getElementById('nav-glass-slider');
+    if (glassSlider && Number(glassSlider.value) !== lv) {
+        glassSlider.value = String(lv);
+    }
+    const trackFill = document.getElementById('nav-glass-track-fill');
+    if (trackFill) {
+        trackFill.style.width = `calc(${lv}% + ${(14 - lv * 0.28).toFixed(1)}px)`;
+    }
+
+    let nearestAnchor = NAV_BLUR_ANCHORS[0];
+    let bestDiff = 999;
+    NAV_BLUR_ANCHORS.forEach((a) => {
+        const d = Math.abs(a[0] - lv);
+        if (d < bestDiff) {
+            bestDiff = d;
+            nearestAnchor = a;
+        }
+    });
+
+    const stateLbl = document.getElementById('nav-blur-state-label');
+    if (stateLbl) stateLbl.textContent = nearestAnchor[1];
+
+    document.querySelectorAll('#nav-glass-ticks button').forEach((dotBtn) => {
+        const dotLv = parseInt(dotBtn.getAttribute('data-nav-blur-jump'), 10);
+        dotBtn.classList.toggle('active', dotLv === nearestAnchor[0]);
+    });
+
+    const customRow = document.getElementById('custom-nav-color-row');
+    if (customRow) customRow.classList.toggle('hidden', cfg.style !== 'custom');
+    const customPicker = document.getElementById('custom-nav-color');
+    if (customPicker && customPicker.value.toLowerCase() !== cfg.customColor) {
+        customPicker.value = cfg.customColor;
+    }
+    const elevSwitch = document.getElementById('profile-nav-elevated');
+    if (elevSwitch) elevSwitch.checked = cfg.elevated;
+};
+
+if (!window._navSliderDelegatedBound) {
+    window._navSliderDelegatedBound = true;
+    const snapToAnchorIfClose = (rawVal) => {
+        const n = Math.max(0, Math.min(100, parseInt(rawVal, 10) || 0));
+        for (const [pos] of NAV_BLUR_ANCHORS) {
+            if (Math.abs(n - pos) <= 3) return pos;
+        }
+        return n;
+    };
+    document.addEventListener('input', (e) => {
+        if (e.target && e.target.id === 'nav-glass-slider') {
+            const val = snapToAnchorIfClose(e.target.value);
+            if (String(val) !== e.target.value) e.target.value = String(val);
+            const cur = window.getNavBarConfig ? window.getNavBarConfig() : {};
+            window.applyNavBarUI?.({ ...cur, glassLevel: val }, false);
+        }
+    });
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.id === 'nav-glass-slider') {
+            const val = snapToAnchorIfClose(e.target.value);
+            const cur = window.getNavBarConfig ? window.getNavBarConfig() : {};
+            window.applyNavBarUI?.({ ...cur, glassLevel: val }, true);
+        }
+    });
+    document.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest?.('[data-nav-blur-jump]');
+        if (jumpBtn) {
+            e.preventDefault();
+            const targetLv = Math.max(0, Math.min(100, parseInt(jumpBtn.getAttribute('data-nav-blur-jump'), 10) || 0));
+            const cur = window.getNavBarConfig ? window.getNavBarConfig() : {};
+            window.applyNavBarUI?.({ ...cur, glassLevel: targetLv }, true);
+        }
+    });
+}
+
+window.syncSystemStatusBarColor = () => {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (!metaTheme) return;
+    const rawMode = localStorage.getItem('myFinancesColorMode') || 'auto';
+    const effMode = rawMode === 'auto'
+        ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : rawMode;
+    const barHex = effMode === 'black' ? '#000000' : (effMode === 'dark' ? '#12161f' : '#f8fafc');
+    metaTheme.setAttribute('content', barHex);
+};
+
+if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+        if ((localStorage.getItem('myFinancesColorMode') || 'auto') === 'auto') {
+            window.syncSystemStatusBarColor?.();
+            window.applyNavBarUI?.();
+        }
+    });
+}
+
 window.applyColorModeUI = (mode) => {
     const cleanMode = ['light', 'dark', 'black', 'auto'].includes(mode) ? mode : 'auto';
     localStorage.setItem('myFinancesColorMode', cleanMode);
@@ -769,6 +2050,8 @@ window.applyColorModeUI = (mode) => {
     document.querySelectorAll('#theme-mode-segmented .segmented-btn').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-mode') === cleanMode);
     });
+    window.syncSystemStatusBarColor?.();
+    if (typeof window.applyNavBarUI === 'function') window.applyNavBarUI();
 };
 
 window.applyThemeUI = (themeValue = null) => {
@@ -818,8 +2101,7 @@ window.applyThemeUI = (themeValue = null) => {
 
     document.documentElement.style.setProperty('--theme-shadow', `color-mix(in srgb, var(--accent) 35%, transparent)`);
     
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', baseColor);
+    window.syncSystemStatusBarColor?.();
     
     const picker = document.getElementById('custom-theme-color');
     if (picker && !trip.active) {
@@ -840,6 +2122,7 @@ window.applyThemeUI = (themeValue = null) => {
     document.querySelectorAll('.theme-color-btn').forEach(b => {
         b.classList.toggle('active', !trip.active && b.getAttribute('data-theme') === activeTheme);
     });
+    if (typeof window.applyNavBarUI === 'function') window.applyNavBarUI();
 };
 
 const persistProfileDisplayName = (rawName) => {
@@ -854,7 +2137,7 @@ const persistProfileDisplayName = (rawName) => {
         const storedAuth = typeof safeJsonParse === 'function'
             ? safeJsonParse(localStorage.getItem('myFinancesAuth'), null)
             : JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
-        const nextAuth = (storedAuth && typeof storedAuth === 'object')
+        const nextAuth = (storedAuth && typeof storedAuth === 'object' && !Array.isArray(storedAuth))
             ? { ...storedAuth, name: cleanLimited }
             : { ...authData, name: cleanLimited };
         localStorage.setItem('myFinancesAuth', JSON.stringify(nextAuth));
@@ -897,6 +2180,7 @@ document.getElementById('profile-display-name-input')?.addEventListener('keydown
 });
 
 const syncUserUI = () => {
+    syncLumenBiometricLabels();
     if (!authData) return;
     const safeFullName = String(authData.name || 'Usuario').trim() || 'Usuario';
     const firstName = safeFullName.split(/\s+/)[0];
@@ -979,9 +2263,10 @@ const applyProfileSecretModeUI = (mode) => {
     });
 
     if (strengthHint) {
+        const bioInline = getLumenBiometricUI().inlineLabel;
         strengthHint.textContent = isPass
             ? 'Mínimo 8 caracteres (letras y números). Máxima resistencia frente a extracción física offline.'
-            : 'Acceso rápido diario (4-6 dígitos). Recomendado junto con Face ID o Huella.';
+            : `Acceso rápido diario (4-6 dígitos). Recomendado junto con ${bioInline}.`;
     }
     if (autoRow) {
         autoRow.classList.toggle('hidden', isPass);
@@ -1090,7 +2375,7 @@ if (secView) {
             ? `<span style="width:32px; height:32px; border-radius:10px; background:rgba(245, 158, 11, 0.14); color:#d97706; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${typeof renderIcon === 'function' ? renderIcon('lock', 16) : ''}</span>
                <div style="min-width:0;">
                    <strong style="display:block; color:#d97706; font-size:12.5px;">Bloqueo activo en modo HTTP local</strong>
-                   <small style="display:block; color:var(--text-muted); font-size:11px; line-height:1.35;">En red local sin HTTPS el navegador desactiva WebCrypto. Al usar HTTPS o la app instalada se cifrará con AES-256-GCM.</small>
+                   <small style="display:block; color:var(--text-muted); font-size:11px; line-height:1.35;">En red local sin HTTPS el navegador desactiva el cifrado nativo. Al usar HTTPS o la app instalada se cifrará con AES-256-GCM.</small>
                </div>`
             : `<span style="width:32px; height:32px; border-radius:10px; background:rgba(245, 158, 11, 0.14); color:#d97706; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${typeof renderIcon === 'function' ? renderIcon('lock', 16) : ''}</span>
                <div style="min-width:0;">
@@ -1156,10 +2441,20 @@ const unlockAppSuccess = (migratedRecoveryCode = null) => {
     document.getElementById('auth-overlay')?.classList.add('hidden');
     const pinInp = document.getElementById('login-pin');
     if (pinInp) pinInp.value = '';
+
+    if (financeData?.preferences?.disableAnimations) document.body.classList.add('no-animations');
+    if (typeof applyThemeUI === 'function') applyThemeUI(localStorage.getItem('myFinancesTheme') || 'lumen');
+    if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
+    if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
+    if (typeof updateTrashBadge === 'function') updateTrashBadge();
+    if (typeof goToday === 'function') goToday();
+    else if (typeof updateDashboard === 'function') updateDashboard();
+
     if (migratedRecoveryCode) {
         presentRecoveryCodeModal(migratedRecoveryCode);
-    } else if (typeof checkWhatsNewBanner === 'function') {
-        checkWhatsNewBanner();
+    } else {
+        if (typeof checkWhatsNewBanner === 'function') checkWhatsNewBanner();
+        if (typeof checkAutoMonthlyWelcomeRecap === 'function') setTimeout(checkAutoMonthlyWelcomeRecap, 350);
     }
 };
 
@@ -1167,9 +2462,9 @@ const showLoginLockoutOrError = (res) => {
     const errEl = document.getElementById('login-error');
     const card = document.getElementById('auth-card');
     if (errEl) {
-        errEl.textContent = res?.locked
+        errEl.textContent = res?.envError || (res?.locked
             ? `Demasiados intentos. Espera ${res.remainingSec} s antes de volver a intentar.`
-            : 'PIN incorrecto. Intentalo de nuevo.';
+            : 'PIN incorrecto. Inténtalo de nuevo.');
         errEl.classList.remove('hidden');
     }
     card?.classList.remove('shake');
@@ -1187,7 +2482,7 @@ const triggerBiometricUnlock = async () => {
     } else if (res.reason === 'vault_needs_pin') {
         const errEl = document.getElementById('login-error');
         if (errEl) {
-            errEl.textContent = 'Ingresa tu PIN una vez para sincronizar el cifrado biometrico.';
+            errEl.textContent = 'Ingresa tu PIN una vez para sincronizar el cifrado biométrico.';
             errEl.classList.remove('hidden');
         }
     } else if (res.locked) {
@@ -1234,15 +2529,20 @@ const initAuthUI = async (forceLock = false) => {
         if (typeof checkWhatsNewBanner === 'function') checkWhatsNewBanner();
     }
 
-    // Coordinar cierre suave del Splash de apertura antes de invocar teclado o Face ID / Huella
+    // Cierre limpio del Splash: en Android instalado o bloqueo rápido se retira en 0 ms sin pisar el PIN
     const splashEl = document.getElementById('lumen-splash-screen');
     if (splashEl && !splashEl.dataset.dismissed) {
         splashEl.dataset.dismissed = '1';
-        const skipAnim = forceLock || document.body.classList.contains('no-animations');
-        const waitMs = skipAnim ? 120 : 1850;
-        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        const isStandaloneAndroid = /Android/i.test(navigator.userAgent || '') && (
+            window.Capacitor?.isNativePlatform?.() ||
+            window.matchMedia?.('(display-mode: standalone)')?.matches
+        );
+        const skipAnim = forceLock || isStandaloneAndroid || document.body.classList.contains('no-animations');
+        if (!skipAnim) {
+            await new Promise((resolve) => setTimeout(resolve, 950));
+        }
         splashEl.classList.add('splash-hide');
-        setTimeout(() => splashEl.remove(), 480);
+        setTimeout(() => splashEl.remove(), skipAnim ? 130 : 380);
     }
 
     const bioAvailable = await isBiometricHardwareAvailable();
@@ -1266,12 +2566,26 @@ const initAuthUI = async (forceLock = false) => {
     }
 };
 
+document.getElementById('welcome-focus-grid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.welcome-focus-btn[data-focus-goal]');
+    const hiddenInp = document.getElementById('welcome-focus-goal');
+    if (!btn || !hiddenInp) return;
+    const chosen = btn.getAttribute('data-focus-goal') || 'control_daily';
+    hiddenInp.value = chosen;
+    document.querySelectorAll('#welcome-focus-grid .welcome-focus-btn').forEach(b => {
+        const isSel = b.getAttribute('data-focus-goal') === chosen;
+        b.classList.toggle('active', isSel);
+        b.setAttribute('aria-checked', isSel ? 'true' : 'false');
+    });
+});
+
 document.getElementById('welcome-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btnSubmit = document.getElementById('btn-welcome-submit');
     const originalText = btnSubmit.innerText;
 
     const name = document.getElementById('welcome-name').value.trim();
+    const chosenFocus = document.getElementById('welcome-focus-goal')?.value || 'control_daily';
     const usePin = document.getElementById('welcome-use-pin').checked;
     const pin = document.getElementById('welcome-pin').value;
     const pinConfirm = document.getElementById('welcome-pin-confirm').value;
@@ -1290,6 +2604,10 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
             if (errEl) { errEl.innerText = 'Los PIN ingresados no coinciden.'; errEl.classList.remove('hidden'); }
             return;
         }
+        if (window.LumenSecurity?.isWeakPin?.(pin)) {
+            if (errEl) { errEl.innerText = 'Evita PINs obvios o secuenciales (como 1234, 0000 o dígitos repetidos). Elige uno más variado.'; errEl.classList.remove('hidden'); }
+            return;
+        }
     }
 
     if (!acceptedTerms) {
@@ -1298,8 +2616,12 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
     }
 
     if (errEl) errEl.classList.add('hidden');
-    btnSubmit.innerText = 'Cifrando...';
+    btnSubmit.innerText = usePin ? 'Cifrando bóveda...' : 'Iniciando...';
     btnSubmit.disabled = true;
+    btnSubmit.classList.add('is-busy-crypto');
+    if (usePin && typeof window.paintBeforeHeavyCrypto === 'function') {
+        await window.paintBeforeHeavyCrypto();
+    }
 
     try {
         let credId = null;
@@ -1308,7 +2630,7 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
             if (bioRes.ok) {
                 credId = bioRes.credId;
             } else if (bioRes.reason !== 'cancelled') {
-                if (errEl) { errEl.innerText = 'No se pudo configurar Face ID/Huella. Activalo luego en Perfil.'; errEl.classList.remove('hidden'); }
+                if (errEl) { errEl.innerText = `No se pudo configurar ${getLumenBiometricUI().buttonLabel}. Actívalo luego en Perfil.`; errEl.classList.remove('hidden'); }
             }
         }
 
@@ -1320,8 +2642,24 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
         });
 
         if (typeof APP_VERSION !== 'undefined') localStorage.setItem('myFinancesLastSeenVersion', APP_VERSION);
-        syncUserUI();
         document.body.classList.remove('app-locked');
+
+        if (typeof applyFocusPresetToPreferences === 'function') {
+            const focusRes = applyFocusPresetToPreferences(chosenFocus);
+            if (focusRes?.ok && Array.isArray(focusRes.preferredOrder)) {
+                const fullOrder = [...focusRes.preferredOrder];
+                DEFAULT_WIDGET_ORDER.forEach(wId => {
+                    if (!fullOrder.includes(wId)) fullOrder.push(wId);
+                });
+                localStorage.setItem('myFinancesWidgetOrder', JSON.stringify(fullOrder));
+                if (typeof persistEnabledDashboardWidgets === 'function') {
+                    persistEnabledDashboardWidgets(focusRes.enabledWidgets);
+                }
+                applyWidgetOrder();
+            }
+        }
+
+        syncUserUI();
         document.getElementById('auth-overlay')?.classList.add('hidden');
         updateDashboard();
 
@@ -1336,6 +2674,7 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
     } finally {
         btnSubmit.innerText = originalText;
         btnSubmit.disabled = false;
+        btnSubmit.classList.remove('is-busy-crypto');
     }
 });
 
@@ -1343,6 +2682,21 @@ document.getElementById('btn-login-biometric')?.addEventListener('click', trigge
 
 // Auto-desbloqueo endurecido: verifica UNICAMENTE al alcanzar pinLength exacto (cero oraculo tecla por tecla)
 let isVerifyingPinInput = false;
+const setLoginSubmitBusy = (isBusy) => {
+    const btn = document.querySelector('#login-form button[type="submit"]');
+    if (!btn) return;
+    if (isBusy) {
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent || 'Desbloquear';
+        btn.disabled = true;
+        btn.classList.add('is-busy-crypto');
+        btn.textContent = 'Descifrando bóveda...';
+    } else {
+        btn.disabled = false;
+        btn.classList.remove('is-busy-crypto');
+        if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    }
+};
+
 document.getElementById('login-pin')?.addEventListener('input', async (e) => {
     const isAutoUnlock = localStorage.getItem('lumen_pin_auto_unlock') === 'true';
     if (!isAutoUnlock || isVerifyingPinInput) return;
@@ -1355,14 +2709,16 @@ document.getElementById('login-pin')?.addEventListener('input', async (e) => {
 
     if (window.LumenSecurity?.getConfiguredSecretMode?.() === 'passphrase') return;
 
-const expectedLen = window.LumenSecurity?.getConfiguredPinLength?.();
-if (!expectedLen) return;
+    const expectedLen = window.LumenSecurity?.getConfiguredPinLength?.();
+    if (!expectedLen) return;
 
     const pin = e.target.value;
     if (pin.length !== expectedLen) return;
 
     isVerifyingPinInput = true;
+    setLoginSubmitBusy(true);
     try {
+        await window.paintBeforeHeavyCrypto?.();
         const res = await verifyPin(pin);
         if (res.ok) {
             if (authData?.biometricEnabled) {
@@ -1373,6 +2729,7 @@ if (!expectedLen) return;
             showLoginLockoutOrError(res);
         }
     } finally {
+        setLoginSubmitBusy(false);
         isVerifyingPinInput = false;
     }
 });
@@ -1384,7 +2741,9 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
     if (!pin) return;
 
     isVerifyingPinInput = true;
+    setLoginSubmitBusy(true);
     try {
+        await window.paintBeforeHeavyCrypto?.();
         const res = await verifyPin(pin);
         if (res.ok) {
             if (authData?.biometricEnabled) {
@@ -1395,6 +2754,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
             showLoginLockoutOrError(res);
         }
     } finally {
+        setLoginSubmitBusy(false);
         isVerifyingPinInput = false;
     }
 });
@@ -1413,9 +2773,7 @@ document.getElementById('btn-recovery-biometric')?.addEventListener('click', asy
         unlockAppSuccess();
     } else {
         if (errEl) {
-            errEl.textContent = res.locked
-                ? `Bloqueado temporalmente (${res.remainingSec} s).`
-                : 'No se pudo desbloquear con biometria. Usa tu Clave de Recuperacion.';
+            errEl.textContent = res.locked ? `Bloqueado temporalmente (${res.remainingSec} s).` : 'No se pudo desbloquear con biometría. Usa tu Clave de Recuperación.';
             errEl.classList.remove('hidden');
         }
     }
@@ -1434,7 +2792,7 @@ document.getElementById('recovery-form')?.addEventListener('submit', async (e) =
         if (errEl) {
             errEl.textContent = res.locked
                 ? `Demasiados intentos. Espera ${res.remainingSec} s.`
-                : 'Clave de recuperacion incorrecta.';
+                : 'Clave de recuperación incorrecta.';
             errEl.classList.remove('hidden');
         }
     }
@@ -1463,9 +2821,9 @@ document.getElementById('btn-wipe-data-fallback')?.addEventListener('click', asy
 document.getElementById('btn-wipe-data')?.addEventListener('click', () => {
     if (typeof window.openBentoConfirmModal === 'function') {
         window.openBentoConfirmModal({
-            title: 'Reiniciar aplicacion',
-            subtitle: 'Accion irreversible',
-            message: 'Se borraran <b>todos tus datos financieros locales, archivos historicos y tu perfil</b> para empezar de cero. Esta accion no se puede deshacer.',
+            title: 'Reiniciar Lumen',
+            subtitle: 'Acción irreversible',
+            message: 'Se borrarán <b>todos tus datos financieros locales, archivos históricos y tu perfil</b> para empezar de cero. Esta acción no se puede deshacer.',
             confirmText: 'Borrar y reiniciar',
             cancelText: 'Cancelar',
             danger: true,
@@ -1755,6 +3113,15 @@ const initOnboardingCarousel = () => {
 };
 
 document.addEventListener('DOMContentLoaded', initOnboardingCarousel);
+const initPlatformSpecificUI = () => {
+    syncLumenBiometricLabels();
+    syncAndroidNavCustomVisibility();
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPlatformSpecificUI);
+} else {
+    initPlatformSpecificUI();
+}
 
 document.getElementById('btn-welcome-back')?.addEventListener('click', () => {
     document.getElementById('welcome-step-2')?.classList.add('hidden');
@@ -1802,17 +3169,26 @@ window.openSideDrawer = () => {
     document.getElementById('quick-calendar-popover')?.classList.add('hidden');
     document.body.classList.add('drawer-open');
     sideDrawerBackdrop?.classList.remove('hidden');
-    sideDrawer?.classList.remove('closed');
-    sideDrawer?.setAttribute('aria-hidden', 'false');
+    if (sideDrawer) {
+        sideDrawer.inert = false;
+        sideDrawer.classList.remove('closed');
+        sideDrawer.setAttribute('aria-hidden', 'false');
+    }
     const scrollArea = sideDrawer?.querySelector('.drawer-scroll');
     if (scrollArea) scrollArea.scrollTop = 0;
 };
 
 window.closeSideDrawer = () => {
+    if (sideDrawer && document.activeElement && sideDrawer.contains(document.activeElement)) {
+        document.activeElement.blur?.();
+    }
     document.body.classList.remove('drawer-open');
-    sideDrawer?.classList.add('closed');
+    if (sideDrawer) {
+        sideDrawer.classList.add('closed');
+        sideDrawer.inert = true;
+        sideDrawer.setAttribute('aria-hidden', 'true');
+    }
     sideDrawerBackdrop?.classList.add('hidden');
-    sideDrawer?.setAttribute('aria-hidden', 'true');
     document.querySelectorAll('#side-drawer .drawer-accordion-group').forEach(group => {
         group.classList.remove('open');
         group.querySelector('.drawer-accordion-content')?.classList.add('hidden');
@@ -1820,6 +3196,10 @@ window.closeSideDrawer = () => {
         if (chev) chev.style.transform = 'rotate(-90deg)';
     });
 };
+
+if (sideDrawer && sideDrawer.classList.contains('closed')) {
+    sideDrawer.inert = true;
+}
 
 // --- 5.1 CONTROLADOR DE ELIMINACIÓN SEGURA (SAFE DELETE) ---
 let safeDeleteCallback = null;
@@ -1948,26 +3328,32 @@ const evaluateDrawerSwipe = (currX, currY) => {
 };
 
 document.addEventListener('touchstart', (e) => {
-    if (!e.touches || e.touches.length !== 1) {
-        swipeMenuValidStart = false;
-        return;
-    }
-    const t = e.touches[0];
-    swipeMenuStartX = t.clientX;
-    swipeMenuStartY = t.clientY;
-    swipeMenuTriggered = false;
+        if (!e.touches || e.touches.length !== 1) { swipeMenuValidStart = false; return; }
+        const t = e.touches[0];
+        swipeMenuStartX = t.clientX;
+        swipeMenuStartY = t.clientY;
+        swipeMenuTriggered = false;
 
-    const drawerEl = document.getElementById('side-drawer');
-    const isDrawerOpen = drawerEl && !drawerEl.classList.contains('closed');
-    if (isDrawerOpen) {
-        swipeMenuValidStart = true;
-        return;
-    }
+        const drawerEl = document.getElementById('side-drawer');
+        const isDrawerOpen = drawerEl && !drawerEl.classList.contains('closed');
+        if (isDrawerOpen) {
+            swipeMenuValidStart = true;
+            return;
+        }
 
-    const blockedByUI = document.body.classList.contains('app-locked') || isAnyModalOpen();
-    const inHorizontalScroll = e.target.closest('.bs-filter-strip, .pill-row, .table-responsive, input, select, textarea');
-    swipeMenuValidStart = !blockedByUI && !inHorizontalScroll;
-}, { passive: true });
+        const isIosTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+            || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+        const isIosStandaloneNow = isIosTouch && (
+            window.navigator.standalone === true
+            || Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches)
+        );
+        const reservedForEdgeBack = isIosTouch && t.clientX <= 34 && (
+            !isIosStandaloneNow || activeMainTab !== 'home'
+        );
+        const blockedByUI = document.body.classList.contains('app-locked') || isAnyModalOpen();
+        const inHorizontalScroll = e.target.closest('.bs-filter-strip, .pill-row, .table-responsive, .filter-pills-row, #history-tags-strip, input, select, textarea');
+        swipeMenuValidStart = !blockedByUI && !inHorizontalScroll && !reservedForEdgeBack;
+    }, { passive: true });
 
 document.addEventListener('touchmove', (e) => {
     if (!swipeMenuValidStart || swipeMenuTriggered || !e.touches || e.touches.length !== 1) return;
@@ -1986,6 +3372,8 @@ window.forceCloseAllModals = () => {
     hasUnsavedChanges = false;
     quickActionHandler = null;
     window.returnToPocketHistoryId = null;
+    window.returnToExpenseCategoryDetail = null;
+    window._returnToMonthlyRecapAfterCdt = false;
     closeSideDrawer();
     document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('quick-calendar-popover')?.classList.add('hidden');
@@ -1998,12 +3386,16 @@ window.forceCloseAllModals = () => {
     }
 
     document.querySelectorAll('form.data-form').forEach(f => {
+        if (f.closest('#budget-page-view')) return;
         if (f.id !== 'salary-config-form' && f.id !== 'tax-params-form' && f.id !== 'health-goals-form' && f.id !== 'notifications-config-form') {
             f.reset();
         }
     });
-    document.querySelectorAll('details.add-subcat-details').forEach(d => { d.open = false; });
-    setActiveNav(document.getElementById('nav-home'));
+    document.querySelectorAll('details.add-subcat-details').forEach(d => {
+        if (!d.closest('#budget-page-view')) d.open = false;
+    });
+    const navId = activeMainTab === 'movements' ? 'nav-movements' : (activeMainTab === 'budget' ? 'nav-budget' : 'nav-home');
+    setActiveNav(document.getElementById(navId));
 };
 
 let pendingUnsavedAction = null;
@@ -2034,9 +3426,21 @@ document.getElementById('btn-confirm-unsaved')?.addEventListener('click', () => 
     if (typeof action === 'function') action();
 });
 window.attemptCloseModals = () => {
+    const openConfirm = document.getElementById('bento-confirm-modal');
+    if (openConfirm && !openConfirm.classList.contains('hidden')) {
+        openConfirm.remove();
+        return false;
+    }
+
     const childModals = [
+        'full-calendar-modal',
+        'widget-preview-modal',
         'bento-backup-pass-modal',
         'bento-alert-modal',
+        'cxc-pdf-picker-modal',
+        'card-advisor-modal',
+        'cash-projection-modal',
+        'notifications-center-modal',
         'bento-month-picker-modal',
         'bento-picker-modal',
         'import-csv-mode-modal',
@@ -2048,10 +3452,12 @@ window.attemptCloseModals = () => {
         'reset-app-confirm-modal',
         'safe-delete-modal',
         'universal-info-modal',
+        'budget-calibrator-modal', 'history-bento-filter-modal', 'budget-agile-faq-modal',
         'portfolio-buyout-modal', 'archive-search-modal', 'budget-rebalance-modal', 'refund-help-faq-modal', 'pockets-faq-modal', 'pocket-yield-modal',
         'trip-shared-welcome-modal',
         'pockets-earnings-modal',
         'pocket-history-modal',
+        'expense-category-detail-modal',
         'health-modal',
         'quick-action-modal',
         'pocket-edit-modal',
@@ -2075,7 +3481,14 @@ window.attemptCloseModals = () => {
                 });
                 return false;
             }
-            hasUnsavedChanges = false;
+            const preservesParentDirty = (
+                cId === 'bento-picker-modal' ||
+                cId === 'bento-month-picker-modal' ||
+                cId === 'bento-alert-modal' ||
+                cId === 'unsaved-changes-modal' ||
+                cId === 'split-tx-modal'
+            );
+            if (!preservesParentDirty) hasUnsavedChanges = false;
             if (cId === 'bento-backup-pass-modal' && typeof cm._cancelBackupPrompt === 'function') {
                 cm._cancelBackupPrompt();
                 return false;
@@ -2125,7 +3538,17 @@ window.attemptCloseModals = () => {
     }
 
     if (isAnyModalOpen() && hasUnsavedChanges) {
-        requestUnsavedDiscard('Tienes cambios sin guardar en un formulario. ¿Confirmas que quieres salir y perderlos?', () => {
+        let discardMsg = 'Tienes cambios sin guardar en un formulario. ¿Confirmas que quieres salir y perderlos?';
+        if (!document.getElementById('transaction-modal')?.classList.contains('hidden')) {
+            discardMsg = 'Tienes un movimiento sin guardar. ¿Confirmas que quieres cerrar el formulario?';
+        } else if (!document.getElementById('debts-modal')?.classList.contains('hidden')) {
+            discardMsg = 'Tienes datos de un préstamo sin guardar. ¿Confirmas que quieres salir y perderlos?';
+        } else if (!document.getElementById('cards-modal')?.classList.contains('hidden')) {
+            discardMsg = 'Tienes datos de una tarjeta sin guardar. ¿Confirmas que quieres salir y perderlos?';
+        } else if (!document.getElementById('profile-salary-view')?.classList.contains('hidden')) {
+            discardMsg = 'Tienes cambios sin guardar en tu configuración de Nómina. ¿Confirmas que quieres salir?';
+        }
+        requestUnsavedDiscard(discardMsg, () => {
             hasUnsavedChanges = false;
             forceCloseAllModals();
         });
@@ -2138,6 +3561,37 @@ window.attemptCloseModals = () => {
         forceCloseAllModals();
         document.getElementById('pockets-modal')?.classList.remove('hidden');
         if (typeof openPocketHistoryModal === 'function') openPocketHistoryModal(prevPocketId);
+        return false;
+    }
+
+    const prevExpCat = window.returnToExpenseCategoryDetail;
+    if (txModal && !txModal.classList.contains('hidden') && prevExpCat) {
+        forceCloseAllModals();
+        document.getElementById('expenses-modal')?.classList.remove('hidden');
+        if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        if (typeof window.openExpenseCategoryDetail === 'function') {
+            window.openExpenseCategoryDetail(prevExpCat.catKey, prevExpCat.monthId, prevExpCat.accentColor);
+        }
+        return false;
+    }
+
+    const cdtModalEl = document.getElementById('cdt-modal');
+    if (cdtModalEl && !cdtModalEl.classList.contains('hidden') && window._returnToMonthlyRecapAfterCdt) {
+        window._returnToMonthlyRecapAfterCdt = false;
+        cdtModalEl.classList.add('hidden');
+        const recapEl = document.getElementById('monthly-recap-modal');
+        if (recapEl) {
+            recapEl.classList.remove('hidden');
+            if (typeof window.renderMonthlyRecapView === 'function') window.renderMonthlyRecapView();
+        }
+        return false;
+    }
+
+    const prevFullCal = window._returnToFullCalendarState;
+    if (txModal && !txModal.classList.contains('hidden') && prevFullCal) {
+        window._returnToFullCalendarState = null;
+        forceCloseAllModals();
+        window.openFullCalendarModal?.(prevFullCal);
         return false;
     }
 
@@ -2173,47 +3627,369 @@ document.addEventListener('keydown', (e) => {
     if (isAnyModalOpen()) attemptCloseModals();
 });
 
-// --- 5.2 CONTROLADOR NATIVO DEL BOTÓN ATRÁS DE ANDROID (CAPACITOR APP) ---
+// --- 5.2 CONTROLADOR DEL BOTÓN / GESTO ATRÁS DE ANDROID (CAPACITOR NATIVO + PWA) ---
 const initNativeAndroidBackHandler = () => {
     const capApp = window.Capacitor?.Plugins?.App;
-    if (!capApp || typeof capApp.addListener !== 'function') return;
-
-    capApp.addListener('backButton', () => {
-        if (sideDrawer && !sideDrawer.classList.contains('closed')) {
-            closeSideDrawer();
-            return;
-        }
-
-        const calPop = document.getElementById('quick-calendar-popover');
-        if (calPop && !calPop.classList.contains('hidden')) {
-            calPop.classList.add('hidden');
-            return;
-        }
-
-        if (fabMenu && !fabMenu.classList.contains('hidden')) {
-            fabMenu.classList.add('hidden');
-            fabBtn?.classList.remove('active');
-            return;
-        }
-
-        if (isAnyModalOpen()) {
-            attemptCloseModals();
-            return;
-        }
-
-        const authOverlay = document.getElementById('auth-overlay');
-        if (authOverlay && !authOverlay.classList.contains('hidden')) {
-            const step2 = document.getElementById('welcome-step-2');
-            if (step2 && !step2.classList.contains('hidden')) {
-                document.getElementById('btn-welcome-back')?.click();
+    if (window.Capacitor?.isNativePlatform?.() && capApp && typeof capApp.addListener === 'function') {
+        capApp.addListener('backButton', () => {
+            if (sideDrawer && !sideDrawer.classList.contains('closed')) {
+                closeSideDrawer();
                 return;
             }
+
+            const calPop = document.getElementById('quick-calendar-popover');
+            if (calPop && !calPop.classList.contains('hidden')) {
+                calPop.classList.add('hidden');
+                return;
+            }
+
+            if (fabMenu && !fabMenu.classList.contains('hidden')) {
+                fabMenu.classList.add('hidden');
+                fabBtn?.classList.remove('active');
+                return;
+            }
+
+            if (isAnyModalOpen()) {
+                attemptCloseModals();
+                return;
+            }
+
+            const authOverlay = document.getElementById('auth-overlay');
+            if (authOverlay && !authOverlay.classList.contains('hidden')) {
+                const step2 = document.getElementById('welcome-step-2');
+                if (step2 && !step2.classList.contains('hidden')) {
+                    document.getElementById('btn-welcome-back')?.click();
+                    return;
+                }
+                capApp.exitApp();
+                return;
+            }
+
+            if (activeMainTab !== 'home') {
+                window.switchMainTab('home');
+                return;
+            }
+
             capApp.exitApp();
-            return;
+        });
+        return;
+    }
+
+    // Guardia de gesto "Atrás" para PWA / Navegador móvil (sin afectar historial externo)
+    if (window._lumenPwaBackInit || typeof history?.pushState !== 'function') return;
+    window._lumenPwaBackInit = true;
+
+    const isIosDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+        || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+    const isIosStandalonePwa = isIosDevice && (
+        window.navigator.standalone === true
+        || Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches)
+    );
+
+    let pwaBackArmed = Boolean(history.state && history.state.lumenLayer === 1);
+    let armedSnapshotIsCleanHome = false;
+    let ignoreNextPop = false;
+    let syncTimer = null;
+
+    if (isIosStandalonePwa) {
+        window._isLumenPwaBackArmed = () => false;
+        window._schedulePwaBackSync = () => {};
+
+        // Limpiar cualquier entrada sintética previa para desactivar capturas de WebKit
+        if (history.state && history.state.lumenLayer === 1) {
+            try { history.back(); } catch (_) {}
         }
 
-        capApp.exitApp();
+        const getTopOpenModal = () => {
+            const openList = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+            if (openList.length === 0) return null;
+            if (openList.length === 1) return openList[0];
+            return openList
+                .map((el, idx) => ({ el, idx, z: parseInt(window.getComputedStyle(el).zIndex, 10) || 1000 }))
+                .sort((a, b) => (b.z - a.z) || (b.idx - a.idx))[0].el;
+        };
+
+        let edgeState = null;
+        let suppressClickUntil = 0;
+
+        document.addEventListener('click', (ev) => {
+            if (Date.now() < suppressClickUntil) {
+                ev.preventDefault();
+                ev.stopPropagation();
+            }
+        }, true);
+
+        document.addEventListener('touchstart', (ev) => {
+            if (!ev.touches || ev.touches.length !== 1) { edgeState = null; return; }
+            if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) {
+                edgeState = null;
+                return;
+            }
+            if (sideDrawer && !sideDrawer.classList.contains('closed')) {
+                edgeState = null;
+                return;
+            }
+
+            const t = ev.touches[0];
+            if (t.clientX > 34 || ev.target?.closest?.('input[type="range"]')) {
+                edgeState = null;
+                return;
+            }
+
+            const calPop = document.getElementById('quick-calendar-popover');
+            const isCalOpen = Boolean(calPop && !calPop.classList.contains('hidden'));
+            const isFabOpen = Boolean(fabMenu && !fabMenu.classList.contains('hidden'));
+            const topModal = (!isCalOpen && !isFabOpen) ? getTopOpenModal() : null;
+
+            if (!isCalOpen && !isFabOpen && !topModal && activeMainTab === 'home') {
+                edgeState = null;
+                return;
+            }
+
+            const sheetEl = topModal
+                ? topModal.querySelector(':scope > .modal-content, :scope > .bento-picker-sheet')
+                : null;
+
+            edgeState = {
+                startX: t.clientX,
+                startY: t.clientY,
+                lastX: t.clientX,
+                lastTs: performance.now(),
+                vx: 0,
+                dx: 0,
+                locked: false,
+                topModal,
+                sheetEl,
+                isCalOpen,
+                isFabOpen
+            };
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (ev) => {
+            if (!edgeState || !ev.touches || ev.touches.length !== 1) return;
+            const t = ev.touches[0];
+            const dx = t.clientX - edgeState.startX;
+            const dy = t.clientY - edgeState.startY;
+
+            if (!edgeState.locked) {
+                if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+                    edgeState = null;
+                    return;
+                }
+                if (dx > 10 && dx > Math.abs(dy) * 1.15) {
+                    edgeState.locked = true;
+                    if (edgeState.sheetEl && !document.body?.classList.contains('no-animations')) {
+                        edgeState.topModal.style.overflowX = 'hidden';
+                        edgeState.sheetEl.style.transition = 'none';
+                        edgeState.sheetEl.style.willChange = 'transform';
+                    }
+                } else {
+                    return;
+                }
+            }
+
+            if (ev.cancelable) ev.preventDefault();
+
+            const nowTs = performance.now();
+            const dt = nowTs - edgeState.lastTs;
+            if (dt > 0) {
+                edgeState.vx = (t.clientX - edgeState.lastX) / dt;
+                edgeState.lastX = t.clientX;
+                edgeState.lastTs = nowTs;
+            }
+            edgeState.dx = Math.max(0, dx);
+
+            if (edgeState.sheetEl && !document.body?.classList.contains('no-animations')) {
+                edgeState.sheetEl.style.transform = `translate3d(${edgeState.dx}px, 0, 0)`;
+            }
+        }, { passive: false });
+
+        const finishEdgeGesture = (isCancel) => {
+            if (!edgeState) return;
+            const st = edgeState;
+            edgeState = null;
+            if (!st.locked) return;
+
+            suppressClickUntil = Date.now() + 260;
+            if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) {
+                if (st.sheetEl) {
+                    st.sheetEl.style.transition = '';
+                    st.sheetEl.style.transform = '';
+                    st.sheetEl.style.willChange = '';
+                }
+                if (st.topModal) st.topModal.style.overflowX = '';
+                return;
+            }
+
+            const shouldCommit = !isCancel && (st.dx >= 78 || (st.dx >= 36 && st.vx >= 0.45));
+            const noAnim = Boolean(document.body?.classList.contains('no-animations'));
+
+            if (st.topModal && st.sheetEl) {
+                const cleanupSheet = () => {
+                    st.sheetEl.style.transition = '';
+                    st.sheetEl.style.transform = '';
+                    st.sheetEl.style.willChange = '';
+                    st.topModal.style.overflowX = '';
+                };
+
+                if (!shouldCommit || hasUnsavedChanges) {
+                    if (noAnim) {
+                        cleanupSheet();
+                    } else {
+                        st.sheetEl.style.transition = 'transform 0.19s cubic-bezier(0.22, 1, 0.36, 1)';
+                        st.sheetEl.style.transform = 'translate3d(0, 0, 0)';
+                        setTimeout(cleanupSheet, 200);
+                    }
+                    if (shouldCommit && hasUnsavedChanges) {
+                        attemptCloseModals();
+                    }
+                    return;
+                }
+
+                const runCloseModal = () => {
+                    const isTxModal = st.topModal.id === 'transaction-modal';
+                    if (isTxModal) st.topModal.classList.add('tx-burst-reopen');
+                    attemptCloseModals();
+                    cleanupSheet();
+                    if (isTxModal) {
+                        requestAnimationFrame(() => {
+                            requestAnimationFrame(() => st.topModal.classList.remove('tx-burst-reopen'));
+                        });
+                    }
+                };
+
+                if (noAnim) {
+                    runCloseModal();
+                } else {
+                    st.sheetEl.style.transition = 'transform 0.16s cubic-bezier(0.32, 0.72, 0, 1)';
+                    st.sheetEl.style.transform = 'translate3d(105%, 0, 0)';
+                    setTimeout(runCloseModal, 165);
+                }
+                return;
+            }
+
+            if (!shouldCommit) return;
+            if (st.isCalOpen) {
+                document.getElementById('quick-calendar-popover')?.classList.add('hidden');
+            } else if (st.isFabOpen) {
+                fabMenu?.classList.add('hidden');
+                fabBtn?.classList.remove('active');
+            } else if (activeMainTab !== 'home') {
+                window.switchMainTab('home');
+            }
+        };
+
+        document.addEventListener('touchend', () => finishEdgeGesture(false), { passive: true });
+        document.addEventListener('touchcancel', () => finishEdgeGesture(true), { passive: true });
+        return;
+    }
+
+    const hasDismissibleOverlay = () => {
+        if (document.body?.classList.contains('app-locked')) {
+            const step2 = document.getElementById('welcome-step-2');
+            return Boolean(step2 && !step2.classList.contains('hidden'));
+        }
+        const calPop = document.getElementById('quick-calendar-popover');
+        return Boolean(
+            (sideDrawer && !sideDrawer.classList.contains('closed')) ||
+            (calPop && !calPop.classList.contains('hidden')) ||
+            (fabMenu && !fabMenu.classList.contains('hidden')) ||
+            isAnyModalOpen() ||
+            activeMainTab !== 'home'
+        );
+    };
+
+    window._isLumenPwaBackArmed = () => pwaBackArmed;
+
+    const syncPwaBackState = () => {
+        syncTimer = null;
+        const openNow = hasDismissibleOverlay();
+
+        if (openNow && !pwaBackArmed) {
+            try {
+                history.pushState({ lumenLayer: 1 }, '');
+                pwaBackArmed = true;
+            } catch (_) {}
+        } else if (!openNow && pwaBackArmed) {
+            pwaBackArmed = false;
+            if (history.state && history.state.lumenLayer === 1) {
+                ignoreNextPop = true;
+                history.back();
+            }
+        }
+    };
+
+    const schedulePwaBackSync = (customDelay) => {
+        if (syncTimer) clearTimeout(syncTimer);
+        const delay = typeof customDelay === 'number' ? customDelay : 45;
+        syncTimer = setTimeout(syncPwaBackState, delay);
+    };
+    window._schedulePwaBackSync = schedulePwaBackSync;
+
+    if (pwaBackArmed && !hasDismissibleOverlay()) {
+        schedulePwaBackSync(45);
+    }
+
+    window.addEventListener('popstate', () => {
+        if (ignoreNextPop) {
+            ignoreNextPop = false;
+            return;
+        }
+        pwaBackArmed = false;
+        armedSnapshotIsCleanHome = false;
+
+        if (sideDrawer && !sideDrawer.classList.contains('closed')) {
+            closeSideDrawer();
+        } else {
+            const calPop = document.getElementById('quick-calendar-popover');
+            if (calPop && !calPop.classList.contains('hidden')) {
+                calPop.classList.add('hidden');
+            } else if (fabMenu && !fabMenu.classList.contains('hidden')) {
+                fabMenu.classList.add('hidden');
+                fabBtn?.classList.remove('active');
+            } else if (isAnyModalOpen()) {
+                attemptCloseModals();
+            } else if (activeMainTab !== 'home') {
+                window.switchMainTab('home');
+            } else {
+                const step2 = document.getElementById('welcome-step-2');
+                if (step2 && !step2.classList.contains('hidden')) {
+                    document.getElementById('btn-welcome-back')?.click();
+                }
+            }
+        }
+        schedulePwaBackSync(isIosStandalonePwa ? 380 : 45);
     });
+
+    const classObs = new MutationObserver(() => schedulePwaBackSync());
+    const observeLayerEl = (el) => {
+        if (!el || el.dataset.backObs === '1') return;
+        el.dataset.backObs = '1';
+        classObs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    };
+
+    observeLayerEl(sideDrawer);
+    observeLayerEl(document.getElementById('quick-calendar-popover'));
+    observeLayerEl(fabMenu);
+    if (isIosStandalonePwa) {
+        observeLayerEl(document.getElementById('lumen-splash-screen'));
+        observeLayerEl(document.getElementById('auth-overlay'));
+        observeLayerEl(document.body);
+    }
+    document.querySelectorAll('.modal').forEach(observeLayerEl);
+
+    if (document.body) {
+        new MutationObserver((muts) => {
+            muts.forEach(m => {
+                m.addedNodes.forEach(n => {
+                    if (n && n.nodeType === 1 && n.classList?.contains('modal')) {
+                        observeLayerEl(n);
+                        schedulePwaBackSync();
+                    }
+                });
+            });
+        }).observe(document.body, { childList: true });
+    }
 };
 
 if (document.readyState === 'loading') {
@@ -2362,7 +4138,7 @@ document.addEventListener('click', async (e) => {
         else if (id === 'drawer-credit-sim') { if (attemptCloseModals()) { openCreditSimulatorModal(); } }
         else if (id === 'drawer-credit-compare') { if (attemptCloseModals()) { openCreditCompareModal(); } }
         else if (id === 'drawer-month-recap') { if (attemptCloseModals()) { openMonthlyRecapModal(); } }
-        else if (id === 'drawer-budget') { if (attemptCloseModals()) { document.getElementById('budget-modal')?.classList.remove('hidden'); renderBudgetView(); setActiveNav(document.getElementById('nav-budget')); } }
+        else if (id === 'drawer-budget') { if (attemptCloseModals()) { window.switchMainTab('budget'); } }
         else if (id === 'drawer-expenses') { if (attemptCloseModals()) { document.getElementById('expenses-modal')?.classList.remove('hidden'); renderExpensesBreakdown(getMonthId(viewDate)); } }
         else if (id === 'drawer-subscriptions') { if (attemptCloseModals()) { document.getElementById('subscriptions-modal')?.classList.remove('hidden'); renderSubscriptionsView(); } }
         else if (id === 'drawer-trip-mode') { if (attemptCloseModals()) { document.getElementById('trip-mode-modal')?.classList.remove('hidden'); renderTripModeUI(); } }
@@ -2370,7 +4146,7 @@ document.addEventListener('click', async (e) => {
             if (attemptCloseModals()) {
                 document.getElementById('profile-modal')?.classList.remove('hidden');
                 document.getElementById('profile-main-view')?.classList.add('hidden');
-                ['profile-tax-params-view', 'profile-theme-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
+                ['profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
                 document.getElementById('profile-salary-view')?.classList.remove('hidden');
                 if (typeof renderSalaryUI === 'function') renderSalaryUI(true);
             }
@@ -2386,7 +4162,7 @@ document.addEventListener('click', async (e) => {
             }
         }
         else if (id === 'drawer-health') { if (attemptCloseModals()) document.getElementById('widget-financial-health')?.click(); }
-        else if (id === 'drawer-analytics') { if (attemptCloseModals()) { document.getElementById('analytics-modal')?.classList.remove('hidden'); setActiveNav(document.getElementById('nav-analytics')); } }
+        else if (id === 'drawer-analytics') { if (attemptCloseModals()) { document.getElementById('analytics-modal')?.classList.remove('hidden'); } }
         else if (id === 'drawer-annual') { if (attemptCloseModals()) { document.getElementById('annual-control-modal')?.classList.remove('hidden'); annualViewYear = viewDate.getFullYear(); renderAnnualControlTable(); } }
         else if (id === 'drawer-assets') { if (attemptCloseModals()) { document.getElementById('assets-modal')?.classList.remove('hidden'); renderAssetsBreakdown(); } }
         else if (id === 'drawer-tax') {
@@ -2413,24 +4189,32 @@ document.addEventListener('click', async (e) => {
         else if (id === 'drawer-system-storage') { if (attemptCloseModals()) window.openUniversalInfoModal?.('storage'); }
         else if (id === 'drawer-report-bug') { if (attemptCloseModals()) window.openUniversalInfoModal?.('bug'); }
         else if (id === 'drawer-share-app') {
-            const rawUrl = window.location.href.split('#')[0].split('?')[0];
-            const isPublicWeb = /^https?:\/\//i.test(rawUrl) && !/localhost|127\.0\.0\.1/i.test(rawUrl);
-            const appUrl = isPublicWeb ? rawUrl : 'https://funcionif.github.io/mis-finanzas/index.html';
-
+            const demoUrl = 'https://funcionif.github.io/lumen-demo/';
+            const shareTitle = 'Lumen • Función IF';
             const shareText = [
-                'Gestiona tus finanzas personales de forma 100% privada y local con *Lumen • Función IF*',
+                'Gestiona tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada con *Lumen • Función IF* (sin conectar claves bancarias).',
                 '',
-                'Ábrela aquí:',
-                appUrl,
-                '',
-                '*¿Cómo instalarla en tu celular?*',
-                '• *iPhone (Safari):* Toca Compartir y selecciona *"Agregar a inicio"*.',
-                '• *Android (Chrome):* Toca el menú (⋮) y selecciona *"Instalar aplicación"*.'
+                'Prueba aquí la demo interactiva sin registro:',
+                demoUrl
             ].join('\n');
 
-            if (typeof navigator.share === 'function' && isPublicWeb) {
+            const capShare = window.Capacitor?.Plugins?.Share;
+            if (window.Capacitor?.isNativePlatform?.() && capShare && typeof capShare.share === 'function') {
                 try {
-                    await navigator.share({ title: 'Lumen • Función IF', text: shareText });
+                    await capShare.share({
+                        title: shareTitle,
+                        text: shareText,
+                        dialogTitle: 'Compartir Lumen'
+                    });
+                    return;
+                } catch (err) {
+                    if (err && /cancel|abort/i.test(String(err.message || err.name || ''))) return;
+                }
+            }
+
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ title: shareTitle, text: shareText });
                     return;
                 } catch (err) {
                     if (err && err.name === 'AbortError') return;
@@ -2449,47 +4233,59 @@ document.addEventListener('click', async (e) => {
                     document.execCommand('copy');
                     document.body.removeChild(tmp);
                 }
-                alert('Enlace e instrucciones de instalación copiados al portapapeles.');
+                alert('Enlace de la demo interactiva copiado al portapapeles.');
             } catch (err) {
-                prompt('Copia este mensaje para compartir:', shareText);
+                const escP = window.escapeHtml || ((s) => String(s ?? ''));
+                if (typeof window.openBentoConfirmModal === 'function') {
+                    window.openBentoConfirmModal({
+                        title: 'Compartir Lumen',
+                        subtitle: 'Copiado manual',
+                        message: `<p style="margin:0 0 8px 0; font-size:12px; color:var(--text-muted);">Mantén pulsado el recuadro para copiar el mensaje:</p><textarea readonly rows="5" style="width:100%; border-radius:12px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); padding:10px; font-size:12px; resize:none;">${escP(shareText)}</textarea>`,
+                        confirmText: 'Listo',
+                        cancelText: '',
+                        danger: false
+                    });
+                } else {
+                    alert(shareText);
+                }
             }
         }
 
         return;
     }
 
-    // 4.5 Botón copiar diagnóstico técnico dentro del modal de reporte
-    if (e.target.closest('#btn-copy-bug-diag')) {
-        const diagText = document.getElementById('bug-diag-text-box')?.innerText || '';
-        if (!diagText) return;
-        try {
-            if (navigator.clipboard && window.isSecureContext) {
-                await navigator.clipboard.writeText(diagText);
-            } else {
-                const tmp = document.createElement('textarea');
-                tmp.value = diagText;
-                tmp.style.cssText = 'position:fixed;opacity:0;';
-                document.body.appendChild(tmp);
-                tmp.select();
-                document.execCommand('copy');
-                document.body.removeChild(tmp);
-            }
-            alert('¡Diagnóstico copiado al portapapeles!');
-        } catch (err) {
-            prompt('Copia este diagnóstico manualmente:', diagText);
-        }
-        return;
-    }
+    // 4.5 Copiado de diagnóstico técnico (#btn-copy-bug-diag) gestionado exclusivamente por info.js
 
     // 5. Navegación Dock Inferior, Perfil y Footers de Versión
     const navBtn = e.target.closest('.nav-item, #profile-trigger-btn, .profile-menu-btn, #shortcut-to-tax-params-btn, #home-version-btn, #profile-version-btn, #back-from-salary-btn, #back-from-tax-params-btn, #back-from-theme-btn, #back-from-currency-btn, #back-from-notifications-btn, #back-from-backup-btn, #back-from-security-btn');
     if (navBtn) {
         const id = navBtn.id;
-        if (id === 'nav-home') { forceCloseAllModals(); setActiveNav(document.getElementById('nav-home')); }
-        else if (id === 'nav-analytics') { if (attemptCloseModals()) { document.getElementById('analytics-modal')?.classList.remove('hidden'); setActiveNav(document.getElementById('nav-analytics')); } }
-        else if (id === 'nav-budget') { if (attemptCloseModals()) { document.getElementById('budget-modal')?.classList.remove('hidden'); renderBudgetView(); setActiveNav(document.getElementById('nav-budget')); } }
+        if (id === 'nav-home') {
+            if (!isAnyModalOpen()) {
+                if (activeMainTab !== 'home') window.switchMainTab('home');
+                else window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (attemptCloseModals()) {
+                window.switchMainTab('home');
+            }
+        }
+        else if (id === 'nav-movements') {
+            if (!isAnyModalOpen()) {
+                if (activeMainTab !== 'movements') window.switchMainTab('movements');
+                else window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (attemptCloseModals()) {
+                window.switchMainTab('movements');
+            }
+        }
+        else if (id === 'nav-budget') {
+            if (!isAnyModalOpen()) {
+                if (activeMainTab !== 'budget') window.switchMainTab('budget');
+                else window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else if (attemptCloseModals()) {
+                window.switchMainTab('budget');
+            }
+        }
         else if (id === 'home-version-btn' || id === 'profile-version-btn') { window.openUniversalInfoModal?.('about'); }
-        else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-salary-view', 'profile-tax-params-view', 'profile-theme-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); } }
+        else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-salary-view', 'profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); } }
         else if (id === 'menu-salary-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-salary-view')?.classList.remove('hidden'); renderSalaryUI(true); }
         else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn') { document.getElementById('profile-salary-view')?.classList.add('hidden'); document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); renderTaxParamsUI(); }
         else if (id === 'menu-theme-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-theme-view')?.classList.remove('hidden'); }
@@ -2515,7 +4311,8 @@ document.addEventListener('click', async (e) => {
         }
         else if (id === 'menu-backup-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-backup-view')?.classList.remove('hidden'); }
         else if (id === 'menu-security-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-security-view')?.classList.remove('hidden'); syncUserUI(); }
-        else if (id.startsWith('back-from-')) { ['profile-salary-view', 'profile-tax-params-view', 'profile-theme-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); }
+        else if (id === 'menu-rate-app-btn') { window.openRateLumenModal?.(); }
+        else if (id.startsWith('back-from-')) { ['profile-salary-view', 'profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); }
         return;
     }
 
@@ -2738,12 +4535,16 @@ const renderSmartAlerts = (monthId, snap) => {
             const cleanCard = stripLeadingEmoji(c.name);
             const escCard = window.escapeHtml ? window.escapeHtml(cleanCard) : cleanCard;
             alerts.push({
-                id: `card_${c.id}_${toLocalIsoDateStr(payDate)}`,
-                title: `${renderIcon('card', 14)} ${/^(tc\b|tarjeta\b)/i.test(cleanCard) ? escCard : `Tarjeta ${escCard}`}`,
-                desc: `<span style="display:block; margin-top:2px;">${daysLine}</span><span style="display:block; margin-top:2px;">${balanceLine}</span>${quotaLine}`,
-                actionLabel: `${renderIcon('calendar', 12)} Calendario`,
-                onAction: () => downloadIcsEvent(`Pagar ${cleanCard}`, `Pago ${cleanCard} • Cuota mínima estimada: ${formatMoney(nextDue.amount)} • Saldo vigente: ${formatMoney(bal)}.`, payDate)
-            });
+            id: `card_${c.id}_${toLocalIsoDateStr(payDate)}`,
+            title: `${renderIcon('card', 14)} ${/^(tc\b|tarjeta\b)/i.test(cleanCard) ? escCard : `Tarjeta ${escCard}`}`,
+            shortTitle: cleanCard,
+            desc: `<span style="display:block; margin-top:2px;">${daysLine}</span><span style="display:block; margin-top:2px;">${balanceLine}</span>${quotaLine}`,
+            dueDays: nextDue.diffDays,
+            isUrgent: nextDue.diffDays <= 3,
+            urgentAmount: round2(nextDue.amount || 0),
+            actionLabel: `${renderIcon('calendar', 12)} Calendario`,
+            onAction: () => downloadIcsEvent(`Pagar ${cleanCard}`, `Pago ${cleanCard} • Cuota mínima estimada: ${formatMoney(nextDue.amount)} • Saldo vigente: ${formatMoney(bal)}.`, payDate)
+        });
         }
     });
 
@@ -2760,55 +4561,123 @@ const renderSmartAlerts = (monthId, snap) => {
             const iconKey = debt.debtType === 'education' ? 'award' : 'scale';
             const prefix = debt.debtType === 'education' ? 'Universidad' : 'Cuota';
             alerts.push({
-                id: `debt_${debt.id}_${toLocalIsoDateStr(nextDue.dueDate)}`,
-                title: `${renderIcon(iconKey, 14)} ${prefix}: ${escDebt}`,
-                desc: nextDue.diffDays < 0
-                    ? `Atrasada ${Math.abs(nextDue.diffDays)} día(s) • ${formatMoney(nextDue.amount)}`
-                    : (nextDue.diffDays === 0 ? `¡Vence HOY! • ${formatMoney(nextDue.amount)}` : `Vence en ${nextDue.diffDays} día(s) • ${formatMoney(nextDue.amount)}`),
-                actionLabel: 'Ver Detalle',
-                onAction: () => { openAccountDetail(debt.id, 'home'); document.getElementById('open-pay-installment-btn')?.click(); }
-            });
+            id: `debt_${debt.id}_${toLocalIsoDateStr(nextDue.dueDate)}`,
+            title: `${renderIcon(iconKey, 14)} ${prefix}: ${escDebt}`,
+            shortTitle: stripLeadingEmoji(debt.name),
+            desc: nextDue.diffDays < 0
+                ? `Atrasada ${Math.abs(nextDue.diffDays)} día(s) • ${formatMoney(nextDue.amount)}`
+                : (nextDue.diffDays === 0 ? `¡Vence HOY! • ${formatMoney(nextDue.amount)}` : `Vence en ${nextDue.diffDays} día(s) • ${formatMoney(nextDue.amount)}`),
+            dueDays: nextDue.diffDays,
+            isUrgent: nextDue.diffDays <= 3,
+            urgentAmount: round2(nextDue.amount || 0),
+            actionLabel: 'Ver Detalle',
+            onAction: () => { openAccountDetail(debt.id, 'home'); document.getElementById('open-pay-installment-btn')?.click(); }
+        });
         }
     });
 
     if (financeData.subscriptions) {
-    const escAlert = window.escapeHtml || ((s) => String(s ?? ''));
-    financeData.subscriptions.filter(s => s.status === 'active').forEach(sub => {
-        if (!sub.nextBillingDate) return;
-        if (sub.nextBillingDate.startsWith(currRealMonthId) && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currRealMonthId)) {
-            return;
-        }
-        const [y, m, d] = sub.nextBillingDate.split('-').map(Number);
-        const nextDate = new Date(y, m - 1, d, 8, 30, 0);
-        const diffDays = Math.ceil((nextDate - currentDate) / (1000 * 3600 * 24));
-        const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
-        const cleanSubTitle = escAlert(stripLeadingEmoji(sub.name));
+        const escAlert = window.escapeHtml || ((s) => String(s ?? ''));
+        financeData.subscriptions.filter(s => s.status === 'active').forEach(sub => {
+            if (!sub.nextBillingDate) return;
+            if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
 
-        if (diffDays >= -5 && diffDays <= (sub.reminderDays || 3)) {
-            alerts.push({
-                id: `sub_${sub.id}_${sub.nextBillingDate}`,
-                title: `${renderIcon('repeat', 14)} Recurrente: ${cleanSubTitle}`,
-                desc: diffDays < 0 ? `Vencido hace ${Math.abs(diffDays)} día(s) • ${formatMoney(amtCop)}` : (diffDays === 0 ? `Vence hoy • ${formatMoney(amtCop)}` : `Vence en ${diffDays} día(s) • ${formatMoney(amtCop)}`),
-                actionLabel: `${renderIcon('check', 12)} Pagar`,
-                onAction: () => {
-                    if (typeof window.openBentoConfirmModal === 'function') {
-                        window.openBentoConfirmModal({
-                            title: 'Confirmar pago recurrente',
-                            subtitle: stripLeadingEmoji(sub.name),
-                            message: `¿Registrar el pago de <b>${cleanSubTitle}</b> por <b>${formatMoney(amtCop)}</b> e imputarlo a su subcategoría actualizando el próximo cobro?`,
-                            confirmText: 'Registrar pago',
-                            cancelText: 'Cancelar',
-                            danger: false,
-                            onConfirm: () => {
+            const [y, m, d] = sub.nextBillingDate.split('-').map(Number);
+            if (!y || !m || !d) return;
+            const nextDate = new Date(y, m - 1, d, 8, 30, 0);
+            const dueMonthId = getMonthId(nextDate);
+            if (typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMonthId) || (sub.nextBillingDate.startsWith(currRealMonthId) && isRecurringPaidInMonth(sub, currRealMonthId)))) {
+                return;
+            }
+
+            const diffDays = Math.ceil((nextDate - currentDate) / (1000 * 3600 * 24));
+            const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
+            const cleanSubTitle = escAlert(stripLeadingEmoji(sub.name));
+            const isPatrimonial = !!sub.isPatrimonialOnly;
+            const isInc = !isPatrimonial && sub.type === 'income';
+            const windowDays = isPatrimonial ? Math.max(sub.reminderDays || 7, 7) : Math.max(sub.reminderDays || 3, prefs.daysBefore || 3);
+
+            if (diffDays >= -5 && diffDays <= windowDays) {
+                if (isPatrimonial) {
+                    alerts.push({
+                        id: `sub_${sub.id}_${sub.nextBillingDate}`,
+                        title: `${renderIcon('piggy', 14)} Fondo Cesantías: ${cleanSubTitle}`,
+                        shortTitle: stripLeadingEmoji(sub.name),
+                        desc: diffDays < 0
+                            ? `Pendiente consignar al fondo • ${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Plazo legal hoy (14 feb.) • ${formatMoney(amtCop)}` : `Consignación legal en ${diffDays} día(s) • ${formatMoney(amtCop)}`),
+                        dueDays: diffDays,
+                        isUrgent: false,
+                        urgentAmount: 0,
+                        actionLabel: `${renderIcon('check', 12)} Consignar`,
+                        onAction: () => {
+                            if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
+                        }
+                    });
+                } else if (isInc) {
+                    alerts.push({
+                        id: `sub_${sub.id}_${sub.nextBillingDate}`,
+                        title: `${renderIcon('trending-up', 14)} Ingreso rec.: ${cleanSubTitle}`,
+                        shortTitle: stripLeadingEmoji(sub.name),
+                        desc: diffDays < 0
+                            ? `Pendiente recibir hace ${Math.abs(diffDays)} día(s) • +${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Programado para hoy • +${formatMoney(amtCop)}` : `Por recibir en ${diffDays} día(s) • +${formatMoney(amtCop)}`),
+                        dueDays: diffDays,
+                        isUrgent: false,
+                        urgentAmount: 0,
+                        actionLabel: `${renderIcon('check', 12)} Recibir`,
+                        onAction: () => {
+                            if (sub.isPayrollAuto) {
                                 if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
+                                return;
                             }
-                        });
-                    }
+                            if (typeof window.openBentoConfirmModal === 'function') {
+                                window.openBentoConfirmModal({
+                                    title: 'Confirmar ingreso recurrente',
+                                    subtitle: stripLeadingEmoji(sub.name),
+                                    message: `¿Registrar el ingreso de <b>${cleanSubTitle}</b> por <b>+${formatMoney(amtCop)}</b> y actualizar la próxima fecha?`,
+                                    confirmText: 'Registrar ingreso',
+                                    cancelText: 'Cancelar',
+                                    danger: false,
+                                    onConfirm: () => {
+                                        if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
+                                    }
+                                });
+                            }
+                        }
+                    });
+                } else {
+                    alerts.push({
+                        id: `sub_${sub.id}_${sub.nextBillingDate}`,
+                        title: `${renderIcon('repeat', 14)} Recurrente: ${cleanSubTitle}`,
+                        shortTitle: stripLeadingEmoji(sub.name),
+                        desc: diffDays < 0
+                            ? `Vencido hace ${Math.abs(diffDays)} día(s) • ${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Vence hoy • ${formatMoney(amtCop)}` : `Vence en ${diffDays} día(s) • ${formatMoney(amtCop)}`),
+                        dueDays: diffDays,
+                        isUrgent: diffDays <= 3,
+                        urgentAmount: amtCop,
+                        actionLabel: `${renderIcon('check', 12)} Pagar`,
+                        onAction: () => {
+                            if (typeof window.openBentoConfirmModal === 'function') {
+                                window.openBentoConfirmModal({
+                                    title: 'Confirmar pago recurrente',
+                                    subtitle: stripLeadingEmoji(sub.name),
+                                    message: `¿Registrar el pago de <b>${cleanSubTitle}</b> por <b>${formatMoney(amtCop)}</b> e imputarlo a su subcategoría actualizando el próximo cobro?`,
+                                    confirmText: 'Registrar pago',
+                                    cancelText: 'Cancelar',
+                                    danger: false,
+                                    onConfirm: () => {
+                                        if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
+                                    }
+                                });
+                            }
+                        }
+                    });
                 }
-            });
-        }
-    });
-}
+            }
+        });
+    }
 
     // --- ALERTAS DE CDT Y CDAT ---
     if (typeof getCDTPortfolioInsights === 'function') {
@@ -2831,15 +4700,20 @@ const renderSmartAlerts = (monthId, snap) => {
                     ? String(alerta.mensaje || '').replace(/\+?\$\s?[\d.,]+/g, '$ ****')
                     : String(alerta.mensaje || '');
 
-                alerts.push({
-                    id: alertId,
-                    title: `${renderIcon(iconName, 14)} ${escCdt(alerta.titulo)}`,
-                    desc: escCdt(rawMsg),
-                    actionLabel: 'Ver CDT',
-                    onAction: () => {
-                        document.getElementById('drawer-cdt')?.click();
-                    }
-                });
+                const cdtDays = typeof alerta.diasRestantes === 'number' ? alerta.diasRestantes : (isVencido ? 0 : 7);
+            alerts.push({
+                id: alertId,
+                title: `${renderIcon(iconName, 14)} ${escCdt(alerta.titulo)}`,
+                shortTitle: String(alerta.titulo || 'CDT'),
+                desc: escCdt(rawMsg),
+                dueDays: cdtDays,
+                isUrgent: isVencido || cdtDays <= 3,
+                urgentAmount: 0,
+                actionLabel: 'Ver CDT',
+                onAction: () => {
+                    document.getElementById('drawer-cdt')?.click();
+                }
+            });
             }
         });
     }
@@ -2857,16 +4731,22 @@ const renderSmartAlerts = (monthId, snap) => {
             if (!showInsuff && (diffDays < -5 || diffDays > (prefs.daysBefore || 3))) return;
 
             const cleanAcc = stripLeadingEmoji(acc.name);
-            const whenTxt = diffDays < 0 ? `venció hace ${Math.abs(diffDays)} día(s)` : (diffDays === 0 ? 'se cobra hoy' : `se cobra en ${diffDays} día(s)`);
+            const absDays = Math.abs(diffDays);
+            const dayWord = absDays === 1 ? 'día' : 'días';
+            const whenTxt = diffDays < 0 ? `venció hace ${absDays} ${dayWord}` : (diffDays === 0 ? 'se cobra hoy' : `se cobra en ${absDays} ${dayWord}`);
             const descTxt = showInsuff
                 ? `Saldo insuficiente en ${escFee(cleanAcc)} (${formatMoney(st.balance)}) para debitar ${formatMoney(st.amount)}.`
                 : `Cuota de manejo de ${escFee(cleanAcc)} (${formatMoney(st.amount)}) ${whenTxt}.`;
 
             alerts.push({
-                id: `accmgmt_${acc.id}_${currRealMonthId}`,
-                title: `${renderIcon(showInsuff ? 'alert' : 'bank', 14)} ${showInsuff ? 'Saldo insuficiente • Manejo' : 'Cuota de manejo próxima'}`,
-                desc: descTxt,
-                actionLabel: 'Cobrar',
+            id: `accmgmt_${acc.id}_${currRealMonthId}`,
+            title: `${renderIcon(showInsuff ? 'alert' : 'bank', 14)} ${showInsuff ? 'Saldo insuficiente • Manejo' : 'Cuota de manejo próxima'}`,
+            shortTitle: `Manejo ${cleanAcc}`,
+            desc: descTxt,
+            dueDays: diffDays,
+            isUrgent: showInsuff || diffDays <= 3,
+            urgentAmount: round2(st.amount || 0),
+            actionLabel: 'Cobrar',
                 onAction: () => {
                     window.openBentoConfirmModal?.({
                         title: 'Descontar cuota de manejo',
@@ -2931,12 +4811,61 @@ const renderSmartAlerts = (monthId, snap) => {
                         ? `Vence hoy • ${formatMoney(metrics.effectiveTargetAmount)}`
                         : `Vence en ${metrics.daysToDue}d • ${formatMoney(metrics.effectiveTargetAmount)}`));
 
+            const obDueDays = isDiscountUrgent ? metrics.daysToDiscount : metrics.daysToDue;
+        alerts.push({
+            id: `asset_ob_${obligation.id}_${obligation.dueDate}`,
+            title: `${renderIcon('calendar', 14)} ${escAsset(obligation.label)} (${escAsset(stripLeadingEmoji(assetName))})`,
+            shortTitle: `${obligation.label} (${stripLeadingEmoji(assetName)})`,
+            desc: descTxt,
+            dueDays: obDueDays,
+            isUrgent: obDueDays <= 3,
+            urgentAmount: round2((isDiscountUrgent ? metrics.discAmount : metrics.effectiveTargetAmount) || 0),
+            actionLabel: 'Ver Activo',
+            onAction: () => { if (typeof openAssetDetail === 'function') openAssetDetail(assetId); }
+        });
+        });
+    }
+
+    // --- ALERTAS DE COBROS A FAVOR CON FECHA ESTIMADA Y ESCUDO DATACRÉDITO (CxC_) ---
+    if (typeof getAllActiveReceivablesSummary === 'function') {
+        const escCxc = window.escapeHtml || ((s) => String(s ?? ''));
+        const cxcSummary = getAllActiveReceivablesSummary(snap, currentDate);
+        cxcSummary.items.forEach(item => {
+            if (!item.dueInfo?.hasDueDate || !item.dueDateStr) return;
+            const cxcWin = resolveMaxWindowForAcc(item.acc, Math.max(3, prefs.daysBefore || 5));
+            if (cxcWin < 0 || item.dueInfo.diffDays > cxcWin) return;
+
+            const dDays = item.dueInfo.diffDays;
+            const b = item.bridgeInfo;
+            const isDirectBridge = Boolean(b?.hasActiveBridge && b.defaultRepaymentMode === 'direct_to_lender');
+            const targetQuotaAmt = b?.hasActiveBridge && b.suggestedCollectAmount > 0 ? b.suggestedCollectAmount : item.balance;
+
+            let descTxt = '';
+            if (isDirectBridge) {
+                const entLbl = escCxc(b.primaryLiabilityName || 'Crédito');
+                descTxt = dDays < 0
+                    ? `Venció hace ${Math.abs(dDays)}d en <b>${entLbl}</b> (a tu nombre) • Verifica pago de ${formatMoney(targetQuotaAmt)}`
+                    : (dDays === 0
+                        ? `¡Vence HOY en <b>${entLbl}</b>! • Confirma que ${escCxc(item.name)} pague ${formatMoney(targetQuotaAmt)}`
+                        : `Vence en ${dDays}d en <b>${entLbl}</b> (a tu nombre) • Cuota ${formatMoney(targetQuotaAmt)}`);
+            } else {
+                descTxt = dDays < 0
+                    ? `Cobro vencido hace ${Math.abs(dDays)} día${Math.abs(dDays) === 1 ? '' : 's'} • ${formatMoney(targetQuotaAmt)}`
+                    : (dDays === 0
+                        ? `Cobro acordado para HOY • ${formatMoney(targetQuotaAmt)}`
+                        : `Cobro en ${dDays} día${dDays === 1 ? '' : 's'} • ${formatMoney(targetQuotaAmt)}`);
+            }
+
             alerts.push({
-                id: `asset_ob_${obligation.id}_${obligation.dueDate}`,
-                title: `${renderIcon('calendar', 14)} ${escAsset(obligation.label)} (${escAsset(stripLeadingEmoji(assetName))})`,
+                id: `cxc_due_${item.id}_${item.dueDateStr}`,
+                title: `${renderIcon(isDirectBridge && dDays <= 2 ? 'shield' : 'users', 14)} ${isDirectBridge ? `Cupo prestado: ${escCxc(item.name)}` : `Por cobrar: ${escCxc(item.name)}`}`,
+                shortTitle: isDirectBridge ? `${item.name} (${b.primaryLiabilityName})` : `Cobrar a ${item.name}`,
                 desc: descTxt,
-                actionLabel: 'Ver Activo',
-                onAction: () => { if (typeof openAssetDetail === 'function') openAssetDetail(assetId); }
+                dueDays: dDays,
+                isUrgent: isDirectBridge ? dDays <= 2 : dDays <= 1,
+                urgentAmount: isDirectBridge && dDays <= 2 ? round2(targetQuotaAmt) : 0,
+                actionLabel: isDirectBridge ? 'Confirmar' : 'Cobrar',
+                onAction: () => window.openCxcCollectAction?.(item.id, 'home')
             });
         });
     }
@@ -2947,7 +4876,7 @@ const renderSmartAlerts = (monthId, snap) => {
     financeData.categories.expense.forEach(cat => { totalPlannedExp = round2(totalPlannedExp + getCategoryLimitForMonth(cat, mIdx, vYear)); });
     financeData.transactions.forEach(t => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== monthId || t.isAdjustment || !isTxClosed(t)) return;
-        if (t.type === 'expense') {
+        if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
             totalSpentExp = round2(totalSpentExp + round2(t.amount));
         } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
             totalRefundAlertExp = round2(totalRefundAlertExp + round2(t.amount));
@@ -2963,22 +4892,44 @@ const renderSmartAlerts = (monthId, snap) => {
                 title: pct >= 100 ? `${renderIcon('alert', 14)} Presupuesto excedido` : `${renderIcon('alert', 14)} Presupuesto al ${pct}%`,
                 desc: `Has gastado ${formatMoney(totalSpentExp)} de ${formatMoney(totalPlannedExp)} este mes.`,
                 actionLabel: 'Ver detalle',
-                onAction: () => { document.getElementById('budget-modal')?.classList.remove('hidden'); renderBudgetView(); }
+                onAction: () => { if (attemptCloseModals()) window.switchMainTab?.('budget'); }
             });
         }
     }
 
     if (prefs.pendingEnabled) {
-        const pendingCount = financeData.transactions.filter(t => !t.isDeleted && getTxMonthId(t) === monthId && t.status === 'pending').length;
-        if (pendingCount > 0 && monthId === currRealMonthId) {
+        const pendingCount = financeData.transactions.filter(t => !t.isDeleted && getTxMonthId(t) === currRealMonthId && t.status === 'pending').length;
+        if (pendingCount > 0) {
+            const realFlowNow = getMonthlyFlow(currRealMonthId, false);
+            const projFlowNow = getMonthlyFlow(currRealMonthId, true);
+            const realNetNow = round2(realFlowNow.inc - realFlowNow.exp);
+            const projNetNow = round2(projFlowNow.inc - projFlowNow.exp);
+            const realColor = realNetNow >= 0 ? 'var(--positive)' : 'var(--negative)';
+            const projColor = projNetNow >= 0 ? 'var(--positive)' : 'var(--negative)';
+
             alerts.push({
-                id: `pending_${monthId}_${pendingCount}`,
-                title: `${renderIcon('clock', 14)} ${pendingCount} pendiente(s)`,
-                desc: 'Tienes pagos o ingresos programados por confirmar este mes.',
-                actionLabel: 'Filtrar',
+                id: `pending_${currRealMonthId}_${pendingCount}`,
+                title: `${renderIcon('clock', 14)} ${pendingCount} movimiento${pendingCount === 1 ? '' : 's'} pendiente${pendingCount === 1 ? '' : 's'}`,
+                desc: `
+                    <div style="display:flex; flex-direction:column; gap:3px; margin-top:4px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <span>Balance realizado:</span>
+                            <strong style="color:${realColor};">${formatMoney(realNetNow)}</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <span>Si confirmas pendientes:</span>
+                            <strong style="color:${projColor};">${formatMoney(projNetNow)}</strong>
+                        </div>
+                    </div>
+                `,
+                actionLabel: 'Ver pendientes',
                 onAction: () => {
+                    if (getMonthId(viewDate) !== currRealMonthId && typeof goToday === 'function') {
+                        goToday();
+                    }
                     activeHistoryFilter = 'pending';
                     document.querySelectorAll('.pill-btn[data-filter]').forEach(b => b.classList.toggle('active', b.getAttribute('data-filter') === 'pending'));
+                    if (attemptCloseModals()) window.switchMainTab?.('movements');
                     updateDashboard();
                 }
             });
@@ -2986,78 +4937,98 @@ const renderSmartAlerts = (monthId, snap) => {
     }
 
     const dismissedList = Array.isArray(financeData.dismissedAlerts) ? financeData.dismissedAlerts : [];
-    const activeAlerts = alerts.filter(al => !dismissedList.includes(al.id));
+const activeAlerts = alerts
+    .filter(al => !dismissedList.includes(al.id))
+    .sort((a, b) => {
+        const ua = a.isUrgent ? 0 : 1;
+        const ub = b.isUrgent ? 0 : 1;
+        if (ua !== ub) return ua - ub;
+        const da = typeof a.dueDays === 'number' ? a.dueDays : 999;
+        const db = typeof b.dueDays === 'number' ? b.dueDays : 999;
+        return da - db;
+    });
 
-    // Actualizar globo numérico en el ícono (PWA iOS 16.4+ / Web / Desktop)
-    const badgeCount = prefs.pushEnabled === false ? 0 : activeAlerts.length;
-    if (typeof navigator !== 'undefined' && typeof navigator.setAppBadge === 'function') {
-        if (badgeCount > 0) {
-            navigator.setAppBadge(badgeCount).catch(() => {});
-        } else if (typeof navigator.clearAppBadge === 'function') {
-            navigator.clearAppBadge().catch(() => {});
-        }
-    }
+window._lumenActiveSmartAlerts = activeAlerts;
 
-    if (activeAlerts.length === 0) {
-        container.classList.add('hidden');
-        container.innerHTML = '';
-        return;
-    }
+const urgentAlerts = activeAlerts.filter(al => al.isUrgent);
+const hasOverdue = urgentAlerts.some(al => typeof al.dueDays === 'number' && al.dueDays <= 0);
 
-    container.classList.remove('hidden');
+// Sincronizar campana in-app, Centro de Notificaciones (si está abierto) y globo del ícono PWA
+window.syncNotificationBellBadge?.(prefs);
+if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
+    window.renderNotificationsCenter?.();
+}
+
+// En el Inicio: SOLO una barra compacta de 1 línea cuando hay urgencias (≤ 3 días o vencidas)
+if (urgentAlerts.length === 0) {
+    container.classList.add('hidden');
     container.innerHTML = '';
-    const visibleAlerts = activeAlerts.slice(0, 3);
-    const hasMultiple = visibleAlerts.length >= 2;
+    return;
+}
 
-    if (hasMultiple) {
-        const grid = document.createElement('div');
-        grid.className = 'upcoming-bento-grid';
-        visibleAlerts.forEach((al, idx) => {
-            const card = document.createElement('div');
-            card.className = `upcoming-bento-card ${idx === 0 ? 'soonest' : ''}`;
-            card.innerHTML = `
-                <div class="upcoming-bento-top">
-                    <span class="upcoming-bento-tag">${idx === 0 ? 'Más próximo' : 'Aviso'}</span>
-                    <button type="button" class="btn-dismiss-alert" title="Marcar como leída" aria-label="Marcar como leída">${renderIcon('check', 13)}</button>
-                </div>
-                <strong style="display:flex; align-items:center; gap:4px;">${al.title}</strong>
-                <small>${al.desc}</small>
-                <button type="button" class="btn-download-ics" style="display:flex; align-items:center; justify-content:center; gap:4px;">${al.actionLabel}</button>
-            `;
-            card.querySelector('.btn-dismiss-alert').addEventListener('click', (e) => {
-                e.stopPropagation();
-                dismissSmartAlert(al.id);
+container.classList.remove('hidden');
+container.innerHTML = '';
+
+const escU = window.escapeHtml || ((s) => String(s ?? ''));
+const strip = document.createElement('div');
+strip.className = `urgent-alerts-strip ${hasOverdue ? '' : 'is-soon'}`;
+
+if (urgentAlerts.length === 1) {
+    const only = urgentAlerts[0];
+    const dayTag = typeof only.dueDays === 'number'
+        ? (only.dueDays < 0 ? `Venció hace ${Math.abs(only.dueDays)}d` : (only.dueDays === 0 ? 'Vence hoy' : `Vence en ${only.dueDays}d`))
+        : 'Urgente';
+    const amtTxt = (only.urgentAmount || 0) > 0 ? ` · ${formatMoney(only.urgentAmount)}` : '';
+
+    strip.innerHTML = `
+        <span class="urgent-strip-dot" aria-hidden="true"></span>
+        <div class="urgent-strip-text">
+            <strong>${escU(only.shortTitle || 'Vencimiento próximo')}</strong>
+            <small>${escU(dayTag)}${amtTxt}</small>
+        </div>
+        <div class="urgent-strip-actions">
+            <button type="button" class="btn-download-ics" data-strip-act="run" style="display:inline-flex; align-items:center; gap:4px;">${only.actionLabel}</button>
+            <button type="button" class="btn-dismiss-alert" data-strip-act="dismiss" title="Marcar como gestionada" aria-label="Marcar como gestionada">${renderIcon('check', 13)}</button>
+        </div>
+    `;
+    strip.addEventListener('click', (e) => {
+        const actBtn = e.target.closest('[data-strip-act]');
+        if (actBtn) {
+            e.stopPropagation();
+            const act = actBtn.getAttribute('data-strip-act');
+            if (act === 'dismiss') {
+                dismissSmartAlert(only.id);
                 updateDashboard();
-            });
-            card.querySelector('.btn-download-ics').addEventListener('click', al.onAction);
-            grid.appendChild(card);
-        });
-        container.appendChild(grid);
-    } else {
-        visibleAlerts.forEach(al => {
-            const div = document.createElement('div');
-            div.className = 'ios-alert-banner';
-            div.innerHTML = `
-                <div class="ios-alert-info">
-                    <strong style="display:flex; align-items:center; gap:4px;">${al.title}</strong>
-                    <small>${al.desc}</small>
-                </div>
-                <div class="ios-alert-actions">
-                    <button type="button" class="btn-download-ics" style="display:flex; align-items:center; justify-content:center; gap:4px;">${al.actionLabel}</button>
-                    <button type="button" class="btn-dismiss-alert" title="Marcar como leída" aria-label="Marcar como leída">${renderIcon('check', 14)}</button>
-                </div>
-            `;
-            div.querySelector('.btn-download-ics').addEventListener('click', al.onAction);
-            div.querySelector('.btn-dismiss-alert').addEventListener('click', (e) => {
-                e.stopPropagation();
-                dismissSmartAlert(al.id);
-                updateDashboard();
-            });
-            container.appendChild(div);
-        });
-    }
+            } else {
+                only.onAction?.();
+            }
+            return;
+        }
+        window.openNotificationsCenter?.();
+    });
+} else {
+    const sumUrgent = round2(urgentAlerts.reduce((s, a) => s + (a.urgentAmount || 0), 0));
+    const namesPreview = urgentAlerts.slice(0, 2).map(a => a.shortTitle).filter(Boolean).join(', ');
+    const moreSuffix = urgentAlerts.length > 2 ? ` y +${urgentAlerts.length - 2}` : '';
+    const subLine = sumUrgent > 0
+        ? `${formatMoney(sumUrgent)} · ${namesPreview}${moreSuffix}`
+        : `${namesPreview}${moreSuffix}`;
+
+    strip.innerHTML = `
+        <span class="urgent-strip-dot" aria-hidden="true"></span>
+        <div class="urgent-strip-text">
+            <strong>${urgentAlerts.length} vencimientos en ≤ 3 días</strong>
+            <small>${escU(subLine)}</small>
+        </div>
+        <div class="urgent-strip-actions">
+            <button type="button" class="btn-download-ics" data-strip-act="open">Revisar ›</button>
+        </div>
+    `;
+    strip.addEventListener('click', () => window.openNotificationsCenter?.());
+}
+
+container.appendChild(strip);
 };
-
 const syncDismissedAlertsButton = () => {
     const restoreBtn = document.getElementById('btn-restore-dismissed-alerts');
     if (!restoreBtn) return;
@@ -3074,25 +5045,523 @@ document.getElementById('btn-restore-dismissed-alerts')?.addEventListener('click
     syncDismissedAlertsButton();
     updateDashboard();
 });
-// --- 7. TABLERO PERSONALIZABLE (ORDEN DE WIDGETS) ---
-const DEFAULT_WIDGET_ORDER = ['cash-flow', 'upcoming-7d', 'summary-rings', 'budget-preview', 'balance-sheet', 'credit-cards', 'debts-summary', 'history-list'];
+// --- 7. TABLERO PERSONALIZABLE (PREDEFINIDOS + WIDGETS EN RESUMEN) ---
+const DEFAULT_WIDGET_ORDER = [
+    'cash-flow',
+    'upcoming-7d',
+    'savings-goals',
+    'financial-health',
+    'budget-preview',
+    'balance-sheet',
+    'credit-cards',
+    'debts-summary',
+    'cash-projection',
+    'card-advisor-today',
+    'payroll-benefits',
+    'recurring-summary',
+    'top-expenses',
+    'ant-expenses',
+    'calendar-heatmap',
+    'cdt-portfolio',
+    'fixed-assets-ob',
+    'tax-gmf-radar',
+    'receivables-summary',
+    'tags-and-trips'
+];
+const DEFAULT_ACTIVE_DASHBOARD_WIDGETS = [
+    'cash-flow',
+    'savings-goals',
+    'financial-health',
+    'budget-preview',
+    'balance-sheet'
+];
+const LOCKED_CORE_WIDGETS = new Set(['cash-flow']);
 const DEFAULT_ANALYTICS_ORDER = ['analytics-networth', 'analytics-cashflow', 'analytics-balancesheet', 'analytics-daily', 'analytics-donut', 'analytics-tags', 'analytics-ant'];
-
 let analyticsOrder = [];
+let _lastHiddenWidgetsSignature = null;
+
+const LUMEN_WIDGET_NAMES = {
+    ...(typeof WIDGET_NAMES !== 'undefined' && WIDGET_NAMES ? WIDGET_NAMES : {}),
+    'cash-flow': 'Flujo de Caja',
+    'upcoming-7d': 'Próximos 7 Días',
+    'savings-goals': 'Metas de Ahorro',
+    'financial-health': 'Salud Financiera',
+    'budget-preview': 'Presupuesto de Gastos',
+    'balance-sheet': 'Hoja de Balance',
+    'credit-cards': 'Tarjetas de Crédito',
+    'debts-summary': 'Préstamos Vigentes',
+    'cash-projection': 'Proyección de Caja (30d)',
+    'card-advisor-today': '¿Con qué Tarjeta Pago Hoy?',
+    'payroll-benefits': 'Nómina y Prestaciones',
+    'recurring-summary': 'Pagos Recurrentes',
+    'top-expenses': 'Top Gastos del Mes',
+    'ant-expenses': 'Detector Gasto Hormiga',
+    'calendar-heatmap': 'Mapa de Calor Diario',
+    'cdt-portfolio': 'Renta Fija (CDT / CDAT)',
+    'fixed-assets-ob': 'Activos Fijos y SOAT/Predial',
+    'tax-gmf-radar': 'Cupo 4x1000 y Radar DIAN',
+    'receivables-summary': 'Deudas a Favor',
+    'tags-and-trips': 'Viajes y Proyectos (#Tags)',
+    'analytics-networth': 'Patrimonio Neto',
+    'analytics-cashflow': 'Flujo de Caja',
+    'analytics-balancesheet': 'Hoja de Balance',
+    'analytics-daily': 'Resumen Diario',
+    'analytics-donut': 'Distribución de Gastos',
+    'analytics-tags': 'Proyectos (#Tags)',
+    'analytics-ant': 'Gastos Hormiga y Suscripciones'
+};
+
+const DASHBOARD_WIDGET_CATALOG = [
+    { id: 'cash-flow', title: 'Flujo de Caja', desc: 'Ingresos, gastos, selector de mes y Libre Seguro Hoy', icon: 'trending-up' },
+    { id: 'savings-goals', title: 'Metas de Ahorro', desc: 'Capital ahorrado, ganancias recibidas y avance de bolsillos', icon: 'piggy' },
+    { id: 'financial-health', title: 'Salud Financiera', desc: 'Puntaje 0 a 100, los 4 pilares y cupo de endeudamiento libre', icon: 'shield' },
+    { id: 'budget-preview', title: 'Presupuesto de Gastos', desc: 'Avance del gasto mensual frente a tu límite', icon: 'calculator' },
+    { id: 'balance-sheet', title: 'Hoja de Balance', desc: 'Patrimonio neto, solvencia y saldos por cuenta', icon: 'eye' },
+    { id: 'upcoming-7d', title: 'Próximos 7 Días', desc: 'Agenda inmediata de pagos recurrentes y cuotas', icon: 'clock' },
+    { id: 'credit-cards', title: 'Tarjetas de Crédito', desc: 'Cupo disponible, fechas de corte/pago y mínimo', icon: 'card' },
+    { id: 'debts-summary', title: 'Préstamos Vigentes', desc: 'Saldo total, capital amortizado y cuotas mensuales', icon: 'scale' },
+    { id: 'cash-projection', title: 'Proyección de Caja (30d)', desc: 'Liquidez futura y alerta temprana de tu día de menor saldo', icon: 'chart' },
+    { id: 'card-advisor-today', title: '¿Con qué Tarjeta Pago Hoy?', desc: 'Tarjeta con más días sin interés hoy según su fecha de corte', icon: 'card' },
+    { id: 'payroll-benefits', title: 'Nómina y Prestaciones', desc: 'Salario neto y acumulado a hoy de prima, cesantías y vacaciones', icon: 'briefcase' },
+    { id: 'recurring-summary', title: 'Pagos Recurrentes', desc: 'Compromiso mensual fijo, cobros al día y pendientes', icon: 'repeat' },
+    { id: 'top-expenses', title: 'Top Gastos del Mes', desc: 'Las 4 categorías de mayor consumo, ritmo diario y días $0', icon: 'trending-up' },
+    { id: 'ant-expenses', title: 'Detector Gasto Hormiga', desc: 'Micro-gastos repetidos del mes, impacto anual y fugas', icon: 'coins' },
+    { id: 'calendar-heatmap', title: 'Mapa de Calor Diario', desc: 'Calendario interactivo de intensidad diaria y racha sin gasto', icon: 'calendar' },
+    { id: 'cdt-portfolio', title: 'Renta Fija (CDT / CDAT)', desc: 'Capital invertido, intereses causados a hoy y vencimientos', icon: 'award' },
+    { id: 'fixed-assets-ob', title: 'Activos Fijos y SOAT/Predial', desc: 'Valor comercial, plusvalía y agenda anual de obligaciones', icon: 'diamond' },
+    { id: 'tax-gmf-radar', title: 'Cupo 4x1000 y Radar DIAN', desc: 'Saldo exento mensual de 4x1000 y termómetro de Renta UVT', icon: 'lock' },
+    { id: 'receivables-summary', title: 'Deudas a Favor', desc: 'Total por cobrar y personas con saldo pendiente contigo', icon: 'users' },
+    { id: 'tags-and-trips', title: 'Viajes y Proyectos (#Tags)', desc: 'Modo Viaje 50/50 activo y acceso directo a tus #etiquetas', icon: 'target' }
+];
+
+const expandLegacySummaryRings = (arr) => {
+    if (!Array.isArray(arr)) return arr;
+    const out = [];
+    arr.forEach(item => {
+        const s = String(item || '');
+        if (s === 'history-list') return;
+        if (s === 'summary-rings') {
+            if (!out.includes('savings-goals')) out.push('savings-goals');
+            if (!out.includes('financial-health')) out.push('financial-health');
+        } else if (s && !out.includes(s)) {
+            out.push(s);
+        }
+    });
+    return out;
+};
+
+const openAnalyticsAtWidget = (analyticsId) => {
+    if (!attemptCloseModals()) return;
+    document.getElementById('analytics-modal')?.classList.remove('hidden');
+    setTimeout(() => {
+        const target = document.querySelector(`[data-analytics-id="${analyticsId}"]`);
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+};
+
+const ensureCustomDashboardWidgetShells = () => {
+    const container = document.getElementById('dashboard-widgets-container');
+    if (!container) return;
+
+    // 1. Separar el antiguo bloque doble summary-rings en 2 widgets independientes de ancho completo
+    const legacyRingsGrid = container.querySelector('[data-widget-id="summary-rings"]');
+    if (legacyRingsGrid) {
+        const savCard = document.getElementById('widget-savings-goals');
+        const hltCard = document.getElementById('widget-financial-health');
+
+        if (savCard) {
+            const ringWrap = savCard.querySelector('.circle-chart-container, .widget-ring-wrap');
+            const subP = document.getElementById('pockets-saved-total');
+            savCard.setAttribute('data-widget-id', 'savings-goals');
+            savCard.className = 'card bento-card dashboard-widget-card split-ring-widget';
+            savCard.style.cssText = 'cursor:pointer; margin:0; padding:15px 16px; border-radius:22px;';
+            savCard.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">Metas de Ahorro</h3>
+                    <span id="dash-savings-count-badge" class="widget-badge neutral">0 bolsillos</span>
+                </div>
+                <div class="ring-split-layout">
+                    <div id="dash-savings-ring-slot" class="ring-split-left"></div>
+                    <div class="ring-split-right" id="dash-savings-kpis-box">
+                        <div class="ring-kpi-line">
+                            <span>Ahorrado</span>
+                            <strong id="dash-savings-total-val" class="positive privacy-sensitive">$ 0,00</strong>
+                        </div>
+                        <div class="ring-kpi-line">
+                            <span>Meta total</span>
+                            <strong id="dash-savings-goal-val" class="privacy-sensitive">$ 0,00</strong>
+                        </div>
+                        <div class="ring-kpi-line">
+                            <span>Ganancias</span>
+                            <strong id="dash-savings-yields-val" class="positive privacy-sensitive">+$ 0,00</strong>
+                        </div>
+                    </div>
+                </div>
+                <p id="pockets-saved-total" class="hidden" aria-hidden="true"></p>
+                <div id="dash-savings-top-pockets" class="split-ring-sublist"></div>
+            `;
+            const slot = savCard.querySelector('#dash-savings-ring-slot');
+            if (slot && ringWrap) {
+                ringWrap.style.margin = '0';
+                slot.appendChild(ringWrap);
+            }
+            if (subP && !document.getElementById('pockets-saved-total')) {
+                savCard.appendChild(subP);
+            }
+            container.insertBefore(savCard, legacyRingsGrid);
+        }
+
+        if (hltCard) {
+            const hRingWrap = hltCard.querySelector('.circle-chart-container, .widget-ring-wrap');
+            const hBadge = document.getElementById('health-score-badge');
+            hltCard.setAttribute('data-widget-id', 'financial-health');
+            hltCard.className = 'card bento-card dashboard-widget-card split-ring-widget';
+            hltCard.style.cssText = 'cursor:pointer; margin:0; padding:15px 16px; border-radius:22px;';
+            hltCard.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">Salud Financiera</h3>
+                    <span id="dash-health-badge-slot"></span>
+                </div>
+                <div class="ring-split-layout">
+                    <div id="dash-health-ring-slot" class="ring-split-left"></div>
+                    <div id="dash-health-pillars-mini" class="health-mini-pillars-grid"></div>
+                </div>
+                <div id="dash-health-capacity-strip" class="widget-mini-footer-pill"></div>
+            `;
+            const bSlot = hltCard.querySelector('#dash-health-badge-slot');
+            if (bSlot && hBadge) bSlot.replaceWith(hBadge);
+            const rSlot = hltCard.querySelector('#dash-health-ring-slot');
+            if (rSlot && hRingWrap) {
+                hRingWrap.style.margin = '0';
+                rSlot.appendChild(hRingWrap);
+            }
+            container.insertBefore(hltCard, legacyRingsGrid);
+        }
+
+        legacyRingsGrid.remove();
+    }
+
+    // 2. Crear contenedores de los 12 widgets adicionales de consulta si aún no existen
+    const extraSpecs = [
+        {
+            id: 'cash-projection',
+            domId: 'dashboard-cash-proj-widget',
+            onOpen: () => {
+                if (attemptCloseModals() && typeof window.openCashProjectionModal === 'function') {
+                    window.openCashProjectionModal();
+                }
+            }
+        },
+        {
+            id: 'card-advisor-today',
+            domId: 'dashboard-card-advisor-widget',
+            onOpen: () => {
+                if (attemptCloseModals() && typeof window.openCardAdvisorModal === 'function') {
+                    window.openCardAdvisorModal();
+                }
+            }
+        },
+        {
+            id: 'payroll-benefits',
+            domId: 'dashboard-payroll-widget',
+            onOpen: () => {
+                if (attemptCloseModals()) {
+                    document.getElementById('profile-modal')?.classList.remove('hidden');
+                    document.getElementById('profile-main-view')?.classList.add('hidden');
+                    document.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
+                    const salView = document.getElementById('profile-salary-view');
+                    if (salView) {
+                        salView.classList.remove('hidden');
+                        salView.scrollTop = 0;
+                    }
+                    if (typeof renderSalaryUI === 'function') renderSalaryUI(false);
+                }
+            }
+        },
+        {
+            id: 'recurring-summary',
+            domId: 'dashboard-recurring-widget',
+            onOpen: () => {
+                if (attemptCloseModals()) {
+                    document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+                    if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+                }
+            }
+        },
+        {
+            id: 'top-expenses',
+            domId: 'dashboard-top-expenses-widget',
+            onOpen: () => {
+                if (attemptCloseModals()) {
+                    document.getElementById('expenses-modal')?.classList.remove('hidden');
+                    if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+                }
+            }
+        },
+        {
+            id: 'ant-expenses',
+            domId: 'dashboard-ant-expenses-widget',
+            onOpen: () => openAnalyticsAtWidget('analytics-ant')
+        },
+        {
+            id: 'calendar-heatmap',
+            domId: 'dashboard-heatmap-widget',
+            onOpen: () => {}
+        },
+        {
+            id: 'cdt-portfolio',
+            domId: 'dashboard-cdt-widget',
+            onOpen: () => {
+                document.getElementById('drawer-cdt')?.click();
+            }
+        },
+        {
+            id: 'fixed-assets-ob',
+            domId: 'dashboard-fixed-assets-widget',
+            onOpen: () => {
+                if (attemptCloseModals()) {
+                    document.getElementById('assets-modal')?.classList.remove('hidden');
+                    if (typeof renderAssetsBreakdown === 'function') renderAssetsBreakdown();
+                }
+            }
+        },
+        {
+            id: 'tax-gmf-radar',
+            domId: 'dashboard-tax-radar-widget',
+            onOpen: () => {
+                if (attemptCloseModals()) {
+                    document.getElementById('profile-modal')?.classList.remove('hidden');
+                    document.getElementById('profile-main-view')?.classList.add('hidden');
+                    document.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
+                    const taxView = document.getElementById('profile-tax-params-view');
+                    if (taxView) {
+                        taxView.classList.remove('hidden');
+                        taxView.scrollTop = 0;
+                    }
+                    if (typeof renderTaxParamsUI === 'function') renderTaxParamsUI();
+                    if (typeof renderRentaProjection === 'function') renderRentaProjection();
+                }
+            }
+        },
+        {
+            id: 'receivables-summary',
+            domId: 'dashboard-receivables-widget',
+            onOpen: () => {
+                if (attemptCloseModals() && typeof openReceivablesModal === 'function') {
+                    openReceivablesModal();
+                }
+            }
+        },
+        {
+            id: 'tags-and-trips',
+            domId: 'dashboard-tags-trips-widget',
+            onOpen: () => {
+                if (financeData.tripMode?.active) {
+                    document.getElementById('drawer-trip-mode')?.click();
+                } else {
+                    openAnalyticsAtWidget('analytics-tags');
+                }
+            }
+        }
+    ];
+
+    const histEl = container.querySelector('[data-widget-id="history-list"]');
+    extraSpecs.forEach(spec => {
+        if (document.getElementById(spec.domId)) return;
+        const sec = document.createElement('section');
+        sec.id = spec.domId;
+        sec.className = 'card bento-card dashboard-widget-card';
+        sec.setAttribute('data-widget-id', spec.id);
+        sec.style.cssText = `${spec.id === 'calendar-heatmap' ? 'cursor:default;' : 'cursor:pointer;'} margin:0; padding:15px 16px; border-radius:22px;`;
+        sec.innerHTML = `<div class="extra-widget-body"></div>`;
+        sec.addEventListener('click', (ev) => {
+            if (isDashboardEditMode) return;
+            if (spec.id === 'calendar-heatmap') {
+                const dayCell = ev.target.closest('[data-mini-cal-day]');
+                if (dayCell) {
+                    ev.stopPropagation();
+                    const dStr = dayCell.getAttribute('data-mini-cal-day');
+                    selectedCalendarDay = (selectedCalendarDay === dStr) ? null : dStr;
+                    if (selectedCalendarDay) window.switchMainTab?.('movements');
+                    updateDashboard();
+                    return;
+                }
+                if (ev.target.closest('[data-clear-mini-cal]')) {
+                    ev.stopPropagation();
+                    selectedCalendarDay = null;
+                    updateDashboard();
+                }
+                return;
+            }
+            const assetJump = ev.target.closest('[data-open-asset-id]');
+            if (assetJump && typeof window.openAssetDetail === 'function') {
+                ev.stopPropagation();
+                if (attemptCloseModals()) window.openAssetDetail(assetJump.getAttribute('data-open-asset-id'));
+                return;
+            }
+            const tagJump = ev.target.closest('[data-dash-tag]');
+            if (tagJump && typeof window.filterByTxTag === 'function') {
+                ev.stopPropagation();
+                window.filterByTxTag(tagJump.getAttribute('data-dash-tag'), ev);
+                return;
+            }
+            spec.onOpen();
+        });
+        if (histEl) container.insertBefore(sec, histEl);
+        else container.appendChild(sec);
+    });
+};
+
+const sanitizeEnabledWidgetsList = (rawList) => {
+    if (!Array.isArray(rawList)) return null;
+    const expanded = expandLegacySummaryRings(rawList);
+    const validSet = new Set(DEFAULT_WIDGET_ORDER);
+    const cleaned = [];
+    expanded.forEach(id => {
+        const sId = String(id || '');
+        if (validSet.has(sId) && !cleaned.includes(sId)) cleaned.push(sId);
+    });
+    LOCKED_CORE_WIDGETS.forEach(coreId => {
+        if (!cleaned.includes(coreId)) cleaned.push(coreId);
+    });
+    return cleaned.length > 0 ? cleaned : [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
+};
+
+const getEnabledDashboardWidgets = () => {
+    const fromPrefs = (typeof financeData !== 'undefined' && financeData?.preferences)
+        ? sanitizeEnabledWidgetsList(financeData.preferences.dashboardWidgetsV2)
+        : null;
+    return fromPrefs || [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
+};
+
+let _previewingWidgetId = null;
+
+const isDashboardWidgetEnabled = (widgetId) => {
+    if (_previewingWidgetId && widgetId === _previewingWidgetId) return true;
+    if (LOCKED_CORE_WIDGETS.has(widgetId)) return true;
+    return getEnabledDashboardWidgets().includes(widgetId);
+};
+
+const syncDashboardWidgetsVisibility = () => {
+    const enabled = new Set(getEnabledDashboardWidgets());
+    const disabledIds = DEFAULT_WIDGET_ORDER.filter(id => !enabled.has(id));
+    const sig = disabledIds.join(',');
+
+    if (sig !== _lastHiddenWidgetsSignature) {
+        _lastHiddenWidgetsSignature = sig;
+        let styleEl = document.getElementById('lumen-hidden-widgets-style');
+        if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.id = 'lumen-hidden-widgets-style';
+            document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = disabledIds.length > 0
+            ? `${disabledIds.map(id => `#dashboard-widgets-container > [data-widget-id="${id}"]`).join(',\n')} { display: none !important; }`
+            : '';
+    }
+
+    const container = document.getElementById('dashboard-widgets-container');
+    if (container) {
+        DEFAULT_WIDGET_ORDER.forEach(id => {
+            const el = container.querySelector(`[data-widget-id="${id}"]`);
+            if (el) el.classList.toggle('widget-user-hidden', !enabled.has(id));
+        });
+    }
+};
+
+const persistEnabledDashboardWidgets = (nextIds) => {
+    const clean = sanitizeEnabledWidgetsList(nextIds) || [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
+    if (typeof financeData !== 'undefined' && financeData) {
+        if (!financeData.preferences || typeof financeData.preferences !== 'object') {
+            financeData.preferences = {};
+        }
+        financeData.preferences.dashboardWidgetsV2 = clean;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+    }
+    localStorage.removeItem('myFinancesVisibleWidgetsV2');
+    syncDashboardWidgetsVisibility();
+};
+
+document.addEventListener('click', (e) => {
+    if (!isDashboardEditMode) return;
+    const inDash = e.target.closest?.('#dashboard-widgets-container');
+    if (inDash && !e.target.closest?.('.widget-edit-controls, #dashboard-widgets-picker-panel')) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+    }
+    if (e.target.closest?.('#open-drawer-btn, #nav-movements, #nav-budget, #fab-btn, #btn-open-lumi, #profile-trigger-btn')) {
+        toggleDashboardEditMode(false);
+    }
+}, true);
+
+const setDashboardWidgetEnabled = (widgetId, shouldEnable) => {
+    if (LOCKED_CORE_WIDGETS.has(widgetId) && !shouldEnable) return;
+    const current = getEnabledDashboardWidgets();
+    const next = shouldEnable
+        ? (current.includes(widgetId) ? current : [...current, widgetId])
+        : current.filter(id => id !== widgetId);
+
+    if (shouldEnable && Array.isArray(widgetOrder)) {
+        const histIdx = widgetOrder.indexOf('history-list');
+        const curIdx = widgetOrder.indexOf(widgetId);
+        if (widgetId !== 'history-list' && histIdx !== -1 && curIdx > histIdx) {
+            widgetOrder.splice(curIdx, 1);
+            widgetOrder.splice(histIdx, 0, widgetId);
+            localStorage.setItem('myFinancesWidgetOrder', JSON.stringify(widgetOrder));
+        }
+    }
+
+    persistEnabledDashboardWidgets(next);
+    applyWidgetOrder();
+    if (typeof updateDashboard === 'function') updateDashboard();
+    if (isDashboardEditMode) toggleDashboardEditMode(true);
+};
+
+const resetDashboardWidgetsToDefault = () => {
+    widgetOrder = [...DEFAULT_WIDGET_ORDER];
+    localStorage.removeItem('myFinancesWidgetOrder');
+    persistEnabledDashboardWidgets([...DEFAULT_ACTIVE_DASHBOARD_WIDGETS]);
+    applyWidgetOrder();
+    if (typeof updateDashboard === 'function') updateDashboard();
+    if (isDashboardEditMode) toggleDashboardEditMode(true);
+};
+
+const isDashboardLayoutAtDefault = () => {
+    const enabled = getEnabledDashboardWidgets();
+    if (enabled.length !== DEFAULT_ACTIVE_DASHBOARD_WIDGETS.length) return false;
+    const sameSet = DEFAULT_ACTIVE_DASHBOARD_WIDGETS.every(id => enabled.includes(id));
+    if (!sameSet) return false;
+    const activeOrdered = (Array.isArray(widgetOrder) ? widgetOrder : DEFAULT_WIDGET_ORDER).filter(id => enabled.includes(id));
+    const defaultOrdered = DEFAULT_WIDGET_ORDER.filter(id => DEFAULT_ACTIVE_DASHBOARD_WIDGETS.includes(id));
+    return activeOrdered.every((id, idx) => id === defaultOrdered[idx]);
+};
+
+const isWidgetEffectivelyVisible = (el) => Boolean(
+    el && !el.classList.contains('hidden') && !el.classList.contains('widget-user-hidden')
+);
 
 const applyWidgetOrder = () => {
+    ensureCustomDashboardWidgetShells();
+    syncDashboardWidgetsVisibility();
+
     // 1. Dashboard Principal
     const container = document.getElementById('dashboard-widgets-container');
     if (container) {
         let saved = null;
         try { saved = JSON.parse(localStorage.getItem('myFinancesWidgetOrder') || 'null'); } catch { saved = null; }
-        widgetOrder = Array.isArray(saved) && saved.length > 0 ? saved : [...DEFAULT_WIDGET_ORDER];
+        widgetOrder = Array.isArray(saved) && saved.length > 0 ? expandLegacySummaryRings(saved) : [...DEFAULT_WIDGET_ORDER];
         DEFAULT_WIDGET_ORDER.forEach(id => { if (!widgetOrder.includes(id)) widgetOrder.push(id); });
 
         widgetOrder.forEach(id => {
             const el = container.querySelector(`[data-widget-id="${id}"]`);
             if (el) container.appendChild(el);
         });
+
+        const pickerPanel = document.getElementById('dashboard-widgets-picker-panel');
+        if (pickerPanel && pickerPanel.parentElement === container) {
+            container.prepend(pickerPanel);
+        }
     }
 
     // 2. Modal de Análisis Financiero
@@ -3108,30 +5577,16 @@ const applyWidgetOrder = () => {
             if (el) analyticsContainer.appendChild(el);
         });
     }
-};
 
-const WIDGET_NAMES = {
-    'cash-flow': 'Flujo de Caja',
-    'upcoming-7d': 'Próximos 7 Días',
-    'summary-rings': 'Metas y Salud',
-    'budget-preview': 'Presupuesto',
-    'balance-sheet': 'Hoja de Balance',
-    'credit-cards': 'Tarjetas',
-    'debts-summary': 'Préstamos',
-    'history-list': 'Movimientos',
-    'analytics-networth': 'Patrimonio Neto',
-    'analytics-cashflow': 'Flujo de Caja',
-    'analytics-balancesheet': 'Hoja de Balance',
-    'analytics-daily': 'Resumen Diario',
-    'analytics-donut': 'Distribución de Gastos',
-    'analytics-tags': 'Proyectos (#Tags)',
-    'analytics-ant': 'Gastos Hormiga y Suscripciones'
+    if (typeof window.syncProfileWidgetsEntryAndView === 'function') {
+        window.syncProfileWidgetsEntryAndView();
+    }
 };
 
 const refreshEditControlsLimits = (containerId = 'dashboard-widgets-container', selectorAttr = 'data-widget-id') => {
     const container = document.getElementById(containerId);
     if (!container) return;
-    const visibleEls = Array.from(container.querySelectorAll(`[${selectorAttr}]`)).filter(el => !el.classList.contains('hidden'));
+    const visibleEls = Array.from(container.querySelectorAll(`[${selectorAttr}]`)).filter(isWidgetEffectivelyVisible);
     visibleEls.forEach((el, idx) => {
         const upBtn = el.querySelector('.widget-move-btn[data-dir="-1"]');
         const downBtn = el.querySelector('.widget-move-btn[data-dir="1"]');
@@ -3147,7 +5602,7 @@ const moveWidgetByOffset = (widgetId, delta, isAnalytics = false) => {
     if (!container) return;
 
     const visibleIds = Array.from(container.querySelectorAll(`[${attrName}]`))
-        .filter(el => !el.classList.contains('hidden'))
+        .filter(isWidgetEffectivelyVisible)
         .map(el => el.getAttribute(attrName));
 
     const visIdx = visibleIds.indexOf(widgetId);
@@ -3160,15 +5615,731 @@ const moveWidgetByOffset = (widgetId, delta, isAnalytics = false) => {
 
     const fromIdx = targetArr.indexOf(widgetId);
     const toIdx = targetArr.indexOf(targetId);
-    
-    // Intercambiar en el array
+    if (fromIdx === -1 || toIdx === -1) return;
+
     const temp = targetArr[fromIdx];
     targetArr[fromIdx] = targetArr[toIdx];
     targetArr[toIdx] = temp;
-    
+
     localStorage.setItem(storageKey, JSON.stringify(targetArr));
     applyWidgetOrder();
     refreshEditControlsLimits(containerId, attrName);
+    const resetBtn = document.getElementById('btn-reset-default-widgets');
+    if (resetBtn) resetBtn.disabled = isDashboardLayoutAtDefault();
+};
+
+const moveEnabledWidgetInOrder = (widgetId, delta) => {
+    const enabledSet = new Set(getEnabledDashboardWidgets());
+    if (!Array.isArray(widgetOrder) || widgetOrder.length === 0) {
+        widgetOrder = [...DEFAULT_WIDGET_ORDER];
+    }
+    DEFAULT_WIDGET_ORDER.forEach(id => {
+        if (!widgetOrder.includes(id)) widgetOrder.push(id);
+    });
+
+    const enabledOrdered = widgetOrder.filter(id => enabledSet.has(id));
+    const curPos = enabledOrdered.indexOf(widgetId);
+    const targetPos = curPos + delta;
+    if (curPos === -1 || targetPos < 0 || targetPos >= enabledOrdered.length) return;
+
+    const swapId = enabledOrdered[targetPos];
+    const fromIdx = widgetOrder.indexOf(widgetId);
+    const toIdx = widgetOrder.indexOf(swapId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const tmp = widgetOrder[fromIdx];
+    widgetOrder[fromIdx] = widgetOrder[toIdx];
+    widgetOrder[toIdx] = tmp;
+
+    localStorage.setItem('myFinancesWidgetOrder', JSON.stringify(widgetOrder));
+    applyWidgetOrder();
+    if (isDashboardEditMode) {
+        refreshEditControlsLimits('dashboard-widgets-container', 'data-widget-id');
+    }
+};
+
+const buildFallbackWidgetSampleHtml = (widgetId) => {
+    const samples = {
+        'upcoming-7d': `
+            <div class="widget-header" style="margin-bottom:8px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Próximos 7 Días</h3>
+                <span class="widget-badge warn">2 • $ 383.333</span>
+            </div>
+            <div class="extra-widget-row" style="margin-bottom:6px;">
+                <span style="font-weight:700; color:var(--text-main);">Arriendo <small style="color:var(--text-muted);">· En 2d</small></span>
+                <strong class="negative">$ 338.333,00</strong>
+            </div>
+            <div class="extra-widget-row">
+                <span style="font-weight:700; color:var(--text-main);">Internet Hogar <small style="color:var(--text-muted);">· En 5d</small></span>
+                <strong class="negative">$ 45.000,00</strong>
+            </div>`,
+        'credit-cards': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Tarjetas de Crédito</h3>
+                <span class="widget-badge good">2 activas • 24%</span>
+            </div>
+            <div class="dash-liability-kpi-stack" style="margin-bottom:8px;">
+                <div class="dash-liability-hero-box"><small>Deuda Total</small><strong class="negative">$ 1.450.000,00</strong></div>
+                <div class="dash-liability-pair-grid">
+                    <div class="dash-liability-cell"><small>Cupo Disp.</small><strong class="positive">$ 4.550.000,00</strong></div>
+                    <div class="dash-liability-cell"><small>Cuota Mes</small><strong>$ 185.000,00</strong></div>
+                </div>
+            </div>
+            <div class="pace-bar-track"><div class="pace-bar-fill" style="width:24%; background:var(--positive);"></div></div>`,
+        'debts-summary': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Préstamos Vigentes</h3>
+                <span class="widget-badge">1 activo • 32%</span>
+            </div>
+            <div class="dash-liability-kpi-stack" style="margin-bottom:8px;">
+                <div class="dash-liability-hero-box"><small>Saldo Total</small><strong class="negative">$ 8.200.000,00</strong></div>
+                <div class="dash-liability-pair-grid">
+                    <div class="dash-liability-cell"><small>Pagado</small><strong class="positive">32%</strong></div>
+                    <div class="dash-liability-cell"><small>Cuota Mes</small><strong>$ 410.000,00</strong></div>
+                </div>
+            </div>
+            <div class="pace-bar-track"><div class="pace-bar-fill positive-bg" style="width:32%;"></div></div>`,
+        'cdt-portfolio': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Renta Fija (CDT / CDAT)</h3>
+                <span class="widget-badge good">2 activos</span>
+            </div>
+            <div class="dash-liability-hero-box" style="margin-bottom:8px;"><small>Capital Invertido</small><strong>$ 5.000.000,00</strong></div>
+            <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                <div class="dash-liability-cell"><small>Causado Hoy</small><strong class="positive">+$ 142.500,00</strong></div>
+                <div class="dash-liability-cell"><small>Proy. Neta</small><strong class="positive">+$ 265.000,00</strong></div>
+            </div>
+            <div class="widget-mini-footer-pill"><span>Próx.: <b>CDT Nu 10,8% E.A.</b></span><strong style="color:var(--accent);">Vence en 48d</strong></div>`,
+        'payroll-benefits': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Nómina y Prestaciones</h3>
+                <span class="widget-badge good">Mensual</span>
+            </div>
+            <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                <div class="dash-liability-cell"><small>Neto Mes</small><strong class="positive">$ 4.280.000,00</strong></div>
+                <div class="dash-liability-cell"><small>Liquidación Hoy</small><strong style="color:var(--accent);">$ 6.140.000,00</strong></div>
+            </div>
+            <div class="extra-widget-row" style="margin-bottom:5px;"><span style="color:var(--text-muted);">Prima acumulada</span><strong class="positive">$ 1.920.000,00</strong></div>
+            <div class="extra-widget-row"><span style="color:var(--text-muted);">Cesantías + Int. (12%)</span><strong>$ 3.840.000,00</strong></div>`,
+        'recurring-summary': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Pagos Recurrentes</h3>
+                <span class="widget-badge">3/5 al día</span>
+            </div>
+            <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                <div class="dash-liability-cell"><small>Fijo Mensual</small><strong>$ 512.000,00</strong></div>
+                <div class="dash-liability-cell"><small>Por Pagar Mes</small><strong class="negative">$ 125.000,00</strong></div>
+            </div>
+            <div class="extra-widget-row"><span style="font-weight:700;">Parqueadero <small style="color:var(--text-muted);">· Día 1</small></span><strong>$ 80.000,00</strong></div>`,
+        'receivables-summary': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Deudas a Favor</h3>
+                <span class="widget-badge good">2 deudores</span>
+            </div>
+            <div class="dash-liability-hero-box" style="margin-bottom:8px;"><small>Total por Cobrar</small><strong class="positive">$ 650.000,00</strong></div>
+            <div class="extra-widget-row"><span style="font-weight:700;">Carlos (Viaje)</span><strong class="positive">$ 450.000,00</strong></div>`,
+        'fixed-assets-ob': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Activos Fijos y Agenda</h3>
+                <span class="widget-badge">2 bienes</span>
+            </div>
+            <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                <div class="dash-liability-cell"><small>Valor Comercial</small><strong>$ 58.000.000</strong></div>
+                <div class="dash-liability-cell"><small>Valorización</small><strong class="positive">+$ 4.200.000</strong></div>
+            </div>
+            <div class="widget-mini-footer-pill"><span>Próx.: <b>SOAT</b> · Vehículo</span><strong style="color:#d97706;">En 21d</strong></div>`,
+        'ant-expenses': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Detector Gasto Hormiga</h3>
+                <span class="widget-badge warn">9 compras ≤ $ 35.000</span>
+            </div>
+            <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                <div class="dash-liability-cell"><small>Fuga del Mes (18%)</small><strong class="negative">$ 164.000,00</strong></div>
+                <div class="dash-liability-cell"><small>Impacto al Año</small><strong style="color:#d97706;">$ 1.968.000</strong></div>
+            </div>
+            <div class="extra-widget-row"><span style="font-weight:700;">Café y snacks <small style="color:var(--text-muted);">· 5x</small></span><strong class="negative">$ 92.000,00</strong></div>`,
+        'tags-and-trips': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Viajes y Proyectos (#Tags)</h3>
+                <span class="widget-badge good">Viaje ON</span>
+            </div>
+            <div class="extra-widget-row" style="margin-bottom:5px;"><span style="color:var(--accent); font-weight:800;">#vacaciones <small style="color:var(--text-muted);">(6)</small></span><strong class="negative">−$ 840.000</strong></div>
+            <div class="extra-widget-row"><span style="color:var(--accent); font-weight:800;">#navidad <small style="color:var(--text-muted);">(3)</small></span><strong class="negative">−$ 320.000</strong></div>`,
+        'card-advisor-today': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">¿Con qué Tarjeta Pago Hoy?</h3>
+                <span class="widget-badge good">41d a 0%</span>
+            </div>
+            <div class="dash-liability-hero-box"><small>Mejor opción hoy (1 cuota)</small><strong class="positive">TC Principal · Disp: $ 3,5M</strong></div>`,
+        'top-expenses': `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Top Gastos del Mes</h3>
+                <span class="widget-badge">3 cats.</span>
+            </div>
+            <div class="extra-widget-row" style="margin-bottom:6px;"><span style="font-weight:700;">Vivienda y Servicios</span><strong>$ 1.250.000 · 48%</strong></div>
+            <div class="extra-widget-row"><span style="font-weight:700;">Alimentación</span><strong>$ 680.000 · 26%</strong></div>`
+    };
+    const inner = samples[widgetId] || samples['debts-summary'];
+    return `<div class="card bento-card" style="margin:0; padding:15px 16px; border-radius:22px;">${inner}</div>`;
+};
+
+window.openWidgetPreviewModal = (widgetId) => {
+    const spec = DASHBOARD_WIDGET_CATALOG.find(w => w.id === widgetId);
+    if (!spec) return;
+
+    ensureCustomDashboardWidgetShells();
+    const dashContainer = document.getElementById('dashboard-widgets-container');
+
+    // Renderizar de forma aislada el widget solicitado con datos reales sin mostrarlo en el fondo
+    _previewingWidgetId = widgetId;
+    try {
+        if (widgetId === 'upcoming-7d' && typeof window.renderUpcoming7DaysWidget === 'function') {
+            window.renderUpcoming7DaysWidget(getMonthId(currentDate));
+        } else if (widgetId === 'credit-cards' && typeof renderDashboardCardsSummary === 'function') {
+            renderDashboardCardsSummary(currentBalances);
+        } else if (widgetId === 'debts-summary' && typeof renderDashboardDebtsSummary === 'function') {
+            renderDashboardDebtsSummary(currentBalances);
+        } else if (typeof renderExpandedAndExtraWidgets === 'function') {
+            renderExpandedAndExtraWidgets(currentBalances);
+        }
+    } catch (err) {
+        console.warn('Preview render warning:', err);
+    } finally {
+        _previewingWidgetId = null;
+    }
+
+    const domEl = dashContainer?.querySelector(`[data-widget-id="${widgetId}"]`);
+    const isEmptyPlaceholder = Boolean(
+        domEl && (
+            domEl.querySelector('.extra-widget-empty') ||
+            (widgetId === 'upcoming-7d' && /No tienes vencimientos/i.test(domEl.textContent || ''))
+        )
+    );
+    const hasLiveDom = Boolean(domEl && !domEl.classList.contains('hidden') && !isEmptyPlaceholder);
+    let stageNode = null;
+
+    if (hasLiveDom) {
+        const clone = domEl.cloneNode(true);
+        clone.querySelectorAll('.widget-edit-controls').forEach(n => n.remove());
+
+        // Recortar listas extensas antes de limpiar IDs para mantener la vista previa enfocada
+        const trimList = (sel, maxItems) => {
+            const listEl = clone.querySelector(sel);
+            if (!listEl || listEl.children.length <= maxItems) return;
+            const extraCount = listEl.children.length - maxItems;
+            while (listEl.children.length > maxItems) {
+                listEl.lastElementChild.remove();
+            }
+            const note = document.createElement('small');
+            note.style.cssText = 'display:block; text-align:center; font-size:10.5px; color:var(--text-muted); padding-top:6px; font-weight:700;';
+            note.textContent = `+${extraCount} registro${extraCount === 1 ? '' : 's'} adicional${extraCount === 1 ? '' : 'es'} en tu Resumen`;
+            listEl.appendChild(note);
+        };
+        trimList('.history-list', 3);
+        trimList('.balance-sheet-list', 5);
+        trimList('#dash-tc-list', 3);
+        trimList('#dash-debts-list', 3);
+
+        clone.removeAttribute('id');
+        clone.removeAttribute('data-widget-id');
+        clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+        clone.classList.remove('hidden', 'widget-user-hidden', 'edit-mode');
+        clone.style.margin = '0';
+        clone.style.cursor = 'default';
+        clone.querySelectorAll('input, select, textarea, button').forEach(ctrl => { ctrl.tabIndex = -1; });
+        stageNode = clone;
+    }
+
+    if (widgetId === 'upcoming-7d' && getMonthId(viewDate) !== getMonthId(currentDate) && typeof window.renderUpcoming7DaysWidget === 'function') {
+        window.renderUpcoming7DaysWidget(getMonthId(viewDate));
+    }
+    syncDashboardWidgetsVisibility();
+
+    let modalEl = document.getElementById('widget-preview-modal');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'widget-preview-modal';
+        modalEl.className = 'modal hidden';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.style.cssText = 'z-index: 2680; align-items: center; justify-content: center; padding: 16px;';
+        document.body.appendChild(modalEl);
+
+        let pressedOutside = false;
+        modalEl.addEventListener('pointerdown', (ev) => { pressedOutside = (ev.target === modalEl); });
+        modalEl.addEventListener('click', (ev) => {
+            if (ev.target === modalEl && pressedOutside) {
+                ev.stopPropagation();
+                modalEl.classList.add('hidden');
+            }
+            pressedOutside = false;
+        });
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const isLocked = LOCKED_CORE_WIDGETS.has(widgetId);
+    const isActive = isDashboardWidgetEnabled(widgetId);
+    const titleStr = LUMEN_WIDGET_NAMES[widgetId] || spec.title;
+    const sourceBadgeText = hasLiveDom ? 'Vista en vivo · Tus datos actuales' : 'Vista ilustrativa · Sin datos activos hoy';
+
+    const actionBtnHtml = isLocked
+        ? `<button type="button" class="btn btn-secondary" disabled style="opacity:0.6; cursor:default;">Fijo en Resumen</button>`
+        : (isActive
+            ? `<button type="button" id="btn-wprev-toggle" class="btn btn-secondary" style="color:var(--negative); border-color:color-mix(in srgb, var(--negative) 32%, var(--border-color));">Ocultar de Resumen</button>`
+            : `<button type="button" id="btn-wprev-toggle" class="btn btn-primary">+ Mostrar en Resumen</button>`);
+
+    modalEl.innerHTML = `
+        <div class="modal-content widget-preview-modal-card">
+            <div class="modal-header" style="align-items:flex-start; gap:10px; margin-bottom:10px; flex-shrink:0;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                    <span class="widget-picker-icon" style="width:36px; height:36px; border-radius:11px;">
+                        ${typeof renderIcon === 'function' ? renderIcon(spec.icon, 17) : ''}
+                    </span>
+                    <div style="min-width:0;">
+                        <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(titleStr)}</h3>
+                        <small style="display:block; font-size:11px; color:var(--text-muted); line-height:1.3; margin-top:2px;">${esc(spec.desc)}</small>
+                    </div>
+                </div>
+                <button type="button" id="close-widget-preview-btn" class="mini-action-btn" style="flex-shrink:0;">Cerrar</button>
+            </div>
+
+            <div class="widget-preview-meta-pill ${hasLiveDom ? 'is-live' : ''}">
+                <span>${esc(sourceBadgeText)}</span>
+                <span>${isActive ? '✓ Activo' : 'Oculto'}</span>
+            </div>
+
+            <div id="widget-preview-stage" class="widget-preview-stage"></div>
+
+            <div class="widget-preview-actions">
+                <button type="button" id="btn-wprev-close-bottom" class="btn btn-secondary">Listo</button>
+                ${actionBtnHtml}
+            </div>
+        </div>
+    `;
+
+    const stageEl = modalEl.querySelector('#widget-preview-stage');
+    if (stageEl) {
+        if (stageNode) stageEl.appendChild(stageNode);
+        else stageEl.innerHTML = buildFallbackWidgetSampleHtml(widgetId);
+    }
+
+    const closePreview = (ev) => {
+        ev?.stopPropagation();
+        modalEl.classList.add('hidden');
+    };
+    modalEl.querySelector('#close-widget-preview-btn')?.addEventListener('click', closePreview);
+    modalEl.querySelector('#btn-wprev-close-bottom')?.addEventListener('click', closePreview);
+    modalEl.querySelector('#btn-wprev-toggle')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        setDashboardWidgetEnabled(widgetId, !isActive);
+        modalEl.classList.add('hidden');
+    });
+
+    document.body.appendChild(modalEl);
+    modalEl.classList.remove('hidden');
+};
+
+let profileWidgetsFilter = 'all';
+let profileWidgetsQuery = '';
+
+const openProfileWidgetsManager = () => {
+    if (isDashboardEditMode) toggleDashboardEditMode(false);
+    const profModal = document.getElementById('profile-modal');
+    if (!profModal) return;
+
+    const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)')).filter(m => m.id !== 'profile-modal');
+    if (openModals.length > 0 && typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+
+    ensureProfileWidgetsManager();
+    document.getElementById('profile-main-view')?.classList.add('hidden');
+    profModal.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
+
+    const widgetsView = document.getElementById('profile-widgets-view');
+    if (widgetsView) {
+        widgetsView.classList.remove('hidden');
+        widgetsView.scrollTop = 0;
+        renderProfileWidgetsListOnly();
+    }
+    profModal.classList.remove('hidden');
+};
+
+const renderProfileWidgetsListOnly = () => {
+    const viewEl = document.getElementById('profile-widgets-view');
+    if (!viewEl) return;
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const enabledList = getEnabledDashboardWidgets();
+    const enabledSet = new Set(enabledList);
+    const totalCount = DASHBOARD_WIDGET_CATALOG.length;
+    const activeCount = enabledSet.size;
+    const availCount = Math.max(0, totalCount - activeCount);
+
+    const subCounter = viewEl.querySelector('#profile-widgets-sub-counter');
+    if (subCounter) {
+        subCounter.textContent = `${activeCount} de ${totalCount} activos en tu pantalla de Resumen`;
+    }
+    const resetBtn = viewEl.querySelector('#btn-profile-widgets-reset');
+    if (resetBtn) {
+        resetBtn.disabled = isDashboardLayoutAtDefault();
+    }
+
+    const pills = [
+        { key: 'all', label: `Todos (${totalCount})` },
+        { key: 'active', label: `Activos (${activeCount})` },
+        { key: 'available', label: `Disponibles (${availCount})` }
+    ];
+    const pillsBox = viewEl.querySelector('#profile-widgets-filter-pills');
+    if (pillsBox) {
+        pillsBox.innerHTML = pills.map(p => `
+            <button type="button" class="pill-btn ${profileWidgetsFilter === p.key ? 'active' : ''}" data-pw-filter="${p.key}">${p.label}</button>
+        `).join('');
+    }
+
+    const orderSource = (Array.isArray(widgetOrder) && widgetOrder.length > 0) ? widgetOrder : DEFAULT_WIDGET_ORDER;
+    const enabledOrdered = orderSource.filter(id => enabledSet.has(id));
+    const catalogMap = new Map(DASHBOARD_WIDGET_CATALOG.map(it => [it.id, it]));
+
+    // Mostrar primero los activos en su orden real de Resumen y luego los disponibles
+    const sortedItems = [
+        ...enabledOrdered.map(id => catalogMap.get(id)).filter(Boolean),
+        ...DASHBOARD_WIDGET_CATALOG.filter(it => !enabledSet.has(it.id))
+    ];
+
+    const q = profileWidgetsQuery.trim().toLowerCase();
+    const filtered = sortedItems.filter(item => {
+        const isAct = enabledSet.has(item.id);
+        if (profileWidgetsFilter === 'active' && !isAct) return false;
+        if (profileWidgetsFilter === 'available' && isAct) return false;
+        if (!q) return true;
+        const title = (LUMEN_WIDGET_NAMES[item.id] || item.title || '').toLowerCase();
+        return title.includes(q) || (item.desc || '').toLowerCase().includes(q);
+    });
+
+    const listEl = viewEl.querySelector('#profile-widgets-cards-list');
+    if (!listEl) return;
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="extra-widget-empty" style="padding:18px 12px;">No hay widgets que coincidan con tu filtro actual.</div>`;
+        return;
+    }
+
+    const eyeSvg = typeof renderIcon === 'function' ? renderIcon('eye', 14) : '👁';
+    listEl.innerHTML = filtered.map(item => {
+        const isAct = enabledSet.has(item.id);
+        const isCore = LOCKED_CORE_WIDGETS.has(item.id);
+        const posIdx = isAct ? (enabledOrdered.indexOf(item.id) + 1) : 0;
+        const title = LUMEN_WIDGET_NAMES[item.id] || item.title;
+
+        const statusBadge = isCore
+            ? `<span class="widget-core-pill">Principal #${posIdx}</span>`
+            : (isAct
+                ? `<span class="pw-status-pill active">Activo #${posIdx}</span>`
+                : `<span class="pw-status-pill">Oculto</span>`);
+
+        const rightControls = isAct
+            ? `
+                <div class="pw-order-btns">
+                    <button type="button" class="widget-move-btn" data-pw-move="${esc(item.id)}" data-dir="-1" ${posIdx <= 1 ? 'disabled' : ''} aria-label="Subir">▲</button>
+                    <button type="button" class="widget-move-btn" data-pw-move="${esc(item.id)}" data-dir="1" ${posIdx >= enabledOrdered.length ? 'disabled' : ''} aria-label="Bajar">▼</button>
+                    ${isCore
+                        ? ''
+                        : `<button type="button" class="widget-hide-btn" data-pw-toggle="${esc(item.id)}" data-enable="0">Ocultar</button>`}
+                </div>
+            `
+            : `<button type="button" class="widget-toggle-visibility-btn add" data-pw-toggle="${esc(item.id)}" data-enable="1">+ Mostrar</button>`;
+
+        return `
+            <div class="pw-card ${isAct ? 'is-active' : ''}">
+                <div class="pw-card-top">
+                    <span class="widget-picker-icon" style="width:36px; height:36px; border-radius:11px;">
+                        ${typeof renderIcon === 'function' ? renderIcon(item.icon, 17) : ''}
+                    </span>
+                    <div class="pw-card-copy">
+                        <div class="pw-card-title-row">
+                            <strong>${esc(title)}</strong>
+                            ${statusBadge}
+                        </div>
+                        <small>${esc(item.desc)}</small>
+                    </div>
+                </div>
+                <div class="pw-card-actions">
+                    <button type="button" class="pw-preview-btn" data-pw-preview="${esc(item.id)}">
+                        ${eyeSvg}
+                        <span>Vista previa</span>
+                    </button>
+                    ${rightControls}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+const ensureProfileWidgetsManager = () => {
+    const profModal = document.getElementById('profile-modal');
+    const mainView = document.getElementById('profile-main-view');
+    if (!profModal || !mainView) return;
+
+    // 1. Insertar tarjeta «Widgets de Resumen» justo debajo de Personalización Visual (#menu-theme-btn)
+    if (!document.getElementById('menu-widgets-btn')) {
+        const themeBtn = document.getElementById('menu-theme-btn');
+        const hostList = themeBtn?.parentElement || mainView.querySelector('.profile-menu-list') || mainView;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'menu-widgets-btn';
+        btn.className = 'profile-menu-btn';
+        btn.innerHTML = `
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span class="profile-menu-icon" style="background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="2"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="2"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="2"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="2"></rect>
+                    </svg>
+                </span>
+                <div class="profile-menu-text">
+                    <strong>Widgets de Resumen</strong>
+                    <small id="menu-widgets-sub-count">Personaliza y previsualiza tu pantalla de inicio</small>
+                </div>
+            </div>
+            <span class="profile-menu-arrow" aria-hidden="true">›</span>
+        `;
+        if (themeBtn) themeBtn.insertAdjacentElement('afterend', btn);
+        else hostList.appendChild(btn);
+
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openProfileWidgetsManager();
+        });
+    }
+
+    // 2. Crear sub-vista #profile-widgets-view dentro de #profile-modal
+    if (!document.getElementById('profile-widgets-view')) {
+        const modalContent = profModal.querySelector('.modal-content') || mainView.parentElement;
+        if (modalContent) {
+            const view = document.createElement('div');
+            view.id = 'profile-widgets-view';
+            view.className = 'profile-body hidden';
+            view.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+                    <button type="button" id="back-from-widgets-btn" class="btn-back">‹ Volver</button>
+                    <button type="button" id="btn-profile-widgets-reset" class="widget-default-pill-btn">Por defecto</button>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <h3 style="margin:0; font-size:17.5px; font-weight:800; color:var(--text-main); letter-spacing:-0.3px;">Widgets de Resumen</h3>
+                    <small id="profile-widgets-sub-counter" style="display:block; font-size:11.5px; color:var(--text-muted); margin-top:3px;"></small>
+                </div>
+                <div class="history-search-wrap" style="margin-bottom:10px;">
+                    <span class="history-search-icon">${typeof renderIcon === 'function' ? renderIcon('search', 15) : ''}</span>
+                    <input type="search" id="profile-widgets-search" class="history-search-input" autocomplete="off" placeholder="Buscar widget por nombre o función...">
+                </div>
+                <div id="profile-widgets-filter-pills" class="filter-pills-row" style="margin-bottom:12px;"></div>
+                <div id="profile-widgets-cards-list" class="pw-cards-list"></div>
+                <button type="button" id="btn-pw-go-dashboard" class="btn btn-secondary" style="width:100%; margin-top:14px;">
+                    Ir a Resumen a ver mi tablero
+                </button>
+            `;
+            modalContent.appendChild(view);
+
+            view.querySelector('#back-from-widgets-btn')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                view.classList.add('hidden');
+                mainView.classList.remove('hidden');
+            });
+
+            view.querySelector('#btn-profile-widgets-reset')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                resetDashboardWidgetsToDefault();
+            });
+
+            view.querySelector('#profile-widgets-search')?.addEventListener('input', (e) => {
+                profileWidgetsQuery = e.target.value || '';
+                renderProfileWidgetsListOnly();
+            });
+
+            view.querySelector('#profile-widgets-filter-pills')?.addEventListener('click', (e) => {
+                const pill = e.target.closest('[data-pw-filter]');
+                if (!pill) return;
+                e.stopPropagation();
+                profileWidgetsFilter = pill.getAttribute('data-pw-filter') || 'all';
+                renderProfileWidgetsListOnly();
+            });
+
+            view.querySelector('#profile-widgets-cards-list')?.addEventListener('click', (e) => {
+                const prevBtn = e.target.closest('[data-pw-preview]');
+                if (prevBtn) {
+                    e.stopPropagation();
+                    window.openWidgetPreviewModal(prevBtn.getAttribute('data-pw-preview'));
+                    return;
+                }
+                const togBtn = e.target.closest('[data-pw-toggle]');
+                if (togBtn) {
+                    e.stopPropagation();
+                    const wId = togBtn.getAttribute('data-pw-toggle');
+                    const enable = togBtn.getAttribute('data-enable') === '1';
+                    if (wId) setDashboardWidgetEnabled(wId, enable);
+                    return;
+                }
+                const moveBtn = e.target.closest('[data-pw-move]');
+                if (moveBtn) {
+                    e.stopPropagation();
+                    const wId = moveBtn.getAttribute('data-pw-move');
+                    const dir = parseInt(moveBtn.getAttribute('data-dir'), 10) || 0;
+                    if (wId && dir) moveEnabledWidgetInOrder(wId, dir);
+                }
+            });
+
+            view.querySelector('#btn-pw-go-dashboard')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                view.classList.add('hidden');
+                mainView.classList.remove('hidden');
+                profModal.classList.add('hidden');
+                window.switchMainTab?.('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        }
+    }
+
+    // 3. Blindaje: siempre que #profile-main-view se muestre (por avatar A o por cualquier botón Volver), ocultar #profile-widgets-view
+    if (!mainView.dataset.widgetsSyncObs) {
+        mainView.dataset.widgetsSyncObs = '1';
+        new MutationObserver(() => {
+            if (!mainView.classList.contains('hidden')) {
+                document.getElementById('profile-widgets-view')?.classList.add('hidden');
+                window.syncProfileWidgetsEntryAndView?.();
+            }
+        }).observe(mainView, { attributes: true, attributeFilter: ['class'] });
+
+        profModal.addEventListener('click', (ev) => {
+            const menuHit = ev.target.closest('#menu-salary-btn, #menu-tax-params-btn, #menu-theme-btn, #menu-currency-btn, #menu-notifications-btn, #menu-backup-btn, #menu-security-btn, [id^="back-from-"]');
+            if (menuHit && menuHit.id !== 'back-from-widgets-btn') {
+                document.getElementById('profile-widgets-view')?.classList.add('hidden');
+            }
+        }, true);
+    }
+};
+
+window.syncProfileWidgetsEntryAndView = () => {
+    ensureProfileWidgetsManager();
+    const enabledCount = getEnabledDashboardWidgets().length;
+    const totalCount = DASHBOARD_WIDGET_CATALOG.length;
+    const subEl = document.getElementById('menu-widgets-sub-count');
+    if (subEl) {
+        subEl.textContent = `${enabledCount} de ${totalCount} activos · Vista previa y orden en inicio`;
+    }
+    const viewEl = document.getElementById('profile-widgets-view');
+    if (viewEl && !viewEl.classList.contains('hidden')) {
+        renderProfileWidgetsListOnly();
+    }
+};
+
+const renderDashboardWidgetsPickerPanel = (dashContainer) => {
+    document.getElementById('dashboard-widgets-picker-panel')?.remove();
+    if (!dashContainer || !isDashboardEditMode) return;
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const enabledSet = new Set(getEnabledDashboardWidgets());
+    const optionalCatalog = DASHBOARD_WIDGET_CATALOG.filter(item => !LOCKED_CORE_WIDGETS.has(item.id));
+    const activeOptionalCount = optionalCatalog.filter(item => enabledSet.has(item.id)).length;
+    const availableItems = optionalCatalog.filter(item => !enabledSet.has(item.id));
+    const standbyActiveItems = optionalCatalog.filter(item => {
+        if (!enabledSet.has(item.id)) return false;
+        const domEl = dashContainer.querySelector(`[data-widget-id="${item.id}"]`);
+        return !domEl || domEl.classList.contains('hidden');
+    });
+
+    const panel = document.createElement('div');
+    panel.id = 'dashboard-widgets-picker-panel';
+    panel.className = 'card widget-picker-panel';
+    const eyeIconHtml = typeof renderIcon === 'function' ? renderIcon('eye', 14) : '👁';
+
+    const availRowsHtml = availableItems.length > 0
+        ? `<div class="widget-picker-list">
+            ${availableItems.map(item => `
+                <div class="widget-picker-row">
+                    <span class="widget-picker-icon">${typeof renderIcon === 'function' ? renderIcon(item.icon, 15) : ''}</span>
+                    <div class="widget-picker-copy">
+                        <strong>${esc(LUMEN_WIDGET_NAMES[item.id] || item.title)}</strong>
+                        <small>${esc(item.desc)}</small>
+                    </div>
+                    <div class="widget-picker-row-btns">
+                        <button type="button" class="widget-preview-icon-btn" data-preview-widget="${esc(item.id)}" title="Vista previa" aria-label="Vista previa de ${esc(LUMEN_WIDGET_NAMES[item.id] || item.title)}">${eyeIconHtml}</button>
+                        <button type="button" class="widget-toggle-visibility-btn add" data-enable-widget="${esc(item.id)}">+ Mostrar</button>
+                    </div>
+                </div>
+            `).join('')}
+           </div>`
+        : `<div class="widget-picker-empty">Todos los widgets adicionales están visibles en tu Resumen.</div>`;
+
+    const standbyHtml = standbyActiveItems.length > 0
+        ? `<div class="widget-picker-standby">
+            <small>Activos en espera de datos hoy (aparecerán automáticamente al registrar información):</small>
+            <div class="widget-picker-standby-chips">
+                ${standbyActiveItems.map(item => `
+                    <span class="widget-standby-chip-group">
+                        <button type="button" class="widget-standby-eye" data-preview-widget="${esc(item.id)}" title="Vista previa">${eyeIconHtml}</button>
+                        <button type="button" class="widget-standby-chip" data-disable-widget="${esc(item.id)}" title="Ocultar de Resumen">
+                            <span>${esc(LUMEN_WIDGET_NAMES[item.id] || item.title)}</span>
+                            <span aria-hidden="true">✕</span>
+                        </button>
+                    </span>
+                `).join('')}
+            </div>
+           </div>`
+        : '';
+
+    panel.innerHTML = `
+        <div class="widget-picker-header">
+            <div style="min-width:0;">
+                <strong class="widget-picker-title">Widgets en Resumen</strong>
+                <small class="widget-picker-sub">${activeOptionalCount} de ${optionalCatalog.length} widgets activos • Toca el ojo para vista previa</small>
+            </div>
+            <button type="button" id="btn-reset-default-widgets" class="widget-default-pill-btn" ${isDashboardLayoutAtDefault() ? 'disabled' : ''}>Por defecto</button>
+        </div>
+        ${availRowsHtml}
+        ${standbyHtml}
+        <button type="button" id="btn-open-full-widgets-manager" class="widget-picker-open-full-btn">
+            <span>Abrir gestor completo con filtros en Mi Perfil</span>
+            <span aria-hidden="true">›</span>
+        </button>
+    `;
+
+    panel.querySelector('#btn-reset-default-widgets')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetDashboardWidgetsToDefault();
+    });
+
+    panel.querySelector('#btn-open-full-widgets-manager')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openProfileWidgetsManager();
+    });
+
+    panel.querySelectorAll('[data-preview-widget]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wId = btn.getAttribute('data-preview-widget');
+            if (wId) window.openWidgetPreviewModal(wId);
+        });
+    });
+
+    panel.querySelectorAll('[data-enable-widget]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wId = btn.getAttribute('data-enable-widget');
+            if (wId) setDashboardWidgetEnabled(wId, true);
+        });
+    });
+
+    panel.querySelectorAll('[data-disable-widget]').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const wId = btn.getAttribute('data-disable-widget');
+            if (wId) setDashboardWidgetEnabled(wId, false);
+        });
+    });
+
+    dashContainer.prepend(panel);
 };
 
 const toggleDashboardEditMode = (forceState = null) => {
@@ -3192,31 +6363,60 @@ const toggleDashboardEditMode = (forceState = null) => {
         document.body.appendChild(donePill);
     }
 
+    syncDashboardWidgetsVisibility();
+
     const attachControls = (container, isAnalytics) => {
         if (!container) return;
         const attrName = isAnalytics ? 'data-analytics-id' : 'data-widget-id';
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
         container.querySelectorAll(`[${attrName}]`).forEach(el => {
             const wId = el.getAttribute(attrName);
             const oldControls = el.querySelector('.widget-edit-controls');
             if (oldControls) oldControls.remove();
 
-            if (isDashboardEditMode) {
+            if (isDashboardEditMode && (isAnalytics || isDashboardWidgetEnabled(wId))) {
                 el.classList.add('edit-mode');
                 const bar = document.createElement('div');
                 bar.className = 'widget-edit-controls';
-                bar.innerHTML = `
-                    <span class="widget-edit-label">⠿ ${WIDGET_NAMES[wId] || 'Bloque'}</span>
-                    <div class="widget-edit-btns">
-                        <button type="button" class="widget-move-btn" data-dir="-1">▲ Subir</button>
-                        <button type="button" class="widget-move-btn" data-dir="1">▼ Bajar</button>
-                    </div>
-                `;
-                bar.querySelectorAll('button').forEach(btn => {
+                const catalogTitle = DASHBOARD_WIDGET_CATALOG.find(x => x.id === wId)?.title;
+                const safeTitle = esc(LUMEN_WIDGET_NAMES[wId] || catalogTitle || 'Bloque');
+
+                if (isAnalytics) {
+                    bar.innerHTML = `
+                        <span class="widget-edit-label">⠿ ${safeTitle}</span>
+                        <div class="widget-edit-btns">
+                            <button type="button" class="widget-move-btn" data-dir="-1">▲ Subir</button>
+                            <button type="button" class="widget-move-btn" data-dir="1">▼ Bajar</button>
+                        </div>
+                    `;
+                } else {
+                    const isCore = LOCKED_CORE_WIDGETS.has(wId);
+                    const visibilityControlHtml = isCore
+                        ? `<span class="widget-core-pill">Principal</span>`
+                        : `<button type="button" class="widget-hide-btn" data-hide-widget="1">Ocultar</button>`;
+                    bar.innerHTML = `
+                        <span class="widget-edit-label" title="${safeTitle}">⠿ ${safeTitle}</span>
+                        <div class="widget-edit-btns">
+                            ${visibilityControlHtml}
+                            <button type="button" class="widget-move-btn" data-dir="-1" aria-label="Subir bloque">▲</button>
+                            <button type="button" class="widget-move-btn" data-dir="1" aria-label="Bajar bloque">▼</button>
+                        </div>
+                    `;
+                }
+
+                bar.querySelectorAll('.widget-move-btn').forEach(btn => {
                     btn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         moveWidgetByOffset(wId, parseInt(btn.getAttribute('data-dir'), 10), isAnalytics);
                     });
                 });
+
+                bar.querySelector('[data-hide-widget]')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    setDashboardWidgetEnabled(wId, false);
+                });
+
                 el.prepend(bar);
             } else {
                 el.classList.remove('edit-mode');
@@ -3226,6 +6426,7 @@ const toggleDashboardEditMode = (forceState = null) => {
 
     attachControls(dashContainer, false);
     attachControls(analyticsContainer, true);
+    renderDashboardWidgetsPickerPanel(dashContainer);
 
     if (isDashboardEditMode) {
         refreshEditControlsLimits('dashboard-widgets-container', 'data-widget-id');
@@ -3276,9 +6477,12 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
     const keepCxcIds = new Set(
         [editingTx?.account, editingTx?.toAccount].filter(id => id && String(id).startsWith('CxC_'))
     );
-    const cxcAssets = allAssets.filter(a =>
+    const cxcAssetsActive = allAssets.filter(a =>
         a.id.startsWith('CxC_') &&
         (round2(currentBalances[a.id] || 0) > 0 || keepCxcIds.has(a.id))
+    );
+    const cxcAssetsAll = allAssets.filter(a =>
+        a.id.startsWith('CxC_') && (a.id !== 'CxC_Gastos_Acompanante' || keepCxcIds.has(a.id))
     );
     
     const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card'));
@@ -3286,18 +6490,19 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
     const activeFixedDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && a.debtType !== 'revolving' && currentBalances[a.id] > 0));
     const pockets = [...(financeData.pockets || [])].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 
-    const buildOptionsHtml = (includeLiabilities = true, includePockets = false, forExpenseOrigin = false) => {
+    const buildOptionsHtml = (includeLiabilities = true, includePockets = false, forExpenseOrigin = false, includeZeroCxc = false) => {
         const escOpt = window.escapeHtml || ((s) => String(s ?? ''));
         const escAttr = window.escapeAttr || escOpt;
+        const cxcList = includeZeroCxc ? cxcAssetsAll : cxcAssetsActive;
         let html = '';
         if (standardAssets.length > 0) {
             html += `<optgroup label="Liquidez (Cuentas y Efectivo)">`;
             standardAssets.forEach(a => { html += `<option value="${escAttr(a.id)}">${escOpt(stripLeadingEmoji(a.name))}${a.isDefault ? ' ★' : ''}</option>`; });
             html += `</optgroup>`;
         }
-        if (cxcAssets.length > 0) {
+        if (cxcList.length > 0) {
             html += `<optgroup label="Deudas a Favor (Por Cobrar)">`;
-            cxcAssets.forEach(a => { html += `<option value="${escAttr(a.id)}">${escOpt(stripLeadingEmoji(a.name))}</option>`; });
+            cxcList.forEach(a => { html += `<option value="${escAttr(a.id)}">${escOpt(stripLeadingEmoji(a.name))}</option>`; });
             html += `</optgroup>`;
         }
         if (includePockets && pockets.length > 0) {
@@ -3338,12 +6543,29 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
     }
 
     if (toAccountSelect) {
-        toAccountSelect.innerHTML = buildOptionsHtml(true, true, false);
-        if (prevTo && Array.from(toAccountSelect.options).some(o => o.value === String(prevTo))) {
+        toAccountSelect.innerHTML = buildOptionsHtml(true, true, false, isTransfer);
+        const fromIdStr = String(accountSelect.value || '');
+        const hasValidPrevTo = prevTo && Array.from(toAccountSelect.options).some(o => o.value === String(prevTo));
+        if (hasValidPrevTo && (editTxId || !isTransfer || String(prevTo) !== fromIdStr)) {
             toAccountSelect.value = String(prevTo);
-        } else if (pockets.length > 0 && isTransfer) {
-            const alternatives = Array.from(toAccountSelect.options).filter(o => o.value !== accountSelect.value);
-            if (alternatives.length > 0) toAccountSelect.value = alternatives[0].value;
+        } else if (isTransfer) {
+            const pickDistinctTarget = () => {
+                const opts = Array.from(toAccountSelect.options).map(o => o.value).filter(v => v && String(v) !== fromIdStr);
+                if (opts.length === 0) return '';
+                const fromIsAsset = standardAssets.some(a => String(a.id) === fromIdStr);
+                if (fromIsAsset) {
+                    const debtOrCardWithBal = [...cards, ...revolvingDebts, ...activeFixedDebts]
+                        .find(a => opts.includes(String(a.id)) && round2(currentBalances[a.id] || 0) > 0);
+                    if (debtOrCardWithBal) return String(debtOrCardWithBal.id);
+                }
+                const otherAsset = standardAssets.find(a => opts.includes(String(a.id)));
+                if (otherAsset) return String(otherAsset.id);
+                const firstPocket = pockets.find(p => opts.includes(String(p.id)));
+                if (firstPocket) return String(firstPocket.id);
+                return opts[0];
+            };
+            const bestTo = pickDistinctTarget();
+            if (bestTo) toAccountSelect.value = bestTo;
         }
     }
 };
@@ -3382,6 +6604,134 @@ const renderCategoryOptions = (type = 'expense') => {
     catSelect.innerHTML = html;
 };
 // --- 9. DASHBOARD PRINCIPAL Y CALENDARIO ---
+window.reconcileSplitRecurringPayments = (refDate = currentDate) => {
+    if (window.LumenSecurity?.isVaultLocked?.() || !financeData || !Array.isArray(financeData.subscriptions) || !Array.isArray(financeData.transactions)) {
+        return false;
+    }
+    const currMonthId = getMonthId(refDate);
+    let mutated = false;
+
+    financeData.subscriptions.forEach(sub => {
+        if (!sub || sub.status !== 'active' || sub.isPayrollAuto || sub.isPatrimonialOnly || sub.cycle === 'weekly' || !sub.nextBillingDate) return;
+        const dueMonthId = String(sub.nextBillingDate).slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(dueMonthId) || dueMonthId > currMonthId) return;
+        if (sub.lastPaidMonthId === dueMonthId) return;
+
+        const subType = sub.type === 'income' ? 'income' : 'expense';
+        const sCat = String(sub.category || '').split('::')[0];
+        const sSub = sub.subcategory || (String(sub.category || '').includes('::') ? String(sub.category).split('::')[1] : 'General');
+        const normSubName = typeof normalizeCategoryName === 'function'
+            ? normalizeCategoryName(stripLeadingEmoji(sub.name || ''))
+            : stripLeadingEmoji(sub.name || '').toLowerCase().trim();
+
+        const matchingSplits = financeData.transactions.filter(t => {
+            if (!t || t.isDeleted || t.isAdjustment || !t.splitGroupId || t.type !== subType || !isTxClosed(t)) return false;
+            if (t.linkedSubscriptionId) return false;
+            if (getTxMonthId(t) !== dueMonthId) return false;
+            if (sCat && sSub !== 'General' && t.category === sCat && t.subcategory === sSub) return true;
+            if (sCat && sSub === 'General' && t.category === sCat && (!t.subcategory || t.subcategory === 'General') && normSubName.length >= 3) {
+                const normDesc = typeof normalizeCategoryName === 'function'
+                    ? normalizeCategoryName(stripLeadingEmoji(t.description || ''))
+                    : stripLeadingEmoji(t.description || '').toLowerCase();
+                if (normDesc.includes(normSubName)) return true;
+            }
+            return false;
+        });
+
+        if (matchingSplits.length > 0) {
+            const prevBilling = sub.nextBillingDate;
+            matchingSplits.forEach(t => {
+                if (!t.linkedSubscriptionId) {
+                    t.linkedSubscriptionId = sub.id;
+                    t.prevSubscriptionBillingDate = prevBilling;
+                }
+            });
+            sub.lastPaidMonthId = dueMonthId;
+            if (typeof advanceSubscriptionNextDate === 'function') {
+                advanceSubscriptionNextDate(sub, prevBilling);
+            } else if (typeof advanceRecurringDatePure === 'function') {
+                advanceRecurringDatePure(sub, prevBilling);
+            }
+            mutated = true;
+        }
+    });
+
+    if (mutated) {
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+    }
+    return mutated;
+};
+
+const clearAllWidgetErrorBoundaries = () => {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('.widget-error-boundary').forEach((n) => n.remove());
+};
+
+const safeRenderWidget = (widgetKey, widgetLabel, hostSelector, renderFn) => {
+    const safeKey = String(widgetKey || 'widget').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'widget';
+    if (typeof document !== 'undefined') {
+        document.querySelectorAll(`.widget-error-boundary[data-boundary-for="${safeKey}"]`).forEach((n) => n.remove());
+    }
+    try {
+        return renderFn();
+    } catch (err) {
+        console.error(`[Lumen Boundary:${safeKey}]`, err);
+        window.LumenSecurity?.recordTechError?.(err, `widget_${safeKey}`);
+
+        if (
+            !hostSelector ||
+            typeof document === 'undefined' ||
+            window.LumenSecurity?.isVaultLocked?.() ||
+            document.body?.classList?.contains('app-locked')
+        ) {
+            return false;
+        }
+
+        const hostEl = document.querySelector(hostSelector);
+        if (!hostEl || hostEl.classList.contains('widget-user-hidden')) return false;
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const card = document.createElement('div');
+        card.className = 'widget-error-boundary';
+        card.setAttribute('data-boundary-for', safeKey);
+        card.setAttribute('role', 'alert');
+        card.innerHTML = `
+            <div class="widget-error-boundary-main">
+                <span class="widget-error-boundary-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </span>
+                <div class="widget-error-boundary-copy">
+                    <strong>No pudimos cargar ${esc(widgetLabel || 'este bloque')}</strong>
+                    <small>Tus datos siguen a salvo. Puedes reintentar sin perder tu información.</small>
+                </div>
+            </div>
+            <button type="button" class="widget-error-retry-btn" data-lumen-cmd="retryDashboardWidget" data-lumen-args="${escA(JSON.stringify([safeKey]))}" data-lumen-stop="1">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                <span>Reintentar</span>
+            </button>
+        `;
+        hostEl.appendChild(card);
+        return false;
+    }
+};
+window.safeRenderWidget = safeRenderWidget;
+
+window.retryDashboardWidget = (widgetKey) => {
+    if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+    const key = String(widgetKey || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (key) {
+        document.querySelectorAll(`.widget-error-boundary[data-boundary-for="${key}"]`).forEach((n) => n.remove());
+    }
+    if (key && key.startsWith('analytics-')) {
+        window.renderAllAnalyticsCharts?.();
+        return;
+    }
+    if (typeof window.updateDashboard === 'function') {
+        window.updateDashboard();
+    }
+};
+
 window.updateDashboard = () => {
     const nowReal = new Date();
     if (currentDate.toDateString() !== nowReal.toDateString()) {
@@ -3390,11 +6740,35 @@ window.updateDashboard = () => {
     const viewMonthId = getMonthId(viewDate);
     const currentMonthId = getMonthId(currentDate);
     const isFuture = viewMonthId > currentMonthId;
+    if (typeof window.syncPayrollToRecurring === 'function' && localStorage.getItem('myFinancesSalary')) {
+        const hasAutoPayrollSubs = Array.isArray(financeData.subscriptions) && financeData.subscriptions.some(s => s && s.isPayrollAuto);
+        if (!hasAutoPayrollSubs) {
+            try { window.syncPayrollToRecurring(); } catch (e) { console.error(e); window.LumenSecurity?.recordTechError?.(e, 'auto_payroll_sub'); }
+        }
+    }
+    if (typeof window.reconcileSplitRecurringPayments === 'function') {
+        try { window.reconcileSplitRecurringPayments(currentDate); } catch (e) { console.error(e); window.LumenSecurity?.recordTechError?.(e, 'auto_split_rec'); }
+    }
     if (typeof processAutoAccountMgmtFees === 'function') {
-        try { processAutoAccountMgmtFees(currentDate); } catch (e) { console.error(e); }
+        try { processAutoAccountMgmtFees(currentDate); } catch (e) { console.error(e); window.LumenSecurity?.recordTechError?.(e, 'auto_mgmt_fee'); }
+    }
+    if (typeof processAutoRecurringEntries === 'function') {
+        try {
+            const autoRecRes = processAutoRecurringEntries(currentDate);
+            if (autoRecRes && autoRecRes.count > 0 && typeof window.showLumenToast === 'function') {
+                const firstRec = autoRecRes.items[0];
+                const msg = autoRecRes.count === 1 && firstRec
+                    ? `Recurrente automático registrado: ${firstRec.name}`
+                    : `${autoRecRes.count} recurrentes automáticos registrados`;
+                setTimeout(() => window.showLumenToast?.(msg, 'success'), 220);
+            }
+        } catch (e) { console.error(e); window.LumenSecurity?.recordTechError?.(e, 'auto_rec_entry'); }
     }
 
-    if (document.getElementById('current-month-display')) document.getElementById('current-month-display').innerText = formatMonthName(viewDate);
+    const formattedViewMonth = formatMonthName(viewDate);
+    if (document.getElementById('current-month-display')) document.getElementById('current-month-display').innerText = formattedViewMonth;
+    if (document.getElementById('mov-current-month-display')) document.getElementById('mov-current-month-display').innerText = formattedViewMonth;
+    if (document.getElementById('bud-current-month-display')) document.getElementById('bud-current-month-display').innerText = formattedViewMonth;
     // Lógica para mostrar días restantes solo en el mes actual
     const daysBar = document.getElementById('days-remaining-bar');
     const daysMonthEl = document.getElementById('days-left-month');
@@ -3414,8 +6788,18 @@ window.updateDashboard = () => {
             const lastDayOfYear = new Date(startOfToday.getFullYear(), 11, 31);
             const daysLeftYear = Math.round((lastDayOfYear.getTime() - startOfToday.getTime()) / 86400000) + 1;
             
-            daysMonthEl.innerText = `Faltan ${daysLeftMonth} día${daysLeftMonth === 1 ? '' : 's'} del mes`;
-            daysYearEl.innerText = `Faltan ${daysLeftYear} día${daysLeftYear === 1 ? '' : 's'} del año`;
+            const fmtRemDays = (days, periodLabel) => {
+                if (typeof formatRemainingDaysLabel === 'function') {
+                    return formatRemainingDaysLabel(days, periodLabel);
+                }
+                const n = Math.max(0, Math.round(Number(days) || 0));
+                if (n === 0) return `Último día ${periodLabel}`;
+                if (n === 1) return `Falta 1 día ${periodLabel}`;
+                return `Faltan ${n} días ${periodLabel}`;
+            };
+
+            daysMonthEl.textContent = fmtRemDays(daysLeftMonth, 'del mes');
+            daysYearEl.textContent = fmtRemDays(daysLeftYear, 'del año');
             
             daysBar.classList.remove('hidden');
         } else {
@@ -3431,19 +6815,21 @@ window.updateDashboard = () => {
         btn.classList.toggle('active', getMonthId(targetD) === viewMonthId);
     });
 
-    const badge = document.getElementById('period-status-badge');
-    const todayBtn = document.getElementById('today-month-btn');
-    if (badge && todayBtn) {
-        if (selectedCalendarDay) { badge.innerText = `Día: ${selectedCalendarDay.split('-')[2]}`; badge.className = 'period-badge day'; todayBtn.classList.remove('hidden'); }
-        else if (isFuture) { badge.innerText = 'Proyección'; badge.className = 'period-badge future'; todayBtn.classList.remove('hidden'); }
-        else if (viewMonthId < currentMonthId) { badge.innerText = 'Histórico'; badge.className = 'period-badge past'; todayBtn.classList.remove('hidden'); }
-        else { badge.innerText = 'Actual'; badge.className = 'period-badge'; todayBtn.classList.add('hidden'); }
-    }
+    [
+        [document.getElementById('period-status-badge'), document.getElementById('today-month-btn')],
+        [document.getElementById('mov-period-status-badge'), document.getElementById('mov-today-month-btn')],
+        [document.getElementById('bud-period-status-badge'), document.getElementById('bud-today-month-btn')]
+    ].forEach(([bEl, tBtn]) => {
+        if (!bEl || !tBtn) return;
+        if (selectedCalendarDay) { bEl.innerText = `Día: ${selectedCalendarDay.split('-')[2]}`; bEl.className = 'period-badge day'; tBtn.classList.remove('hidden'); }
+        else if (isFuture) { bEl.innerText = 'Proyección'; bEl.className = 'period-badge future'; tBtn.classList.remove('hidden'); }
+        else if (viewMonthId < currentMonthId) { bEl.innerText = 'Histórico'; bEl.className = 'period-badge past'; tBtn.classList.remove('hidden'); }
+        else { bEl.innerText = 'Actual'; bEl.className = 'period-badge'; tBtn.classList.add('hidden'); }
+    });
 
     const currSnap = computeBalancesUpTo(viewMonthId);
     currentBalances = currSnap.bals;
     const prevDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
-    const prevSnap = computeBalancesUpTo(getMonthId(prevDate));
 
     const headerLiquidTotal = round2(
         financeData.customAccounts
@@ -3466,8 +6852,8 @@ window.updateDashboard = () => {
     const bsCutoffEl = document.getElementById('bs-cutoff-badge');
     if (bsCutoffEl) {
         const now = new Date();
-        const realCurrId = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const activeMonthId = document.getElementById('quick-month-input')?.value || realCurrId;
+        const realCurrId = typeof getMonthId === 'function' ? getMonthId(now) : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const activeMonthId = viewMonthId || document.getElementById('quick-month-input')?.value || realCurrId;
 
         if (!bsCutoffEl.dataset.histBound) {
             bsCutoffEl.dataset.histBound = '1';
@@ -3529,34 +6915,56 @@ window.updateDashboard = () => {
     const cashFlow = round2(monthlyIncome - monthlyExpense);
 
     // 1. RENDER WIDGET FLUJO DE CAJA Y LIBRE SEGURO
-    const incEl = document.getElementById('monthly-income');
-    const expEl = document.getElementById('monthly-expense');
-    if (incEl) {
-        incEl.innerHTML = formatMoneyHtml(monthlyIncome);
-        fitAmountTextSize(incEl, monthlyIncome, 15.5, 9.5);
-    }
-    if (expEl) {
-        expEl.innerHTML = formatMoneyHtml(monthlyExpense);
-        fitAmountTextSize(expEl, monthlyExpense, 15.5, 9.5);
-    }
-    if (document.getElementById('monthly-net')) {
-        const netEl = document.getElementById('monthly-net');
-        netEl.innerHTML = formatMoneyHtml(cashFlow);
-        netEl.className = 'hero-amount';
-        netEl.style.color = cashFlow >= 0 ? 'var(--positive)' : 'var(--negative)';
-        fitAmountTextSize(netEl, cashFlow, 32, 17);
-        
-        const heroLabel = document.querySelector('.hero-label');
-        if (heroLabel) heroLabel.innerText = 'Flujo de Caja del Mes';
-    }
+    safeRenderWidget('cash-flow', 'Flujo de Caja', '#widget-cash-flow', () => {
+        const incEl = document.getElementById('monthly-income');
+        const expEl = document.getElementById('monthly-expense');
+        if (incEl) {
+            incEl.innerHTML = formatMoneyHtml(monthlyIncome);
+            fitAmountTextSize(incEl, monthlyIncome, 15.5, 9.5);
+        }
+        if (expEl) {
+            expEl.innerHTML = formatMoneyHtml(monthlyExpense);
+            fitAmountTextSize(expEl, monthlyExpense, 15.5, 9.5);
+        }
+        if (document.getElementById('monthly-net')) {
+            const netEl = document.getElementById('monthly-net');
+            netEl.innerHTML = formatMoneyHtml(cashFlow);
+            netEl.className = 'hero-amount';
+            netEl.style.color = cashFlow >= 0 ? 'var(--positive)' : 'var(--negative)';
+            fitAmountTextSize(netEl, cashFlow, 32, 17);
 
-    const maxFlow = Math.max(monthlyIncome, monthlyExpense, 1);
-    setTimeout(() => {
-        if (document.getElementById('flow-income-bar')) document.getElementById('flow-income-bar').style.width = `${(monthlyIncome / maxFlow) * 100}%`;
-        if (document.getElementById('flow-expense-bar')) document.getElementById('flow-expense-bar').style.width = `${(monthlyExpense / maxFlow) * 100}%`;
-    }, 50);
+            const heroLabel = document.querySelector('.hero-label');
+            if (heroLabel) heroLabel.innerText = 'Flujo de Caja del Mes';
+        }
 
-    // Mover el Badge fuera de las columnas para que no rompa el diseño (Banner ancho abajo)
+        const maxFlow = Math.max(monthlyIncome, monthlyExpense, 1);
+        setTimeout(() => {
+            if (document.getElementById('flow-income-bar')) document.getElementById('flow-income-bar').style.width = `${(monthlyIncome / maxFlow) * 100}%`;
+            if (document.getElementById('flow-expense-bar')) document.getElementById('flow-expense-bar').style.width = `${(monthlyExpense / maxFlow) * 100}%`;
+        }, 50);
+
+        const cxcDashPill = document.getElementById('dash-receivables-pill');
+        if (cxcDashPill) {
+            const cxcDashTotal = round2(currSnap.cxcTotal || 0);
+            if (cxcDashTotal > 0.01) {
+                cxcDashPill.classList.remove('hidden');
+                const cxcAmtEl = document.getElementById('dash-receivables-pill-amount');
+                if (cxcAmtEl) cxcAmtEl.innerHTML = formatMoneyHtml(cxcDashTotal);
+            } else {
+                cxcDashPill.classList.add('hidden');
+            }
+            if (!cxcDashPill.dataset.bound) {
+                cxcDashPill.dataset.bound = '1';
+                cxcDashPill.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (isDashboardEditMode) return;
+                    if (attemptCloseModals() && typeof window.openReceivablesModal === 'function') {
+                        window.openReceivablesModal();
+                    }
+                });
+            }
+        }
+
         let safeBadge = document.getElementById('safe-to-spend-badge');
         if (!safeBadge) {
             safeBadge = document.createElement('div');
@@ -3572,64 +6980,66 @@ window.updateDashboard = () => {
             if (flowWidget) flowWidget.appendChild(safeBadge);
         }
 
-    const safeBadgeEl = document.getElementById('safe-to-spend-badge');
-    if (viewMonthId === currentMonthId && document.getElementById('libre-seguro-amount')) {
-        const marginInfo = typeof computeDailyMarginUntilNextPayday === 'function'
-            ? computeDailyMarginUntilNextPayday(currentMonthId, currSnap)
-            : { ...computeSafeToSpendToday(currentMonthId, currSnap), daysUntil: 1, dailyAllowance: 0, targetLabel: 'fin de mes' };
+        const safeBadgeEl = document.getElementById('safe-to-spend-badge');
+        if (viewMonthId === currentMonthId && document.getElementById('libre-seguro-amount')) {
+            const marginInfo = typeof computeDailyMarginUntilNextPayday === 'function'
+                ? computeDailyMarginUntilNextPayday(currentMonthId, currSnap)
+                : { ...computeSafeToSpendToday(currentMonthId, currSnap), daysUntil: 1, dailyAllowance: 0, targetLabel: 'fin de mes' };
 
-        document.getElementById('libre-seguro-amount').innerText = formatMoney(marginInfo.safeToSpend);
+            document.getElementById('libre-seguro-amount').innerHTML = formatMoneyHtml(marginInfo.safeToSpend);
 
-        if (safeBadgeEl) {
-            safeBadgeEl.style.flexDirection = 'column';
-            safeBadgeEl.style.alignItems = 'stretch';
-            safeBadgeEl.style.gap = '6px';
+            if (safeBadgeEl) {
+                safeBadgeEl.style.flexDirection = 'column';
+                safeBadgeEl.style.alignItems = 'stretch';
+                safeBadgeEl.style.gap = '6px';
 
-            let topRow = safeBadgeEl.querySelector('.safe-to-spend-top-row');
-            if (!topRow) {
-                topRow = document.createElement('div');
-                topRow.className = 'safe-to-spend-top-row';
-                topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; width:100%;';
-                while (safeBadgeEl.firstChild) topRow.appendChild(safeBadgeEl.firstChild);
-                safeBadgeEl.appendChild(topRow);
+                let topRow = safeBadgeEl.querySelector('.safe-to-spend-top-row');
+                if (!topRow) {
+                    topRow = document.createElement('div');
+                    topRow.className = 'safe-to-spend-top-row';
+                    topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; width:100%;';
+                    while (safeBadgeEl.firstChild) topRow.appendChild(safeBadgeEl.firstChild);
+                    safeBadgeEl.appendChild(topRow);
+                }
+
+                let dailyLine = document.getElementById('safe-daily-margin-line');
+                if (!dailyLine) {
+                    dailyLine = document.createElement('div');
+                    dailyLine.id = 'safe-daily-margin-line';
+                    dailyLine.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:6px; border-top:1px dashed var(--border-color); font-size:11px; color:var(--text-muted);';
+                    safeBadgeEl.appendChild(dailyLine);
+                }
+
+                const shortPay = marginInfo.targetShortDate || '';
+                if (marginInfo.safeToSpend > 0) {
+                    const leftLabel = marginInfo.isPaydayToday
+                        ? `Margen hoy (nómina ${shortPay}):`
+                        : (marginInfo.isPaydayOverdue
+                            ? `Margen hoy (nómina pend. ${shortPay}):`
+                            : `Margen diario (${marginInfo.daysUntil}d hasta ${marginInfo.targetLabel}):`);
+                    dailyLine.innerHTML = `
+                        <span>${leftLabel}</span>
+                        <strong class="positive privacy-sensitive" style="font-size:11.5px; white-space:nowrap;">${formatCompact(marginInfo.dailyAllowance)}/día</strong>
+                    `;
+                } else {
+                    const leftLabel = marginInfo.isPaydayToday
+                        ? `Tu nómina es hoy (${shortPay})`
+                        : (marginInfo.isPaydayOverdue
+                            ? `Nómina pendiente (${shortPay})`
+                            : `${marginInfo.daysUntil === 1 ? 'Falta 1d' : `Faltan ${marginInfo.daysUntil}d`} hasta ${marginInfo.targetLabel}`);
+                    dailyLine.innerHTML = `
+                        <span>${leftLabel}</span>
+                        <strong class="negative" style="font-size:11px; white-space:nowrap;">Sin margen libre</strong>
+                    `;
+                }
+                dailyLine.classList.remove('hidden');
             }
-
-            let dailyLine = document.getElementById('safe-daily-margin-line');
-            if (!dailyLine) {
-                dailyLine = document.createElement('div');
-                dailyLine.id = 'safe-daily-margin-line';
-                dailyLine.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:6px; border-top:1px dashed var(--border-color); font-size:11px; color:var(--text-muted);';
-                safeBadgeEl.appendChild(dailyLine);
-            }
-
-            const shortPay = marginInfo.targetShortDate || '';
-            if (marginInfo.safeToSpend > 0) {
-                const leftLabel = marginInfo.isPaydayToday
-                    ? `Margen hoy (nómina ${shortPay}):`
-                    : (marginInfo.isPaydayOverdue
-                        ? `Margen hoy (nómina pend. ${shortPay}):`
-                        : `Margen diario (${marginInfo.daysUntil}d hasta ${marginInfo.targetLabel}):`);
-                dailyLine.innerHTML = `
-                    <span>${leftLabel}</span>
-                    <strong class="positive privacy-sensitive" style="font-size:11.5px; white-space:nowrap;">${formatCompact(marginInfo.dailyAllowance)}/día</strong>
-                `;
-            } else {
-                const leftLabel = marginInfo.isPaydayToday
-                    ? `Tu nómina es hoy (${shortPay})`
-                    : (marginInfo.isPaydayOverdue
-                        ? `Nómina pendiente (${shortPay})`
-                        : `${marginInfo.daysUntil === 1 ? 'Falta 1d' : `Faltan ${marginInfo.daysUntil}d`} hasta ${marginInfo.targetLabel}`);
-                dailyLine.innerHTML = `
-                    <span>${leftLabel}</span>
-                    <strong class="negative" style="font-size:11px; white-space:nowrap;">Sin margen libre</strong>
-                `;
-            }
-            dailyLine.classList.remove('hidden');
+        } else if (document.getElementById('safe-daily-margin-line')) {
+            document.getElementById('safe-daily-margin-line').classList.add('hidden');
         }
-    } else if (document.getElementById('safe-daily-margin-line')) {
-        document.getElementById('safe-daily-margin-line').classList.add('hidden');
-    }
+    });
 
+    safeRenderWidget('accounts-breakdown', 'Resumen de Cuentas', null, () => {
         let positiveAssetTotal = 0, positiveLoansTotal = 0;
         financeData.customAccounts.forEach(acc => {
             const b = round2(currentBalances[acc.id] || 0);
@@ -3637,17 +7047,13 @@ window.updateDashboard = () => {
             if (acc.category === 'debt' && b > 0) positiveLoansTotal = round2(positiveLoansTotal + b);
         });
 
-        // Banner de Modo Demo en el Tablero si la app está vacía
         let emptyDemoBanner = document.getElementById('dashboard-empty-demo-banner');
         if (financeData.transactions.length === 0 && !financeData.isDemoMode) {
             if (!emptyDemoBanner) {
                 const dashContainer = document.getElementById('dashboard-widgets-container');
                 emptyDemoBanner = document.createElement('div');
                 emptyDemoBanner.id = 'dashboard-empty-demo-banner';
-                
-                // Degradado y borde dinámicos (cambian según el tema)
                 emptyDemoBanner.style.cssText = 'background: linear-gradient(135deg, var(--accent-soft), var(--card-bg)); border: 1.5px dashed var(--accent-border); border-radius: 16px; padding: 18px 16px; text-align: center; margin-bottom: 14px; box-shadow: 0 8px 24px var(--theme-shadow);';
-                
                 emptyDemoBanner.innerHTML = `
                     <div style="width: 48px; height: 48px; border-radius: 14px; background: var(--card-bg); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; box-shadow: 0 4px 12px rgba(0,0,0,0.05); color: var(--accent);">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -3674,8 +7080,10 @@ window.updateDashboard = () => {
         }
 
         renderAccountsBreakdown(currentBalances, positiveAssetTotal);
+    });
 
-        // 3. RENDER WIDGET METAS AHORRO (BOLSILLOS)
+    // 3. RENDER WIDGET METAS AHORRO (BOLSILLOS)
+    safeRenderWidget('savings-goals', 'Metas de Ahorro', '[data-widget-id="savings-goals"]', () => {
         let totalPocketsGoal = 0;
         financeData.pockets.forEach(p => {
             const g = round2(p.goal ? p.goal : 0);
@@ -3700,8 +7108,10 @@ window.updateDashboard = () => {
             const visualPct = Math.max(0.5, pocketsPct);
             setTimeout(() => { goalsCircle.style.strokeDashoffset = 251.2 - (251.2 * visualPct / 100); }, 150);
         }
+    });
 
-        // 3.5 RENDER WIDGET SALUD FINANCIERA
+    // 3.5 RENDER WIDGET SALUD FINANCIERA
+    safeRenderWidget('financial-health', 'Salud Financiera', '[data-widget-id="financial-health"]', () => {
         const healthData = calculateFinancialHealth(viewMonthId, currSnap);
         const hScoreEl = document.getElementById('health-score-val');
         const hBadgeEl = document.getElementById('health-score-badge');
@@ -3730,20 +7140,27 @@ window.updateDashboard = () => {
                 else renderStatusPill('En Riesgo', 'var(--negative)', 'danger');
             }
         }
+    });
 
-        // 4. RENDER WIDGET PRESUPUESTO
+    // 4. RENDER WIDGET PRESUPUESTO
+    safeRenderWidget('budget-preview', 'Presupuesto de Gastos', '[data-widget-id="budget-preview"]', () => {
+        const [bYear, bMonthNum] = viewMonthId.split('-').map(Number);
         let globalLimit = 0, totalSpentExp = 0;
-        financeData.categories.expense.forEach(c => { globalLimit = round2(globalLimit + getCategoryLimitForMonth(c, viewDate.getMonth(), viewDate.getFullYear())); });
+        financeData.categories.expense.forEach(c => {
+            if (!c || c.isArchived) return;
+            globalLimit = round2(globalLimit + getCategoryLimitForMonth(c, bMonthNum - 1, bYear));
+        });
         let totalRefundExpDash = 0;
         financeData.transactions.forEach(t => {
             if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== viewMonthId || t.isAdjustment || !isTxClosed(t)) return;
             if (t.type === 'expense') {
+                if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
                 totalSpentExp = round2(totalSpentExp + round2(t.amount));
             } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
                 totalRefundExpDash = round2(totalRefundExpDash + round2(t.amount));
-        }
-    });
-    totalSpentExp = Math.max(0, round2(totalSpentExp - totalRefundExpDash));
+            }
+        });
+        totalSpentExp = Math.max(0, round2(totalSpentExp - totalRefundExpDash));
 
         const budgetPct = globalLimit > 0 ? Math.min(100, (totalSpentExp / globalLimit) * 100) : 0;
         const bFill = document.getElementById('dash-budget-fill');
@@ -3763,12 +7180,20 @@ window.updateDashboard = () => {
                 bFill.style.backgroundColor = budgetPct > 90 ? 'var(--negative)' : (budgetPct > 75 ? '#f59e0b' : 'var(--positive)');
                 setTimeout(() => { bFill.style.width = `${budgetPct}%`; }, 200);
 
-                const rem = Math.max(0, round2(globalLimit - totalSpentExp));
-                const mDays = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
-                
+                const rawDiff = round2(globalLimit - totalSpentExp);
+                const mDays = new Date(bYear, bMonthNum, 0).getDate();
+
                 if (bBadge) {
-                    bBadge.innerText = rem > 0 ? `Quedan ${formatMoney(rem)}` : `Excedido ${formatMoney(Math.abs(rem))}`;
-                    bBadge.className = rem > 0 ? 'widget-badge good' : 'widget-badge danger';
+                    if (rawDiff > 0) {
+                        bBadge.innerText = `Quedan ${formatMoney(rawDiff)}`;
+                        bBadge.className = 'widget-badge good';
+                    } else if (rawDiff === 0) {
+                        bBadge.innerText = 'Al límite (100%)';
+                        bBadge.className = 'widget-badge warn';
+                    } else {
+                        bBadge.innerText = `Excedido ${formatMoney(Math.abs(rawDiff))}`;
+                        bBadge.className = 'widget-badge danger';
+                    }
                 }
                 if (bPace) {
                     bPace.classList.remove('hidden');
@@ -3780,61 +7205,293 @@ window.updateDashboard = () => {
                 if (bBadge) { bBadge.innerText = 'Sin presupuesto'; bBadge.className = 'widget-badge neutral'; }
             }
         }
+    });
 
-        // 5. RENDER ALERTAS, SOBRANTE MENSUAL, PRÓXIMOS 7 DÍAS, CALENDARIO Y HOJA DE BALANCE
-        try { renderSmartAlerts(viewMonthId, currSnap); } catch (e) { console.error(e); }
-        try { if (typeof renderUnassignedSurplusBanner === 'function') renderUnassignedSurplusBanner(viewMonthId); } catch (e) { console.error(e); }
-        try { if (typeof renderUpcoming7DaysWidget === 'function') renderUpcoming7DaysWidget(viewMonthId); } catch (e) { console.error(e); }
-        try { renderCalendar(viewDate, 'calendar-days-grid'); } catch (e) { console.error(e); }
-        try { renderBalanceSheet(currentBalances, currSnap.netWorth, currSnap); } catch (e) { console.error(e); }
-        try { renderDashboardCardsSummary(currentBalances); } catch (e) { console.error(e); }
-        try { renderDashboardDebtsSummary(currentBalances); } catch (e) { console.error(e); }
-        try { renderNetWorthChart(viewDate, prevDate, prevSnap, currSnap); } catch (e) { console.error(e); }
-        try { renderCashFlowChart(viewDate, prevDate); } catch (e) { console.error(e); }
-        try { renderDailySummary(); } catch (e) { console.error(e); }
-        try { renderBudgetDonut(viewMonthId, monthlyExpense); } catch (e) { console.error(e); }
-        try { renderAnalyticsBalanceSheet(currentBalances, currSnap.netWorth, currSnap); } catch (e) { console.error(e); }
-        try { if (typeof renderAnalyticsTagsCard === 'function') renderAnalyticsTagsCard(); } catch (e) { console.error(e); }
-        try { if (typeof renderAnalyticsAntExpensesCard === 'function') renderAnalyticsAntExpensesCard(); } catch (e) { console.error(e); }
+    // 5. RENDER ALERTAS, PULSO DEL DÍA, SOBRANTE MENSUAL, PRÓXIMOS 7 DÍAS, CALENDARIO Y HOJA DE BALANCE
+    safeRenderWidget('smart-alerts', 'Alertas Inteligentes', null, () => renderSmartAlerts(viewMonthId, currSnap));
+    let dailyPulseRendered = false;
+    safeRenderWidget('daily-pulse', 'Pulso del Día', '#lumen-daily-pulse', () => {
+        if (typeof renderDailyPulse === 'function') {
+            dailyPulseRendered = Boolean(renderDailyPulse(viewMonthId, currSnap));
+        }
+    });
+    safeRenderWidget('unassigned-surplus', 'Sobrante mensual', null, () => {
+        const surplusInBell = Array.isArray(window._lumenPulseBellSignals)
+            && window._lumenPulseBellSignals.some(s => s && s.kind === 'unassigned_surplus');
+        if (dailyPulseRendered || surplusInBell) {
+            document.getElementById('unassigned-surplus-banner')?.remove();
+        } else if (typeof renderUnassignedSurplusBanner === 'function') {
+            renderUnassignedSurplusBanner(viewMonthId);
+        }
+    });
+    safeRenderWidget('upcoming-7d', 'Próximos 7 Días', '[data-widget-id="upcoming-7d"]', () => {
+        if (typeof renderUpcoming7DaysWidget === 'function') renderUpcoming7DaysWidget(viewMonthId);
+    });
+    safeRenderWidget('calendar', 'Calendario', '#quick-calendar-popover', () => renderCalendar(viewDate, 'calendar-days-grid'));
+    safeRenderWidget('balance-sheet', 'Hoja de Balance', '[data-widget-id="balance-sheet"]', () => renderBalanceSheet(currentBalances, currSnap.netWorth, currSnap));
+    safeRenderWidget('credit-cards', 'Tarjetas de Crédito', '#dashboard-cards-widget', () => renderDashboardCardsSummary(currentBalances));
+    safeRenderWidget('debts-summary', 'Préstamos Vigentes', '#dashboard-debts-widget', () => renderDashboardDebtsSummary(currentBalances));
 
-        // 6. RENDER HISTORIAL Y PROYECCIONES
-        try { renderTransactionHistory(viewMonthId, currSnap, projectionData); } catch (e) { console.error(e); }
-        if (typeof renderTripModeBanner === 'function') renderTripModeBanner();
-        if (typeof window.syncNativeLocalNotifications === 'function') window.syncNativeLocalNotifications();
+    window._latestAnalyticsRenderState = {
+        viewDate: new Date(viewDate),
+        prevDate,
+        viewMonthId,
+        currSnap,
+        monthlyExpense
+    };
+    window.renderAllAnalyticsCharts = () => {
+        const st = window._latestAnalyticsRenderState;
+        if (!st) return;
+        window._analyticsNeedsRender = false;
+        const pSnap = computeBalancesUpTo(getMonthId(st.prevDate));
+        safeRenderWidget('analytics-networth', 'Evolución Patrimonial', '[data-analytics-id="analytics-networth"]', () => renderNetWorthChart(st.viewDate, st.prevDate, pSnap, st.currSnap));
+        safeRenderWidget('analytics-cashflow', 'Flujo Comparativo', '[data-analytics-id="analytics-cashflow"]', () => renderCashFlowChart(st.viewDate, st.prevDate));
+        safeRenderWidget('analytics-daily', 'Ritmo Diario', '[data-analytics-id="analytics-daily"]', () => renderDailySummary());
+        safeRenderWidget('analytics-donut', 'Distribución de Gastos', '[data-analytics-id="analytics-donut"]', () => renderBudgetDonut(st.viewMonthId, st.monthlyExpense));
+        safeRenderWidget('analytics-balancesheet', 'Balance Comparativo', '[data-analytics-id="analytics-balancesheet"]', () => renderAnalyticsBalanceSheet(currentBalances, st.currSnap.netWorth, st.currSnap));
+        safeRenderWidget('analytics-tags', 'Proyectos y Etiquetas', '[data-analytics-id="analytics-tags"]', () => { if (typeof renderAnalyticsTagsCard === 'function') renderAnalyticsTagsCard(); });
+        safeRenderWidget('analytics-ant', 'Gastos Hormiga', '[data-analytics-id="analytics-ant"]', () => { if (typeof renderAnalyticsAntExpensesCard === 'function') renderAnalyticsAntExpensesCard(); });
+    };
+
+    const analyticsModalEl = document.getElementById('analytics-modal');
+    if (analyticsModalEl && !analyticsModalEl.dataset.lazyAnalyticsBound) {
+        analyticsModalEl.dataset.lazyAnalyticsBound = '1';
+        new MutationObserver(() => {
+            if (!analyticsModalEl.classList.contains('hidden') && window._analyticsNeedsRender) {
+                requestAnimationFrame(() => window.renderAllAnalyticsCharts?.());
+            }
+        }).observe(analyticsModalEl, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    if (analyticsModalEl && !analyticsModalEl.classList.contains('hidden')) {
+        window.renderAllAnalyticsCharts();
+    } else {
+        window._analyticsNeedsRender = true;
+    }
+
+    // 6. RENDER HISTORIAL, PRESUPUESTO ACTIVO Y PROYECCIONES
+    safeRenderWidget('history-list', 'Movimientos del Mes', '[data-widget-id="history-list"]', () => renderTransactionHistory(viewMonthId, currSnap, projectionData));
+    if (!isFuture) {
+        document.getElementById('projection-summary-box')?.classList.add('hidden');
+    }
+    if (activeMainTab === 'budget' && typeof renderBudgetView === 'function') {
+        safeRenderWidget('budget-view', 'Presupuesto', '#budget-categories-list', () => renderBudgetView());
+    }
+    safeRenderWidget('trip-banner', 'Modo Viaje', null, () => { if (typeof renderTripModeBanner === 'function') renderTripModeBanner(); });
+    safeRenderWidget('native-notifs', 'Notificaciones', null, () => { if (typeof window.syncNativeLocalNotifications === 'function') window.syncNativeLocalNotifications(); });
 };
 
 let calendarHeatmapMode = 'variable'; // 'variable' | 'total'
+let superCalViewMode = 'heat'; // 'heat' | 'flow' | 'balance'
+let superCalScope = 'liquidity'; // 'liquidity' | 'cards'
+let superCalInspectedDay = null;
+
+const formatSuperCalMicro = (rawVal, withSign = false) => {
+    if (isPrivacyMode || localStorage.getItem('myFinancesPrivacyMode') === 'true') return '•••';
+    const val = round2(rawVal || 0);
+    if (Math.abs(val) < 0.5) return '0';
+    const abs = Math.abs(val);
+    let txt = '';
+    if (abs >= 1000000) {
+        const dec = abs >= 10000000 ? 1 : 2;
+        txt = `${(abs / 1000000).toFixed(dec).replace(/\.?0+$/, '').replace('.', ',')}M`;
+    } else if (abs >= 1000) {
+        txt = `${Math.round(abs / 1000)}k`;
+    } else {
+        txt = String(Math.round(abs));
+    }
+    const prefix = val < 0 ? '−' : (withSign && val > 0 ? '+' : '');
+    return `${prefix}${txt}`;
+};
+
+const syncWeekStartPreferenceUI = () => {
+    const sel = document.getElementById('pref-week-start-day');
+    const wk = typeof getWeekStartDay === 'function' ? getWeekStartDay() : 'monday';
+    if (sel) {
+        sel.value = wk;
+        const trigTxt = document.querySelector('#bento-trigger-pref-week-start-day .bento-trigger-text');
+        const chosenOpt = Array.from(sel.options).find(o => o.value === wk);
+        if (trigTxt && chosenOpt) trigTxt.textContent = chosenOpt.textContent;
+    }
+    const wkRow = document.getElementById('calendar-weekdays-row');
+    if (wkRow) {
+        const names = wk === 'sunday'
+            ? ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+            : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        wkRow.innerHTML = names.map(n => `<span>${n}</span>`).join('');
+    }
+};
 
 const renderCalendar = (baseDate, containerId) => {
     const grid = document.getElementById(containerId);
     if (!grid) return;
     grid.innerHTML = '';
 
-    const { offset, days, avgDailySpend, zeroSpendDays, maxElapsedDay } = computeCalendarHeatmapData(baseDate, calendarHeatmapMode);
+    syncWeekStartPreferenceUI();
 
-    for (let i = 0; i < offset; i++) grid.innerHTML += `<div class="cal-day empty"></div>`;
+    const isHeat = superCalViewMode === 'heat';
+    const isFlow = superCalViewMode === 'flow';
+    const isBal = superCalViewMode === 'balance';
+    const isCardsScope = superCalScope === 'cards';
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const privOn = isPrivacyMode || localStorage.getItem('myFinancesPrivacyMode') === 'true';
 
-    days.forEach(({ day, dStr, act, daySpend, heatClass, isToday }) => {
-        const classes = `cal-day ${heatClass} ${isToday ? 'today' : ''} ${selectedCalendarDay === dStr ? 'selected' : ''}`;
-        let dots = '';
-        if (act) {
-            if (act.inc) dots += `<span class="cal-dot positive-bg"></span>`;
-            if (act.exp) dots += `<span class="cal-dot negative-bg"></span>`;
-            if (act.pend) dots += `<span class="cal-dot" style="background:#f59e0b;"></span>`;
-            if (act.trf && !act.pend) dots += `<span class="cal-dot" style="background:var(--accent);"></span>`;
+    grid.classList.toggle('is-dense-metrics', !isHeat);
+
+    document.querySelectorAll('#super-cal-mode-tabs .super-cal-tab').forEach(btn => {
+        const active = btn.getAttribute('data-cal-view') === superCalViewMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const scopeWrap = document.getElementById('super-cal-scope-wrap');
+    if (scopeWrap) {
+        scopeWrap.classList.toggle('hidden', isHeat);
+        scopeWrap.querySelectorAll('.super-cal-scope-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-cal-scope') === superCalScope);
+        });
+    }
+
+    const matrix = typeof computeCalendarMonthMatrix === 'function'
+        ? computeCalendarMonthMatrix(baseDate, { scope: superCalScope, heatSubMode: calendarHeatmapMode })
+        : null;
+
+    if (!matrix || matrix.status === 'locked') {
+        document.getElementById('calendar-heatmap-footer')?.classList.add('hidden');
+        document.getElementById('super-cal-eom-strip')?.classList.add('hidden');
+        document.getElementById('super-cal-day-agenda')?.classList.add('hidden');
+        document.getElementById('super-cal-empty-guide')?.classList.add('hidden');
+        return;
+    }
+
+    const { offset, days, avgDailySpend, zeroSpendDays, maxElapsedDay } = matrix;
+    const viewMonthPrefix = `${matrix.year}-${String(matrix.month + 1).padStart(2, '0')}-`;
+
+    let activeInspectStr = null;
+    if (!isHeat) {
+        if (superCalInspectedDay && superCalInspectedDay.startsWith(viewMonthPrefix)) {
+            activeInspectStr = superCalInspectedDay;
+        } else if (selectedCalendarDay && selectedCalendarDay.startsWith(viewMonthPrefix)) {
+            activeInspectStr = selectedCalendarDay;
+        } else if (!isCardsScope && matrix.lowestDateStr && matrix.lowestDateStr.startsWith(viewMonthPrefix)) {
+            activeInspectStr = matrix.lowestDateStr;
+        } else {
+            const todayCell = days.find(d => d.isToday && d.agenda && d.agenda.length > 0);
+            if (todayCell) activeInspectStr = todayCell.dStr;
         }
+    }
+
+    const emptyGuideEl = document.getElementById('super-cal-empty-guide');
+    if (emptyGuideEl) {
+        emptyGuideEl.classList.toggle('hidden', isHeat || Boolean(matrix.hasProjectionDrivers));
+    }
+
+    for (let i = 0; i < offset; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'cal-day empty';
+        grid.appendChild(blank);
+    }
+
+    days.forEach((d) => {
+        const { day, dStr, act, daySpend, heatClass, isToday } = d;
+        const isSelected = isHeat ? (selectedCalendarDay === dStr) : (activeInspectStr === dStr);
+        const lowCls = (!isHeat && !isCardsScope && d.isLowestDay)
+            ? `is-lowest-day ${d.displayBalance < 0 ? 'is-negative-bal' : ''}`
+            : '';
+        const classes = `cal-day ${isHeat ? (heatClass || '') : lowCls} ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}`.trim();
+
         const cell = document.createElement('div');
         cell.className = classes;
-        if (daySpend > 0) cell.title = `${day}/${baseDate.getMonth() + 1}: ${formatMoney(daySpend)}`;
-        cell.innerHTML = `<span>${day}</span><div class="cal-dots">${dots}</div>`;
-        cell.onclick = () => {
-            selectedCalendarDay = (selectedCalendarDay === dStr) ? null : dStr;
-            forceCloseAllModals();
-            updateDashboard();
-        };
+
+        if (isHeat) {
+            let dots = '';
+            if (act) {
+                if (act.inc) dots += `<span class="cal-dot positive-bg"></span>`;
+                if (act.exp) dots += `<span class="cal-dot negative-bg"></span>`;
+                if (act.pend) dots += `<span class="cal-dot" style="background:#f59e0b;"></span>`;
+                if (act.trf && !act.pend) dots += `<span class="cal-dot" style="background:var(--accent);"></span>`;
+            }
+            if (!privOn && daySpend > 0) {
+                cell.title = `${day}/${baseDate.getMonth() + 1}: ${formatMoney(daySpend)}`;
+            }
+            cell.innerHTML = `<span>${day}</span><div class="cal-dots">${dots}</div>`;
+            cell.addEventListener('click', () => {
+                selectedCalendarDay = (selectedCalendarDay === dStr) ? null : dStr;
+                forceCloseAllModals();
+                if (selectedCalendarDay) window.switchMainTab?.('movements');
+                updateDashboard();
+            });
+        } else {
+            let cycleTagHtml = '';
+            if (isCardsScope) {
+                if (Array.isArray(d.payCards) && d.payCards.length > 0) {
+                    cycleTagHtml = `<span class="cal-card-cycle-tag is-pay"></span>`;
+                } else if (Array.isArray(d.cutCards) && d.cutCards.length > 0) {
+                    cycleTagHtml = `<span class="cal-card-cycle-tag is-cut"></span>`;
+                }
+            }
+
+            let microHtml = `<span class="cal-day-micro">&nbsp;</span>`;
+            if (isFlow) {
+                if (d.hasFlow) {
+                    const signedVal = isCardsScope ? round2(d.flowOut - d.flowIn) : d.flowNet;
+                    const toneCls = isCardsScope
+                        ? (signedVal > 0 ? 'is-neg' : (signedVal < 0 ? 'is-pos' : ''))
+                        : (signedVal > 0 ? 'is-pos' : (signedVal < 0 ? 'is-neg' : ''));
+                    microHtml = `<span class="cal-day-micro ${toneCls} privacy-sensitive">${esc(formatSuperCalMicro(signedVal, true))}</span>`;
+                }
+            } else if (isBal) {
+                const balVal = d.displayBalance;
+                const balTone = isCardsScope
+                    ? (balVal > 0 ? 'is-neg' : '')
+                    : (balVal < 0 ? 'is-neg' : (d.isLowestDay ? 'is-warn' : ''));
+                microHtml = `<span class="cal-day-micro ${balTone} privacy-sensitive">${esc(formatSuperCalMicro(balVal, false))}</span>`;
+            }
+
+            if (!privOn) {
+                const tipParts = [`${day}/${baseDate.getMonth() + 1}`];
+                if (isCardsScope && d.cutCards?.length) tipParts.push(`Corte: ${d.cutCards.join(', ')}`);
+                if (isCardsScope && d.payCards?.length) tipParts.push(`Pago: ${d.payCards.join(', ')}`);
+                tipParts.push(`${isCardsScope ? 'Deuda TC' : 'Liquidez'}: ${formatMoney(d.displayBalance)}`);
+                cell.title = tipParts.join(' · ');
+            }
+
+            cell.innerHTML = `${cycleTagHtml}<span class="cal-day-num">${day}</span>${microHtml}`;
+            cell.addEventListener('click', (e) => {
+                e.stopPropagation();
+                superCalInspectedDay = (superCalInspectedDay === dStr) ? null : dStr;
+                renderCalendar(baseDate, containerId);
+            });
+        }
+
         grid.appendChild(cell);
     });
 
+    // Leyenda inferior dinámica según modo
+    const legendDotsRow = document.getElementById('cal-legend-dots-row');
+    if (legendDotsRow) {
+        if (isHeat) {
+            legendDotsRow.innerHTML = `
+                <span><i class="dot positive-bg"></i>Ingreso</span>
+                <span><i class="dot negative-bg"></i>Gasto</span>
+                <span><i class="dot" style="background:#f59e0b;"></i>Pendiente</span>
+            `;
+        } else if (isCardsScope) {
+            legendDotsRow.innerHTML = `
+                <span><i class="dot" style="background:#0ea5e9;"></i>Día de corte</span>
+                <span><i class="dot" style="background:#f59e0b;"></i>Día de pago</span>
+            `;
+        } else {
+            legendDotsRow.innerHTML = `
+                <span><i class="dot positive-bg"></i>Entrada</span>
+                <span><i class="dot negative-bg"></i>Salida</span>
+                <span><i class="dot" style="background:#f59e0b;"></i>Día apretado</span>
+            `;
+        }
+    }
+
+    // Pie de Mapa de Calor (solo visible en modo Calor)
     let footerEl = document.getElementById('calendar-heatmap-footer');
     if (!footerEl && grid) {
         footerEl = document.createElement('div');
@@ -3843,75 +7500,295 @@ const renderCalendar = (baseDate, containerId) => {
         grid.insertAdjacentElement('afterend', footerEl);
     }
     if (footerEl) {
-        const isVarMode = calendarHeatmapMode === 'variable';
-        const modeLabel = isVarMode ? 'Solo variable' : 'Gasto total';
-        const tooltipText = isVarMode 
-            ? '<b>Solo Variable:</b> Mide tu intensidad de gasto diario ignorando gastos fijos marcados en tu presupuesto y viajes. (Mide tus hábitos/fugas)'
-            : '<b>Gasto Total:</b> Incluye todo: fijos, suscripciones, compras y viajes. (Mide el impacto real en tu bolsillo)';
-        const zeroText = maxElapsedDay > 0 ? `<b class="positive">${zeroSpendDays}d</b> sin gasto` : 'Mes futuro';
-        
-        footerEl.innerHTML = `
-            <div class="cal-heatmap-row">
-                <div class="cal-heat-scale">
-                    <span class="cal-heat-item"><i class="cal-heat-swatch low"></i>Bajo</span>
-                    <span class="cal-heat-item"><i class="cal-heat-swatch med"></i>Medio</span>
-                    <span class="cal-heat-item"><i class="cal-heat-swatch high"></i>Alto</span>
+        footerEl.classList.toggle('hidden', !isHeat);
+        if (isHeat) {
+            const isVarMode = calendarHeatmapMode === 'variable';
+            const modeLabel = isVarMode ? 'Solo variable' : 'Gasto total';
+            const tooltipText = isVarMode
+                ? '<b>Solo Variable:</b> Mide tu intensidad de gasto diario ignorando gastos fijos marcados en tu presupuesto y viajes. (Mide tus hábitos/fugas)'
+                : '<b>Gasto Total:</b> Incluye todo: fijos, suscripciones, compras y viajes. (Mide el impacto real en tu bolsillo)';
+            const zeroText = maxElapsedDay > 0 ? `<b class="positive">${zeroSpendDays}d</b> sin gasto` : 'Mes futuro';
+
+            footerEl.innerHTML = `
+                <div class="cal-heatmap-row">
+                    <div class="cal-heat-scale">
+                        <span class="cal-heat-item"><i class="cal-heat-swatch low"></i>Bajo</span>
+                        <span class="cal-heat-item"><i class="cal-heat-swatch med"></i>Medio</span>
+                        <span class="cal-heat-item"><i class="cal-heat-swatch high"></i>Alto</span>
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        <button type="button" id="toggle-cal-heat-mode" class="mini-action-btn" style="font-size:10px; padding:2px 8px;">${modeLabel}</button>
+                        <span class="cal-heat-info-icon" id="info-cal-heat-mode">i
+                            <span class="cal-heat-tooltip">${tooltipText}</span>
+                        </span>
+                    </div>
                 </div>
-                <div style="display:flex; align-items:center;">
-                    <button type="button" id="toggle-cal-heat-mode" class="mini-action-btn" style="font-size:10px; padding:2px 8px;">${modeLabel}</button>
-                    <span class="cal-heat-info-icon" id="info-cal-heat-mode">i
-                        <span class="cal-heat-tooltip">${tooltipText}</span>
-                    </span>
+                <div class="cal-heatmap-row">
+                    <span>${zeroText}</span>
+                    <span>Prom. día activo: <b style="color:var(--text-main);">${formatCompact(avgDailySpend)}</b></span>
                 </div>
-            </div>
-            <div class="cal-heatmap-row">
-                <span>${zeroText}</span>
-                <span>Prom. día activo: <b style="color:var(--text-main);">${formatCompact(avgDailySpend)}</b></span>
-            </div>
-        `;
+            `;
 
-        footerEl.querySelector('#toggle-cal-heat-mode')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            calendarHeatmapMode = calendarHeatmapMode === 'variable' ? 'total' : 'variable';
-            renderCalendar(baseDate, containerId);
-        });
+            footerEl.querySelector('#toggle-cal-heat-mode')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                calendarHeatmapMode = calendarHeatmapMode === 'variable' ? 'total' : 'variable';
+                renderCalendar(baseDate, containerId);
+            });
 
-        footerEl.querySelector('#info-cal-heat-mode')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const icon = e.currentTarget;
-            const wasActive = icon.classList.contains('active');
-            document.querySelectorAll('.cal-heat-info-icon').forEach(el => el.classList.remove('active'));
-            if (!wasActive) icon.classList.add('active');
-        });
+            footerEl.querySelector('#info-cal-heat-mode')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const icon = e.currentTarget;
+                const wasActive = icon.classList.contains('active');
+                document.querySelectorAll('.cal-heat-info-icon').forEach(el => el.classList.remove('active'));
+                if (!wasActive) icon.classList.add('active');
+            });
 
-        grid.parentNode.addEventListener('click', () => {
-            document.querySelectorAll('.cal-heat-info-icon').forEach(el => el.classList.remove('active'));
-        }, { once: true });
+            grid.parentNode?.addEventListener('click', () => {
+                document.querySelectorAll('.cal-heat-info-icon').forEach(el => el.classList.remove('active'));
+            }, { once: true });
+        }
+    }
+
+    // Barra Bento de cierre proyectado al final del mes (Flujo y Saldo)
+    const eomStrip = document.getElementById('super-cal-eom-strip');
+    if (eomStrip) {
+        eomStrip.classList.toggle('hidden', isHeat);
+        if (!isHeat) {
+            const endDt = new Date(matrix.year, matrix.month, matrix.daysInMonth);
+            const endLbl = `${matrix.daysInMonth} ${getShortMonthLabel(endDt).toLowerCase()}.`;
+            let lowestPillHtml = '';
+
+            if (!isCardsScope && matrix.lowestDateStr) {
+                const [ly, lm, ld] = matrix.lowestDateStr.split('-').map(Number);
+                const lowDt = new Date(ly, lm - 1, ld);
+                const lowLbl = `${ld} ${getShortMonthLabel(lowDt).toLowerCase()}.`;
+                const isDanger = matrix.lowestBalance < 0;
+                lowestPillHtml = `
+                    <div class="super-cal-lowest-pill ${isDanger ? 'is-danger' : ''}" data-jump-lowest="${escA(matrix.lowestDateStr)}" title="Toca para ver qué pagos ocurren ese día">
+                        <span>Día más apretado · <b>${esc(lowLbl)}</b></span>
+                        <strong class="${isDanger ? 'negative' : ''} privacy-sensitive">${formatMoneyHtml(matrix.lowestBalance)}</strong>
+                    </div>
+                `;
+            }
+
+            eomStrip.innerHTML = `
+                <div class="super-cal-eom-grid">
+                    <div class="super-cal-eom-col">
+                        <small>Cierre al</small>
+                        <strong>${esc(endLbl)}</strong>
+                    </div>
+                    <div class="super-cal-eom-col is-right">
+                        <small>Liquidez</small>
+                        <strong class="${matrix.endOfMonthLiquid >= 0 ? 'positive' : 'negative'} privacy-sensitive">${formatMoneyHtml(matrix.endOfMonthLiquid)}</strong>
+                    </div>
+                    <div class="super-cal-eom-col is-right">
+                        <small>Tarjetas</small>
+                        <strong class="${matrix.endOfMonthCards > 0 ? 'negative' : ''} privacy-sensitive">${formatMoneyHtml(matrix.endOfMonthCards)}</strong>
+                    </div>
+                </div>
+                ${lowestPillHtml}
+            `;
+
+            eomStrip.querySelector('[data-jump-lowest]')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                superCalInspectedDay = e.currentTarget.getAttribute('data-jump-lowest');
+                renderCalendar(baseDate, containerId);
+            });
+        }
+    }
+
+    // Mini-agenda del día seleccionado con estado (Pagado / Próximo) y saldo resultante
+    const agendaBox = document.getElementById('super-cal-day-agenda');
+    if (agendaBox) {
+        const inspectedObj = !isHeat && activeInspectStr
+            ? days.find(d => d.dStr === activeInspectStr)
+            : null;
+
+        if (!inspectedObj) {
+            agendaBox.classList.add('hidden');
+            agendaBox.innerHTML = '';
+        } else {
+            agendaBox.classList.remove('hidden');
+            const [ay, am, ad] = inspectedObj.dStr.split('-').map(Number);
+            const agDate = new Date(ay, am - 1, ad);
+            const agDateLbl = `${ad} ${getShortMonthLabel(agDate).toLowerCase()}.`;
+            const items = inspectedObj.agenda || [];
+            const paidCount = items.filter(i => i.status === 'paid').length;
+            const upCount = items.length - paidCount;
+            const summaryTag = items.length === 0
+                ? 'Sin movimientos'
+                : [paidCount > 0 ? `Pagado · ${paidCount}` : '', upCount > 0 ? `Próximo · ${upCount}` : ''].filter(Boolean).join(' • ');
+
+            const rowsHtml = items.length === 0
+                ? `<div style="font-size:11px; color:var(--text-muted); padding:4px 2px;">Sin cargos ni entradas en esta fecha. ${isCardsScope ? 'Deuda TC' : 'Saldo'} al cierre: <b class="privacy-sensitive" style="color:var(--text-main);">${formatMoney(inspectedObj.displayBalance)}</b></div>`
+                : `<div class="super-cal-agenda-list">
+                    ${items.map(it => {
+                        const delta = isCardsScope ? it.cardDelta : it.liqDelta;
+                        const isPositiveMove = isCardsScope ? (delta < 0) : (delta > 0);
+                        const signChar = isCardsScope
+                            ? (delta > 0 ? '+' : '−')
+                            : (delta >= 0 ? '+' : '−');
+                        const statusPill = it.status === 'paid'
+                            ? `<span class="widget-badge good" style="font-size:9px; padding:1px 5px;">Pagado</span>`
+                            : `<span class="widget-badge warn" style="font-size:9px; padding:1px 5px;">Próximo</span>`;
+                        const afterPrefix = isCardsScope ? 'Deuda:' : 'Queda:';
+                        return `
+                            <div class="super-cal-agenda-row">
+                                <div class="super-cal-agenda-left">
+                                    <span class="super-cal-agenda-title">${esc(it.label)}</span>
+                                    <span class="super-cal-agenda-sub">
+                                        ${statusPill}
+                                        ${it.accountName ? `<span>${esc(it.accountName)}</span>` : ''}
+                                    </span>
+                                </div>
+                                <div class="super-cal-agenda-right">
+                                    <span class="super-cal-agenda-amt ${isPositiveMove ? 'positive' : 'negative'} privacy-sensitive">${signChar}${formatMoneyHtml(it.amount)}</span>
+                                    <span class="super-cal-agenda-after privacy-sensitive">${afterPrefix} ${formatMoney(it.balanceAfter)}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                   </div>`;
+
+            agendaBox.innerHTML = `
+                <div class="super-cal-agenda-head">
+                    <strong>${esc(agDateLbl)} <span style="font-weight:600; color:var(--text-muted);">· ${esc(summaryTag)}</span></strong>
+                    <button type="button" id="btn-super-cal-open-day-movs" class="mini-action-btn" style="font-size:10px; padding:3px 8px; color:var(--accent); font-weight:800;">Movimientos ›</button>
+                </div>
+                ${rowsHtml}
+            `;
+
+            agendaBox.querySelector('#btn-super-cal-open-day-movs')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectedCalendarDay = inspectedObj.dStr;
+                forceCloseAllModals();
+                document.getElementById('quick-calendar-popover')?.classList.add('hidden');
+                window.switchMainTab?.('movements');
+                updateDashboard();
+            });
+        }
     }
 
     const clearBtn = document.getElementById('clear-day-filter-btn');
     if (clearBtn) { if (selectedCalendarDay) clearBtn.classList.remove('hidden'); else clearBtn.classList.add('hidden'); }
 };
 
-document.getElementById('prev-month')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); selectedCalendarDay = null; updateDashboard(); });
-document.getElementById('next-month')?.addEventListener('click', () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); selectedCalendarDay = null; updateDashboard(); });
+// Controles internos del Super-Calendario (pestañas, alcance, guía vacía, flechas de mes y preferencia de semana)
+document.getElementById('super-cal-mode-tabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.super-cal-tab[data-cal-view]');
+    if (!tab) return;
+    e.stopPropagation();
+    const nextMode = tab.getAttribute('data-cal-view') || 'heat';
+    if (superCalViewMode === nextMode) return;
+    superCalViewMode = nextMode;
+    renderCalendar(viewDate, 'calendar-days-grid');
+});
+
+document.getElementById('super-cal-scope-wrap')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.super-cal-scope-btn[data-cal-scope]');
+    if (!btn) return;
+    e.stopPropagation();
+    const nextScope = btn.getAttribute('data-cal-scope') === 'cards' ? 'cards' : 'liquidity';
+    if (superCalScope === nextScope) return;
+    superCalScope = nextScope;
+    superCalInspectedDay = null;
+    renderCalendar(viewDate, 'calendar-days-grid');
+});
+
+document.getElementById('btn-cal-setup-recurring')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('quick-calendar-popover')?.classList.add('hidden');
+    if (typeof window.openSubscriptionsFlow === 'function') {
+        window.openSubscriptionsFlow();
+    } else {
+        document.getElementById('drawer-subscriptions')?.click();
+    }
+});
+
+document.getElementById('btn-cal-setup-salary')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('quick-calendar-popover')?.classList.add('hidden');
+    const salDrawer = document.getElementById('drawer-salary') || document.getElementById('menu-salary-btn');
+    salDrawer?.click();
+});
+
+document.getElementById('pref-week-start-day')?.addEventListener('change', (e) => {
+    if (!financeData.preferences) financeData.preferences = {};
+    financeData.preferences.weekStartDay = e.target.value === 'sunday' ? 'sunday' : 'monday';
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    syncWeekStartPreferenceUI();
+    updateDashboard();
+});
+document.getElementById('menu-notifications-btn')?.addEventListener('click', syncWeekStartPreferenceUI);
+
+const stepViewMonthBy = (delta) => {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1);
+    selectedCalendarDay = null;
+    superCalInspectedDay = null;
+    updateDashboard();
+};
+['prev-month', 'mov-prev-month', 'bud-prev-month'].forEach(id => document.getElementById(id)?.addEventListener('click', () => stepViewMonthBy(-1)));
+['next-month', 'mov-next-month', 'bud-next-month'].forEach(id => document.getElementById(id)?.addEventListener('click', () => stepViewMonthBy(1)));
+document.getElementById('cal-pop-prev-month')?.addEventListener('click', (e) => { e.stopPropagation(); stepViewMonthBy(-1); });
+document.getElementById('cal-pop-next-month')?.addEventListener('click', (e) => { e.stopPropagation(); stepViewMonthBy(1); });
 
 const triggerBtn = document.getElementById('month-picker-trigger');
+const movTriggerBtn = document.getElementById('mov-month-picker-trigger');
+const budTriggerBtn = document.getElementById('bud-month-picker-trigger');
 const popover = document.getElementById('quick-calendar-popover');
-if (triggerBtn && popover) {
-    triggerBtn.addEventListener('click', (e) => { e.stopPropagation(); popover.classList.toggle('hidden'); });
-    document.addEventListener('click', (e) => { if (!popover.classList.contains('hidden') && !popover.contains(e.target) && !triggerBtn.contains(e.target)) popover.classList.add('hidden'); });
+if (popover) {
+    const positionFloatingQuickCal = () => {
+        if (popover.parentElement !== document.body) {
+            document.body.appendChild(popover);
+        }
+        popover.classList.add('is-floating-sheet');
+        const topBar = document.querySelector('.top-bar');
+        const topPx = topBar ? Math.max(72, Math.round(topBar.getBoundingClientRect().bottom) + 8) : 118;
+        popover.style.top = `${topPx}px`;
+        popover.style.maxHeight = `calc(100dvh - ${topPx + 24}px - env(safe-area-inset-bottom, 0px))`;
+    };
+
+    [triggerBtn, movTriggerBtn, budTriggerBtn].forEach(btn => {
+        btn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = popover.classList.contains('hidden');
+            if (willOpen) {
+                positionFloatingQuickCal();
+                popover.classList.remove('hidden');
+            } else {
+                popover.classList.add('hidden');
+            }
+        });
+    });
+    window.addEventListener('resize', () => {
+        if (!popover.classList.contains('hidden')) positionFloatingQuickCal();
+    });
+    document.addEventListener('click', (e) => {
+        if (
+            !popover.classList.contains('hidden') &&
+            !popover.contains(e.target) &&
+            !e.target.closest?.('#month-picker-trigger, #mov-month-picker-trigger, #bud-month-picker-trigger, #bento-month-picker-modal')
+        ) {
+            popover.classList.add('hidden');
+        }
+    });
 }
 
-const goToday = () => { viewDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1); selectedCalendarDay = null; if (popover) popover.classList.add('hidden'); updateDashboard(); };
-document.getElementById('today-month-btn')?.addEventListener('click', goToday);
+const toCycleViewDate = (dateObj, monthOffset = 0) => {
+    const [cy, cm] = getMonthId(dateObj).split('-').map(Number);
+    return new Date(cy, cm - 1 + monthOffset, 1);
+};
+
+const goToday = () => { viewDate = toCycleViewDate(currentDate, 0); selectedCalendarDay = null; superCalInspectedDay = null; if (popover) popover.classList.add('hidden'); updateDashboard(); };
+['today-month-btn', 'mov-today-month-btn', 'bud-today-month-btn'].forEach(id => document.getElementById(id)?.addEventListener('click', goToday));
 
 document.getElementById('quick-month-input')?.addEventListener('change', (e) => {
     if (e.target.value) {
         const [y, m] = e.target.value.split('-');
         viewDate = new Date(y, m - 1, 1);
         selectedCalendarDay = null;
-        if (popover) popover.classList.add('hidden');
+        superCalInspectedDay = null;
+        if (popover && superCalViewMode === 'heat') popover.classList.add('hidden');
         updateDashboard();
     }
 });
@@ -3927,17 +7804,700 @@ if (pillsWrap) {
     ];
     pillsWrap.innerHTML = jumpOptions.map(j => `<button type="button" class="pill-btn" data-offset="${j.offset}">${j.label}</button>`).join('');
     pillsWrap.querySelectorAll('.pill-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
             const offset = parseInt(btn.getAttribute('data-offset'), 10);
-            viewDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
+            viewDate = toCycleViewDate(currentDate, offset);
             selectedCalendarDay = null;
-            if (popover) popover.classList.add('hidden');
+            superCalInspectedDay = null;
+            if (popover && superCalViewMode === 'heat') popover.classList.add('hidden');
             updateDashboard();
         });
     });
 }
 document.getElementById('close-quick-cal-btn')?.addEventListener('click', () => { if (popover) popover.classList.add('hidden'); });
-document.getElementById('clear-day-filter-btn')?.addEventListener('click', () => { selectedCalendarDay = null; updateDashboard(); });
+document.getElementById('clear-day-filter-btn')?.addEventListener('click', () => { selectedCalendarDay = null; superCalInspectedDay = null; updateDashboard(); });
+
+document.getElementById('open-full-cal-from-pop-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    popover?.classList.add('hidden');
+    window.openFullCalendarModal?.({
+        baseDate: new Date(viewDate.getFullYear(), viewDate.getMonth(), 1),
+        viewMode: superCalViewMode,
+        scope: superCalScope,
+        heatSubMode: calendarHeatmapMode,
+        inspectedDay: superCalInspectedDay
+    });
+});
+
+// ============================================================
+// CALENDARIO FINANCIERO AMPLIADO (MODAL COMPLETO DESDE MENÚ LATERAL)
+// ============================================================
+const fullCalState = {
+    baseDate: new Date(viewDate.getFullYear(), viewDate.getMonth(), 1),
+    viewMode: 'flow', // 'heat' | 'flow' | 'balance'
+    scope: 'liquidity', // 'liquidity' | 'cards'
+    heatSubMode: 'variable', // 'variable' | 'total'
+    agendaFilter: 'all', // 'all' | 'paid' | 'upcoming'
+    inspectedDay: null
+};
+
+const ensureFullCalendarModalDom = () => {
+    let modal = document.getElementById('full-calendar-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'full-calendar-modal';
+    modal.className = 'modal hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = 'z-index: 2560;';
+
+    modal.innerHTML = `
+        <div class="modal-content full-cal-modal-card">
+            <div class="full-cal-header">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                    <span class="drawer-icon-box accent-box" style="width:34px; height:34px; border-radius:10px; flex-shrink:0;">
+                        ${typeof renderIcon === 'function' ? renderIcon('calendar', 17) : ''}
+                    </span>
+                    <div style="min-width:0;">
+                        <h3 style="margin:0; font-size:16.5px; font-weight:800; color:var(--text-main); line-height:1.2;">Calendario Financiero</h3>
+                        <small id="full-cal-header-sub" style="display:block; font-size:11px; color:var(--text-muted); margin-top:1px;">Vista ampliada y agenda diaria</small>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                    <button type="button" id="full-cal-today-btn" class="mini-action-btn hidden" style="color:var(--accent); font-weight:800;">Hoy</button>
+                    <button type="button" id="close-full-cal-btn" class="btn-close-modal">Cerrar</button>
+                </div>
+            </div>
+
+            <div id="full-cal-scroll-body" class="full-cal-scroll">
+                <div class="full-cal-nav-bar">
+                    <button type="button" id="full-cal-prev-month" class="cal-pop-nav-btn" aria-label="Mes anterior">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <span id="full-cal-month-title" class="full-cal-month-title">--</span>
+                    <button type="button" id="full-cal-next-month" class="cal-pop-nav-btn" aria-label="Mes siguiente">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </div>
+
+                <div id="full-cal-jump-pills" class="quick-jump-pills"></div>
+                <div id="full-cal-kpi-grid" class="full-cal-kpi-grid"></div>
+
+                <div class="super-cal-toolbar" style="margin:0;">
+                    <div id="full-cal-mode-tabs" class="super-cal-tabs" role="tablist" aria-label="Modo de calendario ampliado">
+                        <button type="button" class="super-cal-tab" data-fcal-view="heat" role="tab">Calor</button>
+                        <button type="button" class="super-cal-tab active" data-fcal-view="flow" role="tab">Flujo</button>
+                        <button type="button" class="super-cal-tab" data-fcal-view="balance" role="tab">Saldo</button>
+                    </div>
+                    <div id="full-cal-scope-wrap" class="super-cal-scope" role="group" aria-label="Alcance">
+                        <button type="button" class="super-cal-scope-btn active" data-fcal-scope="liquidity">Liquidez</button>
+                        <button type="button" class="super-cal-scope-btn" data-fcal-scope="cards">Tarjetas</button>
+                    </div>
+                    <button type="button" id="full-cal-heat-toggle" class="mini-action-btn hidden" style="font-size:10.5px; padding:4px 9px; font-weight:700;">Solo variable</button>
+                </div>
+
+                <div class="full-cal-board">
+                    <div id="full-cal-weekdays-row" class="cal-weekdays" style="margin-bottom:7px;"></div>
+                    <div id="full-cal-grid" class="full-cal-grid"></div>
+                    <div id="full-cal-legend-row" class="cal-legend-row" style="justify-content:space-between; flex-wrap:wrap;"></div>
+                </div>
+
+                <div id="full-cal-day-panel" class="full-cal-day-panel"></div>
+
+                <details id="full-cal-milestones-box" class="full-cal-milestones-box">
+                    <summary>
+                        <span id="full-cal-milestones-title">Fechas clave del mes</span>
+                        <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div id="full-cal-milestones-list" style="margin-top:9px; display:flex; flex-direction:column; gap:6px;"></div>
+                </details>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    let pressedBackdrop = false;
+    modal.addEventListener('pointerdown', (ev) => { pressedBackdrop = (ev.target === modal); });
+    modal.addEventListener('click', (ev) => {
+        if (ev.target === modal && pressedBackdrop) {
+            modal.classList.add('hidden');
+        }
+        pressedBackdrop = false;
+    });
+
+    modal.querySelector('#close-full-cal-btn')?.addEventListener('click', () => modal.classList.add('hidden'));
+    modal.querySelector('#full-cal-prev-month')?.addEventListener('click', () => {
+        fullCalState.baseDate = new Date(fullCalState.baseDate.getFullYear(), fullCalState.baseDate.getMonth() - 1, 1);
+        fullCalState.inspectedDay = null;
+        fullCalState.agendaFilter = 'all';
+        window.renderFullCalendarModal();
+    });
+    modal.querySelector('#full-cal-next-month')?.addEventListener('click', () => {
+        fullCalState.baseDate = new Date(fullCalState.baseDate.getFullYear(), fullCalState.baseDate.getMonth() + 1, 1);
+        fullCalState.inspectedDay = null;
+        fullCalState.agendaFilter = 'all';
+        window.renderFullCalendarModal();
+    });
+    modal.querySelector('#full-cal-today-btn')?.addEventListener('click', () => {
+        fullCalState.baseDate = toCycleViewDate(currentDate, 0);
+        fullCalState.inspectedDay = currentDate.toLocaleDateString('en-CA');
+        fullCalState.agendaFilter = 'all';
+        window.renderFullCalendarModal();
+    });
+
+    modal.querySelector('#full-cal-mode-tabs')?.addEventListener('click', (ev) => {
+        const tab = ev.target.closest('[data-fcal-view]');
+        if (!tab) return;
+        fullCalState.viewMode = tab.getAttribute('data-fcal-view') || 'flow';
+        window.renderFullCalendarModal();
+    });
+
+    modal.querySelector('#full-cal-scope-wrap')?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-fcal-scope]');
+        if (!btn) return;
+        fullCalState.scope = btn.getAttribute('data-fcal-scope') === 'cards' ? 'cards' : 'liquidity';
+        fullCalState.inspectedDay = null;
+        fullCalState.agendaFilter = 'all';
+        window.renderFullCalendarModal();
+    });
+
+    modal.querySelector('#full-cal-heat-toggle')?.addEventListener('click', () => {
+        fullCalState.heatSubMode = fullCalState.heatSubMode === 'variable' ? 'total' : 'variable';
+        window.renderFullCalendarModal();
+    });
+
+    return modal;
+};
+
+window.renderFullCalendarModal = () => {
+    const modal = document.getElementById('full-calendar-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (window.LumenSecurity?.isVaultLocked?.() || typeof computeCalendarMonthMatrix !== 'function') {
+        modal.classList.add('hidden');
+        return;
+    }
+
+    const matrix = computeCalendarMonthMatrix(fullCalState.baseDate, {
+        scope: fullCalState.scope,
+        heatSubMode: fullCalState.heatSubMode
+    });
+    if (!matrix || matrix.status === 'locked') {
+        modal.classList.add('hidden');
+        return;
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const privOn = Boolean(isPrivacyMode || localStorage.getItem('myFinancesPrivacyMode') === 'true');
+    const isHeat = fullCalState.viewMode === 'heat';
+    const isFlow = fullCalState.viewMode === 'flow';
+    const isBal = fullCalState.viewMode === 'balance';
+    const isCards = fullCalState.scope === 'cards';
+    const monthId = `${matrix.year}-${String(matrix.month + 1).padStart(2, '0')}`;
+    const currMId = getMonthId(currentDate);
+    const monthPrefix = `${monthId}-`;
+
+    const titleEl = modal.querySelector('#full-cal-month-title');
+    if (titleEl) {
+        const rawMonthLbl = fullCalState.baseDate.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+        titleEl.textContent = rawMonthLbl.charAt(0).toUpperCase() + rawMonthLbl.slice(1);
+    }
+    const subEl = modal.querySelector('#full-cal-header-sub');
+    if (subEl) {
+        const cycleTxt = typeof getCycleRangeText === 'function' ? getCycleRangeText(monthId) : '';
+        subEl.textContent = cycleTxt
+            ? `Ciclo: ${cycleTxt}`
+            : (isCards ? 'Cortes, pagos y deuda en tarjetas' : 'Entradas, salidas y saldo diario');
+    }
+    modal.querySelector('#full-cal-today-btn')?.classList.toggle('hidden', monthId === currMId);
+
+    // Pills de salto rápido
+    const jumpWrap = modal.querySelector('#full-cal-jump-pills');
+    if (jumpWrap) {
+        const opts = [
+            { offset: -1, label: 'Mes ant.' },
+            { offset: 0, label: 'Mes actual' },
+            { offset: 3, label: '+3 Meses' },
+            { offset: 6, label: '+6 Meses' },
+            { offset: 12, label: '+1 Año' }
+        ];
+        jumpWrap.innerHTML = opts.map(j => {
+            const probe = toCycleViewDate(currentDate, j.offset);
+            const active = getMonthId(probe) === monthId;
+            return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-fcal-jump="${j.offset}">${j.label}</button>`;
+        }).join('');
+        jumpWrap.onclick = (ev) => {
+            const btn = ev.target.closest('[data-fcal-jump]');
+            if (!btn) return;
+            const off = parseInt(btn.getAttribute('data-fcal-jump'), 10) || 0;
+            fullCalState.baseDate = toCycleViewDate(currentDate, off);
+            fullCalState.inspectedDay = null;
+            fullCalState.agendaFilter = 'all';
+            window.renderFullCalendarModal();
+        };
+    }
+
+    // Tabs y controles
+    modal.querySelectorAll('#full-cal-mode-tabs [data-fcal-view]').forEach(btn => {
+        const active = btn.getAttribute('data-fcal-view') === fullCalState.viewMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    modal.querySelector('#full-cal-scope-wrap')?.classList.toggle('hidden', isHeat);
+    modal.querySelectorAll('#full-cal-scope-wrap [data-fcal-scope]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-fcal-scope') === fullCalState.scope);
+    });
+    const heatToggle = modal.querySelector('#full-cal-heat-toggle');
+    if (heatToggle) {
+        heatToggle.classList.toggle('hidden', !isHeat);
+        heatToggle.textContent = fullCalState.heatSubMode === 'variable' ? 'Solo variable' : 'Gasto total';
+    }
+
+    // Selección del día inspeccionado por defecto
+    if (!fullCalState.inspectedDay || !fullCalState.inspectedDay.startsWith(monthPrefix)) {
+        const todayCell = matrix.days.find(d => d.isToday);
+        if (todayCell) fullCalState.inspectedDay = todayCell.dStr;
+        else if (!isCards && matrix.lowestDateStr && matrix.lowestDateStr.startsWith(monthPrefix)) fullCalState.inspectedDay = matrix.lowestDateStr;
+        else fullCalState.inspectedDay = (matrix.days.find(d => (d.agenda || []).length > 0) || matrix.days[0])?.dStr || null;
+    }
+
+    // KPIs mensuales agregados sobre matrix.days (cero matemática duplicada)
+    let monthTotalIn = 0;
+    let monthTotalOut = 0;
+    let cardEventsCount = 0;
+    matrix.days.forEach(d => {
+        monthTotalIn = round2(monthTotalIn + round2(d.flowIn || 0));
+        monthTotalOut = round2(monthTotalOut + round2(d.flowOut || 0));
+        if (Array.isArray(d.cutCards)) cardEventsCount += d.cutCards.length;
+        if (Array.isArray(d.payCards)) cardEventsCount += d.payCards.length;
+    });
+
+    const kpiGrid = modal.querySelector('#full-cal-kpi-grid');
+    if (kpiGrid) {
+        const k1Lbl = isCards ? 'Abonos a TC' : 'Entradas del mes';
+        const k2Lbl = isCards ? 'Cargos en TC' : 'Salidas del mes';
+        const k3Lbl = isCards ? 'Deuda TC al cierre' : 'Liquidez al cierre';
+        const k3Val = isCards ? matrix.endOfMonthCards : matrix.endOfMonthLiquid;
+        const k3Cls = isCards ? (k3Val > 0 ? 'negative' : 'positive') : (k3Val >= 0 ? 'positive' : 'negative');
+
+        let k4Html = '';
+        if (!isCards && matrix.lowestDateStr) {
+            const [ly, lm, ld] = matrix.lowestDateStr.split('-').map(Number);
+            const lowDt = new Date(ly, lm - 1, ld);
+            const lowLbl = `${ld} ${getShortMonthLabel(lowDt).toLowerCase()}.`;
+            const isDanger = matrix.lowestBalance < 0;
+            k4Html = `
+                <div class="full-cal-kpi-card is-clickable ${isDanger ? 'is-danger' : 'is-warn'}" id="full-cal-jump-lowest-kpi" title="Toca para inspeccionar este día">
+                    <small>Día más apretado · ${esc(lowLbl)}</small>
+                    <strong class="${isDanger ? 'negative' : ''} privacy-sensitive">${formatMoneyHtml(matrix.lowestBalance)}</strong>
+                </div>
+            `;
+        } else {
+            k4Html = `
+                <div class="full-cal-kpi-card">
+                    <small>${isCards ? 'Cortes y pagos en mes' : 'Días sin gasto variable'}</small>
+                    <strong class="positive">${isCards ? `${cardEventsCount} evento${cardEventsCount === 1 ? '' : 's'}` : `${matrix.zeroSpendDays || 0} días`}</strong>
+                </div>
+            `;
+        }
+
+        kpiGrid.innerHTML = `
+            <div class="full-cal-kpi-card">
+                <small>${esc(k1Lbl)}</small>
+                <strong class="positive privacy-sensitive">+${formatMoneyHtml(monthTotalIn)}</strong>
+            </div>
+            <div class="full-cal-kpi-card">
+                <small>${esc(k2Lbl)}</small>
+                <strong class="negative privacy-sensitive">−${formatMoneyHtml(monthTotalOut)}</strong>
+            </div>
+            <div class="full-cal-kpi-card">
+                <small>${esc(k3Lbl)}</small>
+                <strong class="${k3Cls} privacy-sensitive">${formatMoneyHtml(k3Val)}</strong>
+            </div>
+            ${k4Html}
+        `;
+
+        kpiGrid.querySelector('#full-cal-jump-lowest-kpi')?.addEventListener('click', () => {
+            if (matrix.lowestDateStr) {
+                fullCalState.inspectedDay = matrix.lowestDateStr;
+                fullCalState.agendaFilter = 'all';
+                window.renderFullCalendarModal();
+                modal.querySelector('#full-cal-day-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        });
+    }
+
+    // Cabecera de días de semana (respeta Lunes / Domingo)
+    const wkRow = modal.querySelector('#full-cal-weekdays-row');
+    if (wkRow) {
+        const wk = typeof getWeekStartDay === 'function' ? getWeekStartDay() : 'monday';
+        const names = wk === 'sunday'
+            ? ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+            : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        wkRow.innerHTML = names.map(n => `<span>${n}</span>`).join('');
+    }
+
+    // Cuadrícula ampliada
+    const grid = modal.querySelector('#full-cal-grid');
+    if (grid) {
+        grid.innerHTML = '';
+        for (let i = 0; i < matrix.offset; i++) {
+            const blank = document.createElement('div');
+            blank.className = 'full-cal-cell empty';
+            grid.appendChild(blank);
+        }
+
+        matrix.days.forEach((d) => {
+            const isSel = fullCalState.inspectedDay === d.dStr;
+            const lowCls = (!isHeat && !isCards && d.isLowestDay)
+                ? `is-lowest-day ${d.displayBalance < 0 ? 'is-negative-bal' : ''}`
+                : '';
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = `full-cal-cell ${isHeat ? (d.heatClass || '') : lowCls} ${d.isToday ? 'today' : ''} ${isSel ? 'selected' : ''}`.trim();
+
+            let cycleTagHtml = '';
+            if (isCards) {
+                if (Array.isArray(d.payCards) && d.payCards.length > 0) {
+                    cycleTagHtml = `<span class="cal-card-cycle-tag is-pay"></span>`;
+                } else if (Array.isArray(d.cutCards) && d.cutCards.length > 0) {
+                    cycleTagHtml = `<span class="cal-card-cycle-tag is-cut"></span>`;
+                }
+            }
+
+            let metricsHtml = '';
+            if (isHeat) {
+                let dots = '';
+                if (d.act) {
+                    if (d.act.inc) dots += `<span class="cal-dot positive-bg"></span>`;
+                    if (d.act.exp) dots += `<span class="cal-dot negative-bg"></span>`;
+                    if (d.act.pend) dots += `<span class="cal-dot" style="background:#f59e0b;"></span>`;
+                    if (d.act.trf && !d.act.pend) dots += `<span class="cal-dot" style="background:var(--accent);"></span>`;
+                }
+                const spendTxt = d.daySpend > 0
+                    ? `<span class="full-cal-val privacy-sensitive">${esc(formatSuperCalMicro(d.daySpend, false))}</span>`
+                    : '';
+                metricsHtml = `${spendTxt}<div class="cal-dots">${dots}</div>`;
+            } else if (isFlow) {
+                const lines = [];
+                if (d.flowIn > 0.5) {
+                    lines.push(`<span class="full-cal-val is-pos privacy-sensitive">${esc(formatSuperCalMicro(d.flowIn, true))}</span>`);
+                }
+                if (d.flowOut > 0.5) {
+                    lines.push(`<span class="full-cal-val is-neg privacy-sensitive">${esc(formatSuperCalMicro(-d.flowOut, false))}</span>`);
+                }
+                metricsHtml = lines.length > 0 ? lines.join('') : `<span class="full-cal-val" style="opacity:0.25;">·</span>`;
+            } else if (isBal) {
+                const balVal = d.displayBalance;
+                const balTone = isCards
+                    ? (balVal > 0 ? 'is-neg' : '')
+                    : (balVal < 0 ? 'is-neg' : (d.isLowestDay ? 'is-warn' : ''));
+                const dotMark = (d.agenda && d.agenda.length > 0)
+                    ? `<span class="cal-dot" style="background:${d.flowNet >= 0 ? 'var(--positive)' : 'var(--negative)'};"></span>`
+                    : '';
+                metricsHtml = `<span class="full-cal-val ${balTone} privacy-sensitive">${esc(formatSuperCalMicro(balVal, false))}</span><div class="cal-dots">${dotMark}</div>`;
+            }
+
+            cell.innerHTML = `
+                ${cycleTagHtml}
+                <div class="full-cal-cell-top"><span class="full-cal-day-num">${d.day}</span></div>
+                <div class="full-cal-metrics">${metricsHtml}</div>
+            `;
+
+            cell.addEventListener('click', () => {
+                fullCalState.inspectedDay = d.dStr;
+                fullCalState.agendaFilter = 'all';
+                window.renderFullCalendarModal();
+            });
+            grid.appendChild(cell);
+        });
+    }
+
+    // Leyenda inferior
+    const legendRow = modal.querySelector('#full-cal-legend-row');
+    if (legendRow) {
+        if (isHeat) {
+            const zeroStr = matrix.maxElapsedDay > 0 ? `<b class="positive">${matrix.zeroSpendDays}d</b> sin gasto` : 'Mes futuro';
+            legendRow.innerHTML = `
+                <div class="cal-heat-scale">
+                    <span class="cal-heat-item"><i class="cal-heat-swatch low"></i>Bajo</span>
+                    <span class="cal-heat-item"><i class="cal-heat-swatch med"></i>Medio</span>
+                    <span class="cal-heat-item"><i class="cal-heat-swatch high"></i>Alto</span>
+                </div>
+                <span class="privacy-sensitive">${zeroStr} · Prom.: <b style="color:var(--text-main);">${formatCompact(matrix.avgDailySpend || 0)}</b></span>
+            `;
+        } else if (isCards) {
+            legendRow.innerHTML = `
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <span><i class="dot" style="background:#0ea5e9;"></i>Día de corte</span>
+                    <span><i class="dot" style="background:#f59e0b;"></i>Día de pago</span>
+                </div>
+                <span>Toca un día para ver su detalle</span>
+            `;
+        } else {
+            legendRow.innerHTML = `
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <span><i class="dot positive-bg"></i>Entrada</span>
+                    <span><i class="dot negative-bg"></i>Salida</span>
+                    <span><i class="dot" style="background:#f59e0b;"></i>Día apretado</span>
+                </div>
+                <span>Toca un día para ver agenda</span>
+            `;
+        }
+    }
+
+    // Panel completo del día inspeccionado
+    const dayPanel = modal.querySelector('#full-cal-day-panel');
+    const dayObj = matrix.days.find(d => d.dStr === fullCalState.inspectedDay) || matrix.days[0];
+    if (dayPanel && dayObj) {
+        const [dy, dm, dd] = dayObj.dStr.split('-').map(Number);
+        const dDateObj = new Date(dy, dm - 1, dd, 12, 0, 0);
+        const fullDateTitle = dDateObj.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
+        const capTitle = fullDateTitle.charAt(0).toUpperCase() + fullDateTitle.slice(1);
+
+        const allItems = dayObj.agenda || [];
+        const paidCount = allItems.filter(i => i.status === 'paid').length;
+        const upCount = allItems.length - paidCount;
+        const filteredItems = fullCalState.agendaFilter === 'paid'
+            ? allItems.filter(i => i.status === 'paid')
+            : (fullCalState.agendaFilter === 'upcoming' ? allItems.filter(i => i.status !== 'paid') : allItems);
+
+        const cycleBadges = [];
+        if (Array.isArray(dayObj.cutCards) && dayObj.cutCards.length > 0) {
+            cycleBadges.push(`<span class="widget-badge neutral" style="font-size:9.5px; color:#0284c7; background:rgba(14,165,233,0.12);">Corte TC: ${esc(dayObj.cutCards.join(', '))}</span>`);
+        }
+        if (Array.isArray(dayObj.payCards) && dayObj.payCards.length > 0) {
+            cycleBadges.push(`<span class="widget-badge warn" style="font-size:9.5px;">Pago TC: ${esc(dayObj.payCards.join(', '))}</span>`);
+        }
+
+        const filterPillsHtml = (paidCount > 0 && upCount > 0) ? `
+            <div class="full-cal-filter-row">
+                <button type="button" class="pill-btn ${fullCalState.agendaFilter === 'all' ? 'active' : ''}" data-fcal-af="all" style="font-size:10.5px; padding:3px 9px;">Todos (${allItems.length})</button>
+                <button type="button" class="pill-btn ${fullCalState.agendaFilter === 'paid' ? 'active' : ''}" data-fcal-af="paid" style="font-size:10.5px; padding:3px 9px;">Pagados (${paidCount})</button>
+                <button type="button" class="pill-btn ${fullCalState.agendaFilter === 'upcoming' ? 'active' : ''}" data-fcal-af="upcoming" style="font-size:10.5px; padding:3px 9px;">Próximos (${upCount})</button>
+            </div>
+        ` : '';
+
+        const itemsHtml = filteredItems.length === 0
+            ? `<div style="font-size:12px; color:var(--text-muted); padding:6px 2px;">Sin movimientos ni compromisos en esta fecha.</div>`
+            : `<div class="super-cal-agenda-list" style="max-height:210px;">
+                ${filteredItems.map(it => {
+                    const delta = isCards ? it.cardDelta : it.liqDelta;
+                    const isPosMove = isCards ? (delta < 0) : (delta > 0);
+                    const signChar = isCards ? (delta > 0 ? '+' : '−') : (delta >= 0 ? '+' : '−');
+                    const stPill = it.status === 'paid'
+                        ? `<span class="widget-badge good" style="font-size:9px; padding:1px 5px;">Pagado</span>`
+                        : `<span class="widget-badge warn" style="font-size:9px; padding:1px 5px;">Próximo</span>`;
+                    const afterLbl = isCards ? 'Deuda:' : 'Queda:';
+                    const clickAttr = it.txId ? `data-fcal-edit-tx="${escA(it.txId)}" style="cursor:pointer;"` : '';
+                    return `
+                        <div class="super-cal-agenda-row" ${clickAttr}>
+                            <div class="super-cal-agenda-left">
+                                <span class="super-cal-agenda-title">${esc(it.label)}</span>
+                                <span class="super-cal-agenda-sub">
+                                    ${stPill}
+                                    ${it.accountName ? `<span>${esc(it.accountName)}</span>` : ''}
+                                </span>
+                            </div>
+                            <div class="super-cal-agenda-right">
+                                <span class="super-cal-agenda-amt ${isPosMove ? 'positive' : 'negative'} privacy-sensitive">${signChar}${formatMoneyHtml(it.amount)}</span>
+                                <span class="super-cal-agenda-after privacy-sensitive">${afterLbl} ${formatMoney(it.balanceAfter)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+               </div>`;
+
+        dayPanel.innerHTML = `
+            <div class="full-cal-day-head">
+                <div style="min-width:0;">
+                    <strong style="display:block; font-size:14px; font-weight:800; color:var(--text-main);">${esc(capTitle)}</strong>
+                    ${cycleBadges.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">${cycleBadges.join('')}</div>` : ''}
+                </div>
+                <span class="widget-badge ${dayObj.isToday ? 'good' : 'neutral'}" style="font-size:10px; flex-shrink:0;">
+                    ${dayObj.isToday ? 'Hoy' : `${allItems.length} mov.`}
+                </span>
+            </div>
+
+            <div class="full-cal-day-stats">
+                ${dayObj.flowIn > 0 ? `<span class="full-cal-stat-pill">Entradas: <b class="positive privacy-sensitive">+${formatCompact(dayObj.flowIn)}</b></span>` : ''}
+                ${dayObj.flowOut > 0 ? `<span class="full-cal-stat-pill">Salidas: <b class="negative privacy-sensitive">−${formatCompact(dayObj.flowOut)}</b></span>` : ''}
+                <span class="full-cal-stat-pill">${isCards ? 'Deuda TC' : 'Cierre día'}: <b class="privacy-sensitive">${formatMoney(dayObj.displayBalance)}</b></span>
+            </div>
+
+            ${filterPillsHtml}
+            ${itemsHtml}
+
+            <div class="full-cal-day-actions">
+                <button type="button" id="btn-fcal-add-tx-day" class="btn btn-primary">+ Registrar este día</button>
+                <button type="button" id="btn-fcal-open-movs-day" class="btn btn-secondary">Ver en Movimientos ›</button>
+            </div>
+        `;
+
+        dayPanel.querySelectorAll('[data-fcal-af]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                fullCalState.agendaFilter = btn.getAttribute('data-fcal-af') || 'all';
+                window.renderFullCalendarModal();
+            });
+        });
+
+        dayPanel.querySelectorAll('[data-fcal-edit-tx]').forEach(row => {
+            row.addEventListener('click', () => {
+                const txId = row.getAttribute('data-fcal-edit-tx');
+                if (!txId || typeof openEditModal !== 'function') return;
+                window._returnToFullCalendarState = { ...fullCalState, baseDate: new Date(fullCalState.baseDate) };
+                modal.classList.add('hidden');
+                openEditModal(txId);
+            });
+        });
+
+        dayPanel.querySelector('#btn-fcal-add-tx-day')?.addEventListener('click', () => {
+            window._returnToFullCalendarState = { ...fullCalState, baseDate: new Date(fullCalState.baseDate) };
+            modal.classList.add('hidden');
+            window.openOmniModal?.({
+                type: 'expense',
+                dateMs: dDateObj.getTime()
+            });
+        });
+
+        dayPanel.querySelector('#btn-fcal-open-movs-day')?.addEventListener('click', () => {
+            viewDate = new Date(dy, dm - 1, 1);
+            selectedCalendarDay = dayObj.dStr;
+            modal.classList.add('hidden');
+            window.switchMainTab?.('movements');
+            updateDashboard();
+        });
+    }
+
+    // Fechas clave del mes (cortes TC, pagos TC, día apretado y próximos compromisos)
+    const mileBox = modal.querySelector('#full-cal-milestones-box');
+    const mileTitle = modal.querySelector('#full-cal-milestones-title');
+    const mileList = modal.querySelector('#full-cal-milestones-list');
+    if (mileBox && mileList && mileTitle) {
+        const milestones = [];
+        matrix.days.forEach(d => {
+            const [my, mm, md] = d.dStr.split('-').map(Number);
+            const dt = new Date(my, mm - 1, md);
+            const dShort = `${md} ${getShortMonthLabel(dt).toLowerCase()}.`;
+
+            if (Array.isArray(d.cutCards) && d.cutCards.length > 0) {
+                milestones.push({
+                    dStr: d.dStr,
+                    dateShort: dShort,
+                    title: `Corte TC: ${d.cutCards.join(', ')}`,
+                    badge: 'Corte',
+                    badgeCls: 'neutral',
+                    amtText: ''
+                });
+            }
+            if (Array.isArray(d.payCards) && d.payCards.length > 0) {
+                milestones.push({
+                    dStr: d.dStr,
+                    dateShort: dShort,
+                    title: `Pago TC: ${d.payCards.join(', ')}`,
+                    badge: 'Vence',
+                    badgeCls: 'warn',
+                    amtText: ''
+                });
+            }
+            (d.agenda || []).filter(it => it.status !== 'paid').forEach(it => {
+                const delta = isCards ? it.cardDelta : it.liqDelta;
+                const isPos = isCards ? (delta < 0) : (delta > 0);
+                milestones.push({
+                    dStr: d.dStr,
+                    dateShort: dShort,
+                    title: it.label,
+                    badge: 'Próximo',
+                    badgeCls: isPos ? 'good' : 'warn',
+                    amtText: `${isPos ? '+' : '−'}${formatCompact(it.amount)}`
+                });
+            });
+        });
+
+        mileTitle.textContent = `Fechas clave y próximos del mes (${milestones.length})`;
+        if (milestones.length === 0) {
+            mileBox.classList.add('hidden');
+        } else {
+            mileBox.classList.remove('hidden');
+            mileList.innerHTML = milestones.slice(0, 15).map(m => `
+                <button type="button" class="full-cal-milestone-row" data-fcal-jump-day="${escA(m.dStr)}">
+                    <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                        <span class="widget-badge ${m.badgeCls}" style="font-size:9.5px; padding:2px 6px; flex-shrink:0;">${esc(m.dateShort)}</span>
+                        <span style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(m.title)}</span>
+                    </div>
+                    ${m.amtText ? `<strong class="privacy-sensitive" style="font-size:11.5px; flex-shrink:0;">${esc(m.amtText)}</strong>` : `<span style="font-size:11px; color:var(--text-muted);">${esc(m.badge)} ›</span>`}
+                </button>
+            `).join('');
+
+            mileList.onclick = (ev) => {
+                const row = ev.target.closest('[data-fcal-jump-day]');
+                if (!row) return;
+                fullCalState.inspectedDay = row.getAttribute('data-fcal-jump-day');
+                fullCalState.agendaFilter = 'all';
+                window.renderFullCalendarModal();
+                modal.querySelector('#full-cal-day-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            };
+        }
+    }
+};
+
+window.openFullCalendarModal = (opts = {}) => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    const modal = ensureFullCalendarModalDom();
+    if (opts.baseDate instanceof Date && !Number.isNaN(opts.baseDate.getTime())) {
+        fullCalState.baseDate = new Date(opts.baseDate.getFullYear(), opts.baseDate.getMonth(), 1);
+    } else {
+        fullCalState.baseDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+    }
+    if (opts.viewMode) fullCalState.viewMode = opts.viewMode;
+    else if (!opts.preserveMode) fullCalState.viewMode = 'flow';
+    if (opts.scope) fullCalState.scope = opts.scope;
+    if (opts.heatSubMode) fullCalState.heatSubMode = opts.heatSubMode;
+    fullCalState.inspectedDay = opts.inspectedDay || null;
+    fullCalState.agendaFilter = 'all';
+
+    document.body.appendChild(modal);
+    modal.classList.remove('hidden');
+    window.renderFullCalendarModal();
+    const scrollEl = modal.querySelector('#full-cal-scroll-body');
+    if (scrollEl) scrollEl.scrollTop = 0;
+};
+
+if (typeof window.updateDashboard === 'function' && !window.updateDashboard._fullCalWrapped) {
+    const _prevUpdDashFullCal = window.updateDashboard;
+    const wrappedFullCalDash = function (...args) {
+        const res = _prevUpdDashFullCal.apply(this, args);
+        if (!document.getElementById('full-calendar-modal')?.classList.contains('hidden')) {
+            window.renderFullCalendarModal?.();
+        }
+        return res;
+    };
+    wrappedFullCalDash._fullCalWrapped = true;
+    window.updateDashboard = wrappedFullCalDash;
+}
+
+window.addEventListener('lumen:vault-locked', () => {
+    clearAllWidgetErrorBoundaries();
+    superCalInspectedDay = null;
+    fullCalState.inspectedDay = null;
+    window._returnToFullCalendarState = null;
+    popover?.classList.add('hidden');
+    const fullModal = document.getElementById('full-calendar-modal');
+    if (fullModal) {
+        fullModal.classList.add('hidden');
+        ['full-cal-kpi-grid', 'full-cal-grid', 'full-cal-day-panel', 'full-cal-milestones-list'].forEach(id => {
+            const node = fullModal.querySelector(`#${id}`);
+            if (node) node.innerHTML = '';
+        });
+    }
+    ['calendar-days-grid', 'calendar-heatmap-footer', 'super-cal-eom-strip', 'super-cal-day-agenda'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+    });
+});
 
 // --- 10. HOJA DE BALANCE, TARJETAS Y PRÉSTAMOS EN INICIO ---
 document.getElementById('toggle-zero-accounts-btn')?.addEventListener('click', (e) => {
@@ -4216,6 +8776,7 @@ if (snap.visibleFixedAssetsTotal > 0) {
 };
 
 const renderDashboardCardsSummary = (balances) => {
+    if (typeof syncDashboardWidgetsVisibility === 'function') syncDashboardWidgetsVisibility();
     const widget = document.getElementById('dashboard-cards-widget');
     const badge = document.getElementById('dash-tc-count-badge');
     const list = document.getElementById('dash-tc-list');
@@ -4228,6 +8789,7 @@ const renderDashboardCardsSummary = (balances) => {
     }
 
     widget.classList.remove('hidden');
+    if (!isDashboardEditMode && typeof isDashboardWidgetEnabled === 'function' && !isDashboardWidgetEnabled('credit-cards')) return;
     list.innerHTML = '';
 
     let totalCardsDebt = 0, totalCardsLimit = 0, totalMinQuotas = 0;
@@ -4311,50 +8873,106 @@ const renderDashboardDebtsSummary = (balances) => {
     const widget = document.getElementById('dashboard-debts-widget');
     const badge = document.getElementById('dash-debts-count-badge');
     const list = document.getElementById('dash-debts-list') || document.getElementById('dashboard-debts-list');
+    if (widget && !widget.dataset.headerUpgraded) {
+        const legacyStrip = widget.querySelector('.dash-strip-grid');
+        if (legacyStrip) {
+            const kpiStack = document.createElement('div');
+            kpiStack.className = 'dash-liability-kpi-stack';
+            kpiStack.innerHTML = `
+                <div class="dash-liability-hero-box">
+                    <small>Saldo Total</small>
+                    <strong id="dash-debts-total-bal" class="negative privacy-sensitive">$ 0,00</strong>
+                </div>
+                <div class="dash-liability-pair-grid">
+                    <div class="dash-liability-cell">
+                        <small>Pagado</small>
+                        <strong id="dash-debts-avg-progress" class="positive">0%</strong>
+                    </div>
+                    <div class="dash-liability-cell">
+                        <small>Cuota Mes</small>
+                        <strong id="dash-debts-monthly-quota" class="privacy-sensitive">$ 0,00</strong>
+                    </div>
+                </div>
+            `;
+            legacyStrip.replaceWith(kpiStack);
+        }
+        widget.dataset.headerUpgraded = '1';
+    }
+
+    // Actualizar en paralelo los widgets enriquecidos y los 5 nuevos widgets de consulta
+    renderExpandedAndExtraWidgets(balances);
+
     if (!widget || !list) return;
 
-    const debts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt'));
+    const debts = sortAlphabeticallyWithDefault(
+        financeData.customAccounts.filter(a => a.category === 'debt' && (round2(balances[a.id] || 0) > 0 || a.showWhenZero))
+    );
     if (debts.length === 0) {
         widget.classList.add('hidden');
         return;
     }
 
     widget.classList.remove('hidden');
+    if (!isDashboardEditMode && typeof isDashboardWidgetEnabled === 'function' && !isDashboardWidgetEnabled('debts-summary')) return;
     list.innerHTML = '';
 
     let totalDebtsBalance = 0, totalOriginalDebts = 0, totalMonthlyQuotas = 0;
     debts.forEach(debt => {
         const bal = Math.max(0, round2(balances[debt.id] || 0));
-        const orig = round2(debt.debtOriginal || bal);
         const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
+        const isRevolving = debt.debtType === 'revolving';
+        const sumActiveOrig = isRevolving
+            ? round2((qInfo.subPurchases || []).reduce((s, p) => s + round2(p.tx?.amount || 0), 0))
+            : 0;
+        const amortRef = Math.max(round2(debt.debtOriginal || 0), sumActiveOrig, bal);
 
         totalDebtsBalance = round2(totalDebtsBalance + bal);
-        totalOriginalDebts = round2(totalOriginalDebts + Math.max(orig, bal));
+        totalOriginalDebts = round2(totalOriginalDebts + amortRef);
         if (bal > 0) totalMonthlyQuotas = round2(totalMonthlyQuotas + qInfo.totalQuota);
     });
 
     const amortPct = totalOriginalDebts > 0 ? Math.min(100, (Math.max(0, round2(totalOriginalDebts - totalDebtsBalance)) / totalOriginalDebts) * 100) : 0;
-    if (badge) badge.innerText = `${debts.length} activo${debts.length !== 1 ? 's' : ''}`;
+    if (badge) badge.innerText = `${debts.length} activo${debts.length !== 1 ? 's' : ''} • ${amortPct.toFixed(0)}%`;
     if (document.getElementById('dash-debts-total-bal')) document.getElementById('dash-debts-total-bal').innerText = formatCompact(totalDebtsBalance);
     if (document.getElementById('dash-debts-monthly-quota')) document.getElementById('dash-debts-monthly-quota').innerText = formatCompact(totalMonthlyQuotas);
     if (document.getElementById('dash-debts-avg-progress')) document.getElementById('dash-debts-avg-progress').innerText = `${amortPct.toFixed(0)}%`;
 
     debts.forEach(debt => {
         const bal = Math.max(0, round2(balances[debt.id] || 0));
-        const orig = Math.max(bal, round2(debt.debtOriginal || bal));
         const totQ = debt.debtTotalQuotes || 1, paidQ = debt.debtPaidQuotes || 0;
-        const rate = debt.debtRate || 0, rateType = debt.debtRateType || 'monthly';
+        const rate = debt.debtRate || 0;
         const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
+        const isRevolving = debt.debtType === 'revolving';
+        const hasRevLimit = isRevolving && debt.hasCreditLimit && round2(debt.creditLimit || 0) > 0;
+        const sumActiveOrig = isRevolving
+            ? round2((qInfo.subPurchases || []).reduce((s, p) => s + round2(p.tx?.amount || 0), 0))
+            : 0;
+        const amortRef = Math.max(bal, round2(debt.debtOriginal || 0), sumActiveOrig);
+
+        let displayRef = amortRef;
+        let itemPct = 0;
+        let barFillClass = 'pace-bar-fill positive-bg';
+        let barFillStyle = 'width:0%;';
+
+        if (hasRevLimit) {
+            displayRef = round2(debt.creditLimit);
+            itemPct = Math.min(100, Math.max(0, (bal / displayRef) * 100));
+            const barColor = itemPct > 85 ? 'var(--negative)' : (itemPct > 60 ? '#f59e0b' : 'var(--positive)');
+            barFillClass = 'pace-bar-fill';
+            barFillStyle = `width:${itemPct.toFixed(1)}%; background:${barColor};`;
+        } else {
+            itemPct = amortRef > 0 ? Math.min(100, Math.max(0, (Math.max(0, round2(amortRef - bal)) / amortRef) * 100)) : 0;
+            barFillStyle = `width:${itemPct.toFixed(1)}%;`;
+        }
 
         const monthlyPay = qInfo.totalQuota;
         let labelProgress = qInfo.subPurchases.length > 0
-            ? (debt.debtType === 'revolving' ? `${qInfo.subPurchases.length} comp. activas` : `${paidQ}/${totQ}c + ${qInfo.subPurchases.length} comp.`)
+            ? (isRevolving ? `${qInfo.subPurchases.length} comp. activas` : `${paidQ}/${totQ}c + ${qInfo.subPurchases.length} comp.`)
             : `Cuotas: ${paidQ}/${totQ}`;
-        const subBadge = debt.debtType === 'revolving'
+        const subBadge = isRevolving
             ? ` <span class="widget-badge warn" style="font-size:9px; padding:1px 6px;">Rotativo</span>`
             : '';
 
-        const itemPct = orig > 0 ? Math.min(100, Math.max(0, (Math.max(0, round2(orig - bal)) / orig) * 100)) : 0;
         const payrollTag = debt.payrollDeduction
             ? ` • <span style="display:inline-flex; align-items:center; gap:3px;">${renderIcon('briefcase', 11)} Libranza</span>`
             : '';
@@ -4369,10 +8987,10 @@ const renderDashboardDebtsSummary = (balances) => {
         row.innerHTML = `
             <div class="dash-tc-top">
                 <span style="display:flex; align-items:center; gap:6px;"><span class="drawer-icon-box subtle-box" style="width:22px; height:22px;">${iconSvg}</span> ${window.escapeHtml ? window.escapeHtml(stripLeadingEmoji(debt.name)) : stripLeadingEmoji(debt.name)}${subBadge}</span>
-                <span>${formatMoneyHtml(bal)} <small style="color:var(--text-muted); font-weight:500;">/ ${formatCompact(orig)}</small></span>
+                <span>${formatMoneyHtml(bal)} <small style="color:var(--text-muted); font-weight:500;">/ ${formatCompact(displayRef)}</small></span>
             </div>
             <div class="pace-bar-track">
-                <div class="pace-bar-fill positive-bg" style="width:${itemPct}%;"></div>
+                <div class="${barFillClass}" style="${barFillStyle}"></div>
             </div>
             <div class="dash-tc-sub">
                 <span>Cuota: <b style="color:var(--accent);">${formatMoneyHtml(monthlyPay)}/m</b>${payrollTag}</span>
@@ -4381,6 +8999,794 @@ const renderDashboardDebtsSummary = (balances) => {
         `;
         list.appendChild(row);
     });
+};
+
+const renderExpandedAndExtraWidgets = (balances = currentBalances) => {
+    ensureCustomDashboardWidgetShells();
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const vMonthId = getMonthId(viewDate);
+    const cMonthId = getMonthId(currentDate);
+    const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(vMonthId) : { bals: balances || {}, assetsTotal: 0, liabilitiesTotal: 0, allPocketsTotal: 0, pocketsTotal: 0, cxcTotal: 0, fixedAssetsTotal: 0, visibleFixedAssetsTotal: 0, netWorth: 0 };
+
+    // A. Enriquecer Metas de Ahorro (savings-goals)
+    if (isDashboardEditMode || isDashboardWidgetEnabled('savings-goals')) {
+        const pockets = Array.isArray(financeData.pockets) ? financeData.pockets : [];
+        let totalSaved = 0, totalGoals = 0, totalYields = 0, totalQuota = 0;
+        const enrichedPockets = pockets.map(p => {
+            const m = typeof computePocketMetrics === 'function'
+                ? computePocketMetrics(p)
+                : { balance: round2((p.principal || 0) + (p.yields || 0)), goal: round2(p.goal || 0), yields: round2(p.yields || 0), pct: 0, suggestedQuota: 0 };
+            totalSaved = round2(totalSaved + m.balance);
+            totalGoals = round2(totalGoals + m.goal);
+            totalYields = round2(totalYields + (p.yields || 0));
+            totalQuota = round2(totalQuota + (m.activeQuota || p.customQuota || m.suggestedQuota || 0));
+            const pct = m.goal > 0 ? Math.min(100, Math.round((m.balance / m.goal) * 100)) : (m.balance > 0 ? 100 : 0);
+            return { name: stripLeadingEmoji(p.name), balance: m.balance, goal: m.goal, pct };
+        });
+
+        const savBadge = document.getElementById('dash-savings-count-badge');
+        if (savBadge) {
+            savBadge.textContent = pockets.length > 0 ? `${pockets.length} bolsillo${pockets.length === 1 ? '' : 's'}` : 'Sin bolsillos';
+            savBadge.className = `widget-badge ${pockets.length > 0 ? '' : 'neutral'}`;
+        }
+        if (document.getElementById('dash-savings-total-val')) document.getElementById('dash-savings-total-val').textContent = formatCompact(totalSaved);
+        if (document.getElementById('dash-savings-goal-val')) document.getElementById('dash-savings-goal-val').textContent = formatCompact(totalGoals);
+        if (document.getElementById('dash-savings-yields-val')) {
+            document.getElementById('dash-savings-yields-val').textContent = totalQuota > 0 && totalYields === 0
+                ? `${formatCompact(totalQuota)}/m`
+                : `+${formatCompact(totalYields)}`;
+            const prevLbl = document.getElementById('dash-savings-yields-val')?.previousElementSibling;
+            if (prevLbl) prevLbl.textContent = (totalQuota > 0 && totalYields === 0) ? 'Cuota sugerida' : 'Ganancias';
+        }
+
+        const topPocketsEl = document.getElementById('dash-savings-top-pockets');
+        if (topPocketsEl) {
+            if (enrichedPockets.length === 0) {
+                topPocketsEl.innerHTML = `<small style="display:block; text-align:center; color:var(--text-muted); font-size:11px; padding-top:4px;">Crea un bolsillo para seguir tus objetivos mes a mes.</small>`;
+            } else {
+                topPocketsEl.innerHTML = enrichedPockets.slice(0, 3).map(pk => `
+                    <div class="extra-widget-mini-bar-row">
+                        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:3px; gap:8px;">
+                            <span style="color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(pk.name)}</span>
+                            <span class="privacy-sensitive" style="color:var(--text-muted); flex-shrink:0;"><b style="color:var(--text-main);">${formatCompact(pk.balance)}</b> · ${pk.pct}%</span>
+                        </div>
+                        <div class="pace-bar-track" style="height:5px;">
+                            <div class="pace-bar-fill" style="width:${pk.pct}%; background-color:${pk.pct >= 100 ? 'var(--positive)' : 'var(--accent)'};"></div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+    }
+
+    // B. Enriquecer Salud Financiera (financial-health)
+    if (isDashboardEditMode || isDashboardWidgetEnabled('financial-health')) {
+        const pillarsBox = document.getElementById('dash-health-pillars-mini');
+        const capStrip = document.getElementById('dash-health-capacity-strip');
+        const hData = typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(vMonthId, snap) : null;
+        const capData = typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(vMonthId) : null;
+
+        if (pillarsBox && hData) {
+            const sc = hData.scores || { flow: 0, liquidity: 0, debt: 0, networth: 0 };
+            const mt = hData.metrics || {};
+            const toneColor = (val) => hData.isNeutral ? 'var(--text-muted)' : (val >= 80 ? 'var(--positive)' : (val >= 50 ? '#d97706' : 'var(--negative)'));
+            const items = [
+                { label: 'Flujo', val: hData.isNeutral ? '--' : `${Math.round(mt.savingsMargin ?? sc.flow)}%`, score: sc.flow },
+                { label: 'Liquidez', val: hData.isNeutral ? '--' : `${Number(mt.monthsReserve || 0).toFixed(1).replace('.', ',')}m`, score: sc.liquidity },
+                { label: 'Deuda', val: hData.isNeutral ? '--' : `${Math.round(capData?.usedPct ?? mt.debtBurden ?? 0)}%`, score: sc.debt },
+                { label: 'Solvencia', val: hData.isNeutral ? '--' : `${Math.round(sc.networth)}/100`, score: sc.networth }
+            ];
+            pillarsBox.innerHTML = items.map(p => `
+                <div class="health-mini-pillar-cell">
+                    <small>${p.label}</small>
+                    <strong style="color:${toneColor(p.score)};">${p.val}</strong>
+                </div>
+            `).join('');
+        }
+
+        if (capStrip && capData) {
+            if (capData.baseIncome <= 0) {
+                capStrip.innerHTML = `<span>Capacidad de cuota mensual</span><strong style="color:var(--text-muted);">Configura ingresos</strong>`;
+            } else if (capData.availableMonthlyCapacity > 0) {
+                capStrip.innerHTML = `<span>Cupo cuota libre (${capData.maxPct}% máx.)</span><strong class="positive privacy-sensitive">${formatCompact(capData.availableMonthlyCapacity)}/mes</strong>`;
+            } else {
+                capStrip.innerHTML = `<span>Carga de deuda actual (${Math.round(capData.usedPct)}%)</span><strong class="negative">Cupo al límite</strong>`;
+            }
+        }
+    }
+
+    // C. Widget Nuevo 1: Pagos Recurrentes (recurring-summary)
+    const recWidgetBody = document.querySelector('#dashboard-recurring-widget .extra-widget-body');
+    if (recWidgetBody && (isDashboardEditMode || isDashboardWidgetEnabled('recurring-summary'))) {
+        const activeSubs = (financeData.subscriptions || []).filter(s => s && s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly);
+        let monthlyTotal = 0, paidMonthAmt = 0, pendMonthAmt = 0, paidCount = 0;
+        const upcomingRows = [];
+
+        activeSubs.forEach(s => {
+            const eq = typeof getRecurringMonthlyEquiv === 'function' ? getRecurringMonthlyEquiv(s) : round2(s.amount || 0);
+            const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(s) : round2(s.amount || 0);
+            monthlyTotal = round2(monthlyTotal + eq);
+            const paidNow = typeof isRecurringPaidInMonth === 'function' ? isRecurringPaidInMonth(s, vMonthId) : (s.lastPaidMonthId === vMonthId);
+            const dueThisMonth = typeof isRecurringDueInMonth === 'function'
+                ? (isRecurringDueInMonth(s, vMonthId) || s.cycle === 'monthly' || s.cycle === 'weekly')
+                : (!s.nextBillingDate || s.nextBillingDate.startsWith(vMonthId) || s.cycle === 'monthly' || s.cycle === 'weekly');
+            if (paidNow) {
+                paidCount++;
+                paidMonthAmt = round2(paidMonthAmt + amtCop);
+            } else if (dueThisMonth) {
+                pendMonthAmt = round2(pendMonthAmt + amtCop);
+            }
+            upcomingRows.push({ sub: s, amtCop, paidNow });
+        });
+
+        upcomingRows.sort((a, b) => {
+            if (a.paidNow !== b.paidNow) return a.paidNow ? 1 : -1;
+            return String(a.sub.nextBillingDate || '9999').localeCompare(String(b.sub.nextBillingDate || '9999'));
+        });
+
+        const totalCycle = round2(paidMonthAmt + pendMonthAmt);
+        const pctPaid = totalCycle > 0 ? Math.min(100, Math.round((paidMonthAmt / totalCycle) * 100)) : (activeSubs.length > 0 && pendMonthAmt === 0 ? 100 : 0);
+
+        recWidgetBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Pagos Recurrentes</h3>
+                <span class="widget-badge ${pendMonthAmt === 0 && activeSubs.length > 0 ? 'good' : ''}">
+                    ${activeSubs.length > 0 ? `${paidCount}/${activeSubs.length} al día` : '0 activos'}
+                </span>
+            </div>
+            ${activeSubs.length === 0
+                ? `<div class="extra-widget-empty">No tienes pagos recurrentes configurados. Toca para agregarlos.</div>`
+                : `
+                    <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                        <div class="dash-liability-cell">
+                            <small>Fijo Mensual</small>
+                            <strong class="privacy-sensitive">${formatCompact(monthlyTotal)}</strong>
+                        </div>
+                        <div class="dash-liability-cell">
+                            <small>Por Pagar Mes</small>
+                            <strong class="${pendMonthAmt > 0 ? 'negative' : 'positive'} privacy-sensitive">${formatCompact(pendMonthAmt)}</strong>
+                        </div>
+                    </div>
+                    <div class="pace-bar-track" style="height:6px; margin-bottom:10px;">
+                        <div class="pace-bar-fill positive-bg" style="width:${pctPaid}%;"></div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        ${upcomingRows.slice(0, 3).map(({ sub, amtCop, paidNow }) => {
+                            const dLabel = sub.nextBillingDate ? `Día ${parseInt(sub.nextBillingDate.split('-')[2], 10) || ''}` : 'Mensual';
+                            return `
+                                <div class="extra-widget-row">
+                                    <span style="min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:700; color:var(--text-main);">
+                                        ${esc(stripLeadingEmoji(sub.name))} <small style="color:var(--text-muted); font-weight:600;">· ${dLabel}</small>
+                                    </span>
+                                    <span class="privacy-sensitive" style="font-weight:800; flex-shrink:0; color:${paidNow ? 'var(--positive)' : 'var(--text-main)'};">
+                                        ${paidNow ? '✓ ' : ''}${formatCompact(amtCop)}
+                                    </span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+        `;
+    }
+
+    // D. Widget Nuevo 2: Top Gastos del Mes (top-expenses)
+    const topExpBody = document.querySelector('#dashboard-top-expenses-widget .extra-widget-body');
+    if (topExpBody && (isDashboardEditMode || isDashboardWidgetEnabled('top-expenses'))) {
+        const [vY, vM] = vMonthId.split('-').map(Number);
+        const catTotals = [];
+        let grandExp = 0;
+
+        (financeData.categories?.expense || []).filter(c => !c.isArchived).forEach(cat => {
+            let raw = 0, ref = 0;
+            (financeData.transactions || []).forEach(t => {
+                if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || getTxMonthId(t) !== vMonthId || t.isAdjustment || !isTxClosed(t)) return;
+                if (t.type === 'expense' && t.category === cat.name) raw = round2(raw + round2(t.amount));
+                else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === cat.name) ref = round2(ref + round2(t.amount));
+            });
+            const net = Math.max(0, round2(raw - ref));
+            if (net > 0) {
+                const lim = typeof getCategoryLimitForMonth === 'function' ? getCategoryLimitForMonth(cat, vM - 1, vY) : 0;
+                grandExp = round2(grandExp + net);
+                catTotals.push({ name: cleanCatName(cat.name), spent: net, limit: lim, over: lim > 0 && net > lim });
+            }
+        });
+        catTotals.sort((a, b) => b.spent - a.spent);
+
+        const heat = typeof computeCalendarHeatmapData === 'function' ? computeCalendarHeatmapData(viewDate, 'variable') : { avgDailySpend: 0, zeroSpendDays: 0 };
+
+        topExpBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Top Gastos del Mes</h3>
+                <span class="widget-badge">${catTotals.length} cat${catTotals.length === 1 ? '' : 's'}.</span>
+            </div>
+            ${catTotals.length === 0
+                ? `<div class="extra-widget-empty">Aún no registras gastos cerrados en este periodo.</div>`
+                : `
+                    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+                        ${catTotals.slice(0, 4).map(c => {
+                            const share = grandExp > 0 ? Math.round((c.spent / grandExp) * 100) : 0;
+                            return `
+                                <div>
+                                    <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:3px; gap:8px;">
+                                        <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-main);">
+                                            ${esc(c.name)} ${c.over ? '<b class="negative" style="font-size:10px;">· Excedido</b>' : ''}
+                                        </span>
+                                        <span class="privacy-sensitive" style="flex-shrink:0;"><b>${formatCompact(c.spent)}</b> <small style="color:var(--text-muted);">${share}%</small></span>
+                                    </div>
+                                    <div class="pace-bar-track" style="height:5px;">
+                                        <div class="pace-bar-fill" style="width:${share}%; background-color:${c.over ? 'var(--negative)' : 'var(--accent)'};"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="widget-mini-footer-pill">
+                        <span>Días sin gasto: <b class="positive">${heat.zeroSpendDays || 0}d</b></span>
+                        <span class="privacy-sensitive">Prom. activo: <b>${formatCompact(heat.avgDailySpend || 0)}</b></span>
+                    </div>
+                `}
+        `;
+    }
+
+    // E. Widget Nuevo 3: Renta Fija CDT / CDAT (cdt-portfolio)
+    const cdtBody = document.querySelector('#dashboard-cdt-widget .extra-widget-body');
+    if (cdtBody && (isDashboardEditMode || isDashboardWidgetEnabled('cdt-portfolio'))) {
+        const info = typeof getCDTPortfolioInsights === 'function' ? getCDTPortfolioInsights(currentDate) : null;
+        let rawList = [];
+        try { rawList = JSON.parse(localStorage.getItem('lumen_cdts_v1') || '[]'); } catch (_) { rawList = []; }
+        const activeCdts = (Array.isArray(rawList) ? rawList : [])
+            .filter(c => c && c.estado !== 'liquidado')
+            .map(c => ({ c, st: typeof evaluateCDTStatus === 'function' ? evaluateCDTStatus(c, currentDate) : null }))
+            .sort((a, b) => (a.st?.diasRestantes ?? 9999) - (b.st?.diasRestantes ?? 9999));
+
+        const nextOne = activeCdts[0] || null;
+
+        cdtBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Renta Fija (CDT / CDAT)</h3>
+                <span class="widget-badge ${info && info.cantidadActivos > 0 ? 'good' : 'neutral'}">
+                    ${info ? `${info.cantidadActivos} activo${info.cantidadActivos === 1 ? '' : 's'}` : '0 activos'}
+                </span>
+            </div>
+            ${!info || info.cantidadActivos === 0
+                ? `<div class="extra-widget-empty">Sin títulos activos. Toca aquí para simular un CDT o CDAT.</div>`
+                : `
+                    <div class="dash-liability-hero-box" style="margin-bottom:8px;">
+                        <small>Capital Invertido</small>
+                        <strong class="privacy-sensitive" style="color:var(--text-main);">${formatCompact(info.capitalTotal)}</strong>
+                    </div>
+                    <div class="dash-liability-pair-grid" style="margin-bottom:${nextOne ? '8px' : '0'};">
+                        <div class="dash-liability-cell">
+                            <small>Causado Hoy</small>
+                            <strong class="positive privacy-sensitive">+${formatCompact(info.rendimientoCausadoTotal)}</strong>
+                        </div>
+                        <div class="dash-liability-cell">
+                            <small>Proy. Neta</small>
+                            <strong class="positive privacy-sensitive">+${formatCompact(info.rendimientoProyectadoTotal)}</strong>
+                        </div>
+                    </div>
+                    ${nextOne && nextOne.st ? `
+                        <div class="widget-mini-footer-pill">
+                            <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Próx.: <b>${esc(nextOne.c.entidad || nextOne.c.nombre || nextOne.c.tipo || 'CDT')}</b></span>
+                            <strong style="color:${nextOne.st.estaVencido ? 'var(--negative)' : 'var(--accent)'}; flex-shrink:0;">
+                                ${nextOne.st.estaVencido ? 'Vencido' : `Vence en ${nextOne.st.diasRestantes}d`}
+                            </strong>
+                        </div>
+                    ` : ''}
+                `}
+        `;
+    }
+
+    // F. Widget Nuevo 4: Cupo 4x1000 y Radar DIAN (tax-gmf-radar)
+    const taxBody = document.querySelector('#dashboard-tax-radar-widget .extra-widget-body');
+    if (taxBody && (isDashboardEditMode || isDashboardWidgetEnabled('tax-gmf-radar'))) {
+        // 1. Cuenta exenta 4x1000 en el mes actual
+        let gmfHtml = `<div class="extra-widget-row"><span style="color:var(--text-muted);">Cuenta exenta 4x1000</span><strong style="color:var(--accent);">Configurar ›</strong></div>`;
+        if (typeof getGmfAccountInfo === 'function' && typeof getMonthlyGmfUsedOutflows === 'function') {
+            const exemptAcc = (financeData.customAccounts || []).find(a => a.category === 'asset' && a.gmfExempt)
+                || (financeData.customAccounts || []).find(a => a.category === 'asset' && a.accountSubType === 'wallet');
+            if (exemptAcc) {
+                const gInfo = getGmfAccountInfo(exemptAcc);
+                const used = getMonthlyGmfUsedOutflows(exemptAcc.id, cMonthId);
+                const rem = Math.max(0, round2(gInfo.monthlyCapCop - used));
+                const gPct = gInfo.monthlyCapCop > 0 ? Math.min(100, Math.round((used / gInfo.monthlyCapCop) * 100)) : 0;
+                gmfHtml = `
+                    <div style="margin-bottom:10px;">
+                        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px; gap:8px;">
+                            <span style="color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Libre 4x1000 · ${esc(stripLeadingEmoji(exemptAcc.name))} (${gInfo.capUvt} UVT)</span>
+                            <strong class="${rem > 0 ? 'positive' : 'negative'} privacy-sensitive" style="flex-shrink:0;">${formatCompact(rem)}</strong>
+                        </div>
+                        <div class="pace-bar-track" style="height:5px;">
+                            <div class="pace-bar-fill" style="width:${gPct}%; background-color:${gPct >= 90 ? 'var(--negative)' : (gPct >= 75 ? '#f59e0b' : 'var(--positive)')};"></div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // 2. Termómetro Renta DIAN del año en curso
+        const activeYr = viewDate.getFullYear();
+        const renta = typeof checkRentaDeclaration === 'function' ? checkRentaDeclaration(activeYr) : null;
+        let rentaHtml = '';
+        let declares = false;
+        if (renta && renta.limits && renta.current) {
+            declares = !!renta.mustDeclare;
+            const labels = {
+                patrimonio: 'Patrimonio Bruto',
+                ingresos: 'Ingresos Brutos',
+                tarjetas: 'Consumos TC',
+                compras: 'Compras Totales',
+                consignaciones: 'Consignaciones'
+            };
+            const ranked = Object.keys(labels).map(k => {
+                const cur = round2(renta.current[k] || 0);
+                const lim = round2(renta.limits[k] || 1);
+                return { key: k, label: labels[k], cur, lim, rawPct: Math.round((cur / lim) * 100), barPct: Math.min(100, Math.round((cur / lim) * 100)) };
+            }).sort((a, b) => b.rawPct - a.rawPct);
+            const topR = ranked[0];
+            rentaHtml = `
+                <div style="padding-top:8px; border-top:1px dashed var(--border-color);">
+                    <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:4px; gap:8px;">
+                        <span style="color:var(--text-muted);">Tope DIAN ${activeYr} · <b style="color:var(--text-main);">${topR.label}</b></span>
+                        <span class="privacy-sensitive" style="color:${topR.rawPct >= 100 ? 'var(--negative)' : 'var(--text-main)'}; font-weight:800;">${topR.rawPct}%</span>
+                    </div>
+                    <div class="pace-bar-track" style="height:5px;">
+                        <div class="pace-bar-fill" style="width:${topR.barPct}%; background-color:${topR.rawPct >= 100 ? 'var(--negative)' : (topR.rawPct >= 80 ? '#f59e0b' : 'var(--accent)')};"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        taxBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Cupo 4x1000 y Radar DIAN</h3>
+                <span class="widget-badge ${declares ? 'warn' : 'good'}">${declares ? 'Supera tope' : 'En regla'}</span>
+            </div>
+            ${gmfHtml}
+            ${rentaHtml}
+        `;
+    }
+
+    // G. Widget Nuevo 5: Deudas a Favor / Por Cobrar (receivables-summary)
+    const recvBody = document.querySelector('#dashboard-receivables-widget .extra-widget-body');
+    if (recvBody && (isDashboardEditMode || isDashboardWidgetEnabled('receivables-summary'))) {
+        const escAttrLocal = window.escapeAttr || esc;
+        const cxcSum = typeof getAllActiveReceivablesSummary === 'function'
+            ? getAllActiveReceivablesSummary({ bals: balances || {} }, currentDate)
+            : {
+                totalReceivable: 0,
+                totalPendingSales: 0,
+                overdueCount: 0,
+                items: (financeData.customAccounts || [])
+                    .filter(a => a && String(a.id).startsWith('CxC_') && round2((balances || {})[a.id] || 0) > 0)
+                    .map(a => ({ id: a.id, name: stripLeadingEmoji(a.name).replace(/^Me debe:\s*/i, '').trim(), balance: round2((balances || {})[a.id] || 0), originSubtitle: 'Por cobrar', dueInfo: { hasDueDate: false } }))
+            };
+        const debtors = cxcSum.items || [];
+        const badgeCls = cxcSum.overdueCount > 0 ? 'danger' : (debtors.length > 0 ? 'good' : 'neutral');
+        const badgeText = cxcSum.overdueCount > 0
+            ? `${cxcSum.overdueCount} vencido${cxcSum.overdueCount === 1 ? '' : 's'}`
+            : `${debtors.length} deudor${debtors.length === 1 ? '' : 'es'}`;
+
+        recvBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Deudas a Favor</h3>
+                <span class="widget-badge ${badgeCls}">${badgeText}</span>
+            </div>
+            ${debtors.length === 0
+                ? `<div class="extra-widget-empty">Nadie tiene saldo pendiente por pagarte hoy.</div>`
+                : `
+                    <div class="dash-liability-hero-box" style="margin-bottom:8px;">
+                        <small>Total por Cobrar${cxcSum.totalPendingSales > 0.01 ? ` · Ventas: ${formatCompact(cxcSum.totalPendingSales)}` : ''}</small>
+                        <strong class="positive privacy-sensitive">${formatCompact(cxcSum.totalReceivable || debtors.reduce((s, d) => round2(s + d.balance), 0))}</strong>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        ${debtors.slice(0, 3).map(d => {
+                            const dueTag = d.dueInfo?.hasDueDate
+                                ? ` <small style="color:${d.dueInfo.tone === 'danger' ? 'var(--negative)' : (d.dueInfo.tone === 'warn' ? '#d97706' : 'var(--text-muted)')}; font-weight:700;">· ${esc(d.dueInfo.label)}</small>`
+                                : '';
+                            return `
+                                <div class="extra-widget-row" style="gap:8px;">
+                                    <span style="min-width:0; flex:1; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                        ${esc(d.name)}${dueTag}
+                                    </span>
+                                    <strong class="positive privacy-sensitive" style="flex-shrink:0;">${formatMoney(d.balance)}</strong>
+                                    <button type="button" class="mini-action-btn" data-lumen-cmd="openCxcCollectAction" data-lumen-args='${escAttrLocal(JSON.stringify([d.id, "home"]))}' data-lumen-stop="1" style="padding:3px 8px; font-size:10.5px; font-weight:800; color:var(--positive); flex-shrink:0;">Cobrar</button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+        `;
+    }
+
+    // H. Widget Nuevo 6: Proyección de Caja 30 Días (cash-projection)
+    const projBody = document.querySelector('#dashboard-cash-proj-widget .extra-widget-body');
+    if (projBody && (isDashboardEditMode || isDashboardWidgetEnabled('cash-projection'))) {
+        const pData = typeof computeCashProjectionData === 'function' ? computeCashProjectionData('30d') : null;
+        if (!pData) {
+            projBody.innerHTML = `<div class="extra-widget-empty">Proyección no disponible.</div>`;
+        } else {
+            const isDeficit = pData.lowestBalance < 0;
+            const [ly, lm, ld] = String(pData.lowestDateStr || '').split('-').map(Number);
+            const lowDt = (ly && lm && ld) ? new Date(ly, lm - 1, ld) : currentDate;
+            const lowLbl = `${lowDt.getDate()} ${getShortMonthLabel(lowDt).toLowerCase()}.`;
+            projBody.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">Proyección de Caja (30d)</h3>
+                    <span class="widget-badge ${isDeficit ? 'danger' : 'good'}">${isDeficit ? 'Riesgo bache' : 'Liquidez sana'}</span>
+                </div>
+                <div class="dash-liability-hero-box" style="margin-bottom:8px;">
+                    <small>Efectivo en 30d</small>
+                    <strong class="${pData.endBalance >= 0 ? 'positive' : 'negative'} privacy-sensitive">${formatCompact(pData.endBalance)}</strong>
+                </div>
+                <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                    <div class="dash-liability-cell">
+                        <small>Por Recibir</small>
+                        <strong class="positive privacy-sensitive">+${formatCompact(pData.totalIn)}</strong>
+                    </div>
+                    <div class="dash-liability-cell">
+                        <small>Por Pagar</small>
+                        <strong class="negative privacy-sensitive">−${formatCompact(pData.totalOut)}</strong>
+                    </div>
+                </div>
+                <div class="widget-mini-footer-pill" style="${isDeficit ? 'border-color:color-mix(in srgb, var(--negative) 35%, transparent); background:var(--negative-bg);' : ''}">
+                    <span>Punto más bajo (${lowLbl})</span>
+                    <strong class="${isDeficit ? 'negative' : ''} privacy-sensitive" style="${!isDeficit ? 'color:var(--text-main);' : ''}">${formatMoney(pData.lowestBalance)}</strong>
+                </div>
+            `;
+        }
+    }
+
+    // I. Widget Nuevo 7: ¿Con qué Tarjeta Pago Hoy? (card-advisor-today)
+    const advBody = document.querySelector('#dashboard-card-advisor-widget .extra-widget-body');
+    if (advBody && (isDashboardEditMode || isDashboardWidgetEnabled('card-advisor-today'))) {
+        const cards = (financeData.customAccounts || []).filter(a => a && a.category === 'credit_card');
+        if (cards.length === 0) {
+            advBody.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">¿Con qué Tarjeta Pago Hoy?</h3>
+                    <span class="widget-badge neutral">Sin TC</span>
+                </div>
+                <div class="extra-widget-empty">Registra tus tarjetas para ver cuál te da más días a 0% hoy.</div>
+            `;
+        } else {
+            const y = currentDate.getFullYear(), m = currentDate.getMonth(), d = currentDate.getDate();
+            const daysInM = new Date(y, m + 1, 0).getDate();
+            const rankedCards = cards.map(c => {
+                const debt = Math.max(0, round2((balances || {})[c.id] || 0));
+                const limit = round2(c.creditLimit || 0);
+                const avail = limit > 0 ? Math.max(0, round2(limit - debt)) : 0;
+                const cDay = Math.max(1, Math.min(31, parseInt(c.cutoffDay, 10) || 15));
+                const pDay = Math.max(1, Math.min(31, parseInt(c.paymentDay, 10) || 30));
+                const effCut = Math.min(cDay, daysInM);
+                const beforeOrOnCut = d <= effCut;
+                const nearCutDays = beforeOrOnCut ? (effCut - d) : 99;
+
+                const cutProbe = new Date(y, m + (beforeOrOnCut ? 0 : 1), 1);
+                const closeCut = new Date(cutProbe.getFullYear(), cutProbe.getMonth(), Math.min(cDay, new Date(cutProbe.getFullYear(), cutProbe.getMonth() + 1, 0).getDate()), 12, 0, 0);
+                const payShift = pDay <= cDay ? 1 : 0;
+                const payProbe = new Date(closeCut.getFullYear(), closeCut.getMonth() + payShift, 1);
+                const payDt = new Date(payProbe.getFullYear(), payProbe.getMonth(), Math.min(pDay, new Date(payProbe.getFullYear(), payProbe.getMonth() + 1, 0).getDate()), 12, 0, 0);
+                const daysToPay = Math.max(1, Math.round((payDt.getTime() - new Date(y, m, d, 12, 0, 0).getTime()) / 86400000));
+                const payLbl = `${payDt.getDate()} ${getShortMonthLabel(payDt).toLowerCase()}.`;
+
+                let remWaiver = 0;
+                if (c.hasMgmtFee && (c.mgmtFeeWaiverType === 'spend' || c.mgmtFeeWaiverType === 'either') && round2(c.mgmtFeeWaiverSpend || 0) > 0 && typeof getCardCycleActivity === 'function') {
+                    const act = getCardCycleActivity(c, currentDate);
+                    remWaiver = Math.max(0, round2(c.mgmtFeeWaiverSpend - (act.cycleSpend || 0)));
+                }
+                const hasAvail = limit <= 0 || avail > 10000;
+                const score = daysToPay - (nearCutDays <= 2 ? 12 : 0) + (remWaiver > 0 ? 3 : 0);
+                return { card: c, name: stripLeadingEmoji(c.name), avail, limit, daysToPay, nearCutDays, payLbl, remWaiver, hasAvail, score };
+            }).sort((a, b) => (b.hasAvail ? 1 : 0) - (a.hasAvail ? 1 : 0) || b.score - a.score);
+
+            const best = rankedCards[0];
+            const second = rankedCards[1] || null;
+
+            advBody.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">¿Con qué Tarjeta Pago Hoy?</h3>
+                    <span class="widget-badge ${best.nearCutDays <= 2 ? 'warn' : 'good'}">${best.daysToPay}d a 0%</span>
+                </div>
+                <div class="dash-liability-hero-box" style="margin-bottom:8px; background:color-mix(in srgb, var(--accent) 8%, var(--hover-bg)); border-color:color-mix(in srgb, var(--accent) 28%, var(--border-color));">
+                    <div style="min-width:0;">
+                        <small style="display:block;">Mejor opción hoy (1 cuota)</small>
+                        <strong style="font-size:14.5px; color:var(--text-main); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(best.name)}</strong>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;">
+                        <small style="display:block;">Pagas el ${esc(best.payLbl)}</small>
+                        <strong class="positive privacy-sensitive" style="font-size:13px;">Disp: ${formatCompact(best.avail)}</strong>
+                    </div>
+                </div>
+                ${best.remWaiver > 0
+                    ? `<div class="widget-mini-footer-pill" style="margin-top:0; margin-bottom:${second ? '6px' : '0'};">
+                        <span>Para exonerar manejo</span>
+                        <strong class="privacy-sensitive" style="color:var(--accent);">Faltan ${formatCompact(best.remWaiver)}</strong>
+                       </div>`
+                    : ''}
+                ${second
+                    ? `<div class="extra-widget-row">
+                        <span style="color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">2.ª opción: <b style="color:var(--text-main);">${esc(second.name)}</b></span>
+                        <strong style="color:var(--text-muted); font-size:11.5px; flex-shrink:0;">${second.daysToPay}d · ${esc(second.payLbl)}</strong>
+                       </div>`
+                    : ''}
+            `;
+        }
+    }
+
+    // J. Widget Nuevo 8: Nómina y Prestaciones Acumuladas (payroll-benefits)
+    const payBody = document.querySelector('#dashboard-payroll-widget .extra-widget-body');
+    if (payBody && (isDashboardEditMode || isDashboardWidgetEnabled('payroll-benefits'))) {
+        let rawSal = null;
+        try { rawSal = JSON.parse(localStorage.getItem('myFinancesSalary') || 'null'); } catch (_) { rawSal = null; }
+        if (!rawSal || !(Number(rawSal.basicSalary) > 0) || typeof calculateLaborMetrics !== 'function') {
+            payBody.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">Nómina y Prestaciones</h3>
+                    <span class="widget-badge neutral">Configurar</span>
+                </div>
+                <div class="extra-widget-empty">Configura tu salario en Perfil para ver tu prima, cesantías y vacaciones acumuladas a hoy.</div>
+            `;
+        } else {
+            const compD = round2(rawSal.vacDaysCompensated ?? rawSal.vacDaysComp ?? 0);
+            const normCfg = { ...rawSal, _combinedVacDays: true, vacDaysComp: compD, vacDaysTaken: round2((rawSal.vacDaysTaken || 0) + compD) };
+            const m = calculateLaborMetrics(normCfg, currentDate);
+            const totalLiq = round2((m.liqPrima || 0) + (m.liqCesantias || 0) + (m.liqIntereses || 0) + (m.liqVacaciones || 0));
+            const isBi = rawSal.frequency === 'biweekly';
+
+            payBody.innerHTML = `
+                <div class="widget-header" style="margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:800; margin:0;">Nómina y Prestaciones</h3>
+                    <span class="widget-badge good">${isBi ? 'Quincenal' : 'Mensual'}</span>
+                </div>
+                <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                    <div class="dash-liability-cell">
+                        <small>Neto Mes</small>
+                        <strong class="positive privacy-sensitive">${formatCompact(m.net || 0)}</strong>
+                    </div>
+                    <div class="dash-liability-cell">
+                        <small>Liquidación Hoy</small>
+                        <strong class="privacy-sensitive" style="color:var(--accent);">${formatCompact(totalLiq)}</strong>
+                    </div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                    <div class="extra-widget-row">
+                        <span style="color:var(--text-muted); font-weight:600;">Prima acumulada</span>
+                        <strong class="positive privacy-sensitive">${formatMoney(m.liqPrima || 0)}</strong>
+                    </div>
+                    <div class="extra-widget-row">
+                        <span style="color:var(--text-muted); font-weight:600;">Cesantías + Int. (12%)</span>
+                        <strong class="privacy-sensitive">${formatMoney(round2((m.liqCesantias || 0) + (m.liqIntereses || 0)))}</strong>
+                    </div>
+                    <div class="extra-widget-row">
+                        <span style="color:var(--text-muted); font-weight:600;">Vacaciones (${String(round2(m.vacDaysPending || 0)).replace('.', ',')}d pend.)</span>
+                        <strong class="privacy-sensitive">${formatMoney(m.liqVacaciones || 0)}</strong>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    // K. Widget Nuevo 9: Detector de Gasto Hormiga (ant-expenses)
+    const antBody = document.querySelector('#dashboard-ant-expenses-widget .extra-widget-body');
+    if (antBody && (isDashboardEditMode || isDashboardWidgetEnabled('ant-expenses'))) {
+        const capAnt = (typeof antExpenseThresholdPref === 'number' && antExpenseThresholdPref > 0) ? antExpenseThresholdPref : 35000;
+        let antTotal = 0, antCount = 0, varExpTotal = 0;
+        const groupedAnt = {};
+
+        (financeData.transactions || []).forEach(t => {
+            if (t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || t.isGmfTax || t.isAccountMgmtFee || t.isInterestCharge) return;
+            if (getTxMonthId(t) !== vMonthId || t.type !== 'expense' || !isTxClosed(t)) return;
+            if (typeof isTxFixedExpense === 'function' && isTxFixedExpense(t)) return;
+
+            const amt = round2(t.amount || 0);
+            if (amt <= 0) return;
+            varExpTotal = round2(varExpTotal + amt);
+            if (amt <= capAnt) {
+                antTotal = round2(antTotal + amt);
+                antCount++;
+                const rawKey = stripLeadingEmoji(t.description || (t.subcategory && t.subcategory !== 'General' ? t.subcategory : t.category) || 'Micro-gasto').trim();
+                const normK = rawKey.toLowerCase();
+                if (!groupedAnt[normK]) groupedAnt[normK] = { label: rawKey, sum: 0, count: 0 };
+                groupedAnt[normK].sum = round2(groupedAnt[normK].sum + amt);
+                groupedAnt[normK].count++;
+            }
+        });
+
+        const topAnt = Object.values(groupedAnt).sort((a, b) => b.sum - a.sum);
+        const shareVar = varExpTotal > 0 ? Math.round((antTotal / varExpTotal) * 100) : 0;
+
+        antBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Detector Gasto Hormiga</h3>
+                <span class="widget-badge ${shareVar >= 25 ? 'warn' : (antCount === 0 ? 'good' : '')}">${antCount} compra${antCount === 1 ? '' : 's'} ≤ ${formatCompact(capAnt)}</span>
+            </div>
+            ${antCount === 0
+                ? `<div class="extra-widget-empty">¡Impecable! Cero micro-gastos hormiga registrados en este periodo.</div>`
+                : `
+                    <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                        <div class="dash-liability-cell">
+                            <small>Fuga del Mes (${shareVar}%)</small>
+                            <strong class="negative privacy-sensitive">${formatCompact(antTotal)}</strong>
+                        </div>
+                        <div class="dash-liability-cell">
+                            <small>Impacto al Año</small>
+                            <strong class="privacy-sensitive" style="color:#d97706;">${formatCompact(round2(antTotal * 12))}</strong>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:5px;">
+                        ${topAnt.slice(0, 2).map(it => `
+                            <div class="extra-widget-row">
+                                <span style="min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:700; color:var(--text-main);">
+                                    ${esc(it.label)} <small style="color:var(--text-muted); font-weight:600;">· ${it.count}x</small>
+                                </span>
+                                <strong class="negative privacy-sensitive" style="flex-shrink:0;">${formatCompact(it.sum)}</strong>
+                            </div>
+                        `).join('')}
+                    </div>
+                `}
+        `;
+    }
+
+    // L. Widget Nuevo 10: Mapa de Calor Diario Interactivo (calendar-heatmap)
+    const heatBody = document.querySelector('#dashboard-heatmap-widget .extra-widget-body');
+    if (heatBody && (isDashboardEditMode || isDashboardWidgetEnabled('calendar-heatmap'))) {
+        const hm = typeof computeCalendarHeatmapData === 'function'
+            ? computeCalendarHeatmapData(viewDate, 'variable')
+            : { offset: 0, weekdayLabels: ['L', 'M', 'X', 'J', 'V', 'S', 'D'], days: [], avgDailySpend: 0, zeroSpendDays: 0 };
+        const dowLabels = Array.isArray(hm.weekdayLabels) && hm.weekdayLabels.length === 7
+            ? hm.weekdayLabels
+            : (typeof getWeekdayShortLabels === 'function' ? getWeekdayShortLabels() : ['L', 'M', 'X', 'J', 'V', 'S', 'D']);
+        const dowHeaders = dowLabels.map(l => `<span class="mini-hm-dow">${l}</span>`).join('');
+        const blanks = Array.from({ length: hm.offset || 0 }, () => `<span class="mini-hm-cell is-empty"></span>`).join('');
+        const cells = (hm.days || []).map(d => {
+            const isSel = selectedCalendarDay === d.dStr;
+            return `<button type="button" class="mini-hm-cell ${d.heatClass || ''} ${d.isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}" data-mini-cal-day="${esc(d.dStr)}" title="${d.daySpend > 0 ? formatMoney(d.daySpend) : 'Sin gasto variable'}">${d.day}</button>`;
+        }).join('');
+
+        heatBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:8px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Mapa de Calor Diario</h3>
+                ${selectedCalendarDay
+                    ? `<button type="button" data-clear-mini-cal="1" class="mini-action-btn" style="font-size:10px; padding:2px 8px; color:var(--accent);">✕ Quitar filtro</button>`
+                    : `<span class="widget-badge good">${hm.zeroSpendDays || 0}d en $0</span>`}
+            </div>
+            <div class="mini-hm-grid">
+                ${dowHeaders}
+                ${blanks}
+                ${cells}
+            </div>
+            <div class="widget-mini-footer-pill" style="margin-top:8px;">
+                <span>Toca un día para filtrar</span>
+                <span class="privacy-sensitive">Prom. activo: <b style="color:var(--text-main);">${formatCompact(hm.avgDailySpend || 0)}</b></span>
+            </div>
+        `;
+    }
+
+    // M. Widget Nuevo 11: Patrimonio Físico y Agenda SOAT / Predial (fixed-assets-ob)
+    const astBody = document.querySelector('#dashboard-fixed-assets-widget .extra-widget-body');
+    if (astBody && (isDashboardEditMode || isDashboardWidgetEnabled('fixed-assets-ob'))) {
+        const activeAssets = (financeData.fixedAssets || []).filter(a => a && a.status === 'active');
+        let curVal = 0, costVal = 0;
+        activeAssets.forEach(a => {
+            curVal = round2(curVal + round2(a.currentValue || 0));
+            costVal = round2(costVal + round2(a.purchaseValue || 0) + round2(a.linkedExpenses || 0));
+        });
+        const gain = round2(curVal - costVal);
+        const upcomingObs = typeof getAllUpcomingAssetObligations === 'function' ? getAllUpcomingAssetObligations(90, currentDate) : [];
+        const nextOb = upcomingObs[0] || null;
+        const escAttrLocal = window.escapeAttr || esc;
+
+        astBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Activos Fijos y Agenda</h3>
+                <span class="widget-badge ${activeAssets.length > 0 ? '' : 'neutral'}">${activeAssets.length} bien${activeAssets.length === 1 ? '' : 'es'}</span>
+            </div>
+            ${activeAssets.length === 0
+                ? `<div class="extra-widget-empty">Registra inmuebles, vehículos o equipos para seguir su valorización y vencimientos anuales.</div>`
+                : `
+                    <div class="dash-liability-pair-grid" style="margin-bottom:8px;">
+                        <div class="dash-liability-cell">
+                            <small>Valor Comercial</small>
+                            <strong class="privacy-sensitive">${formatCompact(curVal)}</strong>
+                        </div>
+                        <div class="dash-liability-cell">
+                            <small>Valorización</small>
+                            <strong class="${gain >= 0 ? 'positive' : 'negative'} privacy-sensitive">${gain >= 0 ? '+' : ''}${formatCompact(gain)}</strong>
+                        </div>
+                    </div>
+                    ${nextOb
+                        ? `<div class="widget-mini-footer-pill" data-open-asset-id="${escAttrLocal(nextOb.assetId)}" style="margin-top:0; cursor:pointer;">
+                            <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                Próx.: <b style="color:var(--text-main);">${esc(nextOb.obligation.label)}</b> · ${esc(stripLeadingEmoji(nextOb.assetName))}
+                            </span>
+                            <strong style="color:${nextOb.metrics.daysToDue <= 7 ? 'var(--negative)' : '#d97706'}; flex-shrink:0;">
+                                ${nextOb.metrics.daysToDue < 0 ? `Venció (${Math.abs(nextOb.metrics.daysToDue)}d)` : (nextOb.metrics.daysToDue === 0 ? 'Hoy' : `En ${nextOb.metrics.daysToDue}d`)}
+                            </strong>
+                           </div>`
+                        : `<div class="widget-mini-footer-pill" style="margin-top:0;">
+                            <span>Obligaciones anuales (90d)</span>
+                            <strong class="positive">✓ Todo al día</strong>
+                           </div>`}
+                `}
+        `;
+    }
+
+    // N. Widget Nuevo 12: Modo Viaje y Proyectos #Tags (tags-and-trips)
+    const tagsBody = document.querySelector('#dashboard-tags-trips-widget .extra-widget-body');
+    if (tagsBody && (isDashboardEditMode || isDashboardWidgetEnabled('tags-and-trips'))) {
+        const trip = financeData.tripMode || { active: false };
+        const escAttrLocal = window.escapeAttr || esc;
+        let tripBlockHtml = '';
+
+        if (trip.active && trip.name) {
+            const slug = trip.tag || (typeof getTripTagSlug === 'function' ? getTripTagSlug(trip.name) : String(trip.name).toLowerCase().replace(/\s+/g, ''));
+            let tripSpent = 0;
+            (financeData.transactions || []).forEach(t => {
+                if (t.isDeleted || t.type !== 'expense' || t.isAdjustment || (t.isSharedTrip && t.paidBy === 'companion')) return;
+                const match = t.isTripIsolated || t.tripName === trip.name || (Array.isArray(t.tags) && t.tags.includes(slug));
+                if (match) tripSpent = round2(tripSpent + round2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount));
+            });
+            const tBudget = round2(trip.budget || 0);
+            const tPct = tBudget > 0 ? Math.min(100, Math.round((tripSpent / tBudget) * 100)) : 0;
+            tripBlockHtml = `
+                <div style="padding:9px 11px; border-radius:12px; background:color-mix(in srgb, #0ea5e9 10%, var(--hover-bg)); border:1px solid color-mix(in srgb, #0ea5e9 28%, var(--border-color)); margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800; margin-bottom:${tBudget > 0 ? '5px' : '0'}; gap:8px;">
+                        <span style="color:#0ea5e9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Viaje activo · ${esc(trip.name)}</span>
+                        <span class="privacy-sensitive" style="color:var(--text-main); flex-shrink:0;">${formatCompact(tripSpent)}${tBudget > 0 ? ` / ${formatCompact(tBudget)}` : ''}</span>
+                    </div>
+                    ${tBudget > 0 ? `<div class="pace-bar-track" style="height:5px;"><div class="pace-bar-fill" style="width:${tPct}%; background-color:${tripSpent > tBudget ? 'var(--negative)' : '#0ea5e9'};"></div></div>` : ''}
+                </div>
+            `;
+        }
+
+        const collectTags = (monthOnly) => {
+            const map = {};
+            (financeData.transactions || []).forEach(t => {
+                if (t.isDeleted || t.isAdjustment || (t.isSharedTrip && t.paidBy === 'companion') || !Array.isArray(t.tags) || t.tags.length === 0) return;
+                if (monthOnly && getTxMonthId(t) !== vMonthId) return;
+                const amt = round2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount);
+                t.tags.forEach(raw => {
+                    const tg = String(raw || '').toLowerCase().trim();
+                    if (!tg) return;
+                    if (!map[tg]) map[tg] = { tag: tg, exp: 0, inc: 0, count: 0 };
+                    map[tg].count++;
+                    if (t.type === 'expense') map[tg].exp = round2(map[tg].exp + amt);
+                    else if (t.type === 'income') map[tg].inc = round2(map[tg].inc + amt);
+                });
+            });
+            return Object.values(map).sort((a, b) => (b.exp + b.inc) - (a.exp + a.inc));
+        };
+
+        let tagList = collectTags(true);
+        let isHistoricalScope = false;
+        if (tagList.length === 0) {
+            tagList = collectTags(false);
+            isHistoricalScope = tagList.length > 0;
+        }
+
+        tagsBody.innerHTML = `
+            <div class="widget-header" style="margin-bottom:10px;">
+                <h3 style="font-size:15px; font-weight:800; margin:0;">Viajes y Proyectos (#Tags)</h3>
+                <span class="widget-badge ${trip.active ? 'good' : 'neutral'}">${trip.active ? 'Viaje ON' : (isHistoricalScope ? 'Histórico' : 'Este mes')}</span>
+            </div>
+            ${tripBlockHtml}
+            ${tagList.length === 0 && !trip.active
+                ? `<div class="extra-widget-empty">Usa <b>#etiquetas</b> en tus gastos o activa el <b>Modo Viaje</b> para agrupar proyectos.</div>`
+                : `<div style="display:flex; flex-direction:column; gap:5px;">
+                    ${tagList.slice(0, 3).map(it => `
+                        <div class="extra-widget-row" data-dash-tag="${escAttrLocal(it.tag)}" style="cursor:pointer;">
+                            <span style="color:var(--accent); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                #${esc(it.tag)} <small style="color:var(--text-muted); font-weight:600;">(${it.count})</small>
+                            </span>
+                            <strong class="${it.exp >= it.inc ? 'negative' : 'positive'} privacy-sensitive" style="flex-shrink:0;">
+                                ${it.exp >= it.inc ? `−${formatCompact(it.exp)}` : `+${formatCompact(it.inc)}`}
+                            </strong>
+                        </div>
+                    `).join('')}
+                   </div>`}
+        `;
+    }
 };
 
 // ==========================================
@@ -4431,15 +9837,17 @@ window.syncCycleStartDayUI = () => {
 };
 
 window.updateCycleRangeBadge = () => {
-    const pill = document.getElementById('cycle-range-pill');
-    if (!pill) return;
     const rangeTxt = getCycleRangeText(getMonthId(viewDate));
-    if (rangeTxt) {
-        pill.innerText = rangeTxt;
-        pill.classList.remove('hidden');
-    } else {
-        pill.classList.add('hidden');
-    }
+    ['cycle-range-pill', 'mov-cycle-range-pill', 'bud-cycle-range-pill'].forEach(pId => {
+        const pill = document.getElementById(pId);
+        if (!pill) return;
+        if (rangeTxt) {
+            pill.innerText = rangeTxt;
+            pill.classList.remove('hidden');
+        } else {
+            pill.classList.add('hidden');
+        }
+    });
 };
 
 document.getElementById('menu-notifications-btn')?.addEventListener('click', syncCycleStartDayUI);
@@ -4453,7 +9861,7 @@ document.getElementById('pref-month-start-day')?.addEventListener('change', (e) 
     updateDashboard();
 });
 
-['prev-month', 'next-month', 'today-month-btn'].forEach(btnId => {
+['prev-month', 'next-month', 'today-month-btn', 'mov-prev-month', 'mov-next-month', 'mov-today-month-btn', 'bud-prev-month', 'bud-next-month', 'bud-today-month-btn'].forEach(btnId => {
     document.getElementById(btnId)?.addEventListener('click', () => setTimeout(updateCycleRangeBadge, 20));
 });
 document.getElementById('quick-month-input')?.addEventListener('change', () => setTimeout(updateCycleRangeBadge, 20));
@@ -4461,7 +9869,7 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
 // --- SISTEMA DE PAPELERA DE RECICLAJE Y BORRADO EN CASCADA ---
 window.moveTxToTrash = (txId) => {
     const tx = financeData.transactions.find(t => String(t.id) === String(txId));
-    if (!tx) return;
+    if (!tx || tx.isDeleted) return;;
 
     const linkedLibIds = new Set(
         Array.isArray(tx.linkedLibranzas)
@@ -4494,8 +9902,22 @@ window.moveTxToTrash = (txId) => {
     }
 
     const allToTrash = [tx, ...children].filter((item, idx, arr) => arr.findIndex(x => String(x.id) === String(item.id)) === idx);
-const deleteTimestamp = Date.now();
 
+    if (tx.linkedToTransfer && tx.type === 'expense' && !tx.isInterestCharge) {
+        const parentInBatch = allToTrash.some(item => String(item.id) === String(tx.linkedToTransfer));
+        if (!parentInBatch) {
+            const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(tx.linkedToTransfer) && p.type === 'transfer');
+            if (parentTransfer && round2(parentTransfer.extraCharges || 0) > 0) {
+                const childAmt = round2(tx.amount || 0);
+                const nextExtra = Math.max(0, round2((parentTransfer.extraCharges || 0) - childAmt));
+                if (nextExtra > 0) parentTransfer.extraCharges = nextExtra;
+                else delete parentTransfer.extraCharges;
+                tx._syncedParentExtra = childAmt;
+            }
+        }
+    }
+
+    const deleteTimestamp = Date.now();
     allToTrash.forEach(targetTx => {
         if (typeof revertTransferAllocation === 'function' && targetTx.type === 'transfer') {
             try {
@@ -4523,7 +9945,9 @@ const deleteTimestamp = Date.now();
     hasUnsavedChanges = false;
 
     const returnAcc = window.returnToAccountDetail;
+    const returnExpCat = window.returnToExpenseCategoryDetail;
     window.returnToAccountDetail = null;
+    window.returnToExpenseCategoryDetail = null;
 
     forceCloseAllModals();
     updateDashboard();
@@ -4531,12 +9955,18 @@ const deleteTimestamp = Date.now();
 
     if (returnAcc && returnAcc.accountId && typeof openAccountDetail === 'function') {
         openAccountDetail(returnAcc.accountId, returnAcc.originType || 'home');
+    } else if (returnExpCat) {
+        document.getElementById('expenses-modal')?.classList.remove('hidden');
+        if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        if (typeof window.openExpenseCategoryDetail === 'function') {
+            window.openExpenseCategoryDetail(returnExpCat.catKey, returnExpCat.monthId, returnExpCat.accentColor);
+        }
     }
 };
 
 window.restoreTxFromTrash = (txId) => {
     const tx = financeData.transactions.find(t => String(t.id) === String(txId));
-    if (!tx) return;
+    if (!tx || !tx.isDeleted) return;
 
     const linkedLibIds = new Set(
         Array.isArray(tx.linkedLibranzas)
@@ -4616,6 +10046,16 @@ window.restoreTxFromTrash = (txId) => {
                     adjustPocketBalance(targetTx.account, -amt);
                 }
             }
+        }
+        if (targetTx._syncedParentExtra > 0 && targetTx.linkedToTransfer) {
+            const parentInRestore = toRestore.some(item => String(item.id) === String(targetTx.linkedToTransfer));
+            if (!parentInRestore) {
+                const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(targetTx.linkedToTransfer) && p.type === 'transfer');
+                if (parentTransfer) {
+                    parentTransfer.extraCharges = round2((parentTransfer.extraCharges || 0) + round2(targetTx._syncedParentExtra));
+                }
+            }
+            delete targetTx._syncedParentExtra;
         }
         delete targetTx.isDeleted;
         delete targetTx.deletedAt;
@@ -4792,10 +10232,11 @@ window.filterByTxTag = (tag, event) => {
     }
     
     forceCloseAllModals();
+    window.switchMainTab?.('movements', { preserveScroll: true });
     updateDashboard();
-    
-    const listContainer = document.getElementById('transaction-list');
-    if (listContainer) listContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const topMovEl = document.getElementById('movements-page-view') || document.getElementById('transaction-list');
+    if (topMovEl) topMovEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 const renderHistoryTagsUI = (monthId, filteredTxs) => {
@@ -5017,72 +10458,374 @@ if (txModalEl) {
     txModalObserver.observe(txModalEl, { attributes: true, attributeFilter: ['class'] });
 }
 
-window.renderPayrollQuincenaBanner = () => {
-    const existing = document.getElementById('payroll-quincena-inapp-banner');
+const getActivePayrollAlertData = () => {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem('lumenPayrollQuincenaAlert') || 'null'); } catch {}
+    if (!saved || !Array.isArray(saved.items) || saved.items.length === 0) return null;
+    if ((Date.now() - (saved.createdAt || 0)) > 4 * 24 * 60 * 60 * 1000) return null;
+    return saved;
+};
 
-    // Ocultar si no existe o si ya pasaron más de 4 días
-    if (!saved || !saved.items?.length || (Date.now() - saved.createdAt) > 4 * 24 * 60 * 60 * 1000) {
-        if (existing) existing.remove();
-        return;
+window.syncNotificationBellBadge = (prefsOverride = null) => {
+    const prefs = prefsOverride || (typeof getNotificationPrefs === 'function' ? getNotificationPrefs() : { pushEnabled: true });
+    const isLocked = Boolean(window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked'));
+    const activeAlerts = (!isLocked && Array.isArray(window._lumenActiveSmartAlerts)) ? window._lumenActiveSmartAlerts : [];
+    const pulseBellSignals = (!isLocked && Array.isArray(window._lumenPulseBellSignals)) ? window._lumenPulseBellSignals : [];
+    const payrollSaved = isLocked ? null : getActivePayrollAlertData();
+    const urgentCount = activeAlerts.filter(a => a.isUrgent).length + pulseBellSignals.filter(s => s.tone === 'critical').length;
+    const totalCount = activeAlerts.length + pulseBellSignals.length + (payrollSaved ? 1 : 0);
+
+    const bellBtn = document.getElementById('btn-open-notifications');
+    const badgeEl = document.getElementById('notif-bell-badge');
+    if (bellBtn) bellBtn.classList.toggle('has-alerts', totalCount > 0);
+    if (badgeEl) {
+        badgeEl.classList.toggle('hidden', totalCount === 0);
+        badgeEl.classList.toggle('is-urgent', urgentCount > 0);
+        badgeEl.textContent = totalCount > 9 ? '9+' : String(totalCount);
     }
 
-    const hideAmounts = localStorage.getItem('myFinancesPrivacyMode') === 'true';
-    const totalLabel = hideAmounts
-        ? `${saved.items.length} pago(s) próximos`
-        : `${saved.items.length} pago(s) • Total ${formatMoney(saved.totalDue)}`;
-
-    const esc = window.escapeHtml || ((s) => String(s ?? ''));
-    const rowsHtml = saved.items.map(item => {
-        if (typeof item === 'string') {
-            return `<div style="font-size:11.5px; color:var(--text-main); font-weight:600;">• ${esc(item)}</div>`;
-        }
-        const amtText = hideAmounts ? '••••' : formatMoney(item.amount || 0);
-        const dateBadge = item.dateStr
-            ? `<span style="font-size:10.5px; color:var(--text-muted); font-weight:600; white-space:nowrap;">• Vence ${esc(item.dateStr)}</span>`
-            : '';
-        return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; line-height:1.3;">
-                <div style="min-width:0; flex:1; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                    <span style="font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${esc(item.name)}</span>
-                    ${dateBadge}
-                </div>
-                <strong style="font-size:12px; font-weight:800; color:var(--text-main); white-space:nowrap; flex-shrink:0;">${amtText}</strong>
-            </div>
-        `;
-    }).join('');
-
-    const bannerEl = existing || document.createElement('div');
-    bannerEl.id = 'payroll-quincena-inapp-banner';
-    bannerEl.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 14px; margin:0 0 12px 0; border-radius:16px; background:var(--card-bg); border:1px solid var(--border-color); border-left:4px solid var(--accent); box-shadow:0 4px 14px rgba(0,0,0,0.04);';
-
-    bannerEl.innerHTML = `
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-            <div style="min-width:0; flex:1;">
-                <div style="font-size:13px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-                    <span>${esc(saved.title || 'Pagos de esta quincena')}</span>
-                </div>
-                <div style="font-size:11px; color:var(--text-muted); font-weight:700; margin-top:1px;">${esc(totalLabel)}</div>
-            </div>
-            <button type="button" id="dismiss-payroll-quincena-banner" title="Entendido" style="width:30px; height:30px; border-radius:10px; border:1px solid var(--border-color); background:var(--hover-bg); color:var(--text-muted); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </button>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px dashed var(--border-color);">
-            ${rowsHtml}
-        </div>
-    `;
-
-    if (!existing) {
-        const summaryCard = document.querySelector('#current-month-display, .month-selector')?.closest('.card, .bento-card, .summary-card, section')
-            || document.querySelector('#current-month-display, .month-selector')?.parentElement?.parentElement;
-        if (summaryCard && summaryCard.parentNode) {
-            summaryCard.parentNode.insertBefore(bannerEl, summaryCard);
+    const osBadgeCount = prefs.pushEnabled === false ? 0 : totalCount;
+    if (typeof navigator !== 'undefined' && typeof navigator.setAppBadge === 'function') {
+        if (osBadgeCount > 0) {
+            navigator.setAppBadge(osBadgeCount).catch(() => {});
+        } else if (typeof navigator.clearAppBadge === 'function') {
+            navigator.clearAppBadge().catch(() => {});
         }
     }
 };
+
+window.renderNotificationsCenter = () => {
+    const body = document.getElementById('notifications-center-body');
+    const subEl = document.getElementById('notif-center-subtitle');
+    const toolbar = document.getElementById('notif-center-toolbar');
+    const dismissAllBtn = document.getElementById('notif-center-dismiss-all-btn');
+    const restoreBtn = document.getElementById('notif-center-restore-btn');
+    if (!body) return;
+
+    if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+        body.innerHTML = '';
+        return;
+    }
+
+    const activeAlerts = Array.isArray(window._lumenActiveSmartAlerts) ? window._lumenActiveSmartAlerts : [];
+    const pulseBellSignals = Array.isArray(window._lumenPulseBellSignals) ? window._lumenPulseBellSignals : [];
+    const payrollSaved = getActivePayrollAlertData();
+    const urgentAlerts = activeAlerts.filter(a => a.isUrgent);
+    const otherAlerts = activeAlerts.filter(a => !a.isUrgent);
+    const dismissedCount = Array.isArray(financeData?.dismissedAlerts)
+        ? financeData.dismissedAlerts.filter(k => !String(k || '').startsWith('bell:')).length
+        : 0;
+    const totalCount = activeAlerts.length + pulseBellSignals.length + (payrollSaved ? 1 : 0);
+    const totalUrgent = urgentAlerts.length + pulseBellSignals.filter(s => s.tone === 'critical').length;
+
+    if (subEl) {
+        if (totalCount === 0) {
+            subEl.textContent = 'Todo al día';
+        } else if (urgentCountText(totalUrgent, totalCount - totalUrgent)) {
+            subEl.textContent = urgentCountText(totalUrgent, totalCount - totalUrgent);
+        }
+    }
+
+    function urgentCountText(u, o) {
+        const parts = [];
+        if (u > 0) parts.push(`${u} urgente${u === 1 ? '' : 's'} (≤ 3d)`);
+        if (o > 0) parts.push(`${o} aviso${o === 1 ? '' : 's'}`);
+        return parts.join(' • ');
+    }
+
+    if (dismissAllBtn) dismissAllBtn.classList.toggle('hidden', totalCount === 0);
+    if (restoreBtn) {
+        restoreBtn.classList.toggle('hidden', dismissedCount === 0);
+        if (dismissedCount > 0) restoreBtn.textContent = `Restaurar (${dismissedCount})`;
+    }
+    if (toolbar) toolbar.classList.toggle('hidden', totalCount === 0 && dismissedCount === 0);
+
+    body.innerHTML = '';
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+
+    const closeNotifCenter = () => document.getElementById('notifications-center-modal')?.classList.add('hidden');
+
+    const renderSafeParts = (parts) => {
+        if (typeof window.renderLumiPartsHtml === 'function') return window.renderLumiPartsHtml(parts);
+        return (Array.isArray(parts) ? parts : []).map(p => {
+            if (!p) return '';
+            if (p.t === 'money') {
+                const rawM = p.compact ? formatCompact(p.v) : formatMoney(p.v);
+                return `<span class="privacy-sensitive">${esc(rawM)}</span>`;
+            }
+            if (p.t === 'strong') return `<strong>${esc(p.v)}</strong>`;
+            return esc(p.v);
+        }).join('');
+    };
+
+    const buildAlertCard = (al) => {
+        const card = document.createElement('div');
+        const isOverdue = typeof al.dueDays === 'number' && al.dueDays <= 0;
+        card.className = `notif-item-card ${al.isUrgent ? (isOverdue ? 'is-urgent' : 'is-warn') : ''}`;
+        card.innerHTML = `
+            <div class="notif-item-top">
+                <strong class="notif-item-title">${al.title}</strong>
+                <button type="button" class="btn-dismiss-alert" title="Marcar como leída" aria-label="Marcar como leída">${renderIcon('check', 13)}</button>
+            </div>
+            <div class="notif-item-desc">${al.desc}</div>
+            <div class="notif-item-footer">
+                <span></span>
+                <button type="button" class="btn-download-ics" style="display:inline-flex; align-items:center; gap:4px;">${al.actionLabel}</button>
+            </div>
+        `;
+        card.querySelector('.btn-dismiss-alert')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dismissSmartAlert(al.id);
+            updateDashboard();
+            window.renderNotificationsCenter();
+        });
+        card.querySelector('.btn-download-ics')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeNotifCenter();
+            al.onAction?.();
+            if (String(al.id || '').startsWith('pending_')) {
+                setTimeout(() => document.getElementById('history-section-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+            }
+        });
+        return card;
+    };
+
+    const buildPulseBellCard = (sig) => {
+        const card = document.createElement('div');
+        const toneCls = sig.tone === 'critical' ? 'is-urgent' : (sig.tone === 'warn' ? 'is-warn' : '');
+        card.className = `notif-item-card ${toneCls}`;
+
+        const safeActions = (Array.isArray(sig.actions) ? sig.actions : [])
+            .filter(act => act && act.cmd && act.label && (!window.LumenSecurity?.isAllowedCommand || window.LumenSecurity.isAllowedCommand(act.cmd)))
+            .slice(0, 2);
+
+        const actionsHtml = safeActions.map(act => `
+            <button type="button" class="lumi-action-btn ${act.variant === 'primary' ? 'is-primary' : 'is-secondary'}" data-lumen-cmd="${escA(act.cmd)}" data-lumen-args="${escA(JSON.stringify(act.args || []))}" data-lumen-close="1">
+                ${renderIcon(act.icon || 'layers', 12)}
+                <span>${esc(act.label)}</span>
+            </button>
+        `).join('');
+
+        card.innerHTML = `
+            <div class="notif-item-top">
+                <strong class="notif-item-title">${renderIcon(sig.icon || 'bell', 14)}<span>${renderSafeParts(sig.titleParts)}</span></strong>
+                <button type="button" class="btn-dismiss-alert" title="Marcar como leída" aria-label="Marcar como leída">${renderIcon('check', 13)}</button>
+            </div>
+            <div class="notif-item-desc">${renderSafeParts(sig.bodyParts)}</div>
+            ${actionsHtml ? `<div class="notif-item-footer" style="justify-content:flex-start; flex-wrap:wrap; gap:6px;">${actionsHtml}</div>` : ''}
+        `;
+
+        card.querySelector('.btn-dismiss-alert')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const key = String(sig.dismissKey || '');
+            if (key) {
+                if (!Array.isArray(financeData.dismissedAlerts)) financeData.dismissedAlerts = [];
+                financeData.dismissedAlerts = financeData.dismissedAlerts.filter(k => k !== `bell:${key}`);
+                if (!financeData.dismissedAlerts.includes(key)) {
+                    financeData.dismissedAlerts.push(key);
+                    if (financeData.dismissedAlerts.length > 80) {
+                        financeData.dismissedAlerts = financeData.dismissedAlerts.slice(-80);
+                    }
+                }
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+            }
+            syncDismissedAlertsButton();
+            updateDashboard();
+            window.renderNotificationsCenter();
+        });
+        return card;
+    };
+
+    if (totalCount === 0) {
+        body.innerHTML = `
+            <div class="notif-empty-state">
+                <span class="drawer-icon-box positive-box" style="width:46px; height:46px; border-radius:15px;">
+                    ${renderIcon('check', 22)}
+                </span>
+                <strong style="font-size:14.5px; color:var(--text-main);">¡Todo al día!</strong>
+                <small style="font-size:12px; max-width:250px; line-height:1.45;">No tienes vencimientos próximos ni avisos pendientes por gestionar.</small>
+            </div>
+        `;
+        return;
+    }
+
+    if (urgentAlerts.length > 0) {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="notif-section-head is-urgent"><span>Urgentes (≤ 3 días)</span><span>${urgentAlerts.length}</span></div>`;
+        const stack = document.createElement('div');
+        stack.style.cssText = 'display:flex; flex-direction:column; gap:8px;';
+        urgentAlerts.forEach(al => stack.appendChild(buildAlertCard(al)));
+        sec.appendChild(stack);
+        body.appendChild(sec);
+    }
+
+    if (pulseBellSignals.length > 0) {
+        const hasCritPulse = pulseBellSignals.some(s => s.tone === 'critical');
+        const secPulse = document.createElement('div');
+        secPulse.innerHTML = `<div class="notif-section-head ${hasCritPulse ? 'is-urgent' : ''}"><span>Pulso de hoy</span><span>${pulseBellSignals.length}</span></div>`;
+        const stackPulse = document.createElement('div');
+        stackPulse.style.cssText = 'display:flex; flex-direction:column; gap:8px;';
+        pulseBellSignals.forEach(sig => stackPulse.appendChild(buildPulseBellCard(sig)));
+        secPulse.appendChild(stackPulse);
+        body.appendChild(secPulse);
+    }
+
+    if (payrollSaved) {
+        const hideAmounts = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+        const totalLabel = hideAmounts
+            ? `${payrollSaved.items.length} pago(s) próximos`
+            : `${payrollSaved.items.length} pago(s) • Total ${formatMoney(payrollSaved.totalDue)}`;
+        const showCollapse = payrollSaved.items.length > 4;
+
+        const buildPayrollRow = (item) => {
+            if (typeof item === 'string') {
+                const cleanStr = item.replace(/^TC\s+TC\b/i, 'TC');
+                return `<div style="font-size:11.5px; color:var(--text-main); font-weight:600;">• ${esc(cleanStr)}</div>`;
+            }
+            const cleanName = String(item.name || '').replace(/^TC\s+TC\b/i, 'TC');
+            const amtText = hideAmounts ? '••••' : formatMoney(item.amount || 0);
+            const dateBadge = item.dateStr
+                ? `<span style="font-size:10.5px; color:var(--text-muted); font-weight:600; white-space:nowrap;">• Vence ${esc(item.dateStr)}</span>`
+                : '';
+            return `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; line-height:1.3;">
+                    <div style="min-width:0; flex:1; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                        <span style="font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${esc(cleanName)}</span>
+                        ${dateBadge}
+                    </div>
+                    <strong style="font-size:12px; font-weight:800; color:var(--text-main); white-space:nowrap; flex-shrink:0;">${amtText}</strong>
+                </div>
+            `;
+        };
+
+        const secPay = document.createElement('div');
+        secPay.innerHTML = `<div class="notif-section-head"><span>Plan de pagos del periodo</span></div>`;
+        const pCard = document.createElement('div');
+        pCard.className = 'notif-payroll-card';
+        pCard.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="min-width:0; flex:1;">
+                    <div style="font-size:13px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                        <span>${esc(payrollSaved.title || 'Pagos de esta quincena')}</span>
+                    </div>
+                    <div style="font-size:11px; color:var(--text-muted); font-weight:700; margin-top:1px;">${esc(totalLabel)}</div>
+                </div>
+                <button type="button" id="notif-dismiss-payroll-btn" class="btn-dismiss-alert" title="Entendido" aria-label="Descartar resumen de pagos">${renderIcon('check', 13)}</button>
+            </div>
+            <div id="notif-payroll-rows" style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px dashed var(--border-color);">
+                ${(showCollapse ? payrollSaved.items.slice(0, 4) : payrollSaved.items).map(buildPayrollRow).join('')}
+            </div>
+            ${showCollapse ? `<button type="button" id="notif-payroll-toggle-btn" class="mini-action-btn" style="width:100%; font-size:11px; padding:6px;">Ver los ${payrollSaved.items.length} pagos ▾</button>` : ''}
+        `;
+
+        pCard.querySelector('#notif-dismiss-payroll-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            localStorage.removeItem('lumenPayrollQuincenaAlert');
+            window.syncNotificationBellBadge();
+            window.renderNotificationsCenter();
+        });
+
+        const toggleBtn = pCard.querySelector('#notif-payroll-toggle-btn');
+        if (toggleBtn) {
+            let expanded = false;
+            toggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                expanded = !expanded;
+                const rowsEl = pCard.querySelector('#notif-payroll-rows');
+                if (rowsEl) {
+                    rowsEl.innerHTML = (expanded ? payrollSaved.items : payrollSaved.items.slice(0, 4)).map(buildPayrollRow).join('');
+                }
+                toggleBtn.textContent = expanded ? 'Mostrar menos ▴' : `Ver los ${payrollSaved.items.length} pagos ▾`;
+            });
+        }
+
+        secPay.appendChild(pCard);
+        body.appendChild(secPay);
+    }
+
+    if (otherAlerts.length > 0) {
+        const secOther = document.createElement('div');
+        secOther.innerHTML = `<div class="notif-section-head"><span>Avisos del mes</span><span>${otherAlerts.length}</span></div>`;
+        const stack = document.createElement('div');
+        stack.style.cssText = 'display:flex; flex-direction:column; gap:8px;';
+        otherAlerts.forEach(al => stack.appendChild(buildAlertCard(al)));
+        secOther.appendChild(stack);
+        body.appendChild(secOther);
+    }
+};
+
+window.openNotificationsCenter = () => {
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    const modal = document.getElementById('notifications-center-modal');
+    if (!modal) return;
+    window.renderNotificationsCenter();
+    modal.classList.remove('hidden');
+};
+
+// Mantener compatibilidad: ya no inyecta tarjeta gigante en Inicio, solo actualiza campana y centro
+window.renderPayrollQuincenaBanner = () => {
+    document.getElementById('payroll-quincena-inapp-banner')?.remove();
+    window.syncNotificationBellBadge?.();
+    if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
+        window.renderNotificationsCenter?.();
+    }
+};
+
+document.getElementById('btn-open-notifications')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.openNotificationsCenter();
+});
+
+document.getElementById('close-notifications-center-btn')?.addEventListener('click', () => {
+    document.getElementById('notifications-center-modal')?.classList.add('hidden');
+});
+
+document.getElementById('btn-notif-center-settings')?.addEventListener('click', () => {
+    document.getElementById('notifications-center-modal')?.classList.add('hidden');
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    document.getElementById('profile-modal')?.classList.remove('hidden');
+    document.getElementById('profile-main-view')?.classList.add('hidden');
+    document.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
+    const notifView = document.getElementById('profile-notifications-view');
+    if (notifView) {
+        notifView.classList.remove('hidden');
+        notifView.scrollTop = 0;
+    }
+    if (typeof renderNotificationsPrefsUI === 'function') renderNotificationsPrefsUI();
+});
+
+document.getElementById('notif-center-dismiss-all-btn')?.addEventListener('click', () => {
+    if (!Array.isArray(financeData.dismissedAlerts)) financeData.dismissedAlerts = [];
+    const activeAlerts = Array.isArray(window._lumenActiveSmartAlerts) ? window._lumenActiveSmartAlerts : [];
+    activeAlerts.forEach(al => {
+        if (!financeData.dismissedAlerts.includes(al.id)) financeData.dismissedAlerts.push(al.id);
+    });
+    const pulseBellSignals = Array.isArray(window._lumenPulseBellSignals) ? window._lumenPulseBellSignals : [];
+    pulseBellSignals.forEach(sig => {
+        const key = String(sig?.dismissKey || '');
+        if (!key) return;
+        financeData.dismissedAlerts = financeData.dismissedAlerts.filter(k => k !== `bell:${key}`);
+        if (!financeData.dismissedAlerts.includes(key)) financeData.dismissedAlerts.push(key);
+    });
+    if (financeData.dismissedAlerts.length > 80) {
+        financeData.dismissedAlerts = financeData.dismissedAlerts.slice(-80);
+    }
+    localStorage.removeItem('lumenPayrollQuincenaAlert');
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    syncDismissedAlertsButton();
+    updateDashboard();
+    window.renderNotificationsCenter();
+});
+
+document.getElementById('notif-center-restore-btn')?.addEventListener('click', () => {
+    financeData.dismissedAlerts = [];
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    syncDismissedAlertsButton();
+    updateDashboard();
+    window.renderNotificationsCenter();
+});
 
 window.triggerPayrollQuincenaAlert = async (refDateStr) => {
     try {
@@ -5122,9 +10865,12 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
         const items = [];
         let totalDue = 0;
 
-        // 1. Suscripciones activas en el horizonte (15 o 30 días)
-        (financeData.subscriptions || []).filter(s => s.status === 'active' && s.nextBillingDate).forEach(sub => {
+        // 1. Pagos recurrentes de gasto activos en el horizonte (15 o 30 días)
+        (financeData.subscriptions || []).filter(s => s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly && s.nextBillingDate).forEach(sub => {
+            if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
             const d = new Date(`${sub.nextBillingDate}T12:00:00`);
+            const dueMId = getMonthId(d);
+            if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, dueMId)) return;
             const amt = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(Number(sub.amount) || 0);
             if (d >= baseDate && d <= horizon && amt > 0) {
                 items.push({ name: stripLeadingEmoji(sub.name), amount: amt, dateStr: formatShortDue(d), ts: d.getTime() });
@@ -5158,7 +10904,9 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                     const est = calculateCardMinPaymentEstimate(c, bal);
                     const amt = round2(est.totalMinPayment || 0);
                     if (amt > 0) {
-                        items.push({ name: `TC ${stripLeadingEmoji(c.name)}`, amount: amt, dateStr: formatShortDue(payDate), ts: payDate.getTime() });
+                        const cleanCard = stripLeadingEmoji(c.name);
+                    const cardTitle = /^(tc\b|tarjeta\b)/i.test(cleanCard) ? cleanCard : `TC ${cleanCard}`;
+                    items.push({ name: cardTitle, amount: amt, dateStr: formatShortDue(payDate), ts: payDate.getTime() });
                         totalDue = round2(totalDue + amt);
                     }
                 }
@@ -5223,8 +10971,10 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                 id: 8888,
                 title: `Nómina registrada • ${periodTitle}`,
                 body: bodyText,
-                channelId: 'lumen_alerts_v1',
-                schedule: { at: new Date(Date.now() + 2500), allowWhileIdle: true }
+                channelId: 'lumen_alerts_v2',
+                isExactNotification: false,
+                schedule: { at: new Date(Date.now() + 2500) },
+                smallIcon: 'ic_launcher'
             }]
         });
     } catch (err) {
@@ -5307,23 +11057,31 @@ document.addEventListener('submit', (e) => {
             if (inputEl && descEl && tagsInput) {
                 const rawForeign = parseMoneyInput(inputEl.value);
                 if (rawForeign > 0) {
-                    fxRollback = {
-                        amountVal: inputEl.value,
-                        owedVal: owedEl ? owedEl.value : '',
-                        descVal: descEl.value,
-                        tagsVal: tagsInput.value
-                    };
-                    const rate = (financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420);
-                    const convertedCop = round2(rawForeign * rate);
+                    const extraAmtEls = isSharedChk
+                    ? Array.from(document.querySelectorAll('#shared-extra-debtors-list .shared-extra-amount'))
+                    : [];
+                fxRollback = {
+                    amountVal: inputEl.value,
+                    owedVal: owedEl ? owedEl.value : '',
+                    extraOwedVals: extraAmtEls.map(el => el.value),
+                    descVal: descEl.value,
+                    tagsVal: tagsInput.value
+                };
+                const rate = (financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420);
+                const convertedCop = round2(rawForeign * rate);
 
-                    inputEl.value = formatNumberInput(convertedCop);
-                    if (isSharedChk && owedEl) {
-                        const rawOwedForeign = parseMoneyInput(owedEl.value);
-                        if (rawOwedForeign > 0) {
-                            owedEl.value = formatNumberInput(round2(rawOwedForeign * rate));
-                        }
+                inputEl.value = formatNumberInput(convertedCop);
+                if (isSharedChk && owedEl) {
+                    const rawOwedForeign = parseMoneyInput(owedEl.value);
+                    if (rawOwedForeign > 0) {
+                        owedEl.value = formatNumberInput(round2(rawOwedForeign * rate));
                     }
-                    descEl.value = `${descEl.value.trim()} [${formatNumberInput(rawForeign, 2)} ${activeTxCurrency}]`;
+                }
+                extraAmtEls.forEach(el => {
+                    const rawExtra = parseMoneyInput(el.value);
+                    if (rawExtra > 0) el.value = formatNumberInput(round2(rawExtra * rate));
+                });
+                descEl.value = `${descEl.value.trim()} [${formatNumberInput(rawForeign, 2)} ${activeTxCurrency}]`;
 
                     const currencyTag = `#${activeTxCurrency.toLowerCase()}`;
                     if (!tagsInput.value.toLowerCase().includes(currencyTag)) {
@@ -5369,6 +11127,11 @@ document.addEventListener('submit', (e) => {
                 const tagsInput = document.getElementById('trans-tags');
                 if (inputEl) inputEl.value = payload.fxRollback.amountVal;
                 if (owedEl) owedEl.value = payload.fxRollback.owedVal;
+                if (Array.isArray(payload.fxRollback.extraOwedVals)) {
+                    document.querySelectorAll('#shared-extra-debtors-list .shared-extra-amount').forEach((el, i) => {
+                        if (payload.fxRollback.extraOwedVals[i] !== undefined) el.value = payload.fxRollback.extraOwedVals[i];
+                    });
+                }
                 if (descEl) descEl.value = payload.fxRollback.descVal;
                 if (tagsInput) tagsInput.value = payload.fxRollback.tagsVal;
                 updateTxCurrencyPreview();
@@ -5467,16 +11230,16 @@ window.openOmniModal = (config = {}) => {
         document.getElementById('amount').value = formatNumberInput(amount);
         document.getElementById('amount').dispatchEvent(new Event('input'));
     }
+    if (toAccount && type === 'transfer') document.getElementById('to-account').value = toAccount;
     if (account) {
         document.getElementById('account').value = account;
-        if (type === 'expense') {
+        if (type === 'expense' || type === 'transfer') {
             if (installments > 1 && document.getElementById('trans-installments')) {
                 document.getElementById('trans-installments').value = installments;
             }
             if (typeof updateCCInstallmentsPreview === 'function') updateCCInstallmentsPreview(true);
         }
     }
-    if (toAccount && type === 'transfer') document.getElementById('to-account').value = toAccount;
     if (category && type !== 'transfer') {
         document.getElementById('trans-category').value = category;
         userEditedBudgetField = false; 
@@ -5565,6 +11328,17 @@ if (tx.type === 'expense') {
         if (fianzaIvaCheck) fianzaIvaCheck.checked = !!tx.fianzaHasIva;
         if (typeof updateCCInstallmentsPreview === 'function') updateCCInstallmentsPreview(false);
     } else if (tx.type === 'transfer') {
+        if (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) {
+            const instInput = document.getElementById('trans-installments');
+            if (instInput) instInput.value = tx.installments || 1;
+            const rateInput = document.getElementById('trans-rate');
+            if (rateInput) rateInput.value = tx.rate ? formatNumberInput(tx.rate) : '0';
+            const rateTypeInput = document.getElementById('trans-rate-type');
+            if (rateTypeInput) rateTypeInput.value = tx.rateType || 'monthly';
+            const zeroCheck = document.getElementById('trans-zero-interest');
+            if (zeroCheck) zeroCheck.checked = !!tx.zeroInterest;
+            if (typeof updateCCInstallmentsPreview === 'function') updateCCInstallmentsPreview(false);
+        }
         const payModeSel = document.getElementById('transfer-payment-mode');
         const stratSel = document.getElementById('transfer-extra-strategy');
         if (payModeSel) {
@@ -5575,13 +11349,105 @@ if (tx.type === 'expense') {
             stratSel.value = tx.extraStrategy;
             stratSel.dispatchEvent(new Event('change'));
         }
+        const activeLinkedExtra = (financeData.transactions || [])
+            .filter(c => !c.isDeleted && String(c.linkedToTransfer) === String(tx.id) && c.type === 'expense' && !c.isInterestCharge)
+            .reduce((s, c) => round2(s + round2(c.amount || 0)), 0);
+        const effectiveExtraCharges = tx.status === 'pending'
+            ? round2(tx.extraCharges || 0)
+            : (activeLinkedExtra > 0 ? activeLinkedExtra : 0);
+        if (tx.status !== 'pending') {
+            if (effectiveExtraCharges > 0) tx.extraCharges = effectiveExtraCharges;
+            else delete tx.extraCharges;
+        }
         const extraChargesInput = document.getElementById('transfer-extra-charges');
-        if (extraChargesInput) extraChargesInput.value = tx.extraCharges > 0 ? formatNumberInput(tx.extraCharges) : '';
+        if (extraChargesInput) extraChargesInput.value = effectiveExtraCharges > 0 ? formatNumberInput(effectiveExtraCharges) : '';
         if (typeof updateTransferAllocationUI === 'function') {
             updateTransferAllocationUI({ restoreFromTx: tx, keepProvidedAmount: true });
         }
-        if (tx.extraCharges > 0) {
-            document.getElementById('amount').value = formatNumberInput(round2(tx.amount + tx.extraCharges));
+        if (effectiveExtraCharges > 0) {
+            document.getElementById('amount').value = formatNumberInput(round2(tx.amount + effectiveExtraCharges));
+        }
+        if (String(tx.toAccount || '').startsWith('CxC_')) {
+            if (tx.basePurchaseAmount > 0 && tx.fianzaAmount > 0) {
+                document.getElementById('amount').value = formatNumberInput(tx.basePurchaseAmount);
+                document.getElementById('description').value = tx.description.replace(/\s*\(\+Fianza [^)]+\)$/, '');
+            }
+            const fianzaInput = document.getElementById('trans-fianza');
+            if (fianzaInput) fianzaInput.value = tx.fianzaRate ? formatNumberInput(tx.fianzaRate) : '';
+            const fianzaTypeSel = document.getElementById('trans-fianza-type');
+            if (fianzaTypeSel) fianzaTypeSel.value = tx.fianzaType || 'pct';
+            const fianzaIvaCheck = document.getElementById('trans-fianza-iva');
+            if (fianzaIvaCheck) fianzaIvaCheck.checked = !!tx.fianzaHasIva;
+            const bridgeModeSel = document.getElementById('tx-cxc-repay-mode');
+            if (bridgeModeSel) {
+                bridgeModeSel.value = tx.cxcRepaymentMode || (tx.isBridgeCredit ? 'direct_to_lender' : 'via_me');
+                bridgeModeSel.dispatchEvent(new Event('change'));
+            }
+            const waiveChk = document.getElementById('tx-cxc-waive-interest');
+            if (waiveChk) waiveChk.checked = !!tx.cxcWaiveInterest;
+        }
+        if (tx.installments !== undefined || String(tx.toAccount || '').startsWith('CxC_')) {
+            const instInput = document.getElementById('trans-installments');
+            if (instInput) instInput.value = tx.installments || 1;
+            const rateInput = document.getElementById('trans-rate');
+            if (rateInput) rateInput.value = tx.rate ? formatNumberInput(tx.rate) : '0';
+            const rateTypeInput = document.getElementById('trans-rate-type');
+            if (rateTypeInput) rateTypeInput.value = tx.rateType || 'monthly';
+            const zeroCheck = document.getElementById('trans-zero-interest');
+            if (zeroCheck) zeroCheck.checked = tx.zeroInterest !== undefined ? !!tx.zeroInterest : ((parseInt(tx.installments, 10) || 1) === 1 && !(parseFloat(tx.rate) > 0));
+            if (typeof updateCCInstallmentsPreview === 'function') updateCCInstallmentsPreview(false);
+        }
+    } else if (tx.type === 'income') {
+        if (typeof syncRefundIncomeUI === 'function') syncRefundIncomeUI();
+        const refChk = document.getElementById('tx-is-refund-check');
+        const refFields = document.getElementById('tx-refund-fields');
+        const refSel = document.getElementById('tx-refund-category-select');
+        if (refChk) refChk.checked = !!tx.isRefund;
+        if (refFields) refFields.classList.toggle('hidden', !tx.isRefund);
+        if (refSel && tx.isRefund && tx.refundCategory) {
+            const targetVal = `${tx.refundCategory}::${tx.refundSubcategory || 'General'}`;
+            if (Array.from(refSel.options).some(o => o.value === targetVal)) refSel.value = targetVal;
+        }
+    }
+
+    document.getElementById('tx-adjustment-convert-banner')?.remove();
+    if (tx.isAdjustment && (tx.type === 'expense' || tx.type === 'income') && typeof convertAdjustmentTransactionToReal === 'function') {
+        const txFormEl = document.getElementById('transaction-form');
+        const txScrollEl = txFormEl?.querySelector('.tx-form-scroll') || txFormEl;
+        if (txScrollEl) {
+            const isExpAdj = tx.type === 'expense';
+            const convBanner = document.createElement('div');
+            convBanner.id = 'tx-adjustment-convert-banner';
+            convBanner.className = 'glass-sub-box';
+            convBanner.style.cssText = 'margin-top:0; margin-bottom:12px; padding:10px 12px; border-color:var(--accent-border); background:color-mix(in srgb, var(--accent) 8%, var(--card-inner-bg)); display:flex; flex-direction:column; gap:8px;';
+            convBanner.innerHTML = `
+              <div style="font-size:11.5px; line-height:1.38; color:var(--text-muted);">
+                  <strong style="display:block; color:var(--text-main); font-size:12px; margin-bottom:2px;">Ajuste contable silencioso</strong>
+                  Este movimiento cuadró tu saldo sin sumar a tu presupuesto. Elige una categoría abajo y conviértelo si fue un ${isExpAdj ? 'gasto' : 'ingreso'} real.
+              </div>
+              <button type="button" id="btn-convert-adj-to-real" class="mini-action-btn" style="align-self:flex-start; background:var(--accent-soft); color:var(--accent); border-color:var(--accent-border); font-weight:800; font-size:11px; padding:6px 11px;">
+                  Convertir en ${isExpAdj ? 'gasto' : 'ingreso'} real
+              </button>
+            `;
+            txScrollEl.prepend(convBanner);
+
+            convBanner.querySelector('#btn-convert-adj-to-real')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const chosenCat = document.getElementById('trans-category')?.value || '';
+                const chosenDesc = document.getElementById('description')?.value || '';
+                const res = convertAdjustmentTransactionToReal(tx.id, {
+                    category: chosenCat,
+                    description: chosenDesc
+                });
+                if (!res.ok) {
+                    alert(res.reason || 'No se pudo convertir el ajuste.');
+                    return;
+                }
+                hasUnsavedChanges = false;
+                document.getElementById('transaction-modal')?.classList.add('hidden');
+                updateDashboard();
+                window.showLumenToast?.(`Convertido en ${isExpAdj ? 'gasto' : 'ingreso'} real`, 'success');
+            });
         }
     }
 };
@@ -5600,12 +11466,16 @@ document.querySelectorAll('.fab-option').forEach(opt => {
 form?.addEventListener('submit', (e) => {
     e.preventDefault();
     const editId = document.getElementById('edit-id').value;
-    const type = typeSelect ? typeSelect.value : 'expense';
+    let type = typeSelect ? typeSelect.value : 'expense';
     const status = document.getElementById('trans-status').value;
     const recurrence = !editId ? (document.getElementById('trans-recurrence')?.value || 'none') : 'none';
     const recCount = recurrence !== 'none' ? Math.max(2, Math.min(60, parseInt(document.getElementById('trans-recurrence-count')?.value, 10) || 12)) : 1;
     const account = document.getElementById('account').value;
-    const toAccount = document.getElementById('to-account').value;
+    let toAccount = document.getElementById('to-account').value;
+    if (type === 'transfer' && (!toAccount || String(account) === String(toAccount))) {
+        alert('Selecciona una cuenta destino diferente a la cuenta de origen.');
+        return;
+    }
     let description = document.getElementById('description').value.trim();
     const amount = parseMoneyInput(document.getElementById('amount').value);
     const budgetedVal = parseMoneyInput(document.getElementById('trans-budgeted-amount')?.value);
@@ -5616,37 +11486,129 @@ form?.addEventListener('submit', (e) => {
         return;
     }
 
-    // --- LÓGICA DE GASTO COMPARTIDO (PADRE + HIJO VINCULADO) ---
+    if (type === 'transfer') {
+        if (!toAccount || String(account) === String(toAccount)) {
+            alert('Selecciona una cuenta destino distinta a la cuenta origen.');
+            return;
+        }
+        const preExtra = round2(parseMoneyInput(document.getElementById('transfer-extra-charges')?.value));
+        if (preExtra > 0 && preExtra >= amount) {
+            alert('Los intereses o cargos extra deben ser menores al monto total transferido.');
+            return;
+        }
+    }
+
+    // --- LÓGICA DE GASTO COMPARTIDO (1 O VARIAS PERSONAS) ---
     let finalAmount = amount;
     const isShared = document.getElementById('is-shared-expense')?.checked;
-    const owedAmount = parseMoneyInput(document.getElementById('shared-owed-amount')?.value);
-    const debtorName = document.getElementById('shared-debtor-name')?.value.trim() || 'Alguien';
-    let createdSharedChildTx = null;
+    const extraDebtors = [];
+    if (type === 'expense' && isShared) {
+        const firstOwed = parseMoneyInput(document.getElementById('shared-owed-amount')?.value);
+        const firstName = (document.getElementById('shared-debtor-name')?.value || '').trim();
+        if (firstOwed > 0) {
+            extraDebtors.push({ name: firstName || 'Persona 1', amount: firstOwed });
+        }
+        document.querySelectorAll('#shared-extra-debtors-list .shared-extra-debtor-row').forEach((row, idx) => {
+            const pAmt = parseMoneyInput(row.querySelector('.shared-extra-amount')?.value);
+            const pName = (row.querySelector('.shared-extra-name')?.value || '').trim();
+            if (pAmt > 0) {
+                extraDebtors.push({ name: pName || `Persona ${idx + 2}`, amount: pAmt });
+            }
+        });
+    }
 
-    if (type === 'expense' && isShared && owedAmount > 0) {
-        if (owedAmount >= amount) { alert('El monto que te deben debe ser menor al total pagado.'); return; }
-        finalAmount = round2(amount - owedAmount); 
-        const originalAmountFormatted = formatMoney(amount);
-        description = `${description} (Mi parte de ${originalAmountFormatted})`;
+    const totalOwedAmount = round2(extraDebtors.reduce((s, d) => round2(s + d.amount), 0));
+    const createdSharedChildTxs = [];
+    let convertedFullThirdParty = false;
 
-        const accId = 'CxC_' + debtorName.replace(/\s+/g, '_');
-        if (!financeData.customAccounts.some(a => a.id === accId)) {
-            financeData.customAccounts.push({ id: accId, name: `Me debe: ${debtorName}`, category: 'asset', isDefault: false, showWhenZero: true });
+    if (type === 'expense' && isShared && totalOwedAmount > 0) {
+        if (totalOwedAmount > round2(amount + 0.01)) {
+            alert('La suma de lo que te deben no puede superar el monto total pagado.');
+            return;
         }
 
-        createdSharedChildTx = {
-            id: baseDateObj.getTime() + 999,
-            monthId: (typeof getMonthId === 'function') ? getMonthId(baseDateObj) : '0000-00',
-            type: 'transfer',
-            status: status,
-            account: account,
-            toAccount: accId,
-            description: `Préstamo a ${debtorName} (Compra total: ${originalAmountFormatted})`,
-            amount: owedAmount,
-            date: `${baseDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${baseDateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
-            isAdjustment: false
+        const ensureCxcDebtorAcc = (name) => {
+            const pAccId = 'CxC_' + name.replace(/\s+/g, '_');
+            if (!financeData.customAccounts.some(a => a.id === pAccId)) {
+                financeData.customAccounts.push({
+                    id: pAccId,
+                    name: `Me debe: ${name}`,
+                    category: 'asset',
+                    isDefault: false,
+                    showWhenZero: false,
+                    isLiquid: false,
+                    excludeFromLiquidity: true
+                });
+            }
+            return pAccId;
         };
-        financeData.transactions.push(createdSharedChildTx);
+
+        const dateFmtShared = `${baseDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${baseDateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+        const mIdShared = (typeof getMonthId === 'function') ? getMonthId(baseDateObj) : '0000-00';
+        const originalAmountFormatted = formatMoney(amount);
+        const usedIdsNow = new Set((financeData.transactions || []).map(t => Number(t.id)));
+        const allocChildId = (offset) => {
+            let cid = baseDateObj.getTime() + 999 + offset;
+            while (usedIdsNow.has(cid)) cid += 1;
+            usedIdsNow.add(cid);
+            return cid;
+        };
+
+        const isFullThirdParty = Math.abs(totalOwedAmount - amount) <= 0.01;
+
+        if (isFullThirdParty) {
+            // 100% cubierto por 1 o varias personas: la primera es la transferencia maestra y las demás quedan vinculadas como hijas (cero gasto $0)
+            const firstPerson = extraDebtors[0];
+            const firstAccId = ensureCxcDebtorAcc(firstPerson.name);
+            type = 'transfer';
+            toAccount = firstAccId;
+            finalAmount = firstPerson.amount;
+            convertedFullThirdParty = true;
+            const baseConcept = description || 'Compra compartida';
+            description = baseConcept.toLowerCase().includes(firstPerson.name.toLowerCase())
+                ? baseConcept
+                : `${baseConcept} (${firstPerson.name})`;
+
+            extraDebtors.slice(1).forEach((person, idx) => {
+                const pAccId = ensureCxcDebtorAcc(person.name);
+                const childTx = {
+                    id: allocChildId(idx),
+                    monthId: mIdShared,
+                    type: 'transfer',
+                    status: status,
+                    account: account,
+                    toAccount: pAccId,
+                    description: `${baseConcept} (${person.name} · Compra total: ${originalAmountFormatted})`,
+                    amount: person.amount,
+                    date: dateFmtShared,
+                    isAdjustment: false
+                };
+                createdSharedChildTxs.push(childTx);
+                financeData.transactions.push(childTx);
+            });
+        } else {
+            finalAmount = round2(amount - totalOwedAmount);
+            const namesSummary = extraDebtors.map(d => `${d.name} ${formatMoney(d.amount)}`).join(', ');
+            description = `${description} (Mi parte de ${originalAmountFormatted} · Cobros: ${namesSummary})`;
+
+            extraDebtors.forEach((person, idx) => {
+                const pAccId = ensureCxcDebtorAcc(person.name);
+                const childTx = {
+                    id: allocChildId(idx),
+                    monthId: mIdShared,
+                    type: 'transfer',
+                    status: status,
+                    account: account,
+                    toAccount: pAccId,
+                    description: `Préstamo a ${person.name} (Compra total: ${originalAmountFormatted})`,
+                    amount: person.amount,
+                    date: dateFmtShared,
+                    isAdjustment: false
+                };
+                createdSharedChildTxs.push(childTx);
+                financeData.transactions.push(childTx);
+            });
+        }
     }
 
     // --- LÓGICA DE REEMBOLSO / DEVOLUCIÓN / CASHBACK ---
@@ -5704,6 +11666,11 @@ form?.addEventListener('submit', (e) => {
             preservedEditMeta = {
                 id: oldT.id,
                 isCleared: !!oldT.isCleared,
+                isAdjustment: !!oldT.isAdjustment,
+                isCreditSale: !!oldT.isCreditSale,
+                cxcDueDate: oldT.cxcDueDate || '',
+                isCxcWriteOff: !!oldT.isCxcWriteOff,
+                prevCxcDueDate: oldT.prevCxcDueDate || '',
                 tags: Array.isArray(oldT.tags) ? [...oldT.tags] : undefined,
                 linkedLibranzas: Array.isArray(oldT.linkedLibranzas) ? [...oldT.linkedLibranzas] : undefined,
                 splitGroupId: oldT.splitGroupId,
@@ -5712,22 +11679,25 @@ form?.addEventListener('submit', (e) => {
                 isSharedTrip: oldT.isSharedTrip,
                 paidBy: oldT.paidBy,
                 paidInstallments: parseInt(oldT.paidInstallments, 10) || 0,
-            extraPrincipalPaid: round2(oldT.extraPrincipalPaid || 0),
-            wasClosedByExtra: !!oldT.wasClosedByExtra,
-            isRefund: !!oldT.isRefund,
-            refundCategory: oldT.refundCategory || '',
-            refundSubcategory: oldT.refundSubcategory || '',
-            linkedSubscriptionId: oldT.linkedSubscriptionId || null,
-            prevSubscriptionBillingDate: oldT.prevSubscriptionBillingDate || '',
-            linkedAssetId: oldT.linkedAssetId || null,
-            linkedObligationId: oldT.linkedObligationId || null,
-            assetExpenseApplied: round2(oldT.assetExpenseApplied || 0),
-            assetObligationPaidYear: oldT.assetObligationPaidYear || null,
-            isGmfTax: !!oldT.isGmfTax,
-            isAccountMgmtFee: !!oldT.isAccountMgmtFee,
-            mgmtFeeAccountId: oldT.mgmtFeeAccountId || null,
-            mgmtFeeMonthId: oldT.mgmtFeeMonthId || ''
-        };
+                extraPrincipalPaid: round2(oldT.extraPrincipalPaid || 0),
+                wasClosedByExtra: !!oldT.wasClosedByExtra,
+                origFinancedAmount: round2(oldT.amount || 0),
+                origInstallments: parseInt(oldT.installments, 10) || 1,
+                origRate: parseFloat(oldT.rate) || 0,
+                origMonthlyQuota: round2(oldT.monthlyQuota || 0),
+                wasRefund: !!oldT.isRefund,
+                linkedSubscriptionId: oldT.linkedSubscriptionId || null,
+                prevSubscriptionBillingDate: oldT.prevSubscriptionBillingDate || '',
+                linkedAssetId: oldT.linkedAssetId || null,
+                linkedObligationId: oldT.linkedObligationId || null,
+                assetExpenseApplied: round2(oldT.assetExpenseApplied || 0),
+                assetObligationPaidYear: oldT.assetObligationPaidYear || null,
+                isCardAdvance: !!oldT.isCardAdvance,
+                isGmfTax: !!oldT.isGmfTax,
+                isAccountMgmtFee: !!oldT.isAccountMgmtFee,
+                mgmtFeeAccountId: oldT.mgmtFeeAccountId || null,
+                mgmtFeeMonthId: oldT.mgmtFeeMonthId || ''
+            };
         }
         if (oldT && oldT.type === 'transfer' && typeof revertTransferAllocation === 'function') revertTransferAllocation(oldT);
         if (oldT && typeof isTxClosed === 'function' && isTxClosed(oldT) && typeof getAccountObj === 'function' && getAccountObj(oldT.account).category === 'pocket') {
@@ -5786,16 +11756,28 @@ form?.addEventListener('submit', (e) => {
                 });
             }
         }
+        const inheritedAdj = Boolean(preservedEditMeta && step === 0 && preservedEditMeta.isAdjustment);
+        const isCxcCreditIncome = type === 'income'
+            && String(account || '').startsWith('CxC_')
+            && account !== 'CxC_Gastos_Acompanante'
+            && !inheritedAdj
+            && !(isRefundChecked && refundCatName);
         const txData = {
             id: resolvedTxId,
             monthId: (typeof getMonthId === 'function') ? getMonthId(txDate) : '0000-00', type, status: instStatus,
             account, category: savedCategory, subcategory: savedSubcategory,
             description: recCount > 1 ? `${description} (${step + 1}/${recCount})` : description,
             amount: finalAmount, budgetedAmount: budgetedVal > 0 ? budgetedVal : (instStatus === 'pending' ? finalAmount : 0),
-            date: `${txDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`, isAdjustment: false
+            date: `${txDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
+            isAdjustment: inheritedAdj,
+            ...(isCxcCreditIncome ? { isCreditSale: true } : {})
         };
         if (preservedEditMeta && step === 0) {
             if (preservedEditMeta.isCleared) txData.isCleared = true;
+            if (preservedEditMeta.cxcDueDate) txData.cxcDueDate = preservedEditMeta.cxcDueDate;
+            if (preservedEditMeta.isCxcWriteOff) txData.isCxcWriteOff = true;
+            if (preservedEditMeta.prevCxcDueDate) txData.prevCxcDueDate = preservedEditMeta.prevCxcDueDate;
+            if (preservedEditMeta.isCardAdvance) txData.isCardAdvance = true;
             if (preservedEditMeta.isGmfTax) txData.isGmfTax = true;
             if (preservedEditMeta.isAccountMgmtFee) {
                 txData.isAccountMgmtFee = true;
@@ -5809,10 +11791,9 @@ form?.addEventListener('submit', (e) => {
             if (preservedEditMeta.isTripIsolated) txData.isTripIsolated = preservedEditMeta.isTripIsolated;
             if (preservedEditMeta.isSharedTrip) txData.isSharedTrip = preservedEditMeta.isSharedTrip;
             if (preservedEditMeta.paidBy) txData.paidBy = preservedEditMeta.paidBy;
-            if (preservedEditMeta.isRefund) {
-                txData.isRefund = true;
-                if (preservedEditMeta.refundCategory) txData.refundCategory = preservedEditMeta.refundCategory;
-                if (preservedEditMeta.refundSubcategory) txData.refundSubcategory = preservedEditMeta.refundSubcategory;
+            if (preservedEditMeta.wasRefund && !(isRefundChecked && refundCatName)) {
+                txData.description = txData.description.replace(/\s*\(Reembolso [^)]+\)$/i, '');
+                if (Array.isArray(txData.tags)) txData.tags = txData.tags.filter(tg => tg !== 'reembolso');
             }
             if (preservedEditMeta.linkedSubscriptionId) {
                 txData.linkedSubscriptionId = preservedEditMeta.linkedSubscriptionId;
@@ -5869,7 +11850,13 @@ form?.addEventListener('submit', (e) => {
                 if (preservedEditMeta && step === 0 && preservedEditMeta.wasClosedByExtra && keptPaid >= inst) {
                     txData.wasClosedByExtra = true;
                 }
-                txData.monthlyQuota = amort.payment;
+                const sameCreditTerms = preservedEditMeta && step === 0
+                    && keptExtra > 0
+                    && Math.abs(financedPrincipal - preservedEditMeta.origFinancedAmount) < 0.01
+                    && inst === preservedEditMeta.origInstallments
+                    && Math.abs(rate - preservedEditMeta.origRate) < 0.0001
+                    && preservedEditMeta.origMonthlyQuota > 0;
+                txData.monthlyQuota = sameCreditTerms ? preservedEditMeta.origMonthlyQuota : amort.payment;
                 txData.totalWithInterest = amort.totalWithInterest;
             }
         }
@@ -5890,6 +11877,82 @@ form?.addEventListener('submit', (e) => {
                 }
                 txData.extraCharges = extraChargesAmt;
                 txData.amount = round2(finalAmount - extraChargesAmt);
+            }
+
+            const isToCxcTarget = Boolean(toAccount && String(toAccount).startsWith('CxC_'));
+
+            // Diferido en cuotas para avances o préstamos de cupo/tarjeta hacia CxC_
+            if ((accObj.category === 'credit_card' || accObj.debtType === 'revolving') && toAccount && String(toAccount) !== String(account)) {
+                const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+                const isZeroChecked = !!document.getElementById('trans-zero-interest')?.checked;
+                const rate = isZeroChecked ? 0 : parseMoneyInput(document.getElementById('trans-rate')?.value);
+                const rateType = document.getElementById('trans-rate-type')?.value || 'monthly';
+
+                if (isToCxcTarget) {
+                    const fianzaVal = parseMoneyInput(document.getElementById('trans-fianza')?.value);
+                    const fianzaType = document.getElementById('trans-fianza-type')?.value || 'pct';
+                    const fianzaIva = !!document.getElementById('trans-fianza-iva')?.checked;
+                    const fianzaAmt = typeof calculateFianzaAmount === 'function'
+                        ? calculateFianzaAmount(txData.amount, fianzaVal, fianzaType, fianzaIva)
+                        : 0;
+                    if (fianzaAmt > 0) {
+                        txData.basePurchaseAmount = txData.amount;
+                        txData.fianzaAmount = fianzaAmt;
+                        txData.fianzaRate = fianzaVal;
+                        txData.fianzaType = fianzaType;
+                        txData.fianzaHasIva = fianzaIva;
+                        txData.amount = round2(txData.amount + fianzaAmt);
+                        if (!txData.description.includes('(+Fianza')) {
+                            txData.description = `${txData.description} (+Fianza ${formatCompact(fianzaAmt)})`;
+                        }
+                    }
+                    txData.isBridgeCredit = true;
+                    txData.cxcRepaymentMode = document.getElementById('tx-cxc-repay-mode')?.value || (convertedFullThirdParty ? 'direct_to_lender' : 'direct_to_lender');
+                    txData.cxcWaiveInterest = Boolean(accObj.category === 'credit_card' && inst > 1 && !(isZeroChecked || rate === 0) && document.getElementById('tx-cxc-waive-interest')?.checked);
+                    delete txData.isCardAdvance;
+                } else {
+                    txData.isCardAdvance = true;
+                }
+
+                if (typeof calculateAmortization === 'function') {
+                    const amort = calculateAmortization(txData.amount, inst, rate, rateType);
+                    const keptPaid = (preservedEditMeta && step === 0) ? Math.min(inst, Math.max(0, preservedEditMeta.paidInstallments || 0)) : 0;
+                    const keptExtra = (preservedEditMeta && step === 0) ? Math.max(0, round2(preservedEditMeta.extraPrincipalPaid || 0)) : 0;
+                    txData.installments = inst;
+                    txData.rate = rate;
+                    txData.rateType = rateType;
+                    txData.zeroInterest = isZeroChecked || rate === 0;
+                    txData.paidInstallments = keptPaid;
+                    if (keptExtra > 0) txData.extraPrincipalPaid = keptExtra;
+                    if (preservedEditMeta && step === 0 && preservedEditMeta.wasClosedByExtra && keptPaid >= inst) {
+                        txData.wasClosedByExtra = true;
+                    }
+                    txData.monthlyQuota = amort.payment;
+                    txData.totalWithInterest = amort.totalWithInterest;
+                }
+            } else if (isToCxcTarget && accObj.category === 'debt' && accObj.debtType !== 'revolving') {
+                txData.isBridgeCredit = true;
+                txData.cxcRepaymentMode = document.getElementById('tx-cxc-repay-mode')?.value || 'direct_to_lender';
+            }
+
+            if (isToCxcTarget && isLiabilityCategory(accObj.category) && !txData.cxcDueDate) {
+                const cyc = typeof getCardActivePayCycle === 'function' ? getCardActivePayCycle(accObj, txDate) : null;
+                let autoDueStr = cyc?.activePayDate ? toLocalIsoDateStr(cyc.activePayDate) : '';
+                if (!autoDueStr && accObj.paymentDay) {
+                    const pDay = Math.max(1, Math.min(31, parseInt(accObj.paymentDay, 10) || 30));
+                    const maxD = new Date(txDate.getFullYear(), txDate.getMonth() + 1, 0).getDate();
+                    let cand = new Date(txDate.getFullYear(), txDate.getMonth(), Math.min(pDay, maxD), 12, 0, 0);
+                    if (cand < txDate) {
+                        const maxN = new Date(txDate.getFullYear(), txDate.getMonth() + 2, 0).getDate();
+                        cand = new Date(txDate.getFullYear(), txDate.getMonth() + 1, Math.min(pDay, maxN), 12, 0, 0);
+                    }
+                    autoDueStr = toLocalIsoDateStr(cand);
+                }
+                if (autoDueStr) {
+                    txData.cxcDueDate = autoDueStr;
+                    const cxcTargetAcc = financeData.customAccounts.find(a => String(a.id) === String(toAccount));
+                    if (cxcTargetAcc && !cxcTargetAcc.cxcDueDate) cxcTargetAcc.cxcDueDate = autoDueStr;
+                }
             }
             
             const netDebtPayment = txData.amount;
@@ -5916,8 +11979,9 @@ form?.addEventListener('submit', (e) => {
                                 if (step === 0) return true;
                                 const refT = financeData.transactions.find(t => String(t.id) === String(cb.value));
                                 if (!refT) return false;
-                                const remAfterStep0 = Math.max(1, parseInt(refT.installments, 10) || 1) - (parseInt(refT.paidInstallments, 10) || 0);
-                                return remAfterStep0 > step;
+                                const step0Applied = status === 'closed' ? 1 : 0;
+                                const remBeforeSubmit = Math.max(1, parseInt(refT.installments, 10) || 1) - Math.max(0, (parseInt(refT.paidInstallments, 10) || 0) - step0Applied);
+                                return remBeforeSubmit > step;
                             })
                             .map(cb => ({
                                 kind: 'cc_tx', txId: cb.value, mode: payMode, amountApplied: parseFloat(cb.getAttribute('data-quota'))
@@ -5939,7 +12003,7 @@ form?.addEventListener('submit', (e) => {
                 if (toObj && toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, netTransferAmt);
 
                 const applyAdvanceFee = !!document.getElementById('tx-apply-tc-advance-fee')?.checked;
-                const tcAdvanceFeeAmt = (accObj.category === 'credit_card' && accObj.hasAdvanceFee && toAccount && toAccount !== account && applyAdvanceFee)
+                const tcAdvanceFeeAmt = (accObj.category === 'credit_card' && accObj.hasAdvanceFee && toAccount && toAccount !== account && !String(toAccount).startsWith('CxC_') && applyAdvanceFee)
                     ? round2(accObj.advanceFee || 0)
                     : 0;
 
@@ -5959,6 +12023,9 @@ form?.addEventListener('submit', (e) => {
                         amount: tcAdvanceFeeAmt,
                         date: txData.date,
                         isAdjustment: false,
+                        installments: 1,
+                        paidInstallments: 0,
+                        zeroInterest: true,
                         linkedToTransfer: txData.id
                     });
                 }
@@ -5990,7 +12057,7 @@ form?.addEventListener('submit', (e) => {
                 if (p) p.yields = round2((p.yields || 0) + finalAmount);
             } else if (type === 'expense' && accObj.category === 'pocket' && typeof adjustPocketBalance === 'function') {
                 adjustPocketBalance(accObj.id, -finalAmount);
-            } else if (step === 0 && type === 'income' && pendingOmniPayrollLibranza && typeof applyPayrollLibranzas === 'function') {
+            } else if (step === 0 && type === 'income' && pendingOmniPayrollLibranza && !txData.linkedLibranzas && typeof applyPayrollLibranzas === 'function') {
                 const appliedLib = applyPayrollLibranzas(txData.monthId, pendingOmniPayrollLibranza.periodVal, txDate, pendingOmniPayrollLibranza.isBiweekly);
                 if (appliedLib.length > 0) {
                     txData.linkedLibranzas = appliedLib.map(l => ({ txId: l.txId, intTxId: l.intTxId, debtId: l.debtId, targetTxId: l.targetTxId, pocketId: l.pocketId, pocketAmt: l.pocketAmt, quoteStep: l.quoteStep }));
@@ -6001,23 +12068,39 @@ form?.addEventListener('submit', (e) => {
         if (step === 0 && createdRoundUpTx) {
             createdRoundUpTx.parentId = txData.id;
         }
-        if (step === 0 && createdSharedChildTx) {
-            createdSharedChildTx.parentId = txData.id;
-            if (accObj.category === 'credit_card' || accObj.debtType === 'revolving') {
-                const cInst = txData.installments || 1;
-                const cRate = txData.rate || 0;
-                const cRateType = txData.rateType || 'monthly';
-                const cAmort = typeof calculateAmortization === 'function'
-                    ? calculateAmortization(createdSharedChildTx.amount, cInst, cRate, cRateType)
-                    : { payment: createdSharedChildTx.amount, totalWithInterest: createdSharedChildTx.amount };
-                createdSharedChildTx.installments = cInst;
-                createdSharedChildTx.paidInstallments = 0;
-                createdSharedChildTx.rate = cRate;
-                createdSharedChildTx.rateType = cRateType;
-                createdSharedChildTx.zeroInterest = !!txData.zeroInterest;
-                createdSharedChildTx.monthlyQuota = cAmort.payment;
-                createdSharedChildTx.totalWithInterest = cAmort.totalWithInterest;
-            }
+        if (step === 0 && createdSharedChildTxs.length > 0) {
+            const cInst = txData.installments || 1;
+            const cRate = txData.rate || 0;
+            const cRateType = txData.rateType || 'monthly';
+            const sharedRepayMode = document.getElementById('tx-cxc-repay-mode')?.value || (convertedFullThirdParty ? 'direct_to_lender' : 'via_me');
+            const sharedWaiveInt = Boolean(accObj.category === 'credit_card' && cInst > 1 && cRate > 0 && document.getElementById('tx-cxc-waive-interest')?.checked);
+
+            createdSharedChildTxs.forEach(childTx => {
+                childTx.parentId = txData.id;
+                if (instStatus === 'closed' && accObj.category === 'pocket' && typeof adjustPocketBalance === 'function') {
+                    adjustPocketBalance(accObj.id, -round2(childTx.amount));
+                }
+                if (accObj.category === 'credit_card' || accObj.debtType === 'revolving') {
+                    const cAmort = typeof calculateAmortization === 'function'
+                        ? calculateAmortization(childTx.amount, cInst, cRate, cRateType)
+                        : { payment: childTx.amount, totalWithInterest: childTx.amount };
+                    childTx.isBridgeCredit = true;
+                    childTx.cxcRepaymentMode = sharedRepayMode;
+                    childTx.cxcWaiveInterest = sharedWaiveInt;
+                    childTx.installments = cInst;
+                    childTx.paidInstallments = 0;
+                    childTx.rate = cRate;
+                    childTx.rateType = cRateType;
+                    childTx.zeroInterest = !!txData.zeroInterest;
+                    childTx.monthlyQuota = cAmort.payment;
+                    childTx.totalWithInterest = cAmort.totalWithInterest;
+                    if (txData.cxcDueDate) {
+                        childTx.cxcDueDate = txData.cxcDueDate;
+                        const cxcAccRef = financeData.customAccounts.find(a => String(a.id) === String(childTx.toAccount));
+                        if (cxcAccRef && !cxcAccRef.cxcDueDate) cxcAccRef.cxcDueDate = txData.cxcDueDate;
+                    }
+                }
+            });
         }
         if (isRefundChecked && refundCatName) {
             txData.isRefund = true;
@@ -6030,36 +12113,51 @@ form?.addEventListener('submit', (e) => {
         financeData.transactions.push(txData);
     }
 
-    // --- AUTO-VINCULACIÓN BIDIRECCIONAL CON RECURRENTES Y PRESUPUESTO ---
+    // --- AUTO-VINCULACIÓN BIDIRECCIONAL CON RECURRENTES Y PRESUPUESTO (GASTOS, INGRESOS Y 100% COMPARTIDOS) ---
     let tariffSyncPromptPayload = null;
-    if (!editId && type === 'expense' && status === 'closed' && recCount === 1) {
+    if (!editId && status === 'closed' && recCount === 1 && (type === 'expense' || type === 'income' || convertedFullThirdParty) && !(isRefundChecked && refundCatName)) {
+        const effRecType = convertedFullThirdParty ? 'expense' : type;
+        const rawSelParts = (document.getElementById('trans-category')?.value || '').split('::');
+        const lookupCat = savedCategory || rawSelParts[0] || '';
+        const lookupSub = savedSubcategory || rawSelParts[1] || 'General';
         const txMonthStr = typeof getMonthId === 'function' ? getMonthId(baseDateObj) : '';
         let matchedSub = null;
 
         if (pendingOmniSubscriptionId) {
-            matchedSub = (financeData.subscriptions || []).find(s => String(s.id) === String(pendingOmniSubscriptionId) && s.status === 'active') || null;
+            matchedSub = (financeData.subscriptions || []).find(s => String(s.id) === String(pendingOmniSubscriptionId) && s.status === 'active' && !s.isPatrimonialOnly) || null;
         }
-        if (!matchedSub && savedCategory && savedSubcategory && savedSubcategory !== 'General' && typeof getRecurringLinkedToSubcat === 'function') {
-            const candidates = getRecurringLinkedToSubcat(savedCategory, savedSubcategory, true);
+        if (!matchedSub && lookupCat && lookupSub && lookupSub !== 'General' && typeof getRecurringLinkedToSubcat === 'function') {
+            const candidates = getRecurringLinkedToSubcat(lookupCat, lookupSub, true, effRecType).filter(s => !s.isPatrimonialOnly);
             matchedSub = candidates.find(s => !isRecurringPaidInMonth(s, txMonthStr)) || candidates[0] || null;
         }
-        if (!matchedSub && typeof findMatchingSubscriptionForExpense === 'function') {
+        if (!matchedSub && effRecType === 'expense' && typeof findMatchingSubscriptionForExpense === 'function') {
             matchedSub = findMatchingSubscriptionForExpense(description, null);
+        }
+        if (!matchedSub && effRecType === 'income') {
+            const normDesc = typeof normalizeCategoryName === 'function' ? normalizeCategoryName(stripLeadingEmoji(description || '')) : String(description || '').toLowerCase();
+            matchedSub = (financeData.subscriptions || []).find(s => {
+                if (!s || s.status !== 'active' || s.type !== 'income' || s.isPatrimonialOnly) return false;
+                if (isRecurringPaidInMonth(s, txMonthStr)) return false;
+                const normName = typeof normalizeCategoryName === 'function' ? normalizeCategoryName(stripLeadingEmoji(s.name || '')) : String(s.name || '').toLowerCase();
+                return normName.length >= 3 && normDesc.includes(normName);
+            }) || null;
         }
 
         if (matchedSub) {
             const paidDateStr = document.getElementById('trans-date')?.value || baseDateObj.toLocaleDateString('en-CA');
             const prevBilling = matchedSub.nextBillingDate || paidDateStr;
             const createdTx = financeData.transactions[financeData.transactions.length - 1];
-            if (createdTx && createdTx.type === 'expense') {
+            if (createdTx) {
                 createdTx.linkedSubscriptionId = matchedSub.id;
                 createdTx.prevSubscriptionBillingDate = prevBilling;
-                // Los pagos recurrentes fijos del hogar nunca contaminan un presupuesto aislado de Modo Viaje
-                createdTx.isTripIsolated = false;
-                delete createdTx.tripName;
+                if (effRecType === 'expense') {
+                    // Los pagos recurrentes fijos del hogar nunca contaminan un presupuesto aislado de Modo Viaje
+                    createdTx.isTripIsolated = false;
+                    delete createdTx.tripName;
+                }
             }
 
-            matchedSub.lastPaidMonthId = txMonthStr;
+            matchedSub.lastPaidMonthId = /^\d{4}-\d{2}/.test(prevBilling) ? prevBilling.slice(0, 7) : txMonthStr;
             if (typeof advanceSubscriptionNextDate === 'function') {
                 advanceSubscriptionNextDate(matchedSub, paidDateStr);
             }
@@ -6067,11 +12165,12 @@ form?.addEventListener('submit', (e) => {
             const expectedCop = typeof getRecurringAmountInCOP === 'function'
                 ? getRecurringAmountInCOP(matchedSub)
                 : round2(matchedSub.amount || 0);
+            const comparedAmt = convertedFullThirdParty ? amount : finalAmount;
 
-            if (expectedCop > 0 && Math.abs(finalAmount - expectedCop) >= 1 && (!matchedSub.currency || matchedSub.currency === 'COP')) {
+            if (!matchedSub.isPayrollAuto && expectedCop > 0 && Math.abs(comparedAmt - expectedCop) >= 1 && (!matchedSub.currency || matchedSub.currency === 'COP')) {
                 tariffSyncPromptPayload = {
                     subRef: matchedSub,
-                    newAmt: finalAmount,
+                    newAmt: comparedAmt,
                     oldAmt: expectedCop
                 };
             }
@@ -6108,27 +12207,35 @@ form?.addEventListener('submit', (e) => {
     document.getElementById('omni-recurring-prefill-box')?.classList.add('hidden');
 
     const prevPocketId = window.returnToPocketHistoryId;
+    const prevExpCat = window.returnToExpenseCategoryDetail;
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     if (typeof window.playLumenTxSound === 'function') window.playLumenTxSound(type);
-    if (typeof viewDate !== 'undefined') viewDate = new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
+    if (typeof viewDate !== 'undefined') viewDate = typeof toCycleViewDate === 'function' ? toCycleViewDate(baseDateObj, 0) : new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
     
     if (typeof forceCloseAllModals === 'function') forceCloseAllModals(); 
     if (typeof updateDashboard === 'function') updateDashboard();
     if (prevPocketId) {
         document.getElementById('pockets-modal')?.classList.remove('hidden');
         if (typeof openPocketHistoryModal === 'function') openPocketHistoryModal(prevPocketId);
+    } else if (prevExpCat) {
+        document.getElementById('expenses-modal')?.classList.remove('hidden');
+        if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        if (typeof window.openExpenseCategoryDetail === 'function') {
+            window.openExpenseCategoryDetail(prevExpCat.catKey, getMonthId(viewDate), prevExpCat.accentColor);
+        }
     }
 
     if (tariffSyncPromptPayload && typeof window.openBentoConfirmModal === 'function') {
         const { subRef, newAmt, oldAmt } = tariffSyncPromptPayload;
         const esc = window.escapeHtml || ((s) => String(s ?? ''));
         const cleanName = esc(stripLeadingEmoji(subRef.name));
+        const isIncSub = subRef.type === 'income';
         const hasLinkedSubcat = subRef.subcategory && subRef.subcategory !== 'General';
         setTimeout(() => {
             window.openBentoConfirmModal({
-                title: 'Cambio en tarifa recurrente',
+                title: isIncSub ? 'Cambio en ingreso recurrente' : 'Cambio en tarifa recurrente',
                 subtitle: stripLeadingEmoji(subRef.name),
-                message: `Registraste <b>${formatMoney(newAmt)}</b> para <b>${cleanName}</b> (tarifa anterior: ${formatMoney(oldAmt)}). ¿Deseas actualizar el valor del recurrente${hasLinkedSubcat ? ` y sincronizar el límite de <b>${esc(subRef.subcategory)}</b> en Presupuesto` : ''}?`,
+                message: `Registraste <b>${formatMoney(newAmt)}</b> para <b>${cleanName}</b> (valor anterior: ${formatMoney(oldAmt)}). ¿Deseas actualizar el recurrente${hasLinkedSubcat ? ` y sincronizar ${isIncSub ? 'la meta' : 'el límite'} de <b>${esc(subRef.subcategory)}</b> en Presupuesto` : ''}?`,
                 confirmText: 'Sí, actualizar',
                 cancelText: 'Fue solo este mes',
                 danger: false,
@@ -6151,14 +12258,14 @@ const renderOmniRecurringPrefillSuggestion = () => {
     const catSelectEl = document.getElementById('trans-category');
     if (!catSelectEl) return;
 
+    const rowAnchor = catSelectEl.closest('.form-row') || catSelectEl.closest('.form-group') || catSelectEl.parentElement;
     let box = document.getElementById('omni-recurring-prefill-box');
     if (!box) {
         box = document.createElement('div');
         box.id = 'omni-recurring-prefill-box';
         box.className = 'hidden';
-        box.style.cssText = 'margin-top:8px; padding:10px 12px; border-radius:12px; background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11.5px;';
-        const group = catSelectEl.closest('.form-group') || catSelectEl.parentElement;
-        group?.appendChild(box);
+        box.style.cssText = 'grid-column:1 / -1; width:100%; box-sizing:border-box; margin:2px 0 10px 0; padding:10px 12px; border-radius:12px; background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11.5px;';
+        if (rowAnchor) rowAnchor.insertAdjacentElement('afterend', box);
 
         box.addEventListener('click', (ev) => {
             const btn = ev.target.closest('[data-apply-rec-id]');
@@ -6175,7 +12282,9 @@ const renderOmniRecurringPrefillSuggestion = () => {
             }
             const descInp = document.getElementById('description');
             if (descInp && !descInp.value.trim()) {
-                descInp.value = `Recurrente: ${stripLeadingEmoji(rec.name)}`;
+                const prefix = rec.isPayrollAuto ? '' : (rec.type === 'income' ? 'Ingreso recurrente: ' : 'Recurrente: ');
+                descInp.value = `${prefix}${stripLeadingEmoji(rec.name)}`;
+                descInp.dispatchEvent(new Event('input', { bubbles: true }));
             }
             const accSel = document.getElementById('account');
             if (accSel && rec.accountId && Array.from(accSel.options).some(o => o.value === rec.accountId)) {
@@ -6184,24 +12293,41 @@ const renderOmniRecurringPrefillSuggestion = () => {
             }
             box.classList.add('hidden');
         });
+    } else if (rowAnchor && box.previousElementSibling !== rowAnchor) {
+        rowAnchor.insertAdjacentElement('afterend', box);
     }
 
     const editVal = document.getElementById('edit-id')?.value || '';
     const txType = document.getElementById('type')?.value || 'expense';
-    if (editVal || txType !== 'expense' || typeof getRecurringLinkedToSubcat !== 'function') {
+    if (editVal || (txType !== 'expense' && txType !== 'income') || typeof getRecurringLinkedToSubcat !== 'function') {
         box.classList.add('hidden');
         return;
     }
 
     const [selCat, selSub] = String(catSelectEl.value || '').split('::');
-    if (!selCat || !selSub || selSub === 'General') {
+    if (!selCat || !selSub) {
         box.classList.add('hidden');
         return;
     }
 
     const dateVal = document.getElementById('trans-date')?.value;
     const refMonth = dateVal ? getMonthId(new Date(dateVal + 'T12:00:00')) : getMonthId(currentDate);
-    const pendingRec = getRecurringLinkedToSubcat(selCat, selSub, true).find(s => !isRecurringPaidInMonth(s, refMonth));
+    let pendingRec = null;
+
+    if (selSub !== 'General') {
+        pendingRec = getRecurringLinkedToSubcat(selCat, selSub, true, txType)
+            .filter(s => !s.isPatrimonialOnly)
+            .find(s => !isRecurringPaidInMonth(s, refMonth)) || null;
+    } else {
+        const genCandidates = (financeData.subscriptions || []).filter(s =>
+            s && s.status === 'active' && !s.isPatrimonialOnly &&
+            (s.type === 'income' ? 'income' : 'expense') === txType &&
+            String(s.category || '').split('::')[0] === selCat &&
+            (s.subcategory || 'General') === 'General' &&
+            !isRecurringPaidInMonth(s, refMonth)
+        );
+        if (genCandidates.length === 1) pendingRec = genCandidates[0];
+    }
 
     if (!pendingRec) {
         box.classList.add('hidden');
@@ -6210,13 +12336,14 @@ const renderOmniRecurringPrefillSuggestion = () => {
 
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const escA = window.escapeAttr || esc;
+    const isIncRec = txType === 'income';
     const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(pendingRec) : round2(pendingRec.amount);
     box.innerHTML = `
         <div style="min-width:0; flex:1; color:var(--text-main); line-height:1.35;">
-            <strong style="display:block; color:var(--accent); font-size:11.5px;">Pago recurrente pendiente</strong>
-            <span>${esc(stripLeadingEmoji(pendingRec.name))} • <b>${formatMoney(amtCop)}</b></span>
+            <strong style="display:block; color:${isIncRec ? 'var(--positive)' : 'var(--accent)'}; font-size:11.5px;">${isIncRec ? 'Ingreso recurrente pendiente' : 'Pago recurrente pendiente'}</strong>
+            <span style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(stripLeadingEmoji(pendingRec.name))} • <b class="privacy-sensitive">${formatMoney(amtCop)}</b></span>
         </div>
-        <button type="button" data-apply-rec-id="${escA(pendingRec.id)}" class="mini-action-btn" style="color:var(--accent); font-weight:800; flex-shrink:0;">Autocompletar</button>
+        <button type="button" data-apply-rec-id="${escA(pendingRec.id)}" class="mini-action-btn" style="color:var(--accent); background:var(--card-bg); border:1px solid color-mix(in srgb, var(--accent) 32%, var(--border-color)); padding:6px 11px; border-radius:9px; font-weight:800; flex-shrink:0;">Autocompletar</button>
     `;
     box.classList.remove('hidden');
 };
@@ -6224,30 +12351,54 @@ const renderOmniRecurringPrefillSuggestion = () => {
 ['trans-category', 'type', 'trans-date'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', renderOmniRecurringPrefillSuggestion);
 });
+document.addEventListener('lumen:tx-modal-open', renderOmniRecurringPrefillSuggestion);
 
-// Reconciliacion automatica si el usuario envia un pago recurrente a la Papelera o lo restaura
+// Reconciliacion automatica si el usuario envia un pago recurrente a la Papelera o lo restaura (idempotente con Splits)
 const reconcileRecurringTrashState = () => {
-    if (!Array.isArray(financeData?.transactions) || !Array.isArray(financeData?.subscriptions)) return;
+    if (!Array.isArray(financeData?.transactions)) return;
     let changed = false;
     financeData.transactions.forEach(tx => {
-        if (!tx.linkedSubscriptionId) return;
+        if (tx && !tx.isAdjustment && !tx.convertedFromAdjustment && typeof stripLeadingEmoji === 'function') {
+            const cleanD = stripLeadingEmoji(tx.description || '').trim();
+            if (/^Saldo Consolidado Cierre \d{4}$/.test(cleanD) || (cleanD === 'Ajuste / Reconciliación' && !tx.category)) {
+                tx.isAdjustment = true;
+                changed = true;
+            }
+        }
+        if (!Array.isArray(financeData?.subscriptions) || !tx?.linkedSubscriptionId) return;
         const sub = financeData.subscriptions.find(s => String(s.id) === String(tx.linkedSubscriptionId));
         if (!sub) return;
 
+        const txMId = typeof getTxMonthId === 'function' ? getTxMonthId(tx) : tx.monthId;
+
         if (tx.isDeleted && !tx._recReverted) {
-            if (tx.prevSubscriptionBillingDate) {
-                sub.nextBillingDate = tx.prevSubscriptionBillingDate;
-            } else if (typeof revertRecurringNextDate === 'function') {
-                revertRecurringNextDate(sub);
+            const stillCoveredBySibling = financeData.transactions.some(other =>
+                !other.isDeleted && other.id !== tx.id &&
+                String(other.linkedSubscriptionId || '') === String(sub.id) &&
+                (typeof getTxMonthId === 'function' ? getTxMonthId(other) : other.monthId) === txMId
+            );
+            if (!stillCoveredBySibling) {
+                if (tx.prevSubscriptionBillingDate) {
+                    sub.nextBillingDate = tx.prevSubscriptionBillingDate;
+                } else if (typeof revertRecurringNextDate === 'function') {
+                    revertRecurringNextDate(sub);
+                }
+                if (sub.lastPaidMonthId === txMId) sub.lastPaidMonthId = '';
             }
-            if (sub.lastPaidMonthId === tx.monthId) sub.lastPaidMonthId = '';
+            if (tx.isCesantiasFundDeposit && tx.toAccount && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(tx.toAccount, -round2(tx.amount || 0));
+            }
             tx._recReverted = true;
             changed = true;
         } else if (!tx.isDeleted && tx._recReverted) {
-            if (typeof advanceSubscriptionNextDate === 'function') {
+            const needsAdvance = sub.lastPaidMonthId !== txMId && (!tx.prevSubscriptionBillingDate || sub.nextBillingDate === tx.prevSubscriptionBillingDate);
+            if (needsAdvance && typeof advanceSubscriptionNextDate === 'function') {
                 advanceSubscriptionNextDate(sub, tx.prevSubscriptionBillingDate || sub.nextBillingDate);
+                sub.lastPaidMonthId = txMId || '';
             }
-            sub.lastPaidMonthId = tx.monthId || '';
+            if (tx.isCesantiasFundDeposit && tx.toAccount && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(tx.toAccount, round2(tx.amount || 0));
+            }
             tx._recReverted = false;
             changed = true;
         }
@@ -6277,16 +12428,245 @@ if (Array.isArray(financeData?.fixedAssets)) {
         });
     }
 
+    if (Array.isArray(financeData?.customAccounts)) {
+        financeData.customAccounts.forEach(acc => {
+            if (acc && String(acc.id).startsWith('CxC_') && (acc.excludeFromLiquidity !== true || acc.isLiquid !== false)) {
+                acc.excludeFromLiquidity = true;
+                acc.isLiquid = false;
+                changed = true;
+            }
+        });
+
+        financeData.transactions.forEach(tx => {
+            if (!tx?.prevCxcDueDate) return;
+            const cxcId = String(tx.account || '').startsWith('CxC_')
+                ? tx.account
+                : (String(tx.toAccount || '').startsWith('CxC_') ? tx.toAccount : '');
+            if (!cxcId) return;
+            const cxcAcc = financeData.customAccounts.find(a => String(a.id) === String(cxcId));
+            if (!cxcAcc) return;
+
+            if (tx.isDeleted && !tx._cxcDueReverted) {
+                if (!cxcAcc.cxcDueDate) cxcAcc.cxcDueDate = tx.prevCxcDueDate;
+                tx._cxcDueReverted = true;
+                changed = true;
+            } else if (!tx.isDeleted && tx._cxcDueReverted) {
+                if (cxcAcc.cxcDueDate === tx.prevCxcDueDate) cxcAcc.cxcDueDate = '';
+                tx._cxcDueReverted = false;
+                changed = true;
+            }
+        });
+
+        // Si un cobro manual por transferencia dejó en $0 una cuenta CxC_ que tenía fecha acordada, archivarla con reversibilidad
+        const cxcWithDue = financeData.customAccounts.filter(a => a && String(a.id).startsWith('CxC_') && a.cxcDueDate);
+        if (cxcWithDue.length > 0 && typeof computeBalancesUpTo === 'function') {
+            const fullSnap = computeBalancesUpTo('9999-12');
+            cxcWithDue.forEach(acc => {
+                if (round2(fullSnap.bals[acc.id] || 0) > 0.01) return;
+                const reductions = financeData.transactions
+                    .filter(t => !t.isDeleted && isTxClosed(t) && String(t.account) === String(acc.id) && (t.type === 'transfer' || t.type === 'expense'))
+                    .sort((a, b) => Number(b.id) - Number(a.id));
+                if (reductions.length > 0) {
+                    if (!reductions[0].prevCxcDueDate) reductions[0].prevCxcDueDate = acc.cxcDueDate;
+                    reductions[0]._cxcDueReverted = false;
+                    acc.cxcDueDate = '';
+                    changed = true;
+                }
+            });
+        }
+    }
+
+    if (typeof syncCxcRealizedIncomes === 'function' && syncCxcRealizedIncomes()) {
+        changed = true;
+    }
+
     if (changed) {
         localStorage.setItem('myFinances', JSON.stringify(financeData));
     }
 };
 
+const syncAgileBudgetDashboardPreview = () => {
+    if (window.LumenSecurity?.isVaultLocked?.() || typeof computeGlobalExpenseBudgetSummary !== 'function') return;
+    const summary = computeGlobalExpenseBudgetSummary(getMonthId(viewDate));
+    if (!summary || summary.status !== 'ready' || (!summary.isGlobalMode && !summary.deductPending)) return;
+
+    const previewCard = document.querySelector('[data-widget-id="budget-preview"]');
+    if (!previewCard) return;
+
+    const barFill = previewCard.querySelector('.pace-bar-fill, .tc-mini-bar-fill');
+    if (barFill) {
+        barFill.style.width = `${summary.pct}%`;
+        barFill.style.backgroundColor = summary.pct > 90 ? 'var(--negative)' : (summary.pct > 75 ? '#f59e0b' : 'var(--positive)');
+    }
+
+    const badgeEl = previewCard.querySelector('.widget-badge');
+    if (badgeEl && summary.effectiveLimit > 0) {
+        const roundedPct = Math.round(summary.rawPct);
+        badgeEl.textContent = summary.isGlobalMode ? `Global · ${roundedPct}%` : `${roundedPct}%`;
+        badgeEl.classList.remove('good', 'warn', 'danger', 'neutral');
+        badgeEl.classList.add(roundedPct > 95 ? 'danger' : (roundedPct > 78 ? 'warn' : 'good'));
+    }
+};
+
+const applyMacroGroupingToTxCategorySelect = () => {
+    if (window.LumenSecurity?.isVaultLocked?.() || typeof getBudgetAgilePrefs !== 'function' || typeof resolveCategoryMacroGroup !== 'function') return;
+    const prefs = getBudgetAgilePrefs();
+    if (!prefs.groupBudgetByMacro) return;
+
+    const catSelect = document.getElementById('trans-category');
+    const curType = document.getElementById('type')?.value || 'expense';
+    if (!catSelect || curType === 'transfer') return;
+
+    const prevVal = catSelect.value;
+    const list = [...(financeData?.categories?.[curType] || [])]
+        .filter(c => c && !c.isArchived)
+        .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+    if (list.length === 0) return;
+
+    const buckets = new Map();
+    list.forEach(cat => {
+        const grp = resolveCategoryMacroGroup(cat, curType);
+        if (!buckets.has(grp.id)) buckets.set(grp.id, { grp, cats: [] });
+        buckets.get(grp.id).cats.push(cat);
+    });
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const sortedGroups = Array.from(buckets.values()).sort((a, b) => a.grp.order - b.grp.order);
+
+    let html = `<option value="">Seleccionar categoría...</option>`;
+    sortedGroups.forEach(({ grp, cats }) => {
+        html += `<optgroup label="${escA(grp.label)}">`;
+        cats.forEach(cat => {
+            const labelCat = esc(cleanCatName(cat.name));
+            const rawCatAttr = escA(cat.name);
+            const activeSubs = Array.isArray(cat.subcategories)
+                ? [...cat.subcategories].filter(s => !s.isArchived).sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
+                : [];
+            html += `<option value="${rawCatAttr}::General">${labelCat}${activeSubs.length > 0 ? ' (General)' : ''}</option>`;
+            activeSubs.forEach(sub => {
+                html += `<option value="${rawCatAttr}::${escA(sub.name)}">${labelCat} › ${esc(cleanCatName(sub.name))}</option>`;
+            });
+        });
+        html += `</optgroup>`;
+    });
+
+    catSelect.innerHTML = html;
+    if (prevVal && Array.from(catSelect.options).some(o => o.value === prevVal)) {
+        catSelect.value = prevVal;
+    }
+};
+
+document.addEventListener('lumen:tx-modal-open', () => {
+    if (!document.getElementById('edit-id')?.value) {
+        document.getElementById('tx-adjustment-convert-banner')?.remove();
+    }
+    setTimeout(applyMacroGroupingToTxCategorySelect, 0);
+});
+document.getElementById('type')?.addEventListener('change', () => {
+    setTimeout(applyMacroGroupingToTxCategorySelect, 0);
+});
+
+let _postSaveToastTimer = null;
+let _pendingPostSaveCtx = null;
+
+const clearPostSaveBalanceToast = () => {
+    if (_postSaveToastTimer) {
+        clearTimeout(_postSaveToastTimer);
+        _postSaveToastTimer = null;
+    }
+    document.getElementById('post-save-balance-toast')?.remove();
+};
+
+const showPostSaveBalanceToast = (snapInfo) => {
+    if (!snapInfo || !snapInfo.ok || window.LumenSecurity?.isVaultLocked?.()) return;
+    clearPostSaveBalanceToast();
+
+    const privOn = Boolean(isPrivacyMode || localStorage.getItem('myFinancesPrivacyMode') === 'true');
+    const fmtVal = (val, compact = false) => {
+        if (privOn) return '****';
+        return compact ? formatCompact(val) : formatMoney(val);
+    };
+
+    const toast = document.createElement('div');
+    toast.id = 'post-save-balance-toast';
+    toast.className = 'post-save-balance-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    const iconSpan = document.createElement('span');
+    iconSpan.style.cssText = 'color:var(--positive); display:inline-flex; flex-shrink:0;';
+    iconSpan.innerHTML = typeof renderIcon === 'function' ? renderIcon('check', 14) : '';
+    toast.appendChild(iconSpan);
+
+    const textSpan = document.createElement('span');
+    textSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+    if (snapInfo.primary && snapInfo.secondary) {
+        textSpan.textContent = `${snapInfo.primary.name}: ${fmtVal(snapInfo.primary.balance, true)} → ${snapInfo.secondary.name}: ${fmtVal(snapInfo.secondary.balance, true)}`;
+    } else {
+        const target = snapInfo.primary || snapInfo.secondary;
+        const prefix = target.isLiability ? 'Deuda' : 'Saldo';
+        textSpan.textContent = `Guardado · ${target.name} (${prefix}): ${fmtVal(target.balance, false)}`;
+    }
+    toast.appendChild(textSpan);
+
+    document.body.appendChild(toast);
+    _postSaveToastTimer = setTimeout(clearPostSaveBalanceToast, 2400);
+};
+
+document.addEventListener('submit', (e) => {
+    if (!e.target || e.target.id !== 'transaction-form') return;
+    const editId = document.getElementById('edit-id')?.value || '';
+    const oldTx = editId ? (financeData.transactions || []).find(t => String(t.id) === String(editId)) : null;
+    _pendingPostSaveCtx = {
+        editId,
+        wasAdjustment: Boolean(oldTx?.isAdjustment),
+        txType: document.getElementById('type')?.value || 'expense',
+        accountId: document.getElementById('account')?.value || '',
+        toAccountId: document.getElementById('to-account')?.value || '',
+        status: document.getElementById('trans-status')?.value || 'closed',
+        beforeCount: (financeData.transactions || []).length
+    };
+}, true);
+
+document.addEventListener('submit', (e) => {
+    if (!e.target || e.target.id !== 'transaction-form' || !_pendingPostSaveCtx) return;
+    const ctx = _pendingPostSaveCtx;
+    _pendingPostSaveCtx = null;
+
+    const txModalEl = document.getElementById('transaction-modal');
+    if (!txModalEl || !txModalEl.classList.contains('hidden')) return;
+
+    // Si el usuario editó manualmente un ajuste previo y lo guardó con categoría, blindarlo para que siga siendo real
+    if (ctx.wasAdjustment && ctx.editId) {
+        const updated = (financeData.transactions || []).find(t =>
+            !t.isDeleted && (String(t.id) === String(ctx.editId) || (t.category && t.account === ctx.accountId))
+        );
+        if (updated && !updated.isAdjustment) {
+            updated.convertedFromAdjustment = true;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+        }
+    }
+
+    if (txModalEl.classList.contains('tx-burst-reopen') || ctx.status === 'pending') return;
+    const prefs = typeof getBudgetAgilePrefs === 'function' ? getBudgetAgilePrefs() : { showBalanceAfterSave: true };
+    if (!prefs.showBalanceAfterSave || typeof getPostSaveBalanceSnapshot !== 'function') return;
+
+    const snapInfo = getPostSaveBalanceSnapshot(ctx.accountId, ctx.toAccountId, ctx.txType);
+    if (snapInfo && snapInfo.ok) {
+        showPostSaveBalanceToast(snapInfo);
+    }
+}, false);
+
+window.addEventListener('lumen:vault-locked', clearPostSaveBalanceToast);
+
 if (typeof updateDashboard === 'function') {
     const _origUpdateDashboard = updateDashboard;
     updateDashboard = function (...args) {
         reconcileRecurringTrashState();
-        return _origUpdateDashboard.apply(this, args);
+        const out = _origUpdateDashboard.apply(this, args);
+        syncAgileBudgetDashboardPreview();
+        return out;
     };
 }
 // ==========================================
@@ -6317,7 +12697,16 @@ const openCalculatorFor = (inputId, btnEl) => {
     activeCalcInput = document.getElementById(inputId);
     const curAmt = parseMoneyInput(activeCalcInput?.value);
     calcExpression = curAmt > 0 ? formatNumberInput(curAmt).replace(/\./g, '') : '';
-    updateCalculatorDisplay(); 
+    updateCalculatorDisplay();
+
+    // Ubicar la calculadora justo debajo del bloque que la invocó (Monto principal o Gasto compartido)
+    const targetAnchor = inputId === 'shared-owed-amount'
+        ? document.getElementById('shared-expense-fields')
+        : document.getElementById('tx-hero-amount-card');
+    if (targetAnchor && panel.previousElementSibling !== targetAnchor) {
+        targetAnchor.insertAdjacentElement('afterend', panel);
+    }
+
     panel.classList.remove('hidden'); 
     btnEl.classList.add('active');
 };
@@ -6358,54 +12747,11 @@ document.querySelectorAll('#tx-calculator-panel [data-calc]').forEach(btn => {
 });
 
 const renderUnusualExpenseHint = () => {
-    const anchor = document.getElementById('tx-budget-variance-box');
-    if (!anchor) return;
-
-    let alertBox = document.getElementById('tx-unusual-expense-alert');
-    if (!alertBox) {
-        alertBox = document.createElement('div');
-        alertBox.id = 'tx-unusual-expense-alert';
-        alertBox.className = 'glass-sub-box hidden';
-        alertBox.style.cssText = 'margin-bottom:10px; padding:9px 12px; border-color:rgba(245, 158, 11, 0.38); background:rgba(245, 158, 11, 0.08); font-size:11.5px; line-height:1.4;';
-        anchor.insertAdjacentElement('afterend', alertBox);
-    }
-
-    const txType = typeSelect?.value || 'expense';
-    const accVal = document.getElementById('account')?.value || '';
-    if (txType !== 'expense' || accVal === 'CxC_Gastos_Acompanante' || typeof evaluateUnusualExpense !== 'function') {
+    const alertBox = document.getElementById('tx-unusual-expense-alert');
+    if (alertBox) {
         alertBox.classList.add('hidden');
         alertBox.innerHTML = '';
-        return;
     }
-
-    const rawCat = document.getElementById('trans-category')?.value || '';
-    const catName = rawCat.split('::')[0];
-    const rawAmt = parseMoneyInput(document.getElementById('amount')?.value);
-    const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
-        : 1;
-    const amountCop = round2(rawAmt * fxRate);
-    const editId = document.getElementById('edit-id')?.value || null;
-
-    const check = evaluateUnusualExpense(catName, amountCop, editId);
-    if (!check.isUnusual) {
-        alertBox.classList.add('hidden');
-        alertBox.innerHTML = '';
-        return;
-    }
-
-    const esc = window.escapeHtml || ((s) => String(s ?? ''));
-    const ratioLabel = String(check.ratio).replace('.', ',');
-    alertBox.classList.remove('hidden');
-    alertBox.innerHTML = `
-        <div style="display:flex; align-items:flex-start; gap:8px;">
-            <span style="color:#d97706; display:inline-flex; flex-shrink:0; margin-top:1px;">${renderIcon('alert', 14)}</span>
-            <div style="min-width:0;">
-                <strong style="display:block; color:#d97706; font-size:11.5px;">Gasto inusual en ${esc(cleanCatName(catName))} (${ratioLabel}× tu promedio)</strong>
-                <span style="color:var(--text-muted); font-size:11px;">Tu promedio habitual aquí es <b style="color:var(--text-main);">${formatMoney(check.avg)}</b> (${check.sampleCount} compras previas).</span>
-            </div>
-        </div>
-    `;
 };
 
 const renderTxBudgetVariancePreview = () => {
@@ -6516,8 +12862,20 @@ document.getElementById('trans-date')?.addEventListener('change', () => autoFill
 const updateCCInstallmentsPreview = (syncMode = false) => {
     if (!ccInstallmentsBox) return;
     const acc = getAccountObj(document.getElementById('account')?.value);
-    if (typeSelect.value !== 'expense' || (acc.category !== 'credit_card' && acc.debtType !== 'revolving')) { ccInstallmentsBox.classList.add('hidden'); return; }
+    const toAccVal = document.getElementById('to-account')?.value || '';
+    const isCardOrRev = acc.category === 'credit_card' || acc.debtType === 'revolving';
+    const isCxcBridgeTransfer = typeSelect.value === 'transfer' && isCardOrRev && String(toAccVal).startsWith('CxC_');
+    const isSharedExpenseOn = typeSelect.value === 'expense' && isCardOrRev && !!document.getElementById('is-shared-expense')?.checked;
+    const isCardAdvance = typeSelect.value === 'transfer' && isCardOrRev && toAccVal && String(toAccVal) !== String(acc.id) && !isCxcBridgeTransfer;
+    if ((typeSelect.value !== 'expense' && !isCardAdvance && !isCxcBridgeTransfer) || !isCardOrRev) { ccInstallmentsBox.classList.add('hidden'); return; }
     ccInstallmentsBox.classList.remove('hidden');
+
+    // En avances en efectivo no aplica Fianza/Aval; en compras y préstamos de cupo (CxC_) sí aplica
+    const fianzaRow = document.getElementById('trans-fianza')?.closest('.form-row');
+    const fianzaIvaRow = document.getElementById('trans-fianza-iva')?.closest('div');
+    if (fianzaRow) fianzaRow.classList.toggle('hidden', isCardAdvance);
+    if (fianzaIvaRow) fianzaIvaRow.classList.toggle('hidden', isCardAdvance);
+
     const amount = parseMoneyInput(document.getElementById('amount').value);
     const installments = Math.max(1, parseInt(document.getElementById('trans-installments').value, 10) || 1);
     const rateInput = document.getElementById('trans-rate'), rateTypeSelect = document.getElementById('trans-rate-type'), zeroCheck = document.getElementById('trans-zero-interest');
@@ -6529,7 +12887,7 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
         rateTypeSelect.value = isRevDebt ? (acc.debtRateType || 'annual') : (acc.rateType || 'monthly');
         if (syncMode === true || syncMode === 'account' || syncMode === 'installments') {
             if (zeroCheck) {
-                zeroCheck.checked = isRevDebt ? (defRate <= 0) : (installments <= cardZeroMax || defRate <= 0);
+                zeroCheck.checked = (isRevDebt || isCardAdvance) ? (defRate <= 0) : (installments <= cardZeroMax || defRate <= 0);
             }
         }
         rateInput.value = zeroCheck?.checked ? '0' : (defRate > 0 ? formatNumberInput(defRate) : '0');
@@ -6537,7 +12895,15 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
 
     const zeroHintEl = document.getElementById('zero-interest-hint');
     if (zeroHintEl) {
-        if (!isRevDebt && parseInt(acc.zeroInterestMax, 10) > 1 && installments <= parseInt(acc.zeroInterestMax, 10) && zeroCheck?.checked) {
+        if (isCardAdvance) {
+            zeroHintEl.innerText = zeroCheck?.checked
+                ? 'Avance marcado al 0% de interés.'
+                : 'Avance en efectivo: genera intereses desde el día 1 (incluso a 1 cuota).';
+        } else if (isCxcBridgeTransfer) {
+            zeroHintEl.innerText = zeroCheck?.checked
+                ? 'Cupo/tarjeta prestado al 0% de interés.'
+                : 'Diferido con interés sobre el saldo prestado.';
+        } else if (!isRevDebt && parseInt(acc.zeroInterestMax, 10) > 1 && installments <= parseInt(acc.zeroInterestMax, 10) && zeroCheck?.checked) {
             zeroHintEl.innerText = `Beneficio activo: hasta ${acc.zeroInterestMax} cuotas al 0% en esta tarjeta.`;
         } else if (isRevDebt && zeroCheck?.checked) {
             zeroHintEl.innerText = 'Compra marcada al 0% de interés en este cupo.';
@@ -6546,10 +12912,10 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
         }
     }
 
-    const fianzaVal = parseMoneyInput(document.getElementById('trans-fianza')?.value);
+    const fianzaVal = isCardAdvance ? 0 : parseMoneyInput(document.getElementById('trans-fianza')?.value);
     const fianzaType = document.getElementById('trans-fianza-type')?.value || 'pct';
-    const fianzaIva = !!document.getElementById('trans-fianza-iva')?.checked;
-    const fianzaAmt = typeof calculateFianzaAmount === 'function'
+    const fianzaIva = !isCardAdvance && !!document.getElementById('trans-fianza-iva')?.checked;
+    const fianzaAmt = (!isCardAdvance && typeof calculateFianzaAmount === 'function')
         ? calculateFianzaAmount(amount, fianzaVal, fianzaType, fianzaIva)
         : 0;
     const financedPrincipal = round2(amount + fianzaAmt);
@@ -6561,7 +12927,29 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
 
     const effectiveRate = zeroCheck?.checked ? 0 : parseMoneyInput(rateInput.value);
     const amort = calculateAmortization(financedPrincipal, installments, effectiveRate, rateTypeSelect.value);
-    document.getElementById('cc-preview-quota').innerText = formatMoney(amort.payment);
+
+    const bridgeOptsBox = document.getElementById('tx-cxc-bridge-options');
+    const waiveRowEl = document.getElementById('tx-cxc-waive-interest-row');
+    const waiveChkEl = document.getElementById('tx-cxc-waive-interest');
+    const showBridgeOpts = isCxcBridgeTransfer || isSharedExpenseOn;
+    if (bridgeOptsBox) {
+        bridgeOptsBox.classList.toggle('hidden', !showBridgeOpts);
+        if (syncMode === 'account' && isCxcBridgeTransfer) {
+            const modeSel = document.getElementById('tx-cxc-repay-mode');
+            if (modeSel && !document.getElementById('edit-id')?.value) {
+                modeSel.value = 'direct_to_lender';
+                modeSel.dispatchEvent(new Event('change'));
+            }
+        }
+    }
+    const canWaiveTcInt = showBridgeOpts && acc.category === 'credit_card' && installments > 1 && effectiveRate > 0;
+    if (waiveRowEl) waiveRowEl.classList.toggle('hidden', !canWaiveTcInt);
+    if (!canWaiveTcInt && waiveChkEl) waiveChkEl.checked = false;
+
+    const shownQuota = (canWaiveTcInt && waiveChkEl?.checked && installments > 0)
+        ? round2(financedPrincipal / installments)
+        : amort.payment;
+    document.getElementById('cc-preview-quota').innerText = formatMoney(shownQuota);
     document.getElementById('cc-preview-interest').innerText = formatMoney(amort.totalInterest);
     document.getElementById('cc-preview-total').innerText = formatMoney(amort.totalWithInterest);
     
@@ -6598,6 +12986,7 @@ document.getElementById('trans-rate')?.addEventListener('input', (e) => {
 document.getElementById('trans-rate-type')?.addEventListener('change', () => updateCCInstallmentsPreview(false));
 document.getElementById('trans-zero-interest')?.addEventListener('change', () => updateCCInstallmentsPreview('zeroToggle'));
 document.getElementById('account')?.addEventListener('change', () => updateCCInstallmentsPreview('account'));
+document.getElementById('to-account')?.addEventListener('change', () => updateCCInstallmentsPreview('account'));
 document.getElementById('trans-recurrence')?.addEventListener('change', (e) => { document.getElementById('group-recurrence-count')?.classList.toggle('hidden', e.target.value === 'none'); });
 
 const syncTransferAllocationSummary = (fromExtraInput = false) => {
@@ -6644,6 +13033,14 @@ const syncTransferAllocationSummary = (fromExtraInput = false) => {
     }
 };
 
+window.allocUniqueTxId = (seedMs = Date.now()) => {
+    const used = new Set((financeData?.transactions || []).map(t => Number(t.id)));
+    let candidate = Number(seedMs);
+    if (!Number.isFinite(candidate) || candidate <= 0) candidate = Date.now();
+    while (used.has(candidate)) candidate += 1;
+    return candidate;
+};
+
 window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
     if (txData && txData.toAccount && txData.paymentMode !== 'extraordinary' && typeof getAccountObj === 'function') {
         const destAcc = (financeData.customAccounts || []).find(a => String(a.id) === String(txData.toAccount));
@@ -6663,7 +13060,8 @@ window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
 
             const inst = Math.max(1, parseInt(targetTx.installments, 10) || 1);
             const paid = Math.max(0, parseInt(targetTx.paidInstallments, 10) || 0);
-            const rate = inst === 1 ? 0 : (parseFloat(targetTx.rate) || 0);
+            const isZero = targetTx.zeroInterest !== undefined ? !!targetTx.zeroInterest : (inst === 1);
+            const rate = isZero ? 0 : (parseFloat(targetTx.rate) || 0);
             const rateType = targetTx.rateType || 'monthly';
             const amort = typeof calculateAmortization === 'function'
                 ? calculateAmortization(round2(targetTx.amount), inst, rate, rateType)
@@ -6687,11 +13085,15 @@ window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
                 const remSchedule = amort.schedule.slice(paid);
                 const effRemCap = Math.max(0, round2(round2(remSchedule.reduce((s, r) => s + r.principal, 0)) - round2(targetTx.extraPrincipalPaid || 0)));
                 const interestAmt = remSchedule.length > 0 ? round2(effRemCap * amort.monthlyRate) : 0;
+                const isDirectFromCxc = String(txData.account || '').startsWith('CxC_');
+                const shouldSkipInterest = Boolean(item.skipInterestExpense || (isDirectFromCxc && !targetTx.cxcWaiveInterest));
 
-                if (interestAmt > 0) {
+                if (interestAmt > 0 && shouldSkipInterest && isDirectFromCxc && !txData.thirdPartyInterestAssumed) {
+                    txData.thirdPartyInterestAssumed = round2((txData.thirdPartyInterestAssumed || 0) + interestAmt);
+                } else if (interestAmt > 0 && !shouldSkipInterest) {
                     const intCat = financeData.categories.expense.find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
                     financeData.transactions.push({
-                        id: baseDateObj.getTime() + 800 + Math.floor(Math.random() * 5000),
+                        id: window.allocUniqueTxId(baseDateObj.getTime() + 800),
                         monthId: txData.monthId,
                         type: 'expense',
                         status: 'closed',
@@ -6910,7 +13312,16 @@ const updateTransferAllocationUI = (opts = false) => {
             meta: resolveAllocationCycleMeta(item, toAcc, refDate)
         }));
 
-        if (options.autoSelectBilled && prevCheckedIds.size === 0) {
+        const fromAccVal = document.getElementById('account')?.value || '';
+        const isDirectFromCxc = String(fromAccVal).startsWith('CxC_');
+
+        if (isDirectFromCxc && !options.preserveSelection && !options.restoreFromTx && prevCheckedIds.size === 0) {
+            const debtorMatches = enriched.filter(e => String(e.item.cxcAccountId || '') === String(fromAccVal));
+            const dueDebtorMatches = debtorMatches.filter(e => e.item.isDueInActiveCycle !== false);
+            (dueDebtorMatches.length > 0 ? dueDebtorMatches : debtorMatches).forEach(e => {
+                prevCheckedIds.add(String(e.item.tx.id));
+            });
+        } else if (options.autoSelectBilled && prevCheckedIds.size === 0) {
             const hasBilledOrOverdue = enriched.some(e => e.meta.status === 'overdue' || e.meta.status === 'billed');
             enriched.forEach(e => {
                 if (hasBilledOrOverdue ? (e.meta.status === 'overdue' || e.meta.status === 'billed') : (e.meta.status === 'current')) {
@@ -6947,13 +13358,20 @@ const updateTransferAllocationUI = (opts = false) => {
             const st = toneStyles[group.tone] || toneStyles.neutral;
             const safeKey = escA(group.cycleKey);
 
+            const fromAccIdNow = document.getElementById('account')?.value || '';
+            const isFromCxcNow = String(fromAccIdNow).startsWith('CxC_');
+
             const itemsHtml = group.entries.map(({ item, meta }) => {
                 const isChecked = prevCheckedIds.has(String(item.tx.id)) ? 'checked' : '';
                 const cleanDesc = esc(stripLeadingEmoji(item.tx.description || 'Compra'));
-                const targetVal = isExtraMode ? item.remCapital : item.nextQuota;
+                const targetVal = isExtraMode
+                    ? item.remCapital
+                    : (isFromCxcNow ? item.nextPrincipal : item.nextQuota);
                 const valLabel = isExtraMode
                     ? `Saldo cap.: <b style="color:var(--text-main);">${formatMoney(item.remCapital)}</b>`
-                    : `<b style="color:var(--text-main);">${formatMoney(item.nextQuota)}</b>`;
+                    : (isFromCxcNow
+                        ? `Cap.: <b style="color:var(--text-main);">${formatMoney(item.nextPrincipal)}</b>${!item.cxcWaiveInterest && item.nextInterest > 0 ? ` <span class="positive">(+${formatCompact(item.nextInterest)} int. 3.º)</span>` : ''}`
+                        : `<b style="color:var(--text-main);">${formatMoney(item.nextQuota)}</b>`);
 
                 return `
                     <label style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 10px; background:var(--card-inner-bg); border:1px solid var(--border-color); border-radius:10px; margin-bottom:6px; cursor:pointer;">
@@ -7069,28 +13487,233 @@ document.getElementById('transfer-extra-charges')?.addEventListener('input', () 
 document.getElementById('amount')?.addEventListener('input', () => {
     if (typeSelect?.value === 'transfer') syncTransferAllocationSummary(false);
 });
+document.getElementById('account')?.addEventListener('change', () => {
+    if (typeSelect?.value === 'transfer') updateTransferAllocationUI({ preserveSelection: false });
+});
 document.getElementById('to-account')?.addEventListener('change', () => updateTransferAllocationUI({ preserveSelection: false }));
 document.getElementById('transfer-payment-mode')?.addEventListener('change', () => updateTransferAllocationUI({ preserveSelection: true }));
+document.getElementById('tx-cxc-waive-interest')?.addEventListener('change', () => updateCCInstallmentsPreview(false));
 document.getElementById('trans-date')?.addEventListener('change', () => {
     if (typeSelect?.value === 'transfer') updateTransferAllocationUI({ preserveSelection: true, keepProvidedAmount: true });
 });
 
 document.getElementById('is-shared-expense')?.addEventListener('change', (e) => {
     const sharedFields = document.getElementById('shared-expense-fields');
+    const owedInput = document.getElementById('shared-owed-amount');
+    const debtorInput = document.getElementById('shared-debtor-name');
     if (e.target.checked) {
         sharedFields?.classList.remove('hidden');
-        const mainAmount = document.getElementById('amount')?.value;
-        const owedInput = document.getElementById('shared-owed-amount');
+        const mainAmount = document.getElementById('amount')?.value || '';
         if (mainAmount && owedInput && (!owedInput.value || owedInput.value === '0,00' || owedInput.value === '0')) {
             owedInput.value = mainAmount;
+            owedInput.dataset.autoSynced = '1';
+            owedInput.dispatchEvent(new Event('input', { bubbles: true }));
             owedInput.style.transition = 'box-shadow 0.3s ease';
             owedInput.style.boxShadow = '0 0 0 2px var(--positive)';
             setTimeout(() => owedInput.style.boxShadow = 'none', 1500);
         }
     } else {
         sharedFields?.classList.add('hidden');
+        if (owedInput) {
+            owedInput.value = '';
+            delete owedInput.dataset.autoSynced;
+            owedInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (debtorInput) debtorInput.value = '';
     }
+    updateCCInstallmentsPreview(false);
 });
+
+(() => {
+    const extraListEl = () => document.getElementById('shared-extra-debtors-list');
+    const addBtnEl = () => document.getElementById('btn-add-shared-debtor');
+    const summaryEl = () => document.getElementById('shared-split-summary');
+    const firstOwedEl = () => document.getElementById('shared-owed-amount');
+    const firstNameEl = () => document.getElementById('shared-debtor-name');
+
+    const syncSharedDebtorsSummary = () => {
+        const list = extraListEl();
+        const sumLabel = summaryEl();
+        const mainOwedInp = firstOwedEl();
+        if (!list || !sumLabel) return;
+
+        const extraRows = Array.from(list.querySelectorAll('.shared-extra-debtor-row'));
+        const totalAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+        const firstOwed = parseMoneyInput(mainOwedInp?.value || '0');
+
+        if (extraRows.length === 0) {
+            if (totalAmt > 0 && firstOwed > 0) {
+                const myShare = round2(totalAmt - firstOwed);
+                sumLabel.innerHTML = myShare >= 0
+                    ? `Tu gasto: <b>${formatMoney(myShare)}</b> · Por cobrar: <b>${formatMoney(firstOwed)}</b>`
+                    : `<span style="color:var(--negative);">Supera el monto real</span>`;
+            } else {
+                sumLabel.textContent = '';
+            }
+            return;
+        }
+
+        let extraSum = 0;
+        extraRows.forEach(row => {
+            const val = parseMoneyInput(row.querySelector('.shared-extra-amount')?.value || '0');
+            extraSum = round2(extraSum + val);
+        });
+
+        const combinedOwed = round2(firstOwed + extraSum);
+        const myShare = round2(totalAmt - combinedOwed);
+
+        if (combinedOwed > round2(totalAmt + 0.01) && totalAmt > 0) {
+            sumLabel.innerHTML = `<span style="color:var(--negative);">Total por cobrar (${formatMoney(combinedOwed)}) supera el gasto (${formatMoney(totalAmt)})</span>`;
+        } else {
+            sumLabel.innerHTML = `Total por cobrar (${extraRows.length + 1} personas): <b>${formatMoney(combinedOwed)}</b>${totalAmt > 0 ? ` · Tu gasto: <b>${formatMoney(Math.max(0, myShare))}</b>` : ''}`;
+        }
+    };
+
+    const renumberExtraDebtorRows = () => {
+        const list = extraListEl();
+        if (!list) return;
+        list.querySelectorAll('.shared-extra-debtor-row').forEach((row, idx) => {
+            const titleEl = row.querySelector('.shared-extra-row-title');
+            if (titleEl) titleEl.textContent = `Persona ${idx + 2}`;
+        });
+    };
+
+    const createExtraDebtorRow = (nameVal = '', amtVal = '') => {
+        const list = extraListEl();
+        if (!list) return;
+
+        const row = document.createElement('div');
+        row.className = 'shared-extra-debtor-row';
+        row.style.cssText = 'padding:11px 12px; border-radius:14px; background:var(--card-bg); border:1px solid var(--border-color); display:flex; flex-direction:column; gap:10px;';
+
+        const topBar = document.createElement('div');
+        topBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding-bottom:6px; border-bottom:1px dashed var(--border-color);';
+
+        const rowTitle = document.createElement('span');
+        rowTitle.className = 'shared-extra-row-title';
+        rowTitle.style.cssText = 'font-size:11px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:0.35px;';
+        rowTitle.textContent = `Persona ${list.querySelectorAll('.shared-extra-debtor-row').length + 2}`;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'mini-action-btn';
+        removeBtn.style.cssText = 'padding:3px 9px; min-height:26px; font-size:11px; font-weight:700; color:var(--negative); border-color:rgba(239,68,68,0.24); border-radius:9px;';
+        removeBtn.textContent = 'Quitar';
+        removeBtn.addEventListener('click', () => {
+            row.remove();
+            renumberExtraDebtorRows();
+            syncSharedDebtorsSummary();
+        });
+
+        topBar.appendChild(rowTitle);
+        topBar.appendChild(removeBtn);
+
+        const amtGroup = document.createElement('div');
+        amtGroup.className = 'form-group';
+        amtGroup.style.marginBottom = '0';
+
+        const amtLabel = document.createElement('label');
+        amtLabel.textContent = 'Monto que te debe ($)';
+
+        const amtInp = document.createElement('input');
+        amtInp.type = 'text';
+        amtInp.className = 'modal-input money-input shared-extra-amount';
+        amtInp.inputMode = 'decimal';
+        amtInp.placeholder = '0,00';
+        amtInp.value = amtVal ? formatNumberInput(amtVal) : '';
+        amtInp.addEventListener('input', () => {
+            if (typeof applyLiveDecimalFormatting === 'function') applyLiveDecimalFormatting(amtInp);
+            syncSharedDebtorsSummary();
+        });
+
+        amtGroup.appendChild(amtLabel);
+        amtGroup.appendChild(amtInp);
+
+        const nameGroup = document.createElement('div');
+        nameGroup.className = 'form-group';
+        nameGroup.style.marginBottom = '0';
+
+        const nameLabel = document.createElement('label');
+        nameLabel.textContent = '¿Quién te debe?';
+
+        const nameInp = document.createElement('input');
+        nameInp.type = 'text';
+        nameInp.className = 'modal-input shared-extra-name';
+        nameInp.placeholder = 'Ej. María';
+        nameInp.value = nameVal;
+
+        nameGroup.appendChild(nameLabel);
+        nameGroup.appendChild(nameInp);
+
+        row.appendChild(topBar);
+        row.appendChild(amtGroup);
+        row.appendChild(nameGroup);
+        list.appendChild(row);
+        syncSharedDebtorsSummary();
+    };
+
+    document.addEventListener('lumen:tx-modal-open', () => {
+        const list = extraListEl();
+        if (list) list.innerHTML = '';
+        const sumEl = summaryEl();
+        if (sumEl) sumEl.textContent = '';
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('#btn-add-shared-debtor')) {
+            e.preventDefault();
+            createExtraDebtorRow();
+        } else if (e.target.closest('#btn-shared-half-quick')) {
+            e.preventDefault();
+            const totalAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+            const owedInp = firstOwedEl();
+            if (totalAmt > 0 && owedInp) {
+                delete owedInp.dataset.autoSynced;
+                owedInp.value = formatNumberInput(round2(totalAmt / 2));
+                owedInp.dispatchEvent(new Event('input', { bubbles: true }));
+                syncSharedDebtorsSummary();
+            }
+        } else if (e.target.closest('#btn-shared-full-quick')) {
+            e.preventDefault();
+            const totalAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+            const owedInp = firstOwedEl();
+            if (totalAmt > 0 && owedInp) {
+                delete owedInp.dataset.autoSynced;
+                owedInp.value = formatNumberInput(totalAmt);
+                owedInp.dispatchEvent(new Event('input', { bubbles: true }));
+                syncSharedDebtorsSummary();
+            }
+        }
+    });
+
+    document.addEventListener('input', (e) => {
+        if (!e.target) return;
+        if (e.target.id === 'shared-owed-amount') {
+            if (e.isTrusted) delete e.target.dataset.autoSynced;
+            syncSharedDebtorsSummary();
+        } else if (e.target.id === 'amount') {
+            const sharedOn = !!document.getElementById('is-shared-expense')?.checked;
+            const owedInp = firstOwedEl();
+            const hasExtraRows = (extraListEl()?.querySelectorAll('.shared-extra-debtor-row').length || 0) > 0;
+            if (sharedOn && owedInp && owedInp.dataset.autoSynced === '1' && !hasExtraRows) {
+                owedInp.value = e.target.value || '';
+                owedInp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            syncSharedDebtorsSummary();
+        }
+    });
+
+    document.getElementById('is-shared-expense')?.addEventListener('change', (e) => {
+        if (!e.target.checked) {
+            const list = extraListEl();
+            if (list) list.innerHTML = '';
+            const sumEl = summaryEl();
+            if (sumEl) sumEl.textContent = '';
+        } else {
+            syncSharedDebtorsSummary();
+        }
+    });
+})();
 
 // --- EL CONTROLADOR MAESTRO DEL MODAL (AQUÍ ESTABA EL ERROR VISUAL) ---
 typeSelect?.addEventListener('change', () => {
@@ -7119,9 +13742,10 @@ typeSelect?.addEventListener('change', () => {
         if (splitBtn) splitBtn.classList.add('hidden');
         if (catEl) { catEl.required = false; catEl.value = ''; }
         renderAccountSelects(false); if (accEl) accEl.value = getDefaultAccountId(true);
-        toAccountGroup?.classList.remove('hidden'); categoryGroup?.classList.add('hidden'); budgetGroup?.classList.add('hidden'); payrollShortcut?.classList.add('hidden'); ccInstallmentsBox?.classList.add('hidden');
+        toAccountGroup?.classList.remove('hidden'); categoryGroup?.classList.add('hidden'); budgetGroup?.classList.add('hidden'); payrollShortcut?.classList.add('hidden');
         document.getElementById('label-account').innerText = 'Cuenta Origen';
         updateTransferAllocationUI();
+        updateCCInstallmentsPreview(true);
     } else if (typeSelect.value === 'income') {
         if (submitBtn) { submitBtn.style.backgroundColor = 'var(--positive)'; submitBtn.innerText = 'Guardar Ingreso'; }
         if (modalContent) modalContent.style.boxShadow = '0 0 0 2px var(--positive)';
@@ -7172,13 +13796,16 @@ const renderOmniSubscriptionSuggestions = (rawText) => {
     const editId = document.getElementById('edit-id')?.value;
     const query = (rawText || '').trim().toLowerCase();
 
-    if (editId || currentType !== 'expense' || query.length < 2) {
+    if (editId || (currentType !== 'expense' && currentType !== 'income') || query.length < 2) {
         suggestBox.classList.add('hidden');
         suggestBox.innerHTML = '';
         return;
     }
 
-    const activeSubs = (financeData.subscriptions || []).filter(s => s.status === 'active');
+    const activeSubs = (financeData.subscriptions || []).filter(s =>
+        s && s.status === 'active' && !s.isPatrimonialOnly &&
+        (s.type === 'income' ? 'income' : 'expense') === currentType
+    );
     const matches = activeSubs.filter(s => {
         const cleanName = stripLeadingEmoji(s.name || '').trim().toLowerCase();
         return cleanName.includes(query) || (query.length >= 3 && query.includes(cleanName));
@@ -7335,23 +13962,41 @@ document.getElementById('btn-tx-quick-payroll')?.addEventListener('click', () =>
         : baseSlotAmt;
     const applicableAdv = Math.max(0, round2(baseSlotAmt - afterAdvAmt));
 
-    let amt = baseSlotAmt;
-    if (applicableAdv > 0) {
-        if (confirm(`Tienes anticipos aplicables por ${formatMoney(applicableAdv)} en este periodo.\n\n¿Deseas descontarlos automáticamente de este pago de nómina?`)) {
-            amt = afterAdvAmt;
+    const applyPayrollFill = (finalAmt) => {
+        const salCat = financeData.categories.income.find(c => stripLeadingEmoji(c.name) === 'Salario / Nómina');
+        if (salCat) {
+            const catSel = document.getElementById('trans-category');
+            catSel.value = `${salCat.name}::General`;
+            catSel.dispatchEvent(new Event('change'));
         }
+        const descEl = document.getElementById('description');
+        if (descEl) {
+            descEl.value = isBiweekly ? `Pago Nómina (${periodVal})` : 'Pago Nómina Mensual';
+            descEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const amtEl = document.getElementById('amount');
+        if (amtEl) {
+            amtEl.value = formatNumberInput(finalAmt);
+            amtEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        pendingOmniPayrollLibranza = (metrics.payrollDebtDeductions > 0 || metrics.payrollSavingsDeductions > 0) ? { periodVal, isBiweekly } : null;
+    };
+
+    if (applicableAdv > 0 && typeof window.openBentoConfirmModal === 'function') {
+        window.openBentoConfirmModal({
+            title: 'Descontar anticipos',
+            subtitle: isBiweekly ? `Nómina ${periodVal}` : 'Nómina mensual',
+            message: `Tienes anticipos aplicables por <b>${formatMoney(applicableAdv)}</b> en este periodo.<br><br>¿Deseas descontarlos y registrar <b>${formatMoney(afterAdvAmt)}</b> en lugar de <b>${formatMoney(baseSlotAmt)}</b>?`,
+            confirmText: 'Sí, descontar',
+            cancelText: 'No descontar',
+            danger: false,
+            onConfirm: () => applyPayrollFill(afterAdvAmt),
+            onCancel: () => applyPayrollFill(baseSlotAmt)
+        });
+        return;
     }
 
-    const salCat = financeData.categories.income.find(c => stripLeadingEmoji(c.name) === 'Salario / Nómina');
-    if (salCat) {
-        const catSel = document.getElementById('trans-category');
-        catSel.value = `${salCat.name}::General`;
-        catSel.dispatchEvent(new Event('change'));
-    }
-    document.getElementById('description').value = isBiweekly ? `Pago Nómina (${periodVal})` : 'Pago Nómina Mensual';
-    document.getElementById('amount').value = formatNumberInput(amt);
-    document.getElementById('amount').dispatchEvent(new Event('input'));
-    pendingOmniPayrollLibranza = (metrics.payrollDebtDeductions > 0 || metrics.payrollSavingsDeductions > 0) ? { periodVal, isBiweekly } : null;
+    applyPayrollFill(baseSlotAmt);
 });
 
 document.getElementById('btn-tx-advance-payroll')?.addEventListener('click', () => {
@@ -7592,14 +14237,36 @@ document.getElementById('btn-open-split-modal')?.addEventListener('click', () =>
     const badge = document.getElementById('split-tx-type-badge');
     if (badge) {
         badge.innerText = splitState.type === 'expense' ? 'Gasto' : 'Ingreso';
-        badge.className = splitState.type === 'expense' ? 'widget-badge negative-bg' : 'widget-badge positive-bg';
-        badge.style.color = 'white';
+        badge.className = splitState.type === 'expense' ? 'widget-badge danger' : 'widget-badge good';
+        badge.style.color = '';
     }
     const baseCat = document.getElementById('trans-category')?.value || '';
     const baseAcc = document.getElementById('account')?.value || getDefaultAccountId(splitState.type === 'income');
     const baseDesc = document.getElementById('description')?.value || '';
 
-    splitState.items = [
+    // Auto-reparto inteligente si es un gasto que supera el saldo disponible de la cuenta origen
+    let splitPreset = null;
+    if (splitState.type === 'expense') {
+        const dVal = document.getElementById('trans-date')?.value || '';
+        const refDt = /^\d{4}-\d{2}-\d{2}$/.test(dVal) ? new Date(`${dVal}T12:00:00`) : new Date(currentDate);
+        const mId = typeof getMonthId === 'function' ? getMonthId(refDt) : getMonthId(currentDate);
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(mId) : { bals: currentBalances || {} };
+        const originObj = (financeData.customAccounts || []).find(a => String(a.id) === String(baseAcc));
+        const originBal = originObj && originObj.category === 'asset' ? round2(snap.bals[originObj.id] || 0) : 0;
+
+        if (originObj && originObj.category === 'asset' && originBal > 0 && baseAmt > originBal) {
+            const missing = round2(baseAmt - originBal);
+            const fallbackAcc = (financeData.customAccounts || [])
+                .filter(a => a.category === 'asset' && String(a.id) !== String(baseAcc) && !String(a.id).startsWith('CxC_') && round2(snap.bals[a.id] || 0) >= missing)
+                .sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || round2(snap.bals[b.id] || 0) - round2(snap.bals[a.id] || 0))[0];
+            splitPreset = [
+                { amount: originBal, category: baseCat, account: baseAcc, description: baseDesc },
+                { amount: missing, category: baseCat, account: fallbackAcc ? fallbackAcc.id : baseAcc, description: baseDesc }
+            ];
+        }
+    }
+
+    splitState.items = splitPreset || [
         { amount: baseAmt, category: baseCat, account: baseAcc, description: baseDesc },
         { amount: 0, category: baseCat, account: baseAcc, description: baseDesc }
     ];
@@ -7632,19 +14299,18 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
         setTimeout(() => toast.remove(), 2600);
     };
 
-    let currentAssigned = splitState.items.reduce((sum, item) => round2(sum + (parseFloat(item.amount) || 0)), 0);
+    const currentAssigned = splitState.items.reduce((sum, item) => round2(sum + (parseFloat(item.amount) || 0)), 0);
     const rem = round2(splitState.baseAmount - currentAssigned);
     if (Math.abs(rem) >= 0.01) { showSplitToast(`La división no es exacta. Descuadre de ${formatMoney(rem)}.`, true); return; }
-    if (splitState.items.length < 2) { showSplitToast('Agrega al menos dos sub-transacciones para dividir.', true); return; }
-    
-    let assigned = splitState.items.reduce((sum, item) => sum + round2(item.amount), 0);
-    if (round2(splitState.baseAmount - assigned) !== 0) { showSplitToast('La suma debe ser igual al monto total base.', true); return; }
 
-    const validItems = splitState.items.filter(i => i.amount > 0);
+    const validItems = splitState.items.filter(i => round2(i.amount) > 0);
     if (validItems.length < 2) { showSplitToast('Debes tener al menos 2 divisiones mayores a $0.', true); return; }
 
-    const status = document.getElementById('trans-status').value;
-    const baseDateObj = new Date(`${document.getElementById('trans-date').value}T${document.getElementById('trans-time').value}`);
+    const status = document.getElementById('trans-status')?.value || 'closed';
+    const rawDateStr = document.getElementById('trans-date')?.value || '';
+    const rawTimeStr = document.getElementById('trans-time')?.value || '12:00';
+    const parsedSplitDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDateStr) ? new Date(`${rawDateStr}T${rawTimeStr}`) : new Date();
+    const baseDateObj = Number.isNaN(parsedSplitDate.getTime()) ? new Date() : parsedSplitDate;
     const splitGroupId = 'Split_' + Date.now();
     const commonDesc = document.getElementById('description').value.trim();
 
@@ -7672,7 +14338,9 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
                 name: `Me debe: ${splitDebtor}`,
                 category: 'asset',
                 isDefault: false,
-                showWhenZero: true
+                showWhenZero: true,
+                isLiquid: false,
+                excludeFromLiquidity: true
             });
         }
     }
@@ -7774,6 +14442,69 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
         }
     });
 
+    // Conciliar automáticamente cada tramo de la división con Recurrentes (avanza una sola vez aunque 2 partes cubran el mismo arriendo)
+    if (status === 'closed') {
+        const createdSplitTxs = (financeData.transactions || []).filter(t => t && t.splitGroupId === splitGroupId && t.type === splitState.type);
+        const paidDateIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDateStr) ? rawDateStr : baseDateObj.toLocaleDateString('en-CA');
+        const advancedSubsPrevDate = new Map();
+
+        const linkSplitTxToSub = (sTx, sub) => {
+            if (!sTx || !sub || sub.isPatrimonialOnly) return;
+            const subKey = String(sub.id);
+            let prevBilling = advancedSubsPrevDate.get(subKey);
+            if (!prevBilling) {
+                prevBilling = sub.nextBillingDate || paidDateIso;
+                advancedSubsPrevDate.set(subKey, prevBilling);
+                sub.lastPaidMonthId = /^\d{4}-\d{2}/.test(prevBilling) ? prevBilling.slice(0, 7) : mIdSplit;
+                if (typeof advanceSubscriptionNextDate === 'function') {
+                    advanceSubscriptionNextDate(sub, paidDateIso);
+                }
+            }
+            sTx.linkedSubscriptionId = sub.id;
+            sTx.prevSubscriptionBillingDate = prevBilling;
+            if (splitState.type === 'expense') {
+                sTx.isTripIsolated = false;
+                delete sTx.tripName;
+            }
+        };
+
+        const explicitSub = pendingOmniSubscriptionId
+            ? (financeData.subscriptions || []).find(s =>
+                String(s.id) === String(pendingOmniSubscriptionId) &&
+                s.status === 'active' && !s.isPatrimonialOnly &&
+                (s.type === 'income' ? 'income' : 'expense') === splitState.type
+              )
+            : null;
+
+        createdSplitTxs.forEach(sTx => {
+            let matchedSub = null;
+            if (explicitSub && (!sTx.category || String(explicitSub.category || '').split('::')[0] === sTx.category)) {
+                matchedSub = explicitSub;
+            }
+            if (!matchedSub && sTx.category && sTx.subcategory && sTx.subcategory !== 'General' && typeof getRecurringLinkedToSubcat === 'function') {
+                const candidates = getRecurringLinkedToSubcat(sTx.category, sTx.subcategory, true, splitState.type).filter(s => !s.isPatrimonialOnly);
+                matchedSub = candidates.find(s => advancedSubsPrevDate.has(String(s.id)))
+                    || candidates.find(s => !isRecurringPaidInMonth(s, mIdSplit))
+                    || candidates[0] || null;
+            }
+            if (!matchedSub && splitState.type === 'expense' && typeof findMatchingSubscriptionForExpense === 'function') {
+                matchedSub = findMatchingSubscriptionForExpense(sTx.description || commonDesc, null);
+            }
+            if (!matchedSub && splitState.type === 'income') {
+                const normText = typeof normalizeCategoryName === 'function'
+                    ? normalizeCategoryName(stripLeadingEmoji(`${sTx.description || ''} ${commonDesc}`))
+                    : `${sTx.description || ''} ${commonDesc}`.toLowerCase();
+                matchedSub = (financeData.subscriptions || []).find(s => {
+                    if (!s || s.status !== 'active' || s.type !== 'income' || s.isPatrimonialOnly) return false;
+                    const normName = typeof normalizeCategoryName === 'function' ? normalizeCategoryName(stripLeadingEmoji(s.name || '')) : String(s.name || '').toLowerCase();
+                    return normName.length >= 3 && normText.includes(normName);
+                }) || null;
+            }
+            if (matchedSub) linkSplitTxToSub(sTx, matchedSub);
+        });
+    }
+    pendingOmniSubscriptionId = null;
+
     const sbEl = document.getElementById('split-shared-expense-bridge');
     if (sbEl) delete sbEl.dataset.syncedOnce;
     if (document.getElementById('split-shared-enable-check')) document.getElementById('split-shared-enable-check').checked = false;
@@ -7782,7 +14513,7 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
     document.getElementById('split-shared-fields-box')?.classList.add('hidden');
 
     localStorage.setItem('myFinances', JSON.stringify(financeData));
-    viewDate = new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
+    viewDate = typeof toCycleViewDate === 'function' ? toCycleViewDate(baseDateObj, 0) : new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
     document.getElementById('split-tx-modal')?.classList.add('hidden');
     forceCloseAllModals(); updateDashboard();
     showSplitToast(
@@ -8002,10 +14733,17 @@ window.confirmPendingTx = (id, event) => {
                 const toObj = getAccountObj(tx.toAccount);
                 if (txAccObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(txAccObj.id, -realAmt);
                 if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, realAmt);
-                if (typeof window.applyTransferAllocatedItems === 'function') {
-                    window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
-                }
-            } else if (txAccObj.category === 'pocket') {
+                if ((txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) && typeof calculateAmortization === 'function') {
+                const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly');
+                tx.monthlyQuota = amort.payment;
+                tx.totalWithInterest = amort.totalWithInterest;
+            }
+            if (typeof window.applyTransferAllocatedItems === 'function') {
+                window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
+            }
+        } else if (txAccObj.category === 'pocket') {
                 if (tx.type === 'income') {
                     const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
                     if (p) p.yields = round2((p.yields || 0) + realAmt);
@@ -8061,7 +14799,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             if (monthId >= currentMonthId && financeData.preferences?.showProjections !== false) {
                 
                 financeData.subscriptions.forEach(sub => {
-                    if (sub.status === 'active' && sub.nextBillingDate) {
+                    if (sub.status === 'active' && !sub.isPatrimonialOnly && sub.nextBillingDate) {
                         const subMonthId = sub.nextBillingDate.slice(0, 7);
                         const cyc = String(sub.cycle || 'monthly').toLowerCase();
                         let matchesCycle = false;
@@ -8077,15 +14815,24 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                             else if (cyc === 'semiannual' && monthsDiff % 6 === 0) matchesCycle = true;
                             else if (cyc === 'annual' && monthsDiff % 12 === 0) matchesCycle = true;
                         }
-                        if (matchesCycle) {
-                            const dueDay = sub.nextBillingDate.split('-')[2] || '01';
+                        const rawDueDay = parseInt(sub.nextBillingDate.split('-')[2], 10) || 1;
+                        const [mYr, mMo] = monthId.split('-').map(Number);
+                        const clampedDay = String(Math.min(rawDueDay, new Date(mYr, mMo, 0).getDate())).padStart(2, '0');
+                        const projDateIso = `${monthId}-${clampedDay}`;
+                        const isExpired = typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, projDateIso);
+
+                        if (matchesCycle && !isExpired && !(cyc !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, monthId))) {
+                            const isSubInc = sub.type === 'income';
+                            const baseSubCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                            const cleanCat = String(sub.category || (isSubInc ? 'Otros Ingresos' : 'Otros Gastos')).split('::')[0];
                             filteredTxs.push({
-                                id: `v_sub_${sub.id}`, isVirtual: true, status: 'pending', type: 'expense',
-                                account: sub.accountId || getDefaultAccountId(false),
-                                category: sub.category || 'Entretenimiento',
-                                description: `Suscripción: ${sub.name}`,
-                                amount: cyc === 'weekly' ? round2(sub.amount * 4) : sub.amount,
-                                date: `Vence: ${monthId}-${dueDay}`
+                                id: `v_sub_${sub.id}`, isVirtual: true, status: 'pending', type: isSubInc ? 'income' : 'expense',
+                                account: sub.accountId || getDefaultAccountId(isSubInc),
+                                category: cleanCat,
+                                subcategory: sub.subcategory || 'General',
+                                description: `${isSubInc ? (sub.isPayrollAuto ? '' : 'Ingreso rec.: ') : 'Recurrente: '}${sub.name}`,
+                                amount: cyc === 'weekly' ? round2(baseSubCop * 4) : baseSubCop,
+                                date: `${isSubInc ? 'Programado' : 'Vence'}: ${projDateIso}`
                             });
                         }
                     }
@@ -8211,6 +14958,9 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                 });
             }
         }
+        else if (activeHistoryFilter === 'income') {
+            filteredTxs = filteredTxs.filter(t => t.type === 'income' || (t.type === 'transfer' && round2(t.realizedIncomeAmt || 0) > 0));
+        }
         else {
             filteredTxs = filteredTxs.filter(t => t.type === activeHistoryFilter);
         }
@@ -8222,7 +14972,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         filteredTxs = filteredTxs.filter(t => {
             const acc = getAccountObj(t.account).name.toLowerCase();
             const toAcc = t.toAccount ? getAccountObj(t.toAccount).name.toLowerCase() : '';
-            const cat = (t.category || '').toLowerCase();
+            const cat = (t.category || t.realizedCategory || '').toLowerCase();
             const desc = (t.description || '').toLowerCase();
             const tagsArr = Array.isArray(t.tags) ? t.tags.map(tg => tg.toLowerCase()) : [];
             const matchesTag = q.startsWith('#')
@@ -8238,7 +14988,10 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
 
     filteredTxs.sort((a, b) => {
         if ((a.status === 'pending') !== (b.status === 'pending')) return a.status === 'pending' ? -1 : 1;
-        return b.id - a.id;
+        const aNum = Number(a.id), bNum = Number(b.id);
+        if (Number.isFinite(aNum) && Number.isFinite(bNum)) return bNum - aNum;
+        if (Number.isFinite(aNum) !== Number.isFinite(bNum)) return Number.isFinite(bNum) ? 1 : -1;
+        return String(b.id).localeCompare(String(a.id));
     });
 
     if (countBadge) {
@@ -8279,14 +15032,9 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                 </details>
             `;
         } else if (pendingTxs.length > 0 && !historySearchQuery && (typeof activeHistoryFilter === 'undefined' || activeHistoryFilter === 'all' || activeHistoryFilter === 'pending')) {
-            let pInc = 0, pExp = 0;
-            pendingTxs.forEach(p => {
-                const v = round2(p.budgetedAmount || p.amount);
-                if (p.type === 'income') pInc += v;
-                else if (p.type === 'expense') pExp += v;
-            });
             const flow = getMonthlyFlow(monthId, false);
-            const projNet = round2(flow.net + pInc - pExp);
+            const projFlow = getMonthlyFlow(monthId, true);
+            const projNet = projFlow.net;
             projBox.classList.remove('hidden');
             projBox.innerHTML = `
                 <div style="display:flex; justify-content:space-between;"><span>Balance realizado:</span><b class="${flow.net >= 0 ? 'positive' : 'negative'}">${formatMoney(flow.net)}</b></div>
@@ -8310,17 +15058,60 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         let sign = '', colorClass = '', iconClass = '';
         const accObj = getAccountObj(t.account);
         let accInfo = escTx(stripLeadingEmoji(accObj.name));
-        
         let categoryDisplay = '';
 
-        if (t.type === 'income') { sign = '+'; colorClass = 'positive'; iconClass = 'positive-bg'; }
-        else if (t.type === 'expense') { sign = '-'; colorClass = 'negative'; iconClass = 'negative-box'; }
-        else { sign = ''; colorClass = 'accent'; iconClass = 'accent-box'; accInfo = `${escTx(stripLeadingEmoji(accObj.name))} ➔ ${escTx(stripLeadingEmoji(getAccountObj(t.toAccount).name))}`; }
+        const isCreditSale = typeof isCreditSaleTx === 'function'
+            ? isCreditSaleTx(t)
+            : (t.type === 'income' && !t.isAdjustment && String(t.account || '').startsWith('CxC_'));
+        const isCxcOriginTransfer = t.type === 'transfer' && String(t.account || '').startsWith('CxC_');
+        const realizedInc = isCxcOriginTransfer ? round2(t.realizedIncomeAmt || 0) : 0;
+        const isWriteOff = Boolean(t.isCxcWriteOff);
 
-        if (t.type !== 'transfer') {
+        if (isCreditSale) {
+            sign = '';
+            colorClass = 'transfer-color';
+            iconClass = 'transfer-box';
+        } else if (isWriteOff) {
+            sign = '';
+            colorClass = '';
+            iconClass = 'subtle-box';
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            sign = '+';
+            colorClass = 'positive';
+            iconClass = 'positive-box';
+            accInfo = `${escTx(stripLeadingEmoji(accObj.name))} ➔ ${escTx(stripLeadingEmoji(getAccountObj(t.toAccount).name))}`;
+        } else if (t.type === 'income') {
+            sign = '+';
+            colorClass = 'positive';
+            iconClass = 'positive-box';
+        } else if (t.type === 'expense') {
+            sign = '-';
+            colorClass = 'negative';
+            iconClass = 'negative-box';
+        } else {
+            sign = '';
+            colorClass = 'transfer-color';
+            iconClass = 'transfer-box';
+            accInfo = `${escTx(stripLeadingEmoji(accObj.name))} ➔ ${escTx(stripLeadingEmoji(getAccountObj(t.toAccount).name))}`;
+        }
+
+        if (isWriteOff) {
+            categoryDisplay = 'Condonación / Incobrable';
+        } else if (t.type !== 'transfer') {
             categoryDisplay = t.subcategory && t.subcategory !== 'General' 
                 ? `${escTx(cleanCatName(t.category))} <span style="opacity:0.75; font-weight:500;">(${escTx(cleanCatName(t.subcategory))})</span>` 
                 : escTx(cleanCatName(t.category || ''));
+        } else if (isCxcOriginTransfer && t.toAccount && isLiabilityCategory(getAccountObj(t.toAccount).category)) {
+            categoryDisplay = 'Pago directo de tercero';
+        } else if (t.type === 'transfer' && typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
+            categoryDisplay = 'Cupo / Crédito prestado';
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            const realCatLbl = escTx(cleanCatName(t.realizedCategory || 'Otros Ingresos'));
+            categoryDisplay = realizedInc >= round2((t.amount || 0) - 0.01)
+                ? `Cobro de venta · ${realCatLbl}`
+                : `Cobro mixto · ${realCatLbl}`;
+        } else if (isCxcOriginTransfer) {
+            categoryDisplay = 'Cobro a favor';
         } else {
             categoryDisplay = 'Transferencia';
         }
@@ -8328,6 +15119,23 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         let badgesHtml = '';
         if (isPending) {
             badgesHtml += `<div style="color:#d97706; font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('clock', 12)} Pendiente</div>`;
+        }
+        if (typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
+            const bInst = Math.max(1, parseInt(t.installments, 10) || 1);
+            const bPaid = Math.min(bInst, Math.max(0, parseInt(t.paidInstallments, 10) || 0));
+            const qBadge = t.installments !== undefined ? `Cuotas: ${bPaid}/${bInst} · ` : '';
+            const mBadge = (t.cxcRepaymentMode || 'direct_to_lender') === 'direct_to_lender' ? 'Paga directo' : 'Me transfiere';
+            const wBadge = t.cxcWaiveInterest ? ' · Solo capital' : '';
+            badgesHtml += `<div style="color:var(--positive); font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('card', 12)} ${qBadge}${mBadge}${wBadge}</div>`;
+        } else if (isCreditSale) {
+            badgesHtml += `<div style="color:var(--accent); font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('users', 12)} Venta por cobrar · Suma al flujo cuando te paguen</div>`;
+        } else if (isCxcOriginTransfer && t.toAccount && isLiabilityCategory(getAccountObj(t.toAccount).category)) {
+            const intPaid = round2(t.thirdPartyInterestAssumed || 0);
+            badgesHtml += `<div style="color:var(--positive); font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('check', 12)} $ 0 salida de tus bancos${intPaid > 0 ? ` · +${formatMoney(intPaid)} interés cubierto` : ''}</div>`;
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            badgesHtml += `<div style="color:var(--positive); font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('check', 12)} Ingreso realizado: ${formatMoney(realizedInc)}</div>`;
+        } else if (isWriteOff) {
+            badgesHtml += `<div style="color:var(--text-muted); font-weight:700; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('archive', 12)} Saldo condonado · No afecta bancos</div>`;
         }
         
         if (t.budgetedAmount && t.budgetedAmount > 0 && t.type !== 'transfer') {
@@ -8341,7 +15149,10 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         }
         
         if (t.type === 'expense' && t.installments && t.installments > 1) {
-            badgesHtml += `<div style="color:var(--text-muted); font-weight:600; margin-top:4px; font-size:11px; display:flex; align-items:center; gap:4px;">${renderIcon('card', 12)} Cuotas: ${t.paidInstallments || 0}/${t.installments}</div>`;
+            const extraTag = t.wasClosedByExtra
+                ? ` • <span class="positive">Saldada por abono</span>`
+                : (t.extraPrincipalPaid > 0 ? ` • <span style="color:var(--accent);">Abono extra: ${formatCompact(t.extraPrincipalPaid)}</span>` : '');
+            badgesHtml += `<div style="color:var(--text-muted); font-weight:600; margin-top:4px; font-size:11px; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">${renderIcon('card', 12)} Cuotas: ${t.paidInstallments || 0}/${t.installments}${extraTag}</div>`;
         }
 
         if (Array.isArray(t.tags) && t.tags.length > 0) {
@@ -8377,7 +15188,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             : 'margin-right:12px; margin-top:2px; flex-shrink:0;';
 
         listHtml += `
-        <li class="history-item ${isPending ? 'pending-item' : ''}" data-action="edit-tx" data-id="${escBatchId}" style="align-items:flex-start; padding:${itemPadding}; ${itemHighlightStyle}">
+        <li class="history-item ${isPending ? 'pending-item' : ''}" data-action="edit-tx" data-id="${escBatchId}" data-amount="${baseAmt}" data-tx-type="${escTxAttr(t.type || 'expense')}" style="align-items:flex-start; padding:${itemPadding}; ${itemHighlightStyle}">
             ${checkboxHtml}
             <div class="drawer-icon-box ${iconClass}" style="${iconBoxStyle}">
                 ${t.type === 'transfer' ? renderIcon('transfer', showBatchBox ? 14 : 16) : catIcon}
@@ -8478,8 +15289,16 @@ const resolveBatchConfirmables = (rawIds = []) => {
             if (card) {
                 const bal = round2(snap.bals[card.id] || 0);
                 if (bal > 0) {
-                    const est = calculateCardMinPaymentEstimate(card, bal);
-                    if (est.totalMinPayment > 0) items.push({ kind: 'v_card', card, amount: round2(est.totalMinPayment), monthId: vMonthId });
+                    const [vy, vm] = vMonthId.split('-').map(Number);
+                    const maxD = new Date(vy, vm, 0).getDate();
+                    const pDay = Math.max(1, Math.min(31, parseInt(card.paymentDay, 10) || 30));
+                    const dueDt = new Date(vy, vm - 1, Math.min(pDay, maxD), 12, 0, 0);
+                    const st = typeof getLiabilityDueCycleState === 'function'
+                        ? getLiabilityDueCycleState(card, bal, dueDt, currentDate)
+                        : { isPaid: false, remainingQuota: calculateCardMinPaymentEstimate(card, bal).totalMinPayment };
+                    if (!st.isPaid && st.remainingQuota > 0) {
+                        items.push({ kind: 'v_card', card, amount: round2(st.remainingQuota), monthId: vMonthId });
+                    }
                 }
             }
             return;
@@ -8490,8 +15309,18 @@ const resolveBatchConfirmables = (rawIds = []) => {
             if (debt) {
                 const bal = round2(snap.bals[debt.id] || 0);
                 if (bal > 0) {
-                    const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
-                    if (qInfo.totalQuota > 0) items.push({ kind: 'v_debt', debt, amount: round2(qInfo.totalQuota), monthId: vMonthId });
+                    const [vy, vm] = vMonthId.split('-').map(Number);
+                    const maxD = new Date(vy, vm, 0).getDate();
+                    if (debt.paymentDay && typeof getLiabilityDueCycleState === 'function') {
+                        const dueDt = new Date(vy, vm - 1, Math.min(debt.paymentDay, maxD), 12, 0, 0);
+                        const st = getLiabilityDueCycleState(debt, bal, dueDt, currentDate);
+                        if (!st.isPaid && st.remainingQuota > 0) {
+                            items.push({ kind: 'v_debt', debt, amount: round2(st.remainingQuota), monthId: vMonthId });
+                        }
+                    } else {
+                        const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
+                        if (qInfo.totalQuota > 0) items.push({ kind: 'v_debt', debt, amount: round2(qInfo.totalQuota), monthId: vMonthId });
+                    }
                 }
             }
             return;
@@ -8778,15 +15607,31 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
                 const toObj = getAccountObj(tx.toAccount);
                 if (fromObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(fromObj.id, -defaultAmt);
                 if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, defaultAmt);
+                if ((fromObj.category === 'credit_card' || fromObj.debtType === 'revolving') && (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) && typeof calculateAmortization === 'function') {
+                    const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                    const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                    const amort = calculateAmortization(defaultAmt, inst, rate, tx.rateType || 'monthly');
+                    tx.monthlyQuota = amort.payment;
+                    tx.totalWithInterest = amort.totalWithInterest;
+                }
                 if (typeof window.applyTransferAllocatedItems === 'function') {
                     window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
                 }
-            } else if (getAccountObj(tx.account).category === 'pocket') {
-                if (tx.type === 'income') {
-                    const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
-                    if (p) p.yields = round2((p.yields || 0) + defaultAmt);
-                } else if (tx.type === 'expense' && typeof adjustPocketBalance === 'function') {
-                    adjustPocketBalance(tx.account, -defaultAmt);
+            } else {
+                const txAccObj = getAccountObj(tx.account);
+                if (txAccObj.category === 'pocket') {
+                    if (tx.type === 'income') {
+                        const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
+                        if (p) p.yields = round2((p.yields || 0) + defaultAmt);
+                    } else if (tx.type === 'expense' && typeof adjustPocketBalance === 'function') {
+                        adjustPocketBalance(tx.account, -defaultAmt);
+                    }
+                } else if (tx.type === 'expense' && (txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && typeof calculateAmortization === 'function') {
+                    const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                    const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                    const amort = calculateAmortization(defaultAmt, inst, rate, tx.rateType || 'monthly');
+                    tx.monthlyQuota = amort.payment;
+                    tx.totalWithInterest = amort.totalWithInterest;
                 }
             }
             doneCount++;
@@ -8905,7 +15750,7 @@ const syncBatchActionsToolbar = () => {
         });
     }
 
-    if (isBatchSelectMode && selectedBatchIds.size > 0) {
+    if (isBatchSelectMode && selectedBatchIds.size > 0 && activeMainTab === 'movements' && !isAnyModalOpen()) {
         toolbar.classList.remove('hidden');
         toolbar.style.display = 'flex';
         const count = selectedBatchIds.size;
@@ -9047,16 +15892,222 @@ window.renderUnassignedSurplusBanner = (viewMonthId) => {
 
 document.addEventListener('submit', (e) => {
     if (e.target && e.target.id === 'transaction-form' && pendingSurplusSourceMonth) {
+        if (!document.getElementById('transaction-modal')?.classList.contains('hidden')) return;
         const srcM = pendingSurplusSourceMonth;
         pendingSurplusSourceMonth = null;
-        const lastTx = (financeData.transactions || [])[financeData.transactions.length - 1];
-        if (lastTx && lastTx.type === 'transfer') {
+        const lastTx = [...(financeData.transactions || [])].reverse().find(t => t && t.type === 'transfer' && !t.isDeleted);
+        if (lastTx) {
             lastTx.surplusSourceMonth = srcM;
             localStorage.setItem('myFinances', JSON.stringify(financeData));
             updateDashboard();
         }
     }
 }, false);
+
+(() => {
+    const modal = document.getElementById('transaction-modal');
+    if (!modal || modal.dataset.lifecycleInit === '1') return;
+    modal.dataset.lifecycleInit = '1';
+    let prevHidden = modal.classList.contains('hidden');
+    new MutationObserver(() => {
+        const nowHidden = modal.classList.contains('hidden');
+        if (nowHidden === prevHidden) return;
+        prevHidden = nowHidden;
+        document.dispatchEvent(new CustomEvent(nowHidden ? 'lumen:tx-modal-close' : 'lumen:tx-modal-open', { detail: { modal } }));
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+})();
+
+// --- BORRADOR EFÍMERO EN RAM DEL OMNI-MODAL (0 BYTES EN DISCO, PURGA EN LOCK/SUBMIT) ---
+(() => {
+    const DRAFT_TTL_MS = 120000;
+    let omniRamDraft = null;
+    let liveDraftSnapshot = null;
+    let skipNextDraftCapture = false;
+
+    const removeDraftBanner = () => {
+        document.getElementById('tx-ram-draft-banner')?.remove();
+    };
+
+    const purgeOmniRamDraft = () => {
+        omniRamDraft = null;
+        liveDraftSnapshot = null;
+        removeDraftBanner();
+    };
+
+    const readCurrentFormSnapshot = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            purgeOmniRamDraft();
+            return null;
+        }
+        const editId = document.getElementById('edit-id')?.value || '';
+        if (editId) return null;
+
+        const amountVal = String(document.getElementById('amount')?.value || '').trim();
+        const descVal = String(document.getElementById('description')?.value || '').trim();
+        const tagsVal = String(document.getElementById('trans-tags')?.value || '').trim();
+        const isShared = Boolean(document.getElementById('is-shared-expense')?.checked);
+        const sharedOwedVal = String(document.getElementById('shared-owed-amount')?.value || '').trim();
+        const sharedDebtorVal = String(document.getElementById('shared-debtor-name')?.value || '').trim();
+        const instVal = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+        const parsedAmt = typeof parseMoneyInput === 'function' ? parseMoneyInput(amountVal) : 0;
+
+        const hasMeaningfulInput = parsedAmt > 0 || descVal.length >= 2 || tagsVal.length >= 2 || isShared || instVal > 1;
+        if (!hasMeaningfulInput) return null;
+
+        return {
+            savedAt: Date.now(),
+            type: document.getElementById('type')?.value || 'expense',
+            amountVal,
+            parsedAmt,
+            descVal,
+            account: document.getElementById('account')?.value || '',
+            toAccount: document.getElementById('to-account')?.value || '',
+            category: document.getElementById('trans-category')?.value || '',
+            tagsVal,
+            date: document.getElementById('trans-date')?.value || '',
+            status: document.getElementById('trans-status')?.value || 'closed',
+            installments: instVal,
+            isShared,
+            sharedOwedVal,
+            sharedDebtorVal
+        };
+    };
+
+    const syncLiveSnapshot = (e) => {
+        const modal = document.getElementById('transaction-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        const formEl = e?.target?.closest?.('#transaction-form');
+        if (!formEl) return;
+        liveDraftSnapshot = readCurrentFormSnapshot();
+    };
+
+    document.addEventListener('input', syncLiveSnapshot, false);
+    document.addEventListener('change', syncLiveSnapshot, false);
+
+    const applyDraftToForm = (draft) => {
+        if (!draft) return;
+        const typeEl = document.getElementById('type');
+        if (typeEl && draft.type && typeEl.value !== draft.type && !typeEl.disabled) {
+            typeEl.value = draft.type;
+            typeEl.dispatchEvent(new Event('change'));
+        }
+        const setVal = (id, val, fireInput = false) => {
+            const el = document.getElementById(id);
+            if (!el || val === undefined || val === null || val === '') return;
+            if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => String(o.value) === String(val))) return;
+            el.value = val;
+            el.dispatchEvent(new Event(fireInput ? 'input' : 'change', { bubbles: true }));
+        };
+        setVal('account', draft.account, false);
+        if (draft.type === 'transfer') setVal('to-account', draft.toAccount, false);
+        else setVal('trans-category', draft.category, false);
+        setVal('amount', draft.amountVal, true);
+        setVal('description', draft.descVal, true);
+        setVal('trans-tags', draft.tagsVal, true);
+        setVal('trans-date', draft.date, false);
+        setVal('trans-status', draft.status, false);
+        if (draft.installments > 1) setVal('trans-installments', String(draft.installments), true);
+        if (draft.isShared && draft.type === 'expense') {
+            const shChk = document.getElementById('is-shared-expense');
+            if (shChk) {
+                shChk.checked = true;
+                shChk.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            setVal('shared-owed-amount', draft.sharedOwedVal, true);
+            setVal('shared-debtor-name', draft.sharedDebtorVal, true);
+        }
+        omniRamDraft = null;
+        removeDraftBanner();
+        liveDraftSnapshot = readCurrentFormSnapshot();
+        hasUnsavedChanges = true;
+    };
+
+    const renderDraftBannerIfEligible = () => {
+        removeDraftBanner();
+        if (!omniRamDraft) return;
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            purgeOmniRamDraft();
+            return;
+        }
+        if (Date.now() - omniRamDraft.savedAt > DRAFT_TTL_MS) {
+            purgeOmniRamDraft();
+            return;
+        }
+        const editId = document.getElementById('edit-id')?.value || '';
+        const curAmt = typeof parseMoneyInput === 'function' ? parseMoneyInput(document.getElementById('amount')?.value || '') : 0;
+        const curDesc = String(document.getElementById('description')?.value || '').trim();
+        if (editId || curAmt > 0 || curDesc.length > 0) return;
+
+        const txForm = document.getElementById('transaction-form');
+        if (!txForm) return;
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const summaryParts = [];
+        if (omniRamDraft.parsedAmt > 0 && typeof formatCompact === 'function') {
+            summaryParts.push(`<b class="privacy-sensitive">${esc(formatCompact(omniRamDraft.parsedAmt))}</b>`);
+        }
+        if (omniRamDraft.descVal) {
+            summaryParts.push(esc(omniRamDraft.descVal.slice(0, 26)));
+        }
+
+        const banner = document.createElement('div');
+        banner.id = 'tx-ram-draft-banner';
+        banner.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 11px; margin-bottom:10px; border-radius:12px; background:color-mix(in srgb, var(--accent) 9%, var(--card-inner-bg)); border:1px dashed color-mix(in srgb, var(--accent) 38%, var(--border-color)); font-size:11.5px; color:var(--text-main);';
+        banner.innerHTML = `
+            <div style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                <strong style="color:var(--accent);">Borrador reciente</strong>${summaryParts.length ? ` · ${summaryParts.join(' · ')}` : ''}
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+                <button type="button" id="btn-restore-tx-draft" class="mini-action-btn" style="padding:4px 9px; font-size:11px; font-weight:800; color:var(--accent); border-color:var(--accent-border);">Restaurar</button>
+                <button type="button" id="btn-discard-tx-draft" class="mini-action-btn" style="padding:4px 7px; font-size:11px;">✕</button>
+            </div>
+        `;
+        txForm.insertAdjacentElement('afterbegin', banner);
+
+        banner.querySelector('#btn-restore-tx-draft')?.addEventListener('click', () => applyDraftToForm(omniRamDraft));
+        banner.querySelector('#btn-discard-tx-draft')?.addEventListener('click', purgeOmniRamDraft);
+    };
+
+    document.addEventListener('submit', (e) => {
+        if (!e.target || e.target.id !== 'transaction-form') return;
+        const modal = document.getElementById('transaction-modal');
+        if (modal && modal.classList.contains('hidden')) {
+            skipNextDraftCapture = true;
+            purgeOmniRamDraft();
+            setTimeout(() => { skipNextDraftCapture = false; }, 60);
+        }
+    }, false);
+
+    document.addEventListener('lumen:tx-modal-close', () => {
+        removeDraftBanner();
+        if (skipNextDraftCapture) {
+            skipNextDraftCapture = false;
+            liveDraftSnapshot = null;
+            return;
+        }
+        const snap = liveDraftSnapshot || readCurrentFormSnapshot();
+        liveDraftSnapshot = null;
+        if (snap) {
+            snap.savedAt = Date.now();
+            omniRamDraft = snap;
+        }
+    });
+
+    document.addEventListener('lumen:tx-modal-open', () => {
+        liveDraftSnapshot = null;
+        setTimeout(renderDraftBannerIfEligible, 30);
+    });
+
+    window.addEventListener('lumen:vault-locked', purgeOmniRamDraft);
+    window._lumenTxDraftApi = Object.freeze({
+        hasDraft: () => Boolean(omniRamDraft && (Date.now() - omniRamDraft.savedAt <= DRAFT_TTL_MS)),
+        purge: purgeOmniRamDraft
+    });
+})();
+
+document.addEventListener('lumen:tx-modal-close', () => {
+    pendingSurplusSourceMonth = null;
+});
 
 window.renderUpcoming7DaysWidget = (viewMonthId) => {
     const dashContainer = document.getElementById('dashboard-widgets-container');
@@ -9160,9 +16211,14 @@ window.renderUpcoming7DaysWidget = (viewMonthId) => {
                     </span>
                     <div class="upcoming-7d-main">
                         <div class="upcoming-7d-top">
-                            <strong class="upcoming-7d-title">${esc(it.title)}</strong>
-                            <strong class="negative privacy-sensitive" style="font-size:13px; white-space:nowrap; flex-shrink:0;">${formatMoneyHtml(it.amount)}</strong>
+                        <strong class="upcoming-7d-title">${esc(it.title)}</strong>
+                        <div style="text-align:right; flex-shrink:0; line-height:1.15;">
+                            <strong class="negative privacy-sensitive" style="font-size:13px; white-space:nowrap; display:block;">${formatMoneyHtml(it.amount)}</strong>
+                            ${it.affectsLiquidity && Number.isFinite(it.projectedBalanceAfter)
+                                ? `<small class="${it.projectedBalanceAfter < 0 ? 'negative' : ''} privacy-sensitive" style="font-size:9.5px; font-weight:700; ${it.projectedBalanceAfter >= 0 ? 'color:var(--text-muted);' : ''} font-variant-numeric:tabular-nums;">Queda: ${formatCompact(it.projectedBalanceAfter)}</small>`
+                                : ''}
                         </div>
+                    </div>
                         <div class="upcoming-7d-bottom">
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
                                 <span class="widget-badge ${tagTone}" style="font-size:9.5px; padding:1.5px 6px;">${dayTag}</span>
@@ -9337,6 +16393,22 @@ const renderTxTemplatesStrip = () => {
                 toast.innerHTML = `${renderIcon('check', 15)}<span>Plantilla "${escT(tplObj.label)}" guardada</span>`;
                 document.body.appendChild(toast);
                 setTimeout(() => toast.remove(), 2200);
+                return;
+            }
+
+            const smsTopBtn = ev.target.closest('#btn-toggle-sms-importer');
+            if (smsTopBtn) {
+                ev.preventDefault();
+                if (typeof renderSmsImporterUI === 'function') renderSmsImporterUI();
+                const panel = document.getElementById('tx-sms-importer-panel');
+                if (panel) {
+                    const willOpen = panel.classList.contains('hidden');
+                    panel.classList.toggle('hidden', !willOpen);
+                    smsTopBtn.classList.toggle('is-open', willOpen);
+                    if (willOpen) {
+                        setTimeout(() => document.getElementById('tx-sms-raw-input')?.focus(), 30);
+                    }
+                }
             }
         });
     }
@@ -9352,35 +16424,44 @@ const renderTxTemplatesStrip = () => {
     const list = (financeData.templates || []).filter(t => t.type === curType);
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const escA = window.escapeAttr || esc;
+    const isSmsOpen = Boolean(document.getElementById('tx-sms-importer-panel') && !document.getElementById('tx-sms-importer-panel').classList.contains('hidden'));
+
+    const fmtTplAmt = (val) => String(formatCompact(val)).replace(/,00(?=\b|$)/, '');
 
     const chipsHtml = list.map(t => `
         <div class="tx-template-chip">
             <button type="button" class="tx-template-apply" data-apply-tpl="${escA(t.id)}">
                 <span>${esc(t.label || t.name || t.description || 'Plantilla')}</span>
-                ${t.amount > 0 ? `<small>${formatCompact(t.amount)}</small>` : ''}
+                ${t.amount > 0 ? `<small>${fmtTplAmt(t.amount)}</small>` : ''}
             </button>
             <button type="button" class="tx-template-del" data-del-tpl="${escA(t.id)}" aria-label="Eliminar plantilla">×</button>
         </div>
     `).join('');
 
+    const saveBtnLabel = list.length > 0 ? '+ Plantilla' : '+ Guardar plantilla';
+
+    const smsChipHtml = curType !== 'transfer' ? `
+        <button type="button" id="btn-toggle-sms-importer" class="tx-sms-top-btn ${isSmsOpen ? 'is-open' : ''}">
+            ${renderIcon('receipt', 12)}
+            <span>Pegar SMS</span>
+        </button>
+    ` : '';
+
     wrap.innerHTML = `
         <div class="tx-templates-scroll">
             ${chipsHtml}
             <button type="button" id="btn-save-tx-template" class="tx-template-save-btn">
-                + Guardar plantilla
+                ${saveBtnLabel}
             </button>
         </div>
+        ${smsChipHtml}
     `;
 };
 
-typeSelect?.addEventListener('change', () => setTimeout(renderTxTemplatesStrip, 10));
-if (txModalEl) {
-    new MutationObserver(() => {
-        if (!txModalEl.classList.contains('hidden')) {
-            setTimeout(renderTxTemplatesStrip, 20);
-        }
-    }).observe(txModalEl, { attributes: true, attributeFilter: ['class'] });
-}
+typeSelect?.addEventListener('change', () => renderTxTemplatesStrip());
+document.addEventListener('lumen:tx-modal-open', () => {
+    renderTxTemplatesStrip();
+});
 
 let isClearModeActive = false;
 document.getElementById('btn-toggle-clear-mode')?.addEventListener('click', (e) => {
@@ -9477,20 +16558,25 @@ document.getElementById('transaction-list')?.addEventListener('click', (e) => {
         }
         if (String(txId).startsWith('v_budget_')) {
             const rawKey = String(txId).replace('v_budget_', '');
-            const [catPart, subPart] = rawKey.includes('::') ? rawKey.split('::') : rawKey.split('_');
-            const mIdx = viewDate.getMonth();
-            const vYear = viewDate.getFullYear();
+            const [catPart, subPart = ''] = rawKey.includes('::') ? rawKey.split('::') : [rawKey, ''];
             const vMonthId = getMonthId(viewDate);
+            const [vYear, vMNum] = vMonthId.split('-').map(Number);
+            const mIdx = vMNum - 1;
             const catObj = (financeData.categories.expense || []).find(c => c.name === catPart);
             let prefillAmt = '';
-            let prefillDesc = subPart || catPart || '';
+            let prefillDesc = cleanCatName(subPart || catPart || '');
             if (catObj) {
                 const subObj = subPart ? (catObj.subcategories || []).find(s => s.name === subPart) : null;
-                const lim = getCategoryBudgetStatus(catObj, subObj, mIdx, vYear).currentLimit;
+                const hasActiveSubs = Array.isArray(catObj.subcategories) && catObj.subcategories.some(s => !s.isArchived);
+                const st = getCategoryBudgetStatus(catObj, subObj, mIdx, vYear);
+                const lim = (!subObj && hasActiveSubs) ? st.ownCurrentLimit : st.currentLimit;
                 const spent = financeData.transactions
-                    .filter(t => !t.isDeleted && getTxMonthId(t) === vMonthId && t.type === 'expense' && t.category === catObj.name && (!subPart || t.subcategory === subPart) && !t.isAdjustment && isTxClosed(t))
-                    .reduce((s, t) => s + round2(t.amount), 0);
-                const rem = Math.max(0, round2(lim - spent));
+                    .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === vMonthId && t.type === 'expense' && t.category === catObj.name && (subObj ? t.subcategory === subObj.name : (!hasActiveSubs || !t.subcategory || t.subcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                    .reduce((s, t) => round2(s + round2(t.amount)), 0);
+                const refOff = financeData.transactions
+                    .filter(t => !t.isDeleted && !t.isTripIsolated && getTxMonthId(t) === vMonthId && t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name && (subObj ? t.refundSubcategory === subObj.name : (!hasActiveSubs || !t.refundSubcategory || t.refundSubcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                    .reduce((s, t) => round2(s + round2(t.amount)), 0);
+                const rem = Math.max(0, round2(lim - Math.max(0, round2(spent - refOff))));
                 if (rem > 0) prefillAmt = rem;
             }
             if (typeof openOmniModal === 'function') {
@@ -9538,9 +16624,18 @@ document.getElementById('transaction-list')?.addEventListener('click', (e) => {
     }
 });
 
+let _historySearchDebounce = null;
 document.getElementById('history-search-input')?.addEventListener('input', (e) => {
     historySearchQuery = e.target.value.trim();
-    updateDashboard();
+    if (_historySearchDebounce) clearTimeout(_historySearchDebounce);
+    if (!historySearchQuery) {
+        updateDashboard();
+        return;
+    }
+    _historySearchDebounce = setTimeout(() => {
+        _historySearchDebounce = null;
+        updateDashboard();
+    }, 120);
 });
 
 document.querySelectorAll('.pill-btn[data-filter]').forEach(btn => {
@@ -9656,14 +16751,9 @@ document.querySelectorAll('#tx-currency-pills .pill-btn').forEach(btn => {
     btn.addEventListener('click', () => setTimeout(renderTransactionGmfPreview, 20));
 });
 
-const gmfTxModal = document.getElementById('transaction-modal');
-if (gmfTxModal) {
-    new MutationObserver(() => {
-        if (!gmfTxModal.classList.contains('hidden')) {
-            setTimeout(renderTransactionGmfPreview, 40);
-        }
-    }).observe(gmfTxModal, { attributes: true, attributeFilter: ['class'] });
-}
+document.addEventListener('lumen:tx-modal-open', () => {
+    setTimeout(renderTransactionGmfPreview, 40);
+});
 
 // Registro automático del débito 4x1000 y marca de transferencia mismo banco
 let pendingTxGmfPayload = null;
@@ -9728,7 +16818,7 @@ document.addEventListener('submit', (e) => {
                 const dObj = payload.dateObj;
 
                 financeData.transactions.push({
-                    id: dObj.getTime() + 777,
+                    id: window.allocUniqueTxId(dObj.getTime() + 777),
                     monthId: getMonthId(dObj),
                     type: 'expense',
                     status: 'closed',
@@ -9993,174 +17083,6 @@ document.getElementById('btn-cloud-restore')?.addEventListener('click', () => {
     alert('[Próximamente] La app descargará y aplicará tu último respaldo desde Google Drive.');
 });
 
-const LUMEN_UPDATE_SLIDES = [
-    {
-        title: 'Mis Finanzas ahora es Lumen',
-        desc: 'En física, un lumen mide la luz visible. Evolucionamos nuestro nombre porque manejar tu dinero no debe ser complejo ni oscuro: nuestra misión es darle total claridad a cada peso que ganas, ahorras e inviertes.',
-        art: `
-            <div style="background: var(--card-inner-bg); border: 1px solid var(--border-color); border-radius: 18px; padding: 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;">
-                <div style="width: 68px; height: 68px; border-radius: 22px; background: linear-gradient(145deg, rgba(0,196,159,0.16), rgba(0,51,170,0.08)); border: 1px solid rgba(0,196,159,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(0,196,159,0.22);">
-                    <svg width="42" height="42" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <defs>
-                            <linearGradient id="lumenUpdGrad" x1="15%" y1="10%" x2="85%" y2="90%">
-                                <stop offset="0%" stop-color="#00C49F"/>
-                                <stop offset="50%" stop-color="#0033AA"/>
-                                <stop offset="100%" stop-color="#00C49F"/>
-                            </linearGradient>
-                        </defs>
-                        <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#lumenUpdGrad)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-decoration: line-through;">Mis Finanzas</span>
-                    <span style="font-size: 12px; color: #00C49F; font-weight: 800;">→</span>
-                    <span style="font-size: 12px; font-weight: 800; color: #00C49F; background: rgba(0,196,159,0.12); padding: 3px 12px; border-radius: 99px;">Lumen</span>
-                </div>
-            </div>
-        `
-    },
-    {
-        title: 'Una identidad diseñada para enfocar',
-        desc: 'Dejamos atrás el morado para adoptar una paleta fintech de alto contraste. Combinamos la calma del crecimiento financiero con la solidez institucional, manteniendo tu libertad de personalizar cada tono.',
-        art: `
-            <div style="display: flex; flex-direction: column; gap: 8px; text-align: left;">
-                <div style="background: var(--card-inner-bg); border: 1px solid var(--border-color); border-radius: 15px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 34px; height: 34px; border-radius: 10px; background: #00C49F; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,196,159,0.35);"></span>
-                    <div>
-                        <strong style="display: block; font-size: 12.5px; color: var(--text-main);">Verde Menta</strong>
-                        <small style="font-size: 11px; color: var(--text-muted);">Representa liquidez, flujo activo y progreso.</small>
-                    </div>
-                </div>
-                <div style="background: var(--card-inner-bg); border: 1px solid var(--border-color); border-radius: 15px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 34px; height: 34px; border-radius: 10px; background: #0033AA; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,51,170,0.35);"></span>
-                    <div>
-                        <strong style="display: block; font-size: 12.5px; color: var(--text-main);">Azul Zafiro</strong>
-                        <small style="font-size: 11px; color: var(--text-muted);">Aporta estructura, precisión y respaldo.</small>
-                    </div>
-                </div>
-                <div style="text-align: center; margin-top: 2px;">
-                    <small style="font-size: 10.5px; font-weight: 700; color: var(--text-muted);">Actívalo o cámbialo en Perfil → Color Principal</small>
-                </div>
-            </div>
-        `
-    },
-    {
-        title: 'Misma esencia, 100% privada',
-        desc: 'Cambia nuestra piel, pero nuestra arquitectura sigue intacta. Tus cuentas, presupuestos y proyecciones permanecen guardados únicamente en tu teléfono, sin servidores externos ni rastreo.',
-        art: `
-            <div style="display: flex; flex-direction: column; gap: 8px; text-align: left;">
-                <div style="background: var(--card-inner-bg); border: 1px solid var(--border-color); border-radius: 15px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); color: #10b981; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-                    </div>
-                    <div>
-                        <strong style="display: block; font-size: 12.5px; color: var(--text-main);">Tus registros están a salvo</strong>
-                        <small style="font-size: 11px; color: var(--text-muted);">Todo tu historial migró automáticamente sin cambios.</small>
-                    </div>
-                </div>
-                <div style="background: var(--card-inner-bg); border: 1px solid var(--border-color); border-radius: 15px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(6, 182, 212, 0.14); color: #06B6D4; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    </div>
-                    <div>
-                        <strong style="display: block; font-size: 12.5px; color: var(--text-main);">Motor Local-First</strong>
-                        <small style="font-size: 11px; color: var(--text-muted);">Sigue operando instantáneamente y sin conexión.</small>
-                    </div>
-                </div>
-            </div>
-        `
-    }
-];
-
-window.checkLumenRebrandModal = () => {
-    const STORAGE_FLAG = 'lumenRebrandSeen_v1';
-    
-    // 1. Si ya lo vio antes, no hacer nada
-    if (localStorage.getItem(STORAGE_FLAG) === 'true') return;
-
-    // 2. Verificar si es un usuario existente (ya tiene perfil creado)
-    // Si es usuario nuevo, verá el onboarding normal y marcamos este como visto para no duplicar
-    const isExistingUser = Boolean(localStorage.getItem('myFinancesAuth') || localStorage.getItem('myFinances'));
-    if (!isExistingUser) {
-        localStorage.setItem(STORAGE_FLAG, 'true');
-        return;
-    }
-
-    const modal = document.getElementById('lumen-update-modal');
-    if (!modal) return;
-    document.body.appendChild(modal);
-
-    // Si la app tiene bloqueo por PIN activo, esperar a que se desbloquee
-    if (document.body.classList.contains('app-locked')) {
-        const observer = new MutationObserver(() => {
-            if (!document.body.classList.contains('app-locked')) {
-                observer.disconnect();
-                setTimeout(window.checkLumenRebrandModal, 400);
-            }
-        });
-        observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-        return;
-    }
-
-    let currentIdx = 0;
-
-    const closeModal = () => {
-        localStorage.setItem(STORAGE_FLAG, 'true');
-        modal.classList.add('hidden');
-        // Encadenar el aviso de biometría si el dispositivo es compatible y no lo ha visto
-        if (typeof window.checkWhatsNewBanner === 'function') {
-            setTimeout(window.checkWhatsNewBanner, 350);
-        }
-    };
-
-    const renderUpdateSlide = (idx) => {
-        currentIdx = idx;
-        const slide = LUMEN_UPDATE_SLIDES[currentIdx];
-        const isLast = currentIdx === LUMEN_UPDATE_SLIDES.length - 1;
-
-        const bodyEl = document.getElementById('lumen-upd-body');
-        if (bodyEl) {
-            bodyEl.classList.remove('onb-anim-enter');
-            void bodyEl.offsetWidth;
-            bodyEl.classList.add('onb-anim-enter');
-        }
-
-        document.getElementById('lumen-upd-pill').textContent = `NOVEDAD • ${currentIdx + 1} / ${LUMEN_UPDATE_SLIDES.length}`;
-        document.getElementById('lumen-upd-art').innerHTML = slide.art;
-        document.getElementById('lumen-upd-title').textContent = slide.title;
-        document.getElementById('lumen-upd-desc').textContent = slide.desc;
-        
-        const nextBtn = document.getElementById('btn-lumen-upd-next');
-        nextBtn.textContent = isLast ? 'Explorar Lumen' : 'Siguiente';
-        // Forzar el degradado oficial de Lumen en el botón de este anuncio
-        nextBtn.style.background = 'linear-gradient(135deg, #00C49F 0%, #0033AA 100%)';
-
-        const dotsEl = document.getElementById('lumen-upd-dots');
-        dotsEl.innerHTML = LUMEN_UPDATE_SLIDES.map((_, i) =>
-            `<span style="width: ${i === currentIdx ? '20px' : '7px'}; height: 7px; border-radius: 6px; background: ${i === currentIdx ? '#00C49F' : 'var(--border-color)'}; transition: all 0.25s ease;"></span>`
-        ).join('');
-    };
-
-    document.getElementById('btn-lumen-upd-next').onclick = () => {
-        if (currentIdx < LUMEN_UPDATE_SLIDES.length - 1) {
-            renderUpdateSlide(currentIdx + 1);
-        } else {
-            closeModal();
-        }
-    };
-
-    document.getElementById('btn-lumen-upd-skip').onclick = closeModal;
-
-    renderUpdateSlide(0);
-    modal.classList.remove('hidden');
-};
-
-// Ejecutar verificación al cargar la app
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(window.checkLumenRebrandModal, 600));
-} else {
-    setTimeout(window.checkLumenRebrandModal, 600);
-}
 // ==========================================
 // FUNCIÓN DE MANTENIMIENTO Y RECÁLCULO
 // ==========================================
@@ -10202,18 +17124,23 @@ function executeMasterRecalculation() {
             if (tx.amount !== oldAmount) repairedCount++;
         });
 
-        // 2. PURGAR ÚNICAMENTE REGISTROS CORRUPTOS SIN AFECTAR TRANSFERENCIAS DE CUENTAS ACTIVAS
+        // 2. PURGAR ÚNICAMENTE REGISTROS CORRUPTOS SIN PERDER HISTORIAL DE BOLSILLOS ELIMINADOS
         const validAccountIds = new Set([
             ...(financeData.customAccounts || []).map(a => String(a.id)),
             ...(financeData.pockets || []).map(p => String(p.id)),
             'CxC_Gastos_Acompanante'
         ]);
+        const isPreservedHistoricalPocket = (accId, label) =>
+            Boolean(label) || String(accId || '').startsWith('Pocket_');
+
         const originalLength = financeData.transactions.length;
         financeData.transactions = financeData.transactions.filter(tx => {
             if (!tx || !tx.account || tx.account === 'undefined' || tx.account === 'null') return false;
-            const hasOrigin = validAccountIds.has(String(tx.account));
+            const hasOrigin = validAccountIds.has(String(tx.account)) || isPreservedHistoricalPocket(tx.account, tx._accLabel);
             if (tx.type === 'transfer') {
-                const hasDest = Boolean(tx.toAccount && validAccountIds.has(String(tx.toAccount)));
+                const hasDest = Boolean(
+                    tx.toAccount && (validAccountIds.has(String(tx.toAccount)) || isPreservedHistoricalPocket(tx.toAccount, tx._toAccLabel))
+                );
                 return hasOrigin || hasDest;
             }
             return hasOrigin;
@@ -10221,12 +17148,14 @@ function executeMasterRecalculation() {
         repairedCount += (originalLength - financeData.transactions.length);
 
         // 3. ACTUALIZAR SALDOS DE CUENTAS / DEUDAS (BARRIDO DESDE EL DÍA 0)
+        const cleanRateNum = typeof round4 === 'function' ? round4 : round2;
         financeData.customAccounts.forEach(acc => {
             if (acc.category === 'debt' || acc.category === 'credit_card') {
                 if (acc.debtOriginal) acc.debtOriginal = round2(acc.debtOriginal);
                 if (acc.debtMonthlyPayment) acc.debtMonthlyPayment = round2(acc.debtMonthlyPayment);
-                if (acc.rate) acc.rate = round2(acc.rate);
-                if (acc.debtRate) acc.debtRate = round2(acc.debtRate);
+                if (acc.debtMonthlyFixedFees !== undefined) acc.debtMonthlyFixedFees = round2(acc.debtMonthlyFixedFees);
+                if (acc.rate) acc.rate = cleanRateNum(acc.rate);
+                if (acc.debtRate) acc.debtRate = cleanRateNum(acc.debtRate);
                 if (acc.creditLimit) acc.creditLimit = round2(acc.creditLimit);
             }
         });
@@ -10325,64 +17254,71 @@ function executeMasterRecalculation() {
             container.innerHTML = `<p style="text-align:center; font-size:12px; color:var(--text-muted); padding:14px 0;">Aún no tienes CDT ni CDAT registrados.</p>`;
         } else {
             const mappedHtml = list.map(item => {
+                const isLiquidated = item.estado === 'liquidado';
                 const status = typeof evaluateCDTStatus === 'function'
                     ? evaluateCDTStatus(item)
                     : { progresoPct: 0, diasRestantes: item.plazoDias, fechaVencimiento: '', estaVencido: false, rendimientoCausadoNeto: 0, proyeccionTotal: { rendimientoNeto: 0, totalAcumulado: item.capital } };
 
-                if (item.estado !== 'liquidado') {
+                const esc = window.escapeHtml || ((s) => String(s ?? ''));
+                const escA = window.escapeAttr || esc;
+
+                if (!isLiquidated) {
                     const cap = Number(item.capital) || 0;
                     totalCap += cap;
                     totalCausado += status.rendimientoCausadoNeto || 0;
                     totalProyectado += status.proyeccionTotal.rendimientoNeto || 0;
                     totalWeightedRate += cap * (Number(item.tasaEA) || 0);
 
-                    // Estimar rendimientos a 30 días para "Estimado próx. mes"
                     if (typeof calculateCDTReturns === 'function' && !status.estaVencido) {
                         const next30 = calculateCDTReturns({ ...item, plazoDias: 30, periodicidad: 'vencimiento' });
                         totalNextMonthEst += next30.rendimientoNeto || 0;
                     }
 
-                    const escItem = window.escapeHtml || ((s) => String(s ?? ''));
-                yieldsHtml += `
-                    <div style="background:var(--card-inner-bg); border:1px solid var(--border-color); border-radius:14px; padding:11px 12px; display:flex; justify-content:space-between; align-items:center;">
-                        <div>
-                            <strong style="display:block; font-size:12.5px; color:var(--text-main); margin-bottom:2px;">${escItem(item.entidad)}</strong>
-                            <small style="font-size:10.5px; color:var(--text-muted); font-weight:600;">${escItem(item.tipo)} • ${status.progresoPct}% completado</small>
-                        </div>
-                        <strong style="color:var(--positive); font-size:13.5px; font-weight:800;">+${fmtCOP(status.rendimientoCausadoNeto)}</strong>
-                    </div>
-                `;
-            }
-
-            const esc = window.escapeHtml || ((s) => String(s ?? ''));
-            const escA = window.escapeAttr || esc;
-            const badgeStyle = item.tipo === 'CDT'
-                ? 'background:rgba(99,102,241,0.14); color:#6366f1;'
-                : 'background:rgba(14,165,233,0.14); color:#0ea5e9;';
-            const tasaFormatted = esc(String(item.tasaEA).replace('.', ','));
-
-            return `
-                <div style="background:var(--card-inner-bg); border:1px solid var(--border-color); border-radius:14px; padding:11px 12px;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
-                        <div>
-                            <div style="display:flex; align-items:center; gap:6px;">
-                                <span style="font-size:10px; font-weight:800; padding:1px 7px; border-radius:99px; ${badgeStyle}">${esc(item.tipo)}</span>
-                                <strong style="font-size:13px; color:var(--text-main);">${esc(item.entidad)}</strong>
+                    yieldsHtml += `
+                        <div style="background:var(--card-inner-bg); border:1px solid var(--border-color); border-radius:14px; padding:11px 12px; display:flex; justify-content:space-between; align-items:center;">
+                            <div>
+                                <strong style="display:block; font-size:12.5px; color:var(--text-main); margin-bottom:2px;">${esc(item.entidad)}</strong>
+                                <small style="font-size:10.5px; color:var(--text-muted); font-weight:600;">${esc(item.tipo)} • ${status.progresoPct}% completado</small>
                             </div>
-                            <small style="font-size:11px; color:var(--text-muted);">${tasaFormatted}% E.A. • ${Number(item.plazoDias) || 0} días • Vence ${esc(status.fechaVencimiento)}</small>
+                            <strong style="color:var(--positive); font-size:13.5px; font-weight:800;">+${fmtCOP(status.rendimientoCausadoNeto)}</strong>
                         </div>
-                        <button type="button" data-del-cdt="${escA(item.id)}" style="background:transparent; border:none; color:var(--negative); font-size:11px; font-weight:700; cursor:pointer;">Eliminar</button>
-                    </div>
+                    `;
+                }
+
+                const badgeStyle = isLiquidated
+                    ? 'background:var(--positive-bg); color:var(--positive);'
+                    : (item.tipo === 'CDT' ? 'background:rgba(99,102,241,0.14); color:#6366f1;' : 'background:rgba(14,165,233,0.14); color:#0ea5e9;');
+                const tasaFormatted = esc(String(item.tasaEA).replace('.', ','));
+                const liqBtnStyle = status.estaVencido
+                    ? 'background:var(--positive-bg); border:1px solid color-mix(in srgb, var(--positive) 35%, transparent); color:var(--positive); font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:99px; cursor:pointer;'
+                    : 'background:var(--hover-bg); border:1px solid var(--border-color); color:var(--text-main); font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:99px; cursor:pointer;';
+                const settledGain = Math.max(0, round2((Number(item.montoLiquidado) || 0) - (Number(item.capital) || 0)));
+
+                return `
+                    <div style="background:var(--card-inner-bg); border:1px solid var(--border-color); border-radius:14px; padding:11px 12px; ${isLiquidated ? 'opacity:0.74;' : ''}">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
+                            <div style="min-width:0; flex:1;">
+                                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                                    <span style="font-size:10px; font-weight:800; padding:1px 7px; border-radius:99px; ${badgeStyle}">${esc(isLiquidated ? `${item.tipo} • Liquidado` : item.tipo)}</span>
+                                    <strong style="font-size:13px; color:var(--text-main);">${esc(item.entidad)}</strong>
+                                </div>
+                                <small style="font-size:11px; color:var(--text-muted);">${tasaFormatted}% E.A. • ${Number(item.plazoDias) || 0} días • ${isLiquidated ? `Liquidado ${esc(item.fechaLiquidacion || '')}` : `Vence ${esc(status.fechaVencimiento)}`}</small>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                ${!isLiquidated ? `<button type="button" data-liq-cdt="${escA(item.id)}" style="${liqBtnStyle}">Liquidar</button>` : ''}
+                                <button type="button" data-del-cdt="${escA(item.id)}" style="background:transparent; border:none; color:var(--negative); font-size:11px; font-weight:700; cursor:pointer;">Eliminar</button>
+                            </div>
+                        </div>
                         <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
                             <span style="color:var(--text-muted);">Capital: <b style="color:var(--text-main);">${fmtCOP(item.capital)}</b></span>
-                            <span style="color:var(--positive); font-weight:800;">+${fmtCOP(status.proyeccionTotal.rendimientoNeto)} neto</span>
+                            <span style="color:var(--positive); font-weight:800;">+${fmtCOP(isLiquidated ? settledGain : status.proyeccionTotal.rendimientoNeto)} neto</span>
                         </div>
                         <div style="width:100%; height:6px; background:var(--bg-base); border-radius:99px; overflow:hidden; margin-bottom:4px;">
-                            <div style="width:${status.progresoPct}%; height:100%; background:${status.estaVencido ? 'var(--positive)' : 'var(--accent)'}; border-radius:99px;"></div>
+                            <div style="width:${isLiquidated ? 100 : status.progresoPct}%; height:100%; background:${isLiquidated || status.estaVencido ? 'var(--positive)' : 'var(--accent)'}; border-radius:99px;"></div>
                         </div>
                         <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted);">
-                            <span>Causado hoy: +${fmtCOP(status.rendimientoCausadoNeto)}</span>
-                            <span>${status.estaVencido ? '¡Vencido!' : `Faltan ${status.diasRestantes} días (${status.progresoPct}%)`}</span>
+                            <span>${isLiquidated ? `Recibido: ${fmtCOP(item.montoLiquidado || item.capital)}` : `Causado hoy: +${fmtCOP(status.rendimientoCausadoNeto)}`}</span>
+                            <span>${isLiquidated ? 'Cerrado ✓' : (status.estaVencido ? '¡Vencido!' : `Faltan ${status.diasRestantes} días (${status.progresoPct}%)`)}</span>
                         </div>
                     </div>
                 `;
@@ -10414,29 +17350,159 @@ function executeMasterRecalculation() {
             document.getElementById('cdt-chart-tooltip-val').textContent = fmtCOP(totalCausado);
         }
 
-        // Dibujar gráfica de barras con los últimos 6 meses reales
+        // Dibujar gráfica de barras con el rendimiento mensual real de los últimos 6 meses
         const chartEl = document.getElementById('cdt-yields-chart');
         if (chartEl) {
-            const refNow = typeof currentDate !== 'undefined' ? currentDate : new Date();
-            const mNames = [];
-            for (let i = 5; i >= 0; i--) {
-                const d = new Date(refNow.getFullYear(), refNow.getMonth() - i, 1);
-                mNames.push(d.toLocaleDateString('es-CO', { month: 'short' }).replace('.', ''));
-            }
-            const vals = [0, 0, 0, 0, 0, totalCausado];
-            const maxV = Math.max(...vals, 1);
+            const refNow = typeof currentDate !== 'undefined' ? new Date(currentDate) : new Date();
+            const todayEnd = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate(), 23, 59, 59);
+            const monthsMeta = [];
 
-            chartEl.innerHTML = mNames.map((m, i) => {
-                const h = Math.max(4, Math.round((vals[i] / maxV) * 60));
-                const isLast = i === mNames.length - 1;
+            for (let i = 5; i >= 0; i--) {
+                const mStart = new Date(refNow.getFullYear(), refNow.getMonth() - i, 1, 0, 0, 0);
+                const mEndRaw = new Date(refNow.getFullYear(), refNow.getMonth() - i + 1, 0, 23, 59, 59);
+                const mEnd = i === 0 ? todayEnd : mEndRaw;
+                let monthNet = 0;
+
+                if (typeof calculateCDTReturns === 'function') {
+                    list.forEach(item => {
+                        if (!item.fechaApertura || !(Number(item.capital) > 0)) return;
+                        const [oy, om, od] = String(item.fechaApertura).split('-').map(Number);
+                        if (!oy || !om || !od) return;
+                        const openDt = new Date(oy, om - 1, od, 0, 0, 0);
+                        const termDays = Math.max(1, Number(item.plazoDias) || 1);
+                        let capEndDt = new Date(openDt.getTime() + termDays * 86400000);
+
+                        if (item.estado === 'liquidado' && item.fechaLiquidacion) {
+                            const [ly, lm, ld] = String(item.fechaLiquidacion).split('-').map(Number);
+                            if (ly && lm && ld) {
+                                const liqDt = new Date(ly, lm - 1, ld, 23, 59, 59);
+                                if (liqDt < capEndDt) capEndDt = liqDt;
+                            }
+                        }
+
+                        const effStart = mStart > openDt ? mStart : openDt;
+                        const effEnd = mEnd < capEndDt ? mEnd : capEndDt;
+                        if (effEnd <= effStart) return;
+
+                        const daysAtStart = Math.max(0, Math.min(termDays, Math.floor((effStart - openDt) / 86400000)));
+                        const daysAtEnd = Math.max(daysAtStart, Math.min(termDays, Math.ceil((effEnd - openDt) / 86400000)));
+                        if (daysAtEnd <= daysAtStart) return;
+
+                        const yEnd = calculateCDTReturns({ ...item, plazoDias: daysAtEnd, periodicidad: 'vencimiento' }).rendimientoNeto || 0;
+                        const yStart = daysAtStart > 0
+                            ? (calculateCDTReturns({ ...item, plazoDias: daysAtStart, periodicidad: 'vencimiento' }).rendimientoNeto || 0)
+                            : 0;
+                        monthNet = round2(monthNet + Math.max(0, round2(yEnd - yStart)));
+                    });
+                }
+
+                monthsMeta.push({
+                    label: mStart.toLocaleDateString('es-CO', { month: 'short' }).replace('.', ''),
+                    value: monthNet
+                });
+            }
+
+            const maxV = Math.max(...monthsMeta.map(m => m.value), 1);
+            const tooltipEl = document.getElementById('cdt-chart-tooltip-val');
+            if (tooltipEl) tooltipEl.textContent = fmtCOP(monthsMeta[monthsMeta.length - 1]?.value || 0);
+
+            chartEl.innerHTML = monthsMeta.map((m, i) => {
+                const h = m.value > 0 ? Math.max(8, Math.round((m.value / maxV) * 60)) : 4;
+                const isLast = i === monthsMeta.length - 1;
                 return `
-                    <div style="display:flex; flex-direction:column; align-items:center; gap:4px; flex:1;">
-                        <div style="width:100%; max-width:24px; height:${h}px; background:${isLast ? 'var(--positive)' : 'color-mix(in srgb, var(--positive) 40%, transparent)'}; border-radius:4px 4px 0 0;"></div>
-                        <span style="font-size:9px; font-weight:${isLast ? '800' : '600'}; color:${isLast ? 'var(--text-main)' : 'var(--text-muted)'}; text-transform:uppercase;">${m}</span>
-                    </div>
+                    <button type="button" data-cdt-bar-val="${m.value}" style="display:flex; flex-direction:column; align-items:center; gap:4px; flex:1; background:transparent; border:none; padding:0; cursor:pointer;">
+                        <div style="width:100%; max-width:24px; height:${h}px; background:${isLast ? 'var(--positive)' : 'color-mix(in srgb, var(--positive) 40%, transparent)'}; border-radius:4px 4px 0 0; transition:height 0.25s ease;"></div>
+                        <span style="font-size:9px; font-weight:${isLast ? '800' : '600'}; color:${isLast ? 'var(--text-main)' : 'var(--text-muted)'}; text-transform:uppercase;">${m.label}</span>
+                    </button>
                 `;
             }).join('');
+
+            chartEl.onclick = (ev) => {
+                const barBtn = ev.target.closest('[data-cdt-bar-val]');
+                if (!barBtn || !tooltipEl) return;
+                tooltipEl.textContent = fmtCOP(parseFloat(barBtn.getAttribute('data-cdt-bar-val')) || 0);
+            };
         }
+
+        // Eventos para liquidar títulos (abona capital como ajuste + rendimientos como ingreso)
+        container.querySelectorAll('[data-liq-cdt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-liq-cdt');
+                const currentList = loadCDTs();
+                const target = currentList.find(x => String(x.id) === String(id));
+                if (!target || target.estado === 'liquidado' || typeof openQuickActionModal !== 'function') return;
+
+                const st = typeof evaluateCDTStatus === 'function'
+                    ? evaluateCDTStatus(target)
+                    : { estaVencido: false, rendimientoCausadoNeto: 0, proyeccionTotal: { totalAcumulado: target.capital } };
+                const suggestedTotal = st.estaVencido
+                    ? round2(st.proyeccionTotal.totalAcumulado || target.capital)
+                    : round2((Number(target.capital) || 0) + (st.rendimientoCausadoNeto || 0));
+
+                openQuickActionModal({
+                    title: `Liquidar ${target.tipo}`,
+                    subtitle: `${target.entidad} • Capital ${fmtCOP(target.capital)}`,
+                    infoLabel: st.estaVencido ? 'Total proyectado al vencimiento:' : 'Capital + causado a hoy:',
+                    infoValue: fmtCOP(suggestedTotal),
+                    showAccountSelect: true,
+                    accountLabel: 'Cuenta donde ingresa el dinero',
+                    amountLabel: 'Monto neto total recibido ($)',
+                    defaultAmount: suggestedTotal,
+                    submitLabel: 'Confirmar Liquidación',
+                    onConfirm: (receivedAmt, destAccId) => {
+                        if (receivedAmt <= 0 || !destAccId) return false;
+                        const now = new Date();
+                        const mId = getMonthId(now);
+                        const dateFmt = `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+                        const capOrig = round2(Number(target.capital) || 0);
+                        const returnedCap = Math.min(receivedAmt, capOrig);
+                        const netYield = Math.max(0, round2(receivedAmt - capOrig));
+                        const allocId = (off) => (typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime() + off) : (now.getTime() + off));
+
+                        if (returnedCap > 0) {
+                            financeData.transactions.push({
+                                id: allocId(0),
+                                monthId: mId,
+                                type: 'income',
+                                status: 'closed',
+                                account: destAccId,
+                                description: `Capital ${target.tipo} (${target.entidad})`,
+                                amount: returnedCap,
+                                date: dateFmt,
+                                isAdjustment: true
+                            });
+                        }
+                        if (netYield > 0) {
+                            const yieldCat = (financeData.categories?.income || []).find(c => stripLeadingEmoji(c.name) === 'Rendimientos');
+                            financeData.transactions.push({
+                                id: allocId(10),
+                                monthId: mId,
+                                type: 'income',
+                                status: 'closed',
+                                account: destAccId,
+                                category: yieldCat ? yieldCat.name : 'Rendimientos',
+                                subcategory: 'General',
+                                description: `Rendimientos ${target.tipo} (${target.entidad})`,
+                                amount: netYield,
+                                date: dateFmt,
+                                isAdjustment: false
+                            });
+                        }
+
+                        target.estado = 'liquidado';
+                        target.fechaLiquidacion = getLocalDateISO();
+                        target.montoLiquidado = round2(receivedAmt);
+                        target.cuentaDestino = destAccId;
+                        saveCDTs(currentList);
+                        localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+                        renderCDTList();
+                        if (typeof updateDashboard === 'function') updateDashboard();
+                        return true;
+                    }
+                });
+            });
+        });
 
         // Eventos para eliminar títulos con confirmación segura
         container.querySelectorAll('[data-del-cdt]').forEach(btn => {
@@ -10493,9 +17559,21 @@ function executeMasterRecalculation() {
             if (typeof updateLivePreview === 'function') updateLivePreview();
         });
 
-        closeBtn?.addEventListener('click', () => modal.classList.add('hidden'));
+        const closeCdtModal = (e) => {
+            if (e) e.stopPropagation();
+            modal.classList.add('hidden');
+            if (window._returnToMonthlyRecapAfterCdt) {
+                window._returnToMonthlyRecapAfterCdt = false;
+                const recapEl = document.getElementById('monthly-recap-modal');
+                if (recapEl) {
+                    recapEl.classList.remove('hidden');
+                    if (typeof window.renderMonthlyRecapView === 'function') window.renderMonthlyRecapView();
+                }
+            }
+        };
+        closeBtn?.addEventListener('click', closeCdtModal);
         modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.add('hidden');
+            if (e.target === modal) closeCdtModal(e);
         });
 
         document.getElementById('btn-open-cdt-yields')?.addEventListener('click', () => {
@@ -10511,8 +17589,8 @@ function executeMasterRecalculation() {
 
         // EVENTO DEL BOTÓN (?)
         document.getElementById('btn-help-cdt-yields')?.addEventListener('click', () => {
-            alert('¿Cómo se calcula esto?\n\nEl "Ganancia total recibida" es el dinero que ya es tuyo matemáticamente a la fecha de hoy, basado en los días transcurridos desde que abriste cada título.\n\nLumen calcula el interés compuesto diario y le resta automáticamente la retención en la fuente (si aplica).');
-        });
+        alert('¿Cómo se calcula esto?\n\nLa "Ganancia total recibida" es el dinero que ya es tuyo matemáticamente a la fecha de hoy, basado en los días transcurridos desde que abriste cada título.\n\nLumen calcula el interés compuesto diario y le resta automáticamente la retención en la fuente (si aplica).');
+    });
 
         document.querySelectorAll('.cdt-type-pill').forEach(pill => {
             pill.addEventListener('click', () => {
@@ -10601,7 +17679,7 @@ function executeMasterRecalculation() {
 let lastLumiContext = { key: 'home', at: 0 };
 
 document.addEventListener('click', (e) => {
-    const el = e.target.closest('#drawer-cards, #drawer-debts, #drawer-debt-planner, #drawer-salary, #menu-salary-btn, #drawer-tax, #menu-tax-params-btn, #drawer-budget, #nav-budget, #drawer-expenses, #drawer-cdt, #drawer-trip-mode');
+    const el = e.target.closest('#nav-home, #nav-movements, #drawer-cards, #drawer-debts, #drawer-debt-planner, #drawer-salary, #menu-salary-btn, #drawer-tax, #menu-tax-params-btn, #drawer-budget, #nav-budget, #drawer-expenses, #drawer-cdt, #drawer-trip-mode, #widget-financial-health, #drawer-health');
     if (!el) return;
     const id = el.id;
     let ctx = 'home';
@@ -10611,6 +17689,7 @@ document.addEventListener('click', (e) => {
     else if (id === 'drawer-budget' || id === 'nav-budget' || id === 'drawer-expenses') ctx = 'budget';
     else if (id === 'drawer-cdt') ctx = 'cdt';
     else if (id === 'drawer-trip-mode') ctx = 'trip';
+    else if (id === 'widget-financial-health' || id === 'drawer-health') ctx = 'health';
     lastLumiContext = { key: ctx, at: Date.now() };
 }, true);
 
@@ -10619,10 +17698,11 @@ const detectActiveLumiContext = () => {
         const el = document.getElementById(id);
         return !!(el && !el.classList.contains('hidden'));
     };
+    if (isVis('health-modal')) return 'health';
     if (isVis('cards-modal') || isVis('card-extra-info')) return 'cards';
     if (isVis('debts-modal') || isVis('debt-planner-modal') || isVis('debt-extra-info')) return 'debts';
     if (isVis('profile-salary-view') || isVis('profile-tax-params-view')) return 'salary';
-    if (isVis('budget-modal') || isVis('expenses-modal')) return 'budget';
+    if (isVis('budget-page-view') || isVis('expenses-modal') || isVis('budget-calibrator-modal')) return 'budget';
     if (isVis('cdt-modal')) return 'cdt';
     if (typeof financeData !== 'undefined' && financeData?.tripMode?.active) return 'trip';
     if (lastLumiContext.key !== 'home' && (Date.now() - lastLumiContext.at) < 120000) return lastLumiContext.key;
@@ -10669,10 +17749,20 @@ const syncLumiContextualChips = () => {
             heading: 'Sugerencias para tu Presupuesto:',
             items: [
                 { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
+                { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
                 { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' },
                 { q: '¿Tengo gasto hormiga este mes?', label: '¿Tengo gasto hormiga este mes?' },
-                { q: '¿Cómo voy comparado con el mes pasado?', label: '¿Cómo voy comparado con el mes pasado?' },
                 { q: '¿Cómo voy a cerrar el mes?', label: '¿Cómo voy a cerrar el mes?' }
+            ]
+        },
+        health: {
+            heading: 'Sugerencias de Salud Financiera:',
+            items: [
+                { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
+                { q: '¿Cómo está mi salud financiera?', label: 'Ver puntaje y 4 pilares de salud' },
+                { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
+                { q: '¿Cómo hago mi plan de salida de deudas?', label: '¿Cómo hago mi plan de salida de deudas?' },
+                { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' }
             ]
         },
         cdt: {
@@ -10698,11 +17788,11 @@ const syncLumiContextualChips = () => {
         home: {
             heading: 'Prueba preguntarme:',
             items: [
+                { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
                 { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
                 { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
                 { q: cdtDefaultQ, label: cdtDefaultQ },
-                { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' },
-                { q: '¿Cómo va mi mapa de calor este mes?', label: '¿Cómo va mi mapa de calor este mes?' }
+                { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' }
             ]
         }
     };
@@ -10721,131 +17811,843 @@ const syncLumiContextualChips = () => {
     });
 };
 
-window.openLumenAssistant = () => {
+const isLumiVaultBlocked = () => Boolean(
+    window.LumenSecurity?.isVaultLocked?.() || document.body?.classList.contains('app-locked')
+);
+
+const renderLumiWelcomeCard = () => {
     const box = document.getElementById('lumen-assistant-response');
-    
-    if (box) {
-        let firstName = '';
-        try {
-            const rawAuth = JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
-            if (rawAuth && rawAuth.name) {
-                firstName = String(rawAuth.name).trim().split(/\s+/)[0];
-            }
-        } catch (e) {}
-        
-        const safeFirst = window.escapeHtml ? window.escapeHtml(firstName) : firstName;
-        const hello = safeFirst ? `¡Hola, ${safeFirst}!` : '¡Hola!';
-        
-        box.innerHTML = `
-            <strong style="display:block; font-size:15px; font-weight:800; color:var(--text-main); margin-bottom:6px; letter-spacing:-0.2px;">
-                ${hello} Soy Lumi, tu copiloto financiero.
-            </strong>
-            <span style="color:var(--text-muted); display:block; font-size:13px; line-height:1.48;">
-                Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cómo va el mapa de calor de tus gastos o quién te debe plata.
-            </span>
-        `;
+    if (!box) return;
+    let firstName = '';
+    try {
+        const rawAuth = JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
+        if (rawAuth && rawAuth.name) {
+            firstName = String(rawAuth.name).trim().split(/\s+/)[0];
+        }
+    } catch (e) {}
+
+    const hello = firstName ? `¡Hola, ${firstName}!` : '¡Hola!';
+    box.innerHTML = '';
+
+    const titleEl = document.createElement('strong');
+    titleEl.style.cssText = 'display:block; font-size:15px; font-weight:800; color:var(--text-main); margin-bottom:6px; letter-spacing:-0.2px;';
+    titleEl.textContent = `${hello} Soy Lumi, tu copiloto financiero.`;
+
+    const descEl = document.createElement('span');
+    descEl.style.cssText = 'color:var(--text-muted); display:block; font-size:13px; line-height:1.48;';
+    descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cómo va el mapa de calor de tus gastos o quién te debe plata.';
+
+    box.appendChild(titleEl);
+    box.appendChild(descEl);
+};
+
+window.openLumenAssistant = () => {
+    if (isLumiVaultBlocked()) return;
+
+    renderLumiWelcomeCard();
+    if (typeof syncLumiContextualChips === 'function') {
+        syncLumiContextualChips();
     }
 
-    if (typeof syncLumiContextualChips === 'function') {
-    syncLumiContextualChips();
-}
-    document.getElementById('lumen-suggestions-wrap')?.classList.remove('is-compact');
+    const hasHistory = typeof renderLumiThreadFromHistory === 'function' ? renderLumiThreadFromHistory() : false;
 
+    localStorage.setItem('lumen_lumi_bubble_seen', '1');
+    document.body?.classList.add('lumen-tooltip-seen');
     document.getElementById('lumen-assistant-modal')?.classList.remove('hidden');
-    setTimeout(() => document.getElementById('lumen-assistant-input')?.focus(), 150);
+
+    if (hasHistory && typeof scrollLumiThreadToLatest === 'function') {
+        requestAnimationFrame(() => requestAnimationFrame(() => scrollLumiThreadToLatest(true)));
+    }
+    if (!window.matchMedia?.('(pointer: coarse)')?.matches) {
+        setTimeout(() => document.getElementById('lumen-assistant-input')?.focus(), 180);
+    }
 };
-const lumiFabBtn = document.getElementById('btn-open-lumi');
-if (lumiFabBtn && !lumiFabBtn.dataset.lumiBound) {
-    lumiFabBtn.dataset.lumiBound = '1';
-    lumiFabBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (typeof window.openLumenAssistant === 'function') {
-            window.openLumenAssistant();
-        }
-    });
+
+if (localStorage.getItem('lumen_lumi_bubble_seen') === '1') {
+    document.body?.classList.add('lumen-tooltip-seen');
+} else {
+    setTimeout(() => {
+        localStorage.setItem('lumen_lumi_bubble_seen', '1');
+        document.body?.classList.add('lumen-tooltip-seen');
+    }, 15500);
 }
 
 let lumiReplyTimer = null;
 
-document.getElementById('close-lumen-assistant-btn')?.addEventListener('click', () => {
-    if (lumiReplyTimer) { clearTimeout(lumiReplyTimer); lumiReplyTimer = null; }
+const cancelPendingLumiReply = (clearInput = false) => {
+    if (lumiReplyTimer) {
+        clearTimeout(lumiReplyTimer);
+        lumiReplyTimer = null;
+    }
     document.getElementById('btn-open-lumi')?.classList.remove('lumi-thinking');
+    if (clearInput) {
+        const input = document.getElementById('lumen-assistant-input');
+        if (input) input.value = '';
+    }
+};
+
+document.getElementById('close-lumen-assistant-btn')?.addEventListener('click', () => {
+    cancelPendingLumiReply(true);
     document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
-    
-    // Limpiar también lo que el usuario haya dejado escrito en la caja de texto
-    const input = document.getElementById('lumen-assistant-input');
-    if (input) input.value = '';
+});
+
+(() => {
+    const lumiModalEl = document.getElementById('lumen-assistant-modal');
+    if (lumiModalEl && !lumiModalEl.dataset.lumiCloseObs) {
+        lumiModalEl.dataset.lumiCloseObs = '1';
+        new MutationObserver(() => {
+            if (lumiModalEl.classList.contains('hidden')) {
+                cancelPendingLumiReply(true);
+            }
+        }).observe(lumiModalEl, { attributes: true, attributeFilter: ['class'] });
+    }
+})();
+
+const sanitizeLumiHtml = (rawHtml) => {
+    if (typeof window.LumiEngine?.sanitizeFragment === 'function') {
+        return window.LumiEngine.sanitizeFragment(rawHtml);
+    }
+    return (window.escapeHtml || ((s) => String(s ?? '')))(rawHtml);
+};
+
+const extractSafePlainTitle = (rawTitle) => {
+    const cleanHtml = sanitizeLumiHtml(rawTitle || 'Lumi');
+    if (typeof DOMParser !== 'undefined') {
+        const parsed = new DOMParser().parseFromString(`<div>${cleanHtml}</div>`, 'text/html');
+        const txt = parsed.body.firstElementChild?.textContent;
+        if (txt) return txt.trim();
+    }
+    return String(rawTitle || 'Lumi').replace(/<[^>]*>/g, '').trim() || 'Lumi';
+};
+
+const syncLumiThreadChrome = (turnCount) => {
+    const hasTurns = turnCount > 0;
+    document.getElementById('lumen-welcome-wrap')?.classList.toggle('hidden', hasTurns);
+    document.getElementById('lumen-assistant-thread')?.classList.toggle('hidden', !hasTurns);
+    document.getElementById('btn-clear-lumi-chat')?.classList.toggle('hidden', !hasTurns);
+    document.getElementById('lumen-suggestions-wrap')?.classList.toggle('is-compact', hasTurns);
+
+    const subEl = document.getElementById('lumi-assistant-subtitle');
+    if (subEl) {
+        if (!hasTurns) {
+            subEl.textContent = 'Tu copiloto financiero';
+        } else {
+            const label = turnCount === 1 ? '1 consulta en sesión' : `${turnCount} consultas en sesión`;
+            subEl.textContent = label;
+        }
+    }
+};
+
+const scrollLumiThreadToLatest = (instant = false) => {
+    const scrollEl = document.getElementById('lumen-assistant-scroll');
+    const threadEl = document.getElementById('lumen-assistant-thread');
+    if (!scrollEl || !threadEl || threadEl.classList.contains('hidden')) return;
+
+    const noAnim = instant || Boolean(document.body?.classList.contains('no-animations') || document.documentElement?.classList.contains('is-android'));
+    const behavior = noAnim ? 'auto' : 'smooth';
+    const lastLumiRow = threadEl.querySelector('.lumi-msg-row.is-lumi:last-of-type') || threadEl.lastElementChild;
+
+    if (lastLumiRow) {
+        const targetTop = Math.max(0, lastLumiRow.offsetTop - 8);
+        scrollEl.scrollTo({ top: targetTop, behavior });
+    } else {
+        scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior });
+    }
+};
+
+const isSafeUiCmdPrimitive = (val) => {
+    if (val === null || typeof val === 'boolean') return true;
+    if (typeof val === 'number') return Number.isFinite(val);
+    if (typeof val === 'string') return val.length <= 120 && !/[<>]/.test(val);
+    return false;
+};
+
+const buildSafeLumiActionButton = (act) => {
+    if (!act || typeof act !== 'object') return null;
+    const cmd = String(act.cmd || '').trim();
+    if (!cmd || !window.LumenSecurity?.isAllowedCommand?.(cmd)) return null;
+
+    const args = Array.isArray(act.args) ? act.args.slice(0, 3) : [];
+    if (!args.every(isSafeUiCmdPrimitive)) return null;
+
+    const label = String(act.label || '').replace(/[<>]/g, '').trim().slice(0, 38);
+    if (!label) return null;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `lumi-action-btn ${act.variant === 'primary' ? 'is-primary' : 'is-secondary'}`;
+    btn.dataset.lumenCmd = cmd;
+    btn.dataset.lumenArgs = JSON.stringify(args);
+
+    if (typeof renderIcon === 'function') {
+        const iconWrap = document.createElement('span');
+        iconWrap.style.cssText = 'display:inline-flex; align-items:center; flex-shrink:0;';
+        iconWrap.innerHTML = renderIcon(act.icon || 'layers', 13);
+        btn.appendChild(iconWrap);
+    }
+
+    const labelEl = document.createElement('span');
+    labelEl.textContent = label;
+    btn.appendChild(labelEl);
+    return btn;
+};
+
+const appendPulseStructuredParts = (container, parts) => {
+    if (!container || !Array.isArray(parts)) return;
+    parts.forEach((part) => {
+        if (!part) return;
+        if (part.t === 'money') {
+            const moneySpan = document.createElement('span');
+            moneySpan.className = 'privacy-sensitive';
+            moneySpan.style.fontWeight = '800';
+            moneySpan.textContent = part.compact ? formatCompact(part.v) : formatMoney(part.v);
+            container.appendChild(moneySpan);
+        } else {
+            container.appendChild(document.createTextNode(String(part.v ?? '')));
+        }
+    });
+};
+
+const clearDailyPulseDom = () => {
+    const host = document.getElementById('lumen-daily-pulse');
+    if (host) {
+        host.innerHTML = '';
+        host.classList.add('hidden');
+    }
+};
+
+const renderDailyPulse = (viewMonthId, currSnap) => {
+    const host = document.getElementById('lumen-daily-pulse');
+    if (!host) return false;
+    if (isLumiVaultBlocked() || typeof evaluateDailyPulse !== 'function') {
+        window._lumenPulseBellSignals = [];
+        window.syncNotificationBellBadge?.();
+        clearDailyPulseDom();
+        return false;
+    }
+
+    const urgentStripActive = Boolean(document.querySelector('#ios-alerts-container .urgent-alerts-strip'));
+    const pulse = evaluateDailyPulse({
+        monthId: viewMonthId,
+        snap: currSnap,
+        urgentStripActive
+    });
+
+    if (pulse && (pulse.status === 'ready' || pulse.status === 'empty')) {
+        window._lumenPulseBellSignals = Array.isArray(pulse.bellSignals) ? pulse.bellSignals : [];
+        window.syncNotificationBellBadge?.();
+        if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
+            window.renderNotificationsCenter?.();
+        }
+    }
+
+    if (!pulse || pulse.status !== 'ready' || !pulse.primarySignal) {
+        clearDailyPulseDom();
+        return false;
+    }
+
+    const sig = pulse.primarySignal;
+    const toneCls = sig.tone === 'critical' ? 'is-critical' : (sig.tone === 'warn' ? 'is-warn' : 'is-calm');
+
+    const card = document.createElement('article');
+    card.className = `daily-pulse-card ${toneCls}`;
+
+    const head = document.createElement('div');
+    head.className = 'daily-pulse-head';
+
+    const meta = document.createElement('div');
+    meta.className = 'daily-pulse-meta';
+
+    const kicker = document.createElement('span');
+    kicker.className = 'daily-pulse-kicker';
+    if (typeof renderIcon === 'function') {
+        const kIcon = document.createElement('span');
+        kIcon.style.cssText = 'display:inline-flex; align-items:center;';
+        kIcon.innerHTML = renderIcon(sig.icon || 'layers', 13);
+        kicker.appendChild(kIcon);
+    }
+    const kText = document.createElement('span');
+    kText.textContent = `Pulso de hoy • ${String(sig.badge || 'Resumen')}`;
+    kicker.appendChild(kText);
+    meta.appendChild(kicker);
+
+    if (pulse.secondaryCount > 0 && pulse.secondaryChipLabel) {
+        const moreChip = document.createElement('span');
+        moreChip.className = 'daily-pulse-more-chip';
+        moreChip.textContent = pulse.secondaryChipLabel;
+        if (pulse.secondaryPreview) moreChip.title = pulse.secondaryPreview;
+        meta.appendChild(moreChip);
+    }
+
+    head.appendChild(meta);
+
+    if (sig.dismissible && sig.dismissKey && window.LumenSecurity?.isAllowedCommand?.('dismissDailyPulseSignal')) {
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'btn-dismiss-alert';
+        dismissBtn.title = 'Mover a la campana de notificaciones';
+        dismissBtn.setAttribute('aria-label', 'Mover este aviso a la campana de notificaciones');
+        dismissBtn.dataset.lumenCmd = 'dismissDailyPulseSignal';
+        dismissBtn.dataset.lumenArgs = JSON.stringify([String(sig.dismissKey)]);
+        dismissBtn.dataset.lumenStop = '1';
+        if (typeof renderIcon === 'function') {
+            dismissBtn.innerHTML = renderIcon('check', 13);
+        } else {
+            dismissBtn.textContent = '✓';
+        }
+        head.appendChild(dismissBtn);
+    }
+
+    card.appendChild(head);
+
+    const copy = document.createElement('div');
+    copy.className = 'daily-pulse-copy';
+
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'daily-pulse-title';
+    appendPulseStructuredParts(titleEl, sig.titleParts);
+    copy.appendChild(titleEl);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'daily-pulse-body';
+    appendPulseStructuredParts(bodyEl, sig.bodyParts);
+    copy.appendChild(bodyEl);
+
+    card.appendChild(copy);
+
+    if (Array.isArray(sig.actions) && sig.actions.length > 0) {
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'daily-pulse-actions';
+        sig.actions.slice(0, 2).forEach((act) => {
+            const btn = buildSafeLumiActionButton(act);
+            if (btn) actionsRow.appendChild(btn);
+        });
+        if (actionsRow.childElementCount > 0) {
+            card.appendChild(actionsRow);
+        }
+    }
+
+    host.innerHTML = '';
+    host.appendChild(card);
+    host.classList.remove('hidden');
+    return true;
+};
+
+// --- WRAPPERS SEGUROS DE NAVEGACIÓN DE 1 TOQUE (DESPACHADOS POR data-lumen-cmd) ---
+const LUMI_PULSE_TOPIC_QUERIES = Object.freeze({
+    briefing: 'Dame mi pulso financiero de hoy',
+    liquidity: 'Analiza mi pulso de hoy y mi riesgo de caja',
+    receivables: '¿Quién me debe plata?',
+    cdt: '¿Cómo van los rendimientos de mis CDTs?',
+    budget: '¿Cómo voy con mi presupuesto?',
+    debts: '¿Cómo hago mi plan de salida de deudas?',
+    nba: '¿Cuál es mi siguiente mejor acción financiera?',
+    calibrate: '¿Qué topes debería calibrar según mi historial?'
+});
+
+const prepareSafeFlowTransition = () => {
+    if (isLumiVaultBlocked()) return false;
+    cancelPendingLumiReply(false);
+    document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return false;
+    return true;
+};
+
+window.openCashProjectionFlow = (horizon = '15d') => {
+    if (!prepareSafeFlowTransition()) return;
+    const validHorizons = new Set(['eom', '15d', '30d', '60d']);
+    const safeH = validHorizons.has(String(horizon)) ? String(horizon) : '15d';
+    if (typeof window.openCashProjectionModal === 'function') {
+        window.openCashProjectionModal();
+        const sel = document.getElementById('cash-proj-horizon-select');
+        if (sel && sel.value !== safeH) {
+            sel.value = safeH;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
+};
+
+window.openQuickTxFlow = (mode = 'income') => {
+    if (!prepareSafeFlowTransition()) return;
+    if (typeof window.openOmniModal !== 'function') return;
+
+    if (mode === 'payroll') {
+        const curMId = getMonthId(currentDate);
+        const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(curMId) : null;
+        let amount = '';
+        let description = 'Pago de nómina';
+        if (pSt && pSt.hasSalary) {
+            const dNum = currentDate.getDate();
+            if (pSt.isBiweekly) {
+                if (dNum >= pSt.d2 && !pSt.paid2Q && pSt.remNet2Q > 0) {
+                    amount = pSt.remNet2Q;
+                    description = 'Pago nómina (2Q)';
+                } else if (!pSt.paid1Q && pSt.remNet1Q > 0) {
+                    amount = pSt.remNet1Q;
+                    description = 'Pago nómina (1Q)';
+                }
+            } else if (!pSt.paidMonthly && pSt.remNetMonthly > 0) {
+                amount = pSt.remNetMonthly;
+                description = 'Pago de nómina';
+            }
+        }
+        window.openOmniModal({
+            type: 'income',
+            category: 'Salario / Nómina::General',
+            description,
+            amount
+        });
+        return;
+    }
+
+    const safeType = (mode === 'expense' || mode === 'transfer') ? mode : 'income';
+    window.openOmniModal({ type: safeType });
+};
+
+window.openCardsOverviewFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const cardsModal = document.getElementById('cards-modal');
+    if (cardsModal && typeof renderCardsBreakdown === 'function') {
+        renderCardsBreakdown(currentBalances);
+        cardsModal.classList.remove('hidden');
+    } else {
+        document.getElementById('drawer-cards')?.click();
+    }
+};
+
+window.openDebtsOverviewFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const debtsModal = document.getElementById('debts-modal');
+    if (debtsModal && typeof renderDebtsBreakdown === 'function') {
+        let totalLoansDebt = 0;
+        (financeData.customAccounts || []).forEach((acc) => {
+            if (acc.category === 'debt' && round2(currentBalances[acc.id] || 0) > 0) {
+                totalLoansDebt = round2(totalLoansDebt + round2(currentBalances[acc.id] || 0));
+            }
+        });
+        renderDebtsBreakdown(currentBalances, totalLoansDebt);
+        debtsModal.classList.remove('hidden');
+    } else {
+        document.getElementById('drawer-debts')?.click();
+    }
+};
+
+window.openDebtPlannerFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const drawerBtn = document.getElementById('drawer-debt-planner');
+    if (drawerBtn) {
+        drawerBtn.click();
+        return;
+    }
+    document.getElementById('open-debt-planner-btn')?.click();
+};
+
+window.openPortfolioBuyoutFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    if (typeof window.openPortfolioBuyoutModal === 'function') {
+        window.openPortfolioBuyoutModal();
+    }
+};
+
+window.openBudgetFlow = (mode = 'overview') => {
+    if (!prepareSafeFlowTransition()) return;
+    window.switchMainTab?.('budget');
+    if (mode === 'rebalance') {
+        requestAnimationFrame(() => {
+            if (typeof openBudgetRebalanceModal === 'function') {
+                openBudgetRebalanceModal();
+            } else {
+                document.getElementById('btn-open-budget-rebalance')?.click();
+            }
+        });
+    } else if (mode === 'calibrate') {
+        requestAnimationFrame(() => {
+            if (typeof currentBudgetType !== 'undefined' && currentBudgetType !== 'expense') {
+                document.getElementById('tab-budget-expense')?.click();
+            }
+            if (typeof window.openBudgetCalibratorModal === 'function') {
+                window.openBudgetCalibratorModal();
+            } else {
+                document.getElementById('btn-open-budget-calibrator')?.click();
+            }
+        });
+    }
+};
+
+window.openCdtPortfolioFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    document.getElementById('drawer-cdt')?.click();
+};
+
+window.openPocketsFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    if (typeof openSavingsSection === 'function') {
+        openSavingsSection('pockets');
+    } else {
+        document.getElementById('pockets-modal')?.classList.remove('hidden');
+        if (typeof renderPocketsView === 'function') renderPocketsView();
+    }
+};
+
+window.openSubscriptionsFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const subBtn = document.getElementById('drawer-subscriptions');
+    if (subBtn) {
+        subBtn.click();
+    } else {
+        document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+        if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+    }
+};
+
+window.openHealthFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    document.getElementById('widget-financial-health')?.click();
+};
+
+window.openAssetsFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const assetsModal = document.getElementById('assets-modal');
+    if (assetsModal && typeof renderAssetsBreakdown === 'function') {
+        assetsModal.classList.remove('hidden');
+        renderAssetsBreakdown();
+    } else {
+        document.getElementById('drawer-assets')?.click();
+    }
+};
+
+window.openHistoryFilterFlow = (filterKey = 'all') => {
+    if (!prepareSafeFlowTransition()) return;
+    const allowedFilters = new Set(['all', 'pending', 'income', 'expense', 'transfer']);
+    const safeFilter = allowedFilters.has(String(filterKey)) ? String(filterKey) : 'all';
+    window.switchMainTab?.('movements');
+    if (typeof activeHistoryFilter !== 'undefined') {
+        activeHistoryFilter = safeFilter;
+    }
+    document.querySelectorAll('.pill-btn[data-filter]').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-filter') === safeFilter);
+    });
+    if (typeof updateDashboard === 'function') updateDashboard();
+};
+
+window.openLumiPulseTopic = (topicKey = 'briefing') => {
+    if (isLumiVaultBlocked()) return;
+    const safeKey = Object.prototype.hasOwnProperty.call(LUMI_PULSE_TOPIC_QUERIES, topicKey)
+        ? topicKey
+        : 'briefing';
+    const prompt = LUMI_PULSE_TOPIC_QUERIES[safeKey];
+    if (typeof window.openLumenAssistant === 'function') {
+        window.openLumenAssistant();
+    }
+    if (typeof scheduleLumiQuestion === 'function') {
+        scheduleLumiQuestion(prompt, 160);
+    }
+};
+
+window.dismissDailyPulseSignal = (dismissKey) => {
+    if (isLumiVaultBlocked()) return;
+    const key = String(dismissKey || '').trim();
+    const keyRe = /^(?:pulse_|surplus_assign_)[a-zA-Z0-9_.:-]+$/;
+    if (!key || key.length > 100 || !keyRe.test(key)) return;
+
+    const todayIso = typeof toLocalIsoDateStr === 'function'
+        ? toLocalIsoDateStr(currentDate)
+        : currentDate.toLocaleDateString('en-CA');
+
+    if (typeof dismissSmartAlert === 'function') {
+        if (key.startsWith('pulse_calm_')) {
+            dismissSmartAlert(`bell:${key}`);
+        } else {
+            if (typeof evaluateDailyPulse === 'function') {
+                const urgentStripActive = Boolean(document.querySelector('#ios-alerts-container .urgent-alerts-strip'));
+                const curPulse = evaluateDailyPulse({
+                    monthId: getMonthId(currentDate),
+                    urgentStripActive
+                });
+                (curPulse?.signals || []).forEach(sig => {
+                    const sKey = String(sig?.dismissKey || '').trim();
+                    if (sig?.kind !== 'calm_margin' && sKey && keyRe.test(sKey)) {
+                        dismissSmartAlert(`bell:${sKey}`);
+                    }
+                });
+            }
+            dismissSmartAlert(`bell:${key}`);
+            dismissSmartAlert(`pulse_calm_${todayIso}`);
+        }
+    }
+    if (typeof syncDismissedAlertsButton === 'function') {
+        syncDismissedAlertsButton();
+    }
+    if (typeof updateDashboard === 'function') {
+        updateDashboard();
+    }
+    window.showLumenToast?.('Pulso movido a la campana de notificaciones', 'info');
+};
+
+// Cierre limpio de Lumi (conservando RAM) antes de despachar comandos directos desde sus burbujas
+(() => {
+    const lumiModal = document.getElementById('lumen-assistant-modal');
+    if (!lumiModal || lumiModal.dataset.lumiActionBridgeBound === '1') return;
+    lumiModal.dataset.lumiActionBridgeBound = '1';
+    lumiModal.addEventListener('click', (e) => {
+        const actBtn = e.target.closest('.lumi-action-btn[data-lumen-cmd]');
+        if (!actBtn) return;
+        if (isLumiVaultBlocked()) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+        cancelPendingLumiReply(false);
+        lumiModal.classList.add('hidden');
+    });
+})();
+
+const buildLumiMessageNode = (msg, isLastItem, allowActions = false) => {
+    const row = document.createElement('div');
+    row.className = `lumi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-lumi'}`;
+
+    if (msg.role === 'user') {
+        const bubble = document.createElement('div');
+        bubble.className = 'lumi-bubble-user';
+        bubble.textContent = String(msg.text || '');
+        row.appendChild(bubble);
+        return row;
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'lumi-bubble-lumi';
+
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'lumi-bubble-title';
+    titleEl.textContent = extractSafePlainTitle(msg.title || 'Lumi');
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'lumi-bubble-body';
+    bodyEl.innerHTML = sanitizeLumiHtml(msg.answer || '');
+
+    bubble.appendChild(titleEl);
+    bubble.appendChild(bodyEl);
+
+    const hasQuickOptions = isLastItem && Array.isArray(msg.quickOptions) && msg.quickOptions.length > 0;
+    if (hasQuickOptions) {
+        const optsWrap = document.createElement('div');
+        optsWrap.className = 'lumi-quick-options';
+        msg.quickOptions.forEach((opt) => {
+            const optBtn = document.createElement('button');
+            optBtn.type = 'button';
+            optBtn.className = 'lumi-quick-opt-btn';
+            optBtn.dataset.lumiQuickQ = String(opt.query || opt.label || '');
+            optBtn.textContent = String(opt.label || '');
+            optsWrap.appendChild(optBtn);
+        });
+        bubble.appendChild(optsWrap);
+    } else if (allowActions && Array.isArray(msg.actions) && msg.actions.length > 0) {
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'lumi-action-bar';
+        msg.actions.slice(0, 2).forEach((act) => {
+            const actBtn = buildSafeLumiActionButton(act);
+            if (actBtn) actionsWrap.appendChild(actBtn);
+        });
+        if (actionsWrap.childElementCount > 0) {
+            bubble.appendChild(actionsWrap);
+        }
+    }
+
+    row.appendChild(bubble);
+    return row;
+};
+
+const renderLumiThreadFromHistory = () => {
+    const threadEl = document.getElementById('lumen-assistant-thread');
+    if (!threadEl) return false;
+
+    const history = typeof window.LumiEngine?.getHistory === 'function' ? window.LumiEngine.getHistory() : [];
+    threadEl.innerHTML = '';
+
+    if (history.length === 0) {
+        syncLumiThreadChrome(0);
+        return false;
+    }
+
+    const recentLumiIds = new Set(
+        history.filter((m) => m.role === 'lumi').slice(-3).map((m) => m.id)
+    );
+
+    const frag = document.createDocumentFragment();
+    history.forEach((msg, idx) => {
+        const allowActions = msg.role === 'lumi' && recentLumiIds.has(msg.id);
+        frag.appendChild(buildLumiMessageNode(msg, idx === history.length - 1, allowActions));
+    });
+    threadEl.appendChild(frag);
+
+    const userTurns = history.filter((m) => m.role === 'user').length;
+    syncLumiThreadChrome(userTurns);
+    return true;
+};
+
+const resetLumiThreadUi = (restoreWelcome = false) => {
+    const threadEl = document.getElementById('lumen-assistant-thread');
+    if (threadEl) threadEl.innerHTML = '';
+    const respBox = document.getElementById('lumen-assistant-response');
+    if (respBox) respBox.innerHTML = '';
+    syncLumiThreadChrome(0);
+    if (restoreWelcome) {
+        renderLumiWelcomeCard();
+        const scrollEl = document.getElementById('lumen-assistant-scroll');
+        if (scrollEl) scrollEl.scrollTop = 0;
+    }
+};
+
+window.addEventListener('lumen:vault-locked', () => {
+    cancelPendingLumiReply(true);
+    document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+    resetLumiThreadUi(false);
+    window._lumenPulseBellSignals = [];
+    window._lumenActiveSmartAlerts = [];
+    clearDailyPulseDom();
+    window.syncNotificationBellBadge?.();
 });
 
 const renderAssistantReply = (question) => {
-    if (typeof window.askLumi !== 'function') return;
+    if (isLumiVaultBlocked() || typeof window.askLumi !== 'function') return;
     const res = window.askLumi(question);
+    const threadEl = document.getElementById('lumen-assistant-thread');
+
+    if (threadEl && typeof window.LumiEngine?.getHistory === 'function') {
+        renderLumiThreadFromHistory();
+        requestAnimationFrame(() => scrollLumiThreadToLatest(false));
+        return;
+    }
+
     const box = document.getElementById('lumen-assistant-response');
     if (box) {
-        box.innerHTML = `
-            <strong style="display:block; color:var(--accent); font-size:13px; margin-bottom:5px;">${res.title}</strong>
-            <div>${res.answer}</div>
-        `;
+        box.innerHTML = '';
+        const titleEl = document.createElement('strong');
+        titleEl.style.cssText = 'display:block; color:var(--accent); font-size:13px; margin-bottom:5px;';
+        titleEl.textContent = extractSafePlainTitle(res?.title || 'Lumi');
+
+        const bodyEl = document.createElement('div');
+        bodyEl.innerHTML = sanitizeLumiHtml(res?.answer || '');
+
+        box.appendChild(titleEl);
+        box.appendChild(bodyEl);
     }
     document.getElementById('lumen-suggestions-wrap')?.classList.add('is-compact');
 };
 
-document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = document.getElementById('lumen-assistant-input');
-    const box = document.getElementById('lumen-assistant-response');
-    const fabBtn = document.getElementById('btn-open-lumi');
-    
-    if (!input || !input.value.trim()) return;
-    const question = input.value;
-    input.value = ''; 
+const appendPendingLumiTurnPreview = (questionText) => {
+    const threadEl = document.getElementById('lumen-assistant-thread');
+    if (!threadEl) return;
 
-    if (lumiReplyTimer) clearTimeout(lumiReplyTimer);
+    const currentTurns = (typeof window.LumiEngine?.getHistory === 'function' ? window.LumiEngine.getHistory() : [])
+        .filter((m) => m.role === 'user').length;
+    syncLumiThreadChrome(currentTurns + 1);
 
-    if (box) {
-        box.innerHTML = `
-            <div class="lumi-thinking" style="display:flex; align-items:center; gap:8px; color:var(--accent); font-weight:800; font-size:13px; padding:8px 0;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
-                </svg>
-                <span>Lumi está analizando tus datos...</span>
-            </div>
-        `;
+    threadEl.querySelectorAll('.lumi-pending-preview').forEach((n) => n.remove());
+
+    const userRow = document.createElement('div');
+    userRow.className = 'lumi-msg-row is-user lumi-pending-preview';
+    const userBubble = document.createElement('div');
+    userBubble.className = 'lumi-bubble-user';
+    userBubble.textContent = questionText;
+    userRow.appendChild(userBubble);
+
+    const thinkRow = document.createElement('div');
+    thinkRow.className = 'lumi-msg-row is-lumi lumi-thinking-row lumi-pending-preview';
+    const thinkBubble = document.createElement('div');
+    thinkBubble.className = 'lumi-bubble-lumi';
+    thinkBubble.innerHTML = `
+        <div class="lumi-thinking lumi-thinking-indicator">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+            </svg>
+            <span>Analizando tus cifras...</span>
+        </div>
+    `;
+    thinkRow.appendChild(thinkBubble);
+
+    threadEl.appendChild(userRow);
+    threadEl.appendChild(thinkRow);
+
+    const scrollEl = document.getElementById('lumen-assistant-scroll');
+    if (scrollEl) {
+        const noAnim = Boolean(document.body?.classList.contains('no-animations') || document.documentElement?.classList.contains('is-android'));
+        scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: noAnim ? 'auto' : 'smooth' });
     }
-    
+};
+
+const scheduleLumiQuestion = (rawQuestion, baseDelayMs = 220) => {
+    if (isLumiVaultBlocked()) return;
+    const question = String(rawQuestion || '').trim();
+    const fabBtn = document.getElementById('btn-open-lumi');
+    const modalEl = document.getElementById('lumen-assistant-modal');
+    if (!question) return;
+
+    cancelPendingLumiReply(false);
+    const scheduledEpoch = window.LumiEngine?.getEpoch?.() ?? 0;
+    const noAnim = Boolean(document.body?.classList.contains('no-animations') || document.documentElement?.classList.contains('is-android'));
+    const delay = noAnim ? 0 : baseDelayMs;
+
+    if (delay === 0) {
+        renderAssistantReply(question);
+        return;
+    }
+
+    appendPendingLumiTurnPreview(question);
     if (fabBtn) fabBtn.classList.add('lumi-thinking');
 
     lumiReplyTimer = setTimeout(() => {
         lumiReplyTimer = null;
         if (fabBtn) fabBtn.classList.remove('lumi-thinking');
+        if (isLumiVaultBlocked()) return;
+        if ((window.LumiEngine?.getEpoch?.() ?? 0) !== scheduledEpoch) return;
+        if (modalEl && modalEl.classList.contains('hidden')) return;
         renderAssistantReply(question);
-    }, 800); 
+    }, delay);
+};
+
+document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (isLumiVaultBlocked()) return;
+    const input = document.getElementById('lumen-assistant-input');
+    if (!input || !input.value.trim()) return;
+    const question = input.value;
+    input.value = '';
+    scheduleLumiQuestion(question, 220);
 });
 
-document.querySelectorAll('.lumen-chip-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const q = btn.getAttribute('data-q');
-        const box = document.getElementById('lumen-assistant-response');
-        if (!q || !box) return;
+(() => {
+    const lumiModal = document.getElementById('lumen-assistant-modal');
+    if (!lumiModal || lumiModal.dataset.lumiDelegateBound === '1') return;
+    lumiModal.dataset.lumiDelegateBound = '1';
 
-        if (lumiReplyTimer) clearTimeout(lumiReplyTimer);
+    lumiModal.addEventListener('click', (e) => {
+        if (isLumiVaultBlocked()) return;
 
-        box.innerHTML = `
-            <div class="lumi-thinking" style="display:flex; align-items:center; gap:8px; color:var(--accent); font-weight:800; font-size:13px; padding:8px 0;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
-                </svg>
-                <span>Lumi está analizando tus datos...</span>
-            </div>
-        `;
+        const clearBtn = e.target.closest('#btn-clear-lumi-chat');
+        if (clearBtn) {
+            cancelPendingLumiReply(true);
+            window.LumiEngine?.clearSession?.();
+            resetLumiThreadUi(true);
+            if (typeof syncLumiContextualChips === 'function') syncLumiContextualChips();
+            return;
+        }
 
-        lumiReplyTimer = setTimeout(() => {
-            lumiReplyTimer = null;
-            renderAssistantReply(q);
-        }, 600);
+        const quickOptBtn = e.target.closest('.lumi-quick-opt-btn');
+        if (quickOptBtn) {
+            const q = quickOptBtn.dataset.lumiQuickQ;
+            if (q) scheduleLumiQuestion(q, 180);
+            return;
+        }
+
+        const chipBtn = e.target.closest('.lumen-chip-btn');
+        if (chipBtn) {
+            const q = chipBtn.getAttribute('data-q');
+            if (q) scheduleLumiQuestion(q, 200);
+        }
     });
-});
+})();
 
 // (#btn-open-lumi gestionado centralmente en el Enrutador Global Unico)
 
@@ -10896,7 +18698,333 @@ document.querySelectorAll('.modal, .profile-body').forEach(el => {
 // ==========================================
 // NOTIFICACIONES LOCALES NATIVAS (PANTALLA BLOQUEADA Y CENTRO DE NOTIF.)
 // ==========================================
-window.syncNativeLocalNotifications = async () => {
+const LUMEN_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.funcionif.lumen';
+
+const getNotificationPermissionState = async () => {
+    if (window.Capacitor?.isNativePlatform?.()) {
+        const LN = window.Capacitor?.Plugins?.LocalNotifications;
+        if (!LN) return 'unavailable';
+        const p = await LN.checkPermissions().catch(() => ({ display: 'prompt' }));
+        return p?.display || 'prompt';
+    }
+    if (typeof Notification !== 'undefined') {
+        return Notification.permission || 'default';
+    }
+    return 'unavailable';
+};
+
+window.openNotificationPrePromptModal = ({ onResult = null } = {}) => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    document.getElementById('notif-preprompt-modal')?.remove();
+
+    let previewPriv = Boolean(isPrivacyMode || localStorage.getItem('myFinancesPrivacyMode') === 'true');
+    const modal = document.createElement('div');
+    modal.id = 'notif-preprompt-modal';
+    modal.className = 'modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = 'z-index: 2890; align-items: center; justify-content: center; padding: 18px;';
+
+    const renderMockBody = () => {
+        const bodyNode = modal.querySelector('#notif-preprompt-mock-body');
+        if (!bodyNode) return;
+        bodyNode.textContent = previewPriv
+            ? 'Vence mañana. Revisa el detalle en Lumen.'
+            : 'Vence mañana. Pago mín. estimado: $ 410.000 (día 15).';
+    };
+
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width:405px; width:100%; margin:auto; border-radius:24px; padding:20px 18px;">
+            <div class="modal-header" style="margin-bottom:10px;">
+                <div>
+                    <h3 style="margin:0; font-size:16.5px; font-weight:800;">Avisos oportunos, 100% locales</h3>
+                    <small style="color:var(--text-muted); font-size:11px;">Cero spam publicitario · Se programan en tu teléfono</small>
+                </div>
+                <button type="button" id="close-notif-preprompt-btn" class="mini-action-btn">Ahora no</button>
+            </div>
+
+            <p style="font-size:12px; color:var(--text-muted); line-height:1.45; margin:0 0 12px 0;">
+                Lumen te avisa antes del corte o pago de tus tarjetas, créditos, recibos y CDTs. Si activas el <b>Modo Privacidad</b>, nunca mostrará montos en la pantalla bloqueada:
+            </p>
+
+            <div class="notif-preprompt-mock">
+                <span class="notif-preprompt-app-icon">${typeof renderIcon === 'function' ? renderIcon('bell', 16) : ''}</span>
+                <div style="min-width:0; flex:1;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <strong style="font-size:12px; color:var(--text-main);">Pago Tarjeta Principal</strong>
+                        <small style="font-size:10px; color:var(--text-muted);">08:00</small>
+                    </div>
+                    <small id="notif-preprompt-mock-body" style="display:block; font-size:11px; color:var(--text-muted); margin-top:2px; line-height:1.35;"></small>
+                </div>
+            </div>
+
+            <div class="switch-row" style="margin-bottom:14px; padding:8px 11px; background:var(--card-inner-bg);">
+                <div>
+                    <strong style="font-size:11.5px;">Probar vista con Modo Privacidad</strong>
+                    <small style="font-size:10px;">Oculta valores en pantalla bloqueada</small>
+                </div>
+                <label class="switch" style="transform:scale(0.86); transform-origin:right center;">
+                    <input type="checkbox" id="notif-preprompt-priv-toggle" ${previewPriv ? 'checked' : ''}>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1.35fr; gap:8px;">
+                <button type="button" id="btn-notif-preprompt-later" class="btn btn-secondary">Más tarde</button>
+                <button type="button" id="btn-notif-preprompt-allow" class="btn btn-primary">Activar avisos</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    renderMockBody();
+
+    modal.querySelector('#notif-preprompt-priv-toggle')?.addEventListener('change', (ev) => {
+        previewPriv = !!ev.target.checked;
+        renderMockBody();
+    });
+
+    const closePre = (granted = false) => {
+        modal.remove();
+        if (typeof onResult === 'function') onResult(granted);
+    };
+
+    modal.querySelector('#close-notif-preprompt-btn')?.addEventListener('click', () => closePre(false));
+    modal.querySelector('#btn-notif-preprompt-later')?.addEventListener('click', () => closePre(false));
+    modal.addEventListener('click', (ev) => { if (ev.target === modal) closePre(false); });
+
+    modal.querySelector('#btn-notif-preprompt-allow')?.addEventListener('click', async () => {
+        let granted = false;
+        try {
+            if (window.Capacitor?.isNativePlatform?.()) {
+                const LN = window.Capacitor?.Plugins?.LocalNotifications;
+                const res = await LN?.requestPermissions?.();
+                granted = res?.display === 'granted';
+            } else if (typeof Notification !== 'undefined') {
+                const res = await Notification.requestPermission();
+                granted = res === 'granted';
+            }
+        } catch (_) {
+            granted = false;
+        }
+
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.notifPromptReviewed = true;
+        if (!financeData.notificationPrefs) financeData.notificationPrefs = getNotificationPrefs();
+        financeData.notificationPrefs.pushEnabled = granted;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+        const pushChk = document.getElementById('notif-push-enabled');
+        if (pushChk) pushChk.checked = granted;
+
+        if (granted) {
+            await window.syncNativeLocalNotifications?.({ allowPrompt: false });
+            window.showLumenToast?.('Avisos locales activados', 'success');
+        } else {
+            window.showLumenToast?.('Puedes activarlos luego en Perfil › Alertas', 'info');
+        }
+        updateDashboard();
+        closePre(granted);
+    });
+};
+
+document.getElementById('notif-push-enabled')?.addEventListener('change', async (ev) => {
+    if (!ev.target.checked) return;
+    const st = await getNotificationPermissionState();
+    if (st === 'prompt' || st === 'default') {
+        ev.target.checked = false;
+        window.openNotificationPrePromptModal({
+            onResult: (granted) => { ev.target.checked = Boolean(granted); }
+        });
+    }
+});
+
+window.openRateLumenModal = () => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    document.getElementById('rate-lumen-modal')?.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'rate-lumen-modal';
+    modal.className = 'modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = 'z-index: 2890; align-items: center; justify-content: center; padding: 18px;';
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width:395px; width:100%; margin:auto; border-radius:24px; padding:22px 18px; text-align:center;">
+            <div style="width:48px; height:48px; border-radius:15px; background:rgba(245,158,11,0.14); color:#f59e0b; display:inline-flex; align-items:center; justify-content:center; margin-bottom:10px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </div>
+            <h3 style="margin:0 0 6px 0; font-size:17px; font-weight:800; color:var(--text-main);">¿Lumen te ha dado tranquilidad?</h3>
+            <p style="margin:0 0 16px 0; font-size:12px; color:var(--text-muted); line-height:1.45;">
+                Somos un desarrollo independiente hecho en Colombia, sin anuncios ni venta de datos. Tu reseña ayuda muchísimo a que más personas conozcan Lumen.
+            </p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <button type="button" id="btn-go-playstore-rate" class="btn btn-primary" style="width:100%;">Calificar en Google Play ★</button>
+                <button type="button" id="btn-rate-send-feedback" class="btn btn-secondary" style="width:100%; font-size:12.5px;">Tengo una sugerencia o reporte</button>
+                <button type="button" id="btn-rate-close" class="mini-action-btn" style="align-self:center; margin-top:2px;">Cerrar</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    const closeRate = () => modal.remove();
+    modal.querySelector('#btn-rate-close')?.addEventListener('click', closeRate);
+    modal.addEventListener('click', (ev) => { if (ev.target === modal) closeRate(); });
+
+    modal.querySelector('#btn-go-playstore-rate')?.addEventListener('click', () => {
+        closeRate();
+        window.open(LUMEN_PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    });
+
+    modal.querySelector('#btn-rate-send-feedback')?.addEventListener('click', () => {
+        closeRate();
+        document.getElementById('profile-modal')?.classList.add('hidden');
+        window.openUniversalInfoModal?.('bug');
+    });
+};
+
+window.renderStarterChecklistCard = () => {
+    const dashContainer = document.getElementById('dashboard-widgets-container');
+    let card = document.getElementById('lumen-starter-guide-card');
+
+    if (
+        !dashContainer ||
+        window.LumenSecurity?.isVaultLocked?.() ||
+        activeMainTab !== 'home' ||
+        isDashboardEditMode ||
+        typeof evaluateStarterChecklist !== 'function'
+    ) {
+        card?.remove();
+        return;
+    }
+
+    const st = evaluateStarterChecklist();
+    if (!st.visible) {
+        if (st.allCompleted && financeData?.preferences?.showStarterGuide === true) {
+            financeData.preferences.showStarterGuide = false;
+            financeData.preferences.starterGuideDismissed = true;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            window.showLumenToast?.('¡Primeros pasos completados (4/4)!', 'success');
+        }
+        card?.remove();
+        return;
+    }
+
+    if (!card && dashContainer.parentElement) {
+        card = document.createElement('section');
+        card.id = 'lumen-starter-guide-card';
+        card.className = 'starter-guide-card';
+        dashContainer.parentElement.insertBefore(card, dashContainer);
+    }
+    if (!card) return;
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const checkSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    const stepsHtml = st.collapsed
+        ? ''
+        : `<div class="starter-guide-list">
+            ${st.steps.map(step => `
+                <div class="starter-step-row ${step.done ? 'is-done' : ''}">
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+                        <span class="starter-step-check">${step.done ? checkSvg : ''}</span>
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:12px; color:var(--text-main); ${step.done ? 'text-decoration:line-through;' : ''}">${esc(step.title)}</strong>
+                            <small style="display:block; font-size:10.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(step.subtitle)}</small>
+                        </div>
+                    </div>
+                    ${step.done
+                        ? `<span class="widget-badge good" style="font-size:9.5px; padding:2px 7px;">Listo</span>`
+                        : `<button type="button" class="mini-action-btn" data-starter-act="${escA(step.actionKey)}" style="padding:5px 10px; font-size:10.5px; font-weight:800; color:var(--accent); flex-shrink:0;">${esc(step.actionLabel)}</button>`}
+                </div>
+            `).join('')}
+           </div>`;
+
+    card.innerHTML = `
+        <div class="starter-guide-head">
+            <div class="starter-guide-title-wrap" data-starter-toggle="1">
+                <span class="starter-guide-badge">${st.completedCount}/${st.totalCount}</span>
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; font-size:13px; font-weight:800; color:var(--text-main);">Primeros pasos en Lumen</strong>
+                    <small style="display:block; font-size:10.5px; color:var(--text-muted);">${st.collapsed ? 'Toca para desplegar tu guía rápida' : 'Configura tu base a tu ritmo'}</small>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                <button type="button" class="mini-action-btn" data-starter-toggle="1" style="padding:4px 8px; font-size:11px;">${st.collapsed ? 'Mostrar ▾' : 'Ocultar ▴'}</button>
+                <button type="button" class="btn-dismiss-alert" data-starter-dismiss="1" title="Descartar guía" aria-label="Descartar guía">✕</button>
+            </div>
+        </div>
+        <div class="starter-guide-bar"><div class="starter-guide-bar-fill" style="width:${Math.max(8, st.pct)}%;"></div></div>
+        ${stepsHtml}
+    `;
+
+    card.onclick = (ev) => {
+        if (ev.target.closest('[data-starter-dismiss]')) {
+            ev.stopPropagation();
+            if (!financeData.preferences) financeData.preferences = {};
+            financeData.preferences.starterGuideDismissed = true;
+            financeData.preferences.showStarterGuide = false;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            card.remove();
+            return;
+        }
+        if (ev.target.closest('[data-starter-toggle]')) {
+            ev.stopPropagation();
+            if (!financeData.preferences) financeData.preferences = {};
+            financeData.preferences.starterGuideCollapsed = !Boolean(financeData.preferences.starterGuideCollapsed);
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            window.renderStarterChecklistCard();
+            return;
+        }
+        const actBtn = ev.target.closest('[data-starter-act]');
+        if (!actBtn) return;
+        ev.stopPropagation();
+        const act = actBtn.getAttribute('data-starter-act');
+        if (act === 'accounts') {
+            document.getElementById('drawer-accounts')?.click();
+        } else if (act === 'new_tx') {
+            window.openOmniModal?.({ type: 'expense' });
+        } else if (act === 'budget') {
+            window.switchMainTab?.('budget');
+        } else if (act === 'debts') {
+            window.openCardsOverviewFlow?.();
+        } else if (act === 'savings') {
+            window.openPocketsFlow?.();
+        } else if (act === 'payroll') {
+            document.getElementById('profile-trigger-btn')?.click();
+            setTimeout(() => document.getElementById('menu-salary-btn')?.click(), 40);
+        } else if (act === 'notifications') {
+            window.openNotificationPrePromptModal?.();
+        }
+    };
+};
+
+document.getElementById('btn-export-data')?.addEventListener('click', () => {
+    if (financeData?.preferences) {
+        financeData.preferences.hasExportedBackup = true;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+    }
+});
+
+if (typeof window.updateDashboard === 'function' && !window.updateDashboard._starterWrapped) {
+    const _prevUpdDashStarter = window.updateDashboard;
+    const wrappedStarterDash = function (...args) {
+        const res = _prevUpdDashStarter.apply(this, args);
+        window.renderStarterChecklistCard?.();
+        return res;
+    };
+    wrappedStarterDash._starterWrapped = true;
+    window.updateDashboard = wrappedStarterDash;
+}
+
+window.addEventListener('lumen:vault-locked', () => {
+    document.getElementById('lumen-starter-guide-card')?.remove();
+    document.getElementById('notif-preprompt-modal')?.remove();
+    document.getElementById('rate-lumen-modal')?.remove();
+});
+
+window.syncNativeLocalNotifications = async (opts = {}) => {
     if (!window.Capacitor?.isNativePlatform?.()) return;
     const LocalNotifications = window.Capacitor?.Plugins?.LocalNotifications;
     if (!LocalNotifications) return;
@@ -10912,7 +19040,7 @@ window.syncNativeLocalNotifications = async () => {
         if (prefs.pushEnabled === false) return;
 
         let perm = await LocalNotifications.checkPermissions();
-        if (perm.display === 'prompt') {
+        if (perm.display === 'prompt' && opts?.allowPrompt === true) {
             perm = await LocalNotifications.requestPermissions();
         }
         if (perm.display !== 'granted') return;
@@ -10954,13 +19082,14 @@ window.syncNativeLocalNotifications = async () => {
                     ? '¡Vence hoy!'
                     : (daysBefore === 1 ? 'Vence mañana.' : `Faltan ${daysBefore} días.`);
                 toSchedule.push({
-                    id: notifId++,
-                    title,
-                    body: `${whenPrefix} ${baseBody}`,
-                    channelId: 'lumen_alerts_v1',
-                    schedule: { at: fireDate, allowWhileIdle: true },
-                    smallIcon: 'ic_launcher'
-                });
+                id: notifId++,
+                title,
+                body: `${whenPrefix} ${baseBody}`,
+                channelId: 'lumen_alerts_v2',
+                isExactNotification: false,
+                schedule: { at: fireDate },
+                smallIcon: 'ic_launcher'
+            });
             });
         };
 
@@ -10986,19 +19115,22 @@ window.syncNativeLocalNotifications = async () => {
             scheduleSeriesForDueDate(titleLabel, amtText, nextDue.dueDate, offsets);
         });
 
-        // B. Pagos recurrentes / Servicios públicos activos
-        (financeData.subscriptions || []).filter(s => s.status === 'active' && s.nextBillingDate).forEach(sub => {
-            const currMId = getMonthId(now);
-            if (sub.nextBillingDate.startsWith(currMId) && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currMId)) return;
+        // B. Pagos recurrentes / Servicios públicos activos (excluye hito no líquido de cesantías)
+        (financeData.subscriptions || []).filter(s => s.status === 'active' && !s.isPatrimonialOnly && s.nextBillingDate).forEach(sub => {
+            if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
             const [y, m, d] = sub.nextBillingDate.split('-').map(Number);
             if (!y || !m || !d) return;
             const dueDt = new Date(y, m - 1, d);
+            const dueMId = getMonthId(dueDt);
+            const currMId = getMonthId(now);
+            if (typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMId) || (sub.nextBillingDate.startsWith(currMId) && isRecurringPaidInMonth(sub, currMId)))) return;
             const offsets = resolveItemOffsets(sub.notifRule);
             if (offsets.length === 0) return;
 
             const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
-            const amtText = hideAmounts ? 'Cobro programado.' : `Valor: ${formatMoney(amtCop)}.`;
-            scheduleSeriesForDueDate(`Pago fijo: ${stripLeadingEmoji(sub.name)}`, amtText, dueDt, offsets);
+            const prefix = sub.type === 'income' ? 'Ingreso rec.' : 'Pago fijo';
+            const amtText = hideAmounts ? 'Movimiento programado.' : `Valor: ${formatMoney(amtCop)}.`;
+            scheduleSeriesForDueDate(`${prefix}: ${stripLeadingEmoji(sub.name)}`, amtText, dueDt, offsets);
         });
 
         // B2. Cuota de manejo en cuentas bancarias
@@ -11025,6 +19157,23 @@ window.syncNativeLocalNotifications = async () => {
                     const amtText = hideAmounts ? 'Tu título cumple su plazo.' : `Recibes neto: ${formatMoney(t.status.proyeccionTotal.totalAcumulado)}.`;
                     scheduleSeriesForDueDate(`Vencimiento ${t.tipo} ${t.entidad}`, amtText, matDate, [3, 0]);
                 }
+            });
+        }
+
+        // D. Cobros a Favor con fecha acordada (CxC_)
+        if (typeof getAllActiveReceivablesSummary === 'function') {
+            const cxcSummary = getAllActiveReceivablesSummary(currSnap, now);
+            cxcSummary.items.forEach(item => {
+                if (!item.dueDateStr) return;
+                const [cy, cm, cd] = item.dueDateStr.split('-').map(Number);
+                if (!cy || !cm || !cd) return;
+                const dueDt = new Date(cy, cm - 1, cd);
+                const offsets = resolveItemOffsets(item.acc?.notifRule);
+                if (offsets.length === 0) return;
+                const amtText = hideAmounts
+                    ? 'Tienes una cuenta por cobrar acordada.'
+                    : `Saldo por cobrar: ${formatMoney(item.balance)} (${item.originSubtitle}).`;
+                scheduleSeriesForDueDate(`Cobro a favor: ${item.name}`, amtText, dueDt, offsets);
             });
         }
 
@@ -11101,6 +19250,109 @@ window.syncNativeLocalNotifications = async () => {
             font-size: 12px;
             font-weight: 800;
         }
+        .lumi-quincena-tip.is-good {
+            background: color-mix(in srgb, var(--positive) 8%, var(--card-inner-bg));
+            border-color: color-mix(in srgb, var(--positive) 30%, var(--border-color));
+            border-left-color: var(--positive);
+        }
+        .lumi-quincena-tip.is-good .lumi-quincena-header { color: var(--positive); }
+        .lumi-quincena-tip.is-good .lumi-quincena-badge {
+            background: color-mix(in srgb, var(--positive) 16%, transparent);
+            color: var(--positive);
+        }
+        .lumi-quincena-tip.is-warn {
+            background: color-mix(in srgb, #f59e0b 9%, var(--card-inner-bg));
+            border-color: rgba(245, 158, 11, 0.34);
+            border-left-color: #f59e0b;
+        }
+        .lumi-quincena-tip.is-warn .lumi-quincena-header { color: #d97706; }
+        .lumi-quincena-tip.is-warn .lumi-quincena-badge {
+            background: rgba(245, 158, 11, 0.16);
+            color: #d97706;
+        }
+        .lumi-quincena-tip.is-danger {
+            background: color-mix(in srgb, var(--negative) 9%, var(--card-inner-bg));
+            border-color: color-mix(in srgb, var(--negative) 34%, var(--border-color));
+            border-left-color: var(--negative);
+        }
+        .lumi-quincena-tip.is-danger .lumi-quincena-header { color: var(--negative); }
+        .lumi-quincena-tip.is-danger .lumi-quincena-badge {
+            background: color-mix(in srgb, var(--negative) 16%, transparent);
+            color: var(--negative);
+        }
+        .lumi-quincena-tip.is-compact {
+            padding: 8px 11px;
+            margin-bottom: 10px;
+        }
+        .lumi-quincena-tip.is-compact .lumi-quincena-header {
+            margin-bottom: 2px;
+            font-size: 11px;
+        }
+        .lumi-health-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 8px;
+            padding-top: 7px;
+            border-top: 1px dashed color-mix(in srgb, var(--border-color) 90%, transparent);
+        }
+        .lumi-health-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px;
+            border-radius: 99px;
+            font-size: 10px;
+            font-weight: 700;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .lumi-health-pill b { color: var(--text-main); font-weight: 800; }
+        .lumi-health-pill.good {
+            background: color-mix(in srgb, var(--positive) 10%, var(--card-bg));
+            border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+            color: var(--positive);
+        }
+        .lumi-health-pill.good b { color: var(--positive); }
+        .lumi-health-pill.warn {
+            background: rgba(245, 158, 11, 0.11);
+            border-color: rgba(245, 158, 11, 0.34);
+            color: #d97706;
+        }
+        .lumi-health-pill.warn b { color: #d97706; }
+        .lumi-health-pill.danger {
+            background: color-mix(in srgb, var(--negative) 11%, var(--card-bg));
+            border-color: color-mix(in srgb, var(--negative) 34%, transparent);
+            color: var(--negative);
+        }
+        .lumi-health-pill.danger b { color: var(--negative); }
+        .lumi-action-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .lumi-quick-switch-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 99px;
+            border: 1px solid var(--accent-border);
+            background: var(--card-bg);
+            color: var(--accent);
+            font-size: 10.5px;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+        .lumi-quick-switch-btn:active {
+            transform: scale(0.96);
+            background: var(--accent-soft);
+        }
     `;
     document.head.appendChild(st);
 })();
@@ -11168,7 +19420,10 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
             if (!t.isDeleted && getTxMonthId(t) === currMonthId && t.type === 'income' && stripLeadingEmoji(t.category || '') === 'Salario / Nómina' && t.subcategory === 'Anticipo' && t.status !== 'pending') {
                 const amt = round2(t.amount || 0);
                 monthAdvances = round2(monthAdvances + amt);
-                const txDay = new Date(Number(t.id) || Date.now()).getDate();
+                const txEffDate = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(t, refNow)
+                    : new Date(Number(t.id) || Date.now());
+                const txDay = txEffDate.getDate();
                 if (txDay <= d1) adv1Q = round2(adv1Q + amt);
                 else adv2Q = round2(adv2Q + amt);
             }
@@ -11196,8 +19451,11 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
         else q2Committed = round2(q2Committed + amt);
     };
 
-    // 1. Suscripciones activas (excluye las ya pagadas este mes cuando se evalúa un gasto puntual del mes)
-    (financeData.subscriptions || []).filter(s => s.status === 'active').forEach(sub => {
+    // 1. Pagos recurrentes de gasto activos (excluye ingresos recurrentes, cesantías y los ya pagados este mes)
+    (financeData.subscriptions || []).filter(s => s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly).forEach(sub => {
+        if (sub.nextBillingDate && typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) {
+            return;
+        }
         if (applyCurrentMonthContext && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currMonthId)) {
             return;
         }
@@ -11213,7 +19471,10 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
 
     // 2. Gastos pendientes del mes actual (excluye el movimiento en edición para no duplicarlo)
     (financeData.transactions || []).filter(t => !t.isDeleted && (!options.excludeTxId || String(t.id) !== String(options.excludeTxId)) && t.type === 'expense' && t.status === 'pending' && getTxMonthId(t) === currMonthId).forEach(tx => {
-        addCommitment(new Date(tx.id).getDate(), round2(tx.budgetedAmount || tx.amount || 0));
+        const txEffDate = typeof getTxEffectiveDateObj === 'function'
+            ? getTxEffectiveDateObj(tx, refNow)
+            : new Date(Number(tx.id) || Date.now());
+        addCommitment(txEffDate.getDate(), round2(tx.budgetedAmount || tx.amount || 0));
     });
 
     // 3. Cuotas de Tarjetas de Crédito
@@ -11295,10 +19556,34 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
     };
 };
 
-window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0, customNote = '' }) => {
-    const sparkleSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
+const LUMI_SPARKLE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
+
+window.buildLumiHealthPillsHTML = (pills = []) => {
+    const valid = (pills || []).filter(p => p && p.label && p.value);
+    if (valid.length === 0) return '';
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    return `<div class="lumi-health-strip">${valid.slice(0, 4).map(p =>
+        `<span class="lumi-health-pill ${esc(p.tone || '')}">${esc(p.label)}: <b>${p.value}</b></span>`
+    ).join('')}</div>`;
+};
+
+window.getLumiFinancialHealthContext = (monthId) => {
+    const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(monthId) : { bals: currentBalances || {}, assetsTotal: 0, liabilitiesTotal: 0, allPocketsTotal: 0, netWorth: 0 };
+    const health = typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(monthId, snap) : null;
+    const cap = typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(monthId) : null;
+    const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : { inc: 0, exp: 0, net: 0 };
+    const safe = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(monthId, snap) : null;
+    const goals = financeData.healthGoals || { margin: 15, liquidity: 3, debt: 30, networth: 10 };
+    const liquidTotal = round2((snap.assetsTotal || 0) + (snap.allPocketsTotal || 0));
+    const baseMonths = health?.metrics?.monthsReserve || 0;
+    const estMonthlyBurn = baseMonths > 0 ? round2(liquidTotal / baseMonths) : Math.max(flow.exp || 0, 1000000);
+    return { snap, health, cap, flow, safe, goals, liquidTotal, baseMonths, estMonthlyBurn };
+};
+
+window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0, customNote = '', healthPills = [], tone = '', actionHtml = '', headerTitle = '' }) => {
     const safeLabel = window.escapeHtml ? window.escapeHtml(stripLeadingEmoji(label)) : stripLeadingEmoji(label);
     const hasAdvanceApplied = (plan.monthAdvances || 0) > 0;
+    const healthHtml = window.buildLumiHealthPillsHTML(healthPills);
 
     // MODO NÓMINA MENSUAL
     if (plan.isMonthly) {
@@ -11319,9 +19604,10 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
         if ((plan.monthlyIncome > 0 || hasAdvanceApplied) && plan.monthlyFree < 0) {
             advice += ` <span style="color:var(--negative); font-weight:700;">Atención:</span> con este monto tus compromisos pendientes superan tu ${netTermInText} por <b>${formatMoney(Math.abs(plan.monthlyFree))}</b>.`;
         } else if (plan.monthlyIncome > 0 && payDay) {
-            advice += ` Te queda un saldito libre proyectado de <b>${formatMoney(plan.monthlyFree)}</b>.`;
+            advice += ` Te queda un saldo libre proyectado de <b>${formatMoney(plan.monthlyFree)}</b>.`;
         }
 
+        const autoTone = tone || ((plan.monthlyIncome > 0 && plan.monthlyFree < 0) ? 'danger' : (plan.monthlyIncome > 0 && plan.monthlyFree < plan.monthlyIncome * 0.1 ? 'warn' : 'good'));
         const pillsHtml = (plan.monthlyIncome > 0 || hasAdvanceApplied) ? `
             <div class="lumi-quincena-grid">
                 <div class="lumi-q-pill">
@@ -11335,13 +19621,15 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
             </div>` : '';
 
         return `
-            <div class="lumi-quincena-tip">
+            <div class="lumi-quincena-tip ${autoTone ? `is-${autoTone}` : ''}">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${sparkleSvg} Tip de Lumi • Plan Mensual</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi • Plan Mensual'}</span>
                     <span class="lumi-quincena-badge">Nómina Mensual</span>
                 </div>
                 <div>${safeLabel ? `<b>${safeLabel}:</b> ` : ''}${advice}</div>
                 ${pillsHtml}
+                ${healthHtml}
+                ${actionHtml || ''}
             </div>`;
     }
 
@@ -11369,8 +19657,11 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
     if ((plan.q1Income > 0 || plan.q2Income > 0) && chosenFree < 0 && otherFree > Math.abs(chosenFree) && !plan.splitBothQuincenas) {
         advice += ` <span style="color:var(--negative); font-weight:700;">Atención:</span> esta quincena queda en déficit; si puedes elegir fecha, muévelo a la <b>${otherQName}</b>.`;
     } else if ((plan.q1Income > 0 || plan.q2Income > 0) && chosenFree >= 0 && payDay) {
-        advice += ` Te queda un saldito libre proyectado de <b>${formatMoney(chosenFree)}</b>.`;
+        advice += ` Te queda un saldo libre proyectado de <b>${formatMoney(chosenFree)}</b>.`;
     }
+
+    const chosenInc = is1Q ? plan.q1Income : plan.q2Income;
+    const autoTone = tone || ((chosenInc > 0 && chosenFree < 0) ? 'danger' : (chosenInc > 0 && chosenFree < chosenInc * 0.1 ? 'warn' : 'good'));
 
     const pillsHtml = (plan.q1Income > 0 || plan.q2Income > 0 || hasAdvanceApplied) ? `
         <div class="lumi-quincena-grid">
@@ -11385,13 +19676,15 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
         </div>` : '';
 
     return `
-        <div class="lumi-quincena-tip">
+        <div class="lumi-quincena-tip ${autoTone ? `is-${autoTone}` : ''}">
             <div class="lumi-quincena-header">
-                <span style="display:inline-flex; align-items:center; gap:5px;">${sparkleSvg} Tip de Lumi • Plan Quincenal</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi • Plan Quincenal'}</span>
                 <span class="lumi-quincena-badge">${badgeLabel}</span>
             </div>
             <div>${safeLabel ? `<b>${safeLabel}:</b> ` : ''}${advice}</div>
             ${pillsHtml}
+            ${healthHtml}
+            ${actionHtml || ''}
         </div>`;
 };
 
@@ -11408,22 +19701,271 @@ window.renderLumiDebtPaymentTipTx = () => {
         return;
     }
 
+    const dateVal = document.getElementById('trans-date')?.value || '';
+    const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
+    const refMonthId = typeof getMonthId === 'function' ? getMonthId(refDate) : getMonthId(currentDate);
+    const hCtx = window.getLumiFinancialHealthContext(refMonthId);
+    const liveSnap = hCtx.snap;
+    const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+    const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
+        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        : 1;
+    const amountCop = round2(rawAmt * fxRate);
+
+    const fromAcc = (financeData.customAccounts || []).find(a => String(a.id) === String(fromAccId));
     const toAcc = (financeData.customAccounts || []).find(a => String(a.id) === String(toAccId));
+    const fromPocket = (financeData.pockets || []).find(p => String(p.id) === String(fromAccId));
+    const toPocket = (financeData.pockets || []).find(p => String(p.id) === String(toAccId));
+    const escT = window.escapeHtml || ((s) => String(s ?? ''));
+    const escTA = window.escapeAttr || escT;
+
+    const findExemptGmfAlt = (needAmt) => {
+        if (!fromAcc || fromAcc.category !== 'asset' || needAmt <= 0 || typeof getGmfAccountInfo !== 'function') return null;
+        const gInfo = getGmfAccountInfo(fromAcc);
+        if (!gInfo.applies) return null;
+        const used = typeof getMonthlyGmfUsedOutflows === 'function' ? getMonthlyGmfUsedOutflows(fromAcc.id, refMonthId) : 0;
+        const taxable = gInfo.isExempt ? Math.max(0, round2((used + needAmt) - (gInfo.monthlyCapCop || 0))) : needAmt;
+        const taxAmt = round2(taxable * 0.004);
+        if (taxAmt <= 0) return null;
+
+        const alt = (financeData.customAccounts || []).find(a => {
+            if (a.category !== 'asset' || String(a.id) === String(fromAcc.id) || String(a.id) === String(toAccId) || String(a.id).startsWith('CxC_')) return false;
+            const b = round2(liveSnap.bals[a.id] || 0);
+            if (b < needAmt) return false;
+            const ai = getGmfAccountInfo(a);
+            if (!ai.applies) return true;
+            if (!ai.isExempt) return false;
+            const u = typeof getMonthlyGmfUsedOutflows === 'function' ? getMonthlyGmfUsedOutflows(a.id, refMonthId) : 0;
+            return (u + needAmt) <= (ai.monthlyCapCop || 0);
+        });
+        return { taxAmt, alt };
+    };
+
+    const bindQuickSwitchBtns = (container) => {
+        container.querySelectorAll('[data-lumi-switch-acc]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.getAttribute('data-lumi-switch-acc');
+                const accSel = document.getElementById('account');
+                if (!accSel || !targetId) return;
+                if (typeof tripUserOverrodeAccount !== 'undefined') tripUserOverrodeAccount = true;
+                accSel.value = targetId;
+                accSel.dispatchEvent(new Event('change', { bubbles: true }));
+                window.renderLumiQuincenaTipTx?.();
+            });
+        });
+    };
+
+    // Caso 1: Transferencia que NO es pago a tarjeta/préstamo (Bolsillo, Avance TC, Cuenta↔Cuenta, CxC)
     if (!toAcc || (toAcc.category !== 'credit_card' && toAcc.category !== 'debt')) {
-        box.innerHTML = '';
+        const fromBal = fromPocket
+            ? (typeof computePocketMetrics === 'function' ? computePocketMetrics(fromPocket).balance : round2((fromPocket.principal || 0) + (fromPocket.yields || 0)))
+            : round2(liveSnap.bals[fromAccId] || 0);
+        const fromName = escT(stripLeadingEmoji((fromAcc || fromPocket)?.name || 'Origen'));
+        const toName = escT(stripLeadingEmoji((toAcc || toPocket)?.name || 'Destino'));
+        const gmfCheck = findExemptGmfAlt(amountCop);
+        const switchHtml = (gmfCheck?.alt)
+            ? `<div class="lumi-action-row"><button type="button" class="lumi-quick-switch-btn" data-lumi-switch-acc="${escTA(gmfCheck.alt.id)}">Usar ${escT(stripLeadingEmoji(gmfCheck.alt.name))} (ahorras ${formatCompact(gmfCheck.taxAmt)} 4x1000)</button></div>`
+            : '';
+
+        // 1A-0. Préstamo de Tarjeta de Crédito / Cupo Rotativo / Crédito hacia CxC_
+        if (fromAcc && isLiabilityCategory(fromAcc.category) && toAcc && String(toAcc.id).startsWith('CxC_')) {
+            const isCardSrc = fromAcc.category === 'credit_card';
+            const isCompact = amountCop <= 0;
+            const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+            const isZero = !!document.getElementById('trans-zero-interest')?.checked;
+            const waiveInt = isCardSrc && inst > 1 && !isZero && !!document.getElementById('tx-cxc-waive-interest')?.checked;
+            const repayMode = document.getElementById('tx-cxc-repay-mode')?.value || 'direct_to_lender';
+            const pills = isCompact ? [] : [
+                { label: 'Patrimonio', value: '$ 0 neto (espejo)', tone: 'good' },
+                isCardSrc ? { label: 'DIAN TC', value: `+${formatCompact(amountCop)}`, tone: 'warn' } : { label: 'Flujo hoy', value: 'Sin gasto', tone: 'good' },
+                { label: 'Cobro', value: repayMode === 'direct_to_lender' ? 'Directo entidad' : 'A tu cuenta', tone: 'neutral' }
+            ];
+            box.innerHTML = `
+                <div class="lumi-quincena-tip ${isCardSrc ? 'is-warn' : 'is-good'} ${isCompact ? 'is-compact' : ''}">
+                    <div class="lumi-quincena-header">
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isCardSrc ? 'Tarjeta Prestada' : 'Cupo / Crédito Prestado'}</span>
+                        <span class="lumi-quincena-badge">${inst} ${inst === 1 ? 'cuota' : 'cuotas'}</span>
+                    </div>
+                    <div>${isCompact
+                        ? `Prestar <b>${fromName}</b> a <b>${toName}</b> crea un pasivo espejo (Patrimonio Neto $0) y no toca tu presupuesto de gastos.`
+                        : `Sube tu deuda en <b>${fromName}</b> y tu saldo por cobrar en <b>${toName}</b> por el mismo valor.${isCardSrc ? ` Recuerda que suma <b>${formatMoney(amountCop)}</b> a tu tope DIAN de Consumos con TC.` : ''}${waiveInt ? ' Como marcaste <b>solo cobrar capital</b>, tú asumirás los intereses en tu extracto.' : ''}`
+                    }</div>
+                    ${window.buildLumiHealthPillsHTML(pills)}
+                </div>`;
+            return;
+        }
+
+        // 1A. Avance de Tarjeta de Crédito -> Cuenta líquida
+        if (fromAcc && fromAcc.category === 'credit_card') {
+            const limit = round2(fromAcc.creditLimit || 0);
+            const curDebt = Math.max(0, round2(liveSnap.bals[fromAcc.id] || 0));
+            const feeChkEl = document.getElementById('tx-apply-tc-advance-fee');
+            const applyFee = feeChkEl ? !!feeChkEl.checked : true;
+            const advFee = (applyFee && fromAcc.hasAdvanceFee && fromAcc.advanceFee > 0) ? round2(fromAcc.advanceFee) : 0;
+            const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+            const isZero = !!document.getElementById('trans-zero-interest')?.checked;
+            const rateVal = isZero ? 0 : (parseFloat(String(document.getElementById('trans-rate')?.value || fromAcc.rate || '0').replace(',', '.')) || 0);
+            const rateType = document.getElementById('trans-rate-type')?.value || fromAcc.rateType || 'monthly';
+            const amortAdv = (amountCop > 0 && typeof calculateAmortization === 'function')
+                ? calculateAmortization(amountCop, inst, rateVal, rateType)
+                : { payment: 0, totalInterest: 0 };
+
+            const nextDebt = round2(curDebt + amountCop + advFee);
+            const utilBefore = limit > 0 ? Math.round((curDebt / limit) * 100) : 0;
+            const utilAfter = limit > 0 ? Math.round((nextDebt / limit) * 100) : 0;
+            const isOverLimit = limit > 0 && nextDebt > limit;
+            const isCompact = amountCop <= 0;
+            const baseInc = hCtx.cap?.baseIncome || hCtx.flow.inc || 0;
+            const curDebtPct = hCtx.cap?.usedPct || 0;
+            const nextDebtPct = (baseInc > 0 && amortAdv.payment > 0)
+                ? round2(((round2(hCtx.cap?.committedMonthly || 0) + amortAdv.payment) / baseInc) * 100)
+                : curDebtPct;
+            const maxDebtPct = hCtx.goals.debt || 30;
+            const totalExtraCost = round2(advFee + amortAdv.totalInterest);
+
+            const pills = isCompact ? [] : [
+                limit > 0 ? { label: 'Deuda (Cupo TC)', value: `${utilBefore}% → ${utilAfter}%`, tone: isOverLimit || utilAfter > 70 ? 'danger' : 'warn' } : null,
+                baseInc > 0 ? { label: 'Carga Deuda', value: `${Math.round(curDebtPct)}% → ${Math.round(nextDebtPct)}%`, tone: nextDebtPct > maxDebtPct ? 'danger' : 'warn' } : null,
+                { label: 'Costo extra', value: totalExtraCost > 0 ? `−${formatCompact(totalExtraCost)}` : '0% interés', tone: totalExtraCost > 0 ? 'danger' : 'warn' }
+            ];
+            const cuotaTxt = inst > 1
+                ? ` en <b>${inst} cuotas</b> de <b>${formatMoney(amortAdv.payment)}/mes</b>${amortAdv.totalInterest > 0 ? ` (intereses est.: <b style="color:var(--negative);">+${formatMoney(amortAdv.totalInterest)}</b>)` : ''}`
+                : (amortAdv.totalInterest > 0 ? ` a <b>1 cuota</b> (interés est.: <b style="color:var(--negative);">+${formatMoney(amortAdv.totalInterest)}</b>)` : ` a <b>1 cuota</b>`);
+            box.innerHTML = `
+                <div class="lumi-quincena-tip is-danger ${isCompact ? 'is-compact' : ''}">
+                    <div class="lumi-quincena-header">
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Avance de Tarjeta</span>
+                        <span class="lumi-quincena-badge">${inst > 1 ? `${inst} cuotas` : (advFee > 0 ? `Comisión ${formatCompact(advFee)}` : 'Interés día 1')}</span>
+                    </div>
+                    <div>${isCompact
+                        ? `Retirar desde <b>${fromName}</b> genera intereses desde el primer día${advFee > 0 ? ` y comisión de <b>${formatMoney(advFee)}</b>` : ''}. Puedes diferirlo arriba en <b>Cuotas</b>.`
+                        : `Este avance${cuotaTxt} suma <b>${formatMoney(round2(amountCop + advFee))}</b> a <b>${fromName}</b>${advFee > 0 ? ` (incluye ${formatMoney(advFee)} de comisión)` : ''}.${isOverLimit ? ` <b style="color:var(--negative);">Supera el cupo disponible.</b>` : ''}`
+                    }</div>
+                    ${window.buildLumiHealthPillsHTML(pills)}
+                </div>`;
+            return;
+        }
+
+        // 1B. Aporte a Bolsillo de Ahorro
+        if (toPocket) {
+            const pMet = typeof computePocketMetrics === 'function' ? computePocketMetrics(toPocket) : { balance: round2((toPocket.principal || 0) + (toPocket.yields || 0)) };
+            const goal = round2(toPocket.goal || toPocket.goalAmount || 0);
+            const afterBal = round2(pMet.balance + amountCop);
+            const pctBefore = goal > 0 ? Math.min(100, Math.round((pMet.balance / goal) * 100)) : 0;
+            const pctAfter = goal > 0 ? Math.min(100, Math.round((afterBal / goal) * 100)) : 0;
+            const lowSource = amountCop > 0 && fromAcc && fromAcc.category === 'asset' && amountCop > fromBal;
+            const tone = lowSource ? 'danger' : (gmfCheck ? 'warn' : 'good');
+            const isCompact = amountCop <= 0;
+            const pills = isCompact ? [] : [
+                { label: 'Ahorro', value: goal > 0 ? `${pctBefore}% → ${pctAfter}%` : formatCompact(afterBal), tone: 'good' },
+                { label: 'Patrimonio', value: gmfCheck ? `−${formatCompact(gmfCheck.taxAmt)} GMF` : 'Protegido', tone: gmfCheck ? 'warn' : 'good' },
+                { label: 'Liquidez', value: `${hCtx.baseMonths.toFixed(1).replace('.', ',')}m reserva`, tone: hCtx.baseMonths >= hCtx.goals.liquidity ? 'good' : 'neutral' }
+            ];
+            box.innerHTML = `
+                <div class="lumi-quincena-tip is-${tone} ${isCompact ? 'is-compact' : ''}">
+                    <div class="lumi-quincena-header">
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Ahorro a Bolsillo</span>
+                        <span class="lumi-quincena-badge">${goal > 0 ? `Meta ${pctAfter}%` : 'Ahorro protegido'}</span>
+                    </div>
+                    <div>${isCompact
+                        ? `<b>${toName}</b> tiene <b>${formatMoney(pMet.balance)}</b>${goal > 0 ? ` de ${formatMoney(goal)} (${pctBefore}%)` : ''}. Disponible en ${fromName}: <b>${formatMoney(fromBal)}</b>.`
+                        : `Proteges <b>${formatMoney(amountCop)}</b> en <b>${toName}</b> (nuevo saldo: <b>${formatMoney(afterBal)}</b>).${lowSource ? ` <b style="color:var(--negative);">Supera el saldo de ${fromName} (${formatMoney(fromBal)}).</b>` : ''}${gmfCheck ? ` Esta salida genera <b>${formatMoney(gmfCheck.taxAmt)}</b> de 4x1000.` : ''}`
+                    }</div>
+                    ${window.buildLumiHealthPillsHTML(pills)}
+                    ${switchHtml}
+                </div>`;
+            bindQuickSwitchBtns(box);
+            return;
+        }
+
+        // 1C. Préstamo a un tercero o Cobro de CxC_
+        const isToCxC = toAcc && String(toAcc.id).startsWith('CxC_');
+        const isFromCxC = fromAcc && String(fromAcc.id).startsWith('CxC_');
+        if (isToCxC || isFromCxC) {
+            const isCompact = amountCop <= 0;
+            const nextLiqMonths = hCtx.estMonthlyBurn > 0
+                ? round2(Math.max(0, hCtx.liquidTotal + (isFromCxC ? amountCop : -amountCop)) / hCtx.estMonthlyBurn)
+                : hCtx.baseMonths;
+            const lowSource = isToCxC && amountCop > 0 && amountCop > fromBal;
+            const tone = lowSource ? 'danger' : (isFromCxC ? 'good' : (gmfCheck ? 'warn' : 'neutral'));
+            const pills = isCompact ? [] : [
+                { label: 'Liquidez', value: `${hCtx.baseMonths.toFixed(1).replace('.', ',')}m → ${nextLiqMonths.toFixed(1).replace('.', ',')}m`, tone: isFromCxC ? 'good' : (nextLiqMonths < hCtx.goals.liquidity ? 'warn' : 'neutral') },
+                { label: 'Patrimonio', value: 'Intacto (CxC)', tone: 'neutral' }
+            ];
+            box.innerHTML = `
+                <div class="lumi-quincena-tip ${tone !== 'neutral' ? `is-${tone}` : ''} ${isCompact ? 'is-compact' : ''}">
+                    <div class="lumi-quincena-header">
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isFromCxC ? 'Cobro Recibido' : 'Préstamo a Favor'}</span>
+                        <span class="lumi-quincena-badge">${isFromCxC ? '+Liquidez' : 'Por Cobrar'}</span>
+                    </div>
+                    <div>${isCompact
+                        ? (isFromCxC ? `Registrar este pago de <b>${fromName}</b> recupera liquidez disponible en <b>${toName}</b>.` : `Prestar desde <b>${fromName}</b> (saldo ${formatMoney(fromBal)}) mueve tu dinero a Por Cobrar sin alterar tu gasto del mes.`)
+                        : (isFromCxC ? `Recuperas <b>${formatMoney(amountCop)}</b> líquidos en <b>${toName}</b> sin alterar tu patrimonio total.` : `Salen <b>${formatMoney(amountCop)}</b> de tu liquidez inmediata hacia <b>${toName}</b>.${lowSource ? ` <b style="color:var(--negative);">Supera el saldo actual de ${fromName}.</b>` : ''}${gmfCheck ? ` Genera <b>${formatMoney(gmfCheck.taxAmt)}</b> de 4x1000.` : ''}`)
+                    }</div>
+                    ${window.buildLumiHealthPillsHTML(pills)}
+                    ${switchHtml}
+                </div>`;
+            bindQuickSwitchBtns(box);
+            return;
+        }
+
+        // 1D. Transferencia interna entre cuentas propias / retiro de bolsillo
+        const isCompact = amountCop <= 0;
+        const lowSource = amountCop > 0 && amountCop > fromBal;
+        const tone = lowSource ? 'danger' : (gmfCheck ? 'warn' : 'good');
+        const pills = isCompact ? [] : [
+            { label: 'Flujo', value: 'Sin impacto', tone: 'neutral' },
+            { label: 'Patrimonio', value: gmfCheck ? `−${formatCompact(gmfCheck.taxAmt)} GMF` : 'Intacto', tone: gmfCheck ? 'warn' : 'good' }
+        ];
+        box.innerHTML = `
+            <div class="lumi-quincena-tip is-${tone} ${isCompact ? 'is-compact' : ''}">
+                <div class="lumi-quincena-header">
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Movimiento Interno</span>
+                    <span class="lumi-quincena-badge">${gmfCheck ? `GMF ${formatCompact(gmfCheck.taxAmt)}` : 'Sin costo'}</span>
+                </div>
+                <div>${isCompact
+                    ? `<b>${fromName}</b> tiene <b>${formatMoney(fromBal)}</b> disponibles para trasladar a <b>${toName}</b>.`
+                    : `Trasladas <b>${formatMoney(amountCop)}</b> de <b>${fromName}</b> a <b>${toName}</b> (saldo restante en origen: <b>${formatMoney(round2(fromBal - amountCop))}</b>).${lowSource ? ` <b style="color:var(--negative);">Sobregira tu cuenta origen.</b>` : ''}${gmfCheck ? ` Esta salida genera <b>${formatMoney(gmfCheck.taxAmt)}</b> de 4x1000.` : ''}`
+                }</div>
+                ${window.buildLumiHealthPillsHTML(pills)}
+                ${switchHtml}
+            </div>`;
+        bindQuickSwitchBtns(box);
         return;
     }
 
-    const dateVal = document.getElementById('trans-date')?.value || '';
-    const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
-    const refMonthId = typeof getMonthId === 'function' ? getMonthId(refDate) : '';
-    const liveSnap = (refMonthId && typeof computeBalancesUpTo === 'function')
-        ? computeBalancesUpTo(refMonthId)
-        : { bals: currentBalances || {} };
     const curBal = Math.max(0, round2(liveSnap.bals[toAcc.id] || 0));
-
     if (curBal <= 0.01) {
-        box.innerHTML = '';
+        box.innerHTML = `
+            <div class="lumi-quincena-tip is-good is-compact">
+                <div class="lumi-quincena-header">
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Obligación en Ceros</span>
+                    <span class="lumi-quincena-badge">Al día</span>
+                </div>
+                <div><b>${escT(stripLeadingEmoji(toAcc.name))}</b> no registra deuda pendiente en este corte.</div>
+            </div>`;
+        return;
+    }
+
+    if (fromAcc && String(fromAcc.id).startsWith('CxC_')) {
+        const cxcBalNow = Math.max(0, round2(liveSnap.bals[fromAcc.id] || 0));
+        const safeFrom = escT(stripLeadingEmoji(fromAcc.name).replace(/^Me debe:\s*/i, '').trim());
+        const safeTo = escT(stripLeadingEmoji(toAcc.name));
+        const overCxc = amountCop > round2(cxcBalNow + 0.01);
+        const pills = amountCop > 0 ? [
+            { label: 'Tus bancos', value: '$ 0 salida', tone: 'good' },
+            { label: 'DIAN Consig.', value: '$ 0', tone: 'good' },
+            { label: `Saldo ${safeFrom}`, value: formatCompact(Math.max(0, round2(cxcBalNow - amountCop))), tone: overCxc ? 'danger' : 'good' }
+        ] : [];
+        box.innerHTML = `
+            <div class="lumi-quincena-tip is-${overCxc ? 'danger' : 'good'}">
+                <div class="lumi-quincena-header">
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Pago Directo de Tercero</span>
+                    <span class="lumi-quincena-badge">Sin 4x1000</span>
+                </div>
+                <div><b>${safeFrom}</b> paga directamente a <b>${safeTo}</b>: baja tu deuda y su saldo por cobrar (${formatMoney(cxcBalNow)}) sin mover tus cuentas bancarias ni sumar a Consignaciones DIAN.${overCxc ? ` <b style="color:var(--negative);">El capital ingresado supera el saldo por cobrar (${formatMoney(cxcBalNow)}).</b>` : ''}</div>
+                ${window.buildLumiHealthPillsHTML(pills)}
+            </div>`;
         return;
     }
 
@@ -11551,13 +20093,45 @@ window.renderLumiDebtPaymentTipTx = () => {
         : (totalExtraCharges > 0 ? 'Pago Total (+cargos)' : 'Pago Total Deuda');
     const gridStyle = showMinBtn ? '' : 'style="grid-template-columns:1fr;"';
 
+    const fromBalPay = fromPocket
+        ? (typeof computePocketMetrics === 'function' ? computePocketMetrics(fromPocket).balance : round2((fromPocket.principal || 0) + (fromPocket.yields || 0)))
+        : round2(liveSnap.bals[fromAccId] || 0);
+    const evalPayAmt = amountCop > 0 ? amountCop : (showMinBtn ? suggestedMin : 0);
+    const gmfPayCheck = findExemptGmfAlt(evalPayAmt);
+    const overdrawSource = amountCop > 0 && fromAcc && fromAcc.category === 'asset' && amountCop > fromBalPay;
+
+    const debtHealthPills = [];
+    if (amountCop > 0) {
+        const extraCh = parseMoneyInput(document.getElementById('transfer-extra-charges')?.value || '0');
+        const capReduced = Math.min(curBal, Math.max(0, round2(amountCop - extraCh)));
+        const remDebt = Math.max(0, round2(curBal - capReduced));
+        if (toAcc.category === 'credit_card' && toAcc.creditLimit > 0) {
+            const uBef = Math.round((curBal / toAcc.creditLimit) * 100);
+            const uAft = Math.round((remDebt / toAcc.creditLimit) * 100);
+            debtHealthPills.push({ label: 'Deuda (Cupo)', value: `${uBef}% → ${uAft}%`, tone: uAft <= 30 ? 'good' : (uAft <= 65 ? 'warn' : 'danger') });
+        } else {
+            debtHealthPills.push({ label: 'Deuda', value: remDebt <= 0 ? '¡Saldada!' : `Baja a ${formatCompact(remDebt)}`, tone: 'good' });
+        }
+        const nextLiqM = hCtx.estMonthlyBurn > 0 ? round2(Math.max(0, hCtx.liquidTotal - amountCop) / hCtx.estMonthlyBurn) : hCtx.baseMonths;
+        debtHealthPills.push({ label: 'Liquidez', value: `${hCtx.baseMonths.toFixed(1).replace('.', ',')}m → ${nextLiqM.toFixed(1).replace('.', ',')}m`, tone: nextLiqM >= hCtx.goals.liquidity ? 'good' : (nextLiqM >= 1 ? 'warn' : 'danger') });
+        debtHealthPills.push({ label: 'Patrimonio', value: extraCh > 0 ? `−${formatCompact(extraCh)} int.` : 'Protegido', tone: extraCh > 0 ? 'neutral' : 'good' });
+    }
+
+    const originNote = overdrawSource
+        ? `<div style="margin-top:5px; font-size:11px; color:var(--negative); font-weight:700;">Atención: el monto supera el saldo de ${esc(stripLeadingEmoji(fromAcc.name))} (${formatMoney(fromBalPay)}).</div>`
+        : (gmfPayCheck ? `<div style="margin-top:5px; font-size:11px; color:#d97706; font-weight:700;">4x1000: pagar desde ${esc(stripLeadingEmoji(fromAcc.name))} causaría ${formatMoney(gmfPayCheck.taxAmt)}.</div>` : '');
+    const paySwitchHtml = gmfPayCheck?.alt
+        ? `<div class="lumi-action-row"><button type="button" class="lumi-quick-switch-btn" data-lumi-switch-acc="${escA(gmfPayCheck.alt.id)}">Pagar desde ${esc(stripLeadingEmoji(gmfPayCheck.alt.name))} (sin 4x1000)</button></div>`
+        : '';
+    const payTone = overdrawSource ? 'danger' : (gmfPayCheck ? 'warn' : 'good');
+
     box.innerHTML = `
-        <div class="lumi-quincena-tip">
+        <div class="lumi-quincena-tip is-${payTone}">
             <div class="lumi-quincena-header">
                 <span style="display:inline-flex; align-items:center; gap:5px;">${sparkleSvg} Tip de Lumi • Pago del Ciclo</span>
                 <span class="lumi-quincena-badge">${esc(badgeLabel)}</span>
             </div>
-            <div>${bodyText}</div>
+            <div>${bodyText}${originNote}</div>
             <div class="lumi-quincena-grid" ${gridStyle}>
                 ${showMinBtn ? `
                 <button type="button" class="lumi-q-pill ${isMinApplied ? '' : 'recommended'}" data-lumi-pay-kind="min" data-lumi-apply-amt="${suggestedMin}" data-lumi-apply-extra="${minExtraCharges}" data-lumi-apply-desc="Pago ${escA(cleanName)}" style="text-align:left; cursor:pointer; font-family:inherit; ${isMinApplied ? 'border-color:var(--positive);' : ''}">
@@ -11569,8 +20143,11 @@ window.renderLumiDebtPaymentTipTx = () => {
                     <strong style="color:${isTotalApplied ? 'var(--positive)' : 'var(--text-main)'};">${formatMoney(totalPayoff)}</strong>
                 </button>
             </div>
+            ${window.buildLumiHealthPillsHTML(debtHealthPills)}
+            ${paySwitchHtml}
         </div>
     `;
+    bindQuickSwitchBtns(box);
 
     box.querySelectorAll('[data-lumi-apply-amt]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -11631,28 +20208,23 @@ window.renderLumiDebtPaymentTipTx = () => {
     });
 };
 
-// 1. Tip en Nuevo Gasto y Transferencia a Deudas
-window.renderLumiQuincenaTipTx = () => {
-    const box = document.getElementById('lumi-quincena-tip-tx');
-    if (!box) return;
-    const typeVal = document.getElementById('type')?.value || 'expense';
-    if (typeVal === 'transfer') {
-        window.renderLumiDebtPaymentTipTx();
-        return;
-    }
+// 1. Tip para Ingresos y Reembolsos (invocado desde el motor unificado renderLumiQuincenaTipTx)
+window.renderLumiIncomeTipTx = (box) => {
     const dateVal = document.getElementById('trans-date')?.value || '';
     const accVal = document.getElementById('account')?.value || '';
-    if (typeVal !== 'expense' || !dateVal || accVal === 'CxC_Gastos_Acompanante') {
-        box.innerHTML = '';
+    if (!box || !dateVal || accVal === 'CxC_Gastos_Acompanante') {
+        if (box) box.innerHTML = '';
         return;
     }
 
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const editId = document.getElementById('edit-id')?.value || '';
     const editingClosedTx = editId
         ? (financeData.transactions || []).find(t => String(t.id) === String(editId) && t.status !== 'pending')
         : null;
 
-    const payDay = Number(dateVal.split('-')[2]) || 1;
+    const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
+    const txMonthId = typeof getMonthId === 'function' ? getMonthId(refDate) : getMonthId(currentDate);
     const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
     const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
         ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
@@ -11660,26 +20232,132 @@ window.renderLumiQuincenaTipTx = () => {
     const amountCop = round2(rawAmt * fxRate);
     const deltaAmount = editingClosedTx ? Math.max(0, round2(amountCop - round2(editingClosedTx.amount || 0))) : amountCop;
 
-    const rawCat = document.getElementById('trans-category')?.value || '';
-    const label = rawCat ? rawCat.split('::')[0] : '';
-    const txMonthId = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? getMonthId(new Date(`${dateVal}T12:00:00`)) : getMonthId(currentDate);
-    const plan = window.getQuincenaPlanSummary(deltaAmount, payDay, false, {
-        targetMonthId: txMonthId,
-        deductCurrentAdvances: true,
-        excludeTxId: editId || null
-    });
-    box.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay, amount: amountCop }) : '';
+    const hCtx = window.getLumiFinancialHealthContext(txMonthId);
+    const accObj = (financeData.customAccounts || []).find(a => String(a.id) === String(accVal));
+    const pocketObj = (financeData.pockets || []).find(p => String(p.id) === String(accVal));
+    const isRefund = !!document.getElementById('tx-is-refund-check')?.checked;
+    const accName = esc(stripLeadingEmoji((accObj || pocketObj)?.name || 'Cuenta'));
+    const curAccBal = pocketObj
+        ? (typeof computePocketMetrics === 'function' ? computePocketMetrics(pocketObj).balance : round2((pocketObj.principal || 0) + (pocketObj.yields || 0)))
+        : round2(hCtx.snap.bals[accVal] || 0);
+
+    if (accObj && String(accObj.id).startsWith('CxC_') && !isRefund) {
+        const isCompactCxc = amountCop <= 0;
+        const cxcPills = isCompactCxc ? [] : [
+            { label: 'Patrimonio', value: `+${formatCompact(deltaAmount)}`, tone: 'good' },
+            { label: 'Flujo hoy', value: 'Al cobrar', tone: 'neutral' },
+            { label: 'Tope DIAN', value: 'Al cobrar', tone: 'neutral' }
+        ];
+        box.innerHTML = `
+            <div class="lumi-quincena-tip ${isCompactCxc ? 'is-compact' : ''}">
+                <div class="lumi-quincena-header">
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Venta por Cobrar</span>
+                    <span class="lumi-quincena-badge">${isCompactCxc ? accName : `+${formatCompact(amountCop)} CxC`}</span>
+                </div>
+                <div>${isCompactCxc
+                    ? `Se causará en <b>${accName}</b> (saldo actual: <b>${formatMoney(curAccBal)}</b>). Suma hoy a tu Patrimonio y reconocerá el ingreso real cuando te paguen.`
+                    : `<b>${accName}</b> sube a <b>${formatMoney(round2(curAccBal + deltaAmount))}</b> en tu Patrimonio sin inflar hoy tu Liquidez ni tu Libre Seguro. Cuando registres el cobro, sumará automáticamente a tus Ingresos del mes.`
+                }</div>
+                ${window.buildLumiHealthPillsHTML(cxcPills)}
+            </div>`;
+        return;
+    }
+
+    if (amountCop <= 0) {
+        box.innerHTML = `
+            <div class="lumi-quincena-tip is-good is-compact">
+                <div class="lumi-quincena-header">
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isRefund ? 'Modo Reembolso' : 'Nuevo Ingreso'}</span>
+                    <span class="lumi-quincena-badge">${accName}</span>
+                </div>
+                <div>${isRefund
+                    ? `Compensará el gasto neto de la categoría elegida sin inflar ingresos ni tu tope DIAN. Saldo actual: <b>${formatMoney(curAccBal)}</b>.`
+                    : `Entrará a <b>${accName}</b> (saldo actual: <b>${formatMoney(curAccBal)}</b>). Escribe el monto para ver cuánto impulsa tu Salud Financiera.`
+                }</div>
+            </div>`;
+        return;
+    }
+
+    const incAfter = round2(hCtx.flow.inc + (isRefund ? 0 : deltaAmount));
+const expAfter = Math.max(0, round2(hCtx.flow.exp - (isRefund ? deltaAmount : 0)));
+const obligations = round2(hCtx.safe?.obligations || 0);
+const curLiquidSafe = round2(hCtx.safe?.liquidAssets || 0);
+const addsToLiquidSafe = Boolean(accObj && accObj.category === 'asset' && !accObj.excludeFromLiquidity && !String(accObj.id).startsWith('CxC_'));
+const deltaSafeLiquid = addsToLiquidSafe ? deltaAmount : 0;
+const curSafe = round2(hCtx.safe?.safeToSpend || 0);
+const netAfterOblig = round2((curLiquidSafe + deltaSafeLiquid) - obligations);
+const nextSafe = Math.max(0, netAfterOblig);
+const shortfall = netAfterOblig < 0 ? Math.abs(netAfterOblig) : 0;
+
+// Margen realista: si el ciclo tiene obligaciones/presupuesto aún sin ejecutar, proyectar contra gasto + compromisos restantes
+const projectedExp = round2(expAfter + obligations);
+const refExpForMargin = (!isRefund && obligations > 0) ? projectedExp : expAfter;
+const estMargin = incAfter > 0 ? Math.round(((incAfter - refExpForMargin) / incAfter) * 100) : 0;
+
+const pills = [
+    obligations > 0
+        ? { label: 'Libre Seguro', value: shortfall > 0 ? `Falta ${formatCompact(shortfall)}` : `${formatCompact(curSafe)} → ${formatCompact(nextSafe)}`, tone: shortfall > 0 ? 'warn' : 'good' }
+        : { label: 'Liquidez', value: `${hCtx.baseMonths.toFixed(1).replace('.', ',')}m`, tone: hCtx.baseMonths >= hCtx.goals.liquidity ? 'good' : 'neutral' },
+    { label: obligations > 0 && !isRefund ? 'Margen est.' : 'Flujo', value: `${estMargin}%`, tone: estMargin >= hCtx.goals.margin ? 'good' : (estMargin >= 0 ? 'warn' : 'danger') },
+    { label: 'Patrimonio', value: `+${formatCompact(deltaAmount)}`, tone: 'good' }
+];
+
+const targetPct = Math.max(5, Math.min(50, Number(hCtx.goals?.margin) || 15));
+const idealSave = round2(amountCop * (targetPct / 100));
+const hasDebts = (hCtx.snap.liabilitiesTotal || 0) > 0;
+const debtPct = Number(hCtx.cap?.usedPct || 0);
+const debtOverLimit = hasDebts && debtPct > (Number(hCtx.goals?.debt) || 30);
+const lowLiquidity = hCtx.baseMonths < (Number(hCtx.goals?.liquidity) || 3);
+
+let actionAdvice = '';
+if (!editingClosedTx && !isRefund) {
+    if (shortfall > 0) {
+        actionAdvice = ` Cubre parte de tus compromisos pendientes del ciclo (${formatMoney(obligations)}); aún quedan <b>${formatMoney(shortfall)}</b> por respaldar antes de apartar ahorro.`;
+    } else if (obligations > 0 && nextSafe < 20000) {
+        actionAdvice = ` Con este ingreso cubres tus compromisos presupuestados del ciclo (${formatMoney(obligations)}) sin margen sobrante para ahorro extra.`;
+    } else {
+        const realisticSave = obligations > 0 ? Math.min(idealSave, nextSafe) : idealSave;
+        const targetDest = debtOverLimit
+            ? `para abonar a tu deuda más cara (tu endeudamiento está en ${Math.round(debtPct)}%)`
+            : (lowLiquidity
+                ? `para fortalecer tu colchón de emergencia (hoy en ${hCtx.baseMonths.toFixed(1).replace('.', ',')} meses)`
+                : 'para tus bolsillos de ahorro o inversión');
+        const capNote = (obligations > 0 && realisticSave < idealSave)
+            ? ` (ajustado a tu excedente libre real tras cubrir ${formatCompact(obligations)} en compromisos)`
+            : ` (meta del ${targetPct}%)`;
+        actionAdvice = ` Tras cubrir tus compromisos del ciclo${obligations > 0 ? ` (${formatCompact(obligations)})` : ''}, puedes apartar hasta <b>${formatMoney(realisticSave)}</b>${capNote} ${targetDest}.`;
+    }
+}
+
+const bodyTxt = isRefund
+    ? `Este reembolso reduce en <b>${formatMoney(amountCop)}</b> el gasto neto del mes sin sumar al tope de 1.400 UVT y deja <b>${accName}</b> en <b>${formatMoney(round2(curAccBal + deltaAmount))}</b>.`
+    : `<b>${accName}</b> sube a <b>${formatMoney(round2(curAccBal + deltaAmount))}</b>.${actionAdvice}`;
+
+const tipTone = (!isRefund && shortfall > 0) ? 'is-warn' : 'is-good';
+
+box.innerHTML = `
+    <div class="lumi-quincena-tip ${tipTone}">
+        <div class="lumi-quincena-header">
+            <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isRefund ? 'Impacto Reembolso' : (shortfall > 0 ? 'Respaldo de Compromisos' : 'Impulso Financiero')}</span>
+            <span class="lumi-quincena-badge">+${formatCompact(amountCop)}</span>
+        </div>
+        <div>${bodyTxt}</div>
+        ${window.buildLumiHealthPillsHTML(pills)}
+    </div>`;
 };
 
 document.querySelectorAll('#tx-currency-pills .pill-btn').forEach(btn => {
     btn.addEventListener('click', () => setTimeout(() => window.renderLumiQuincenaTipTx?.(), 30));
 });
 document.getElementById('account')?.addEventListener('change', () => window.renderLumiQuincenaTipTx?.());
-
-// 2. Tip en Nueva Suscripción
+// 2. Tip en Nueva Suscripción / Recurrente (con impacto en Flujo)
 window.renderLumiQuincenaTipSub = () => {
     const box = document.getElementById('lumi-quincena-tip-sub');
     if (!box) return;
+    if (document.getElementById('new-sub-type')?.value === 'income') {
+        box.innerHTML = '';
+        return;
+    }
     const dateVal = document.getElementById('new-sub-next-date')?.value || '';
     const rawAmt = parseMoneyInput(document.getElementById('new-sub-amount')?.value || '0');
     const curr = document.getElementById('new-sub-currency')?.value || 'COP';
@@ -11691,19 +20369,32 @@ window.renderLumiQuincenaTipSub = () => {
     const payDay = dateVal ? (Number(dateVal.split('-')[2]) || 1) : null;
     const label = document.getElementById('new-sub-name')?.value?.trim() || 'Pago recurrente';
     const plan = window.getQuincenaPlanSummary(amount, payDay);
-    box.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay, amount }) : '';
+    const hCtx = window.getLumiFinancialHealthContext(getMonthId(currentDate));
+    const baseInc = hCtx.cap?.baseIncome || plan?.baseMonthlyIncome || hCtx.flow.inc || 0;
+    const pctInc = (baseInc > 0 && amount > 0) ? round2((amount / baseInc) * 100) : 0;
+    const healthPills = amount > 0 ? [
+        baseInc > 0 ? { label: 'Flujo fijo', value: `${String(pctInc).replace('.', ',')}% ingreso`, tone: pctInc > 15 ? 'warn' : 'good' } : null,
+        { label: 'Impacto anual', value: formatCompact(round2(amount * 12)), tone: 'neutral' }
+    ] : [];
+    box.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay, amount, healthPills }) : '';
 };
 document.getElementById('new-sub-currency')?.addEventListener('change', () => window.renderLumiQuincenaTipSub?.());
 
 // 3. Tip en Nueva Categoría, Editar Categoría y Editar Subcategoría
 window.renderLumiQuincenaTipCat = () => {
+    const hCtx = window.getLumiFinancialHealthContext(getMonthId(currentDate));
+    const baseInc = hCtx.cap?.baseIncome || hCtx.flow.inc || 0;
+    const makeCatPills = (amt) => (baseInc > 0 && amt > 0)
+        ? [{ label: 'Peso en ingreso', value: `${Math.round((amt / baseInc) * 100)}%`, tone: (amt / baseInc) > 0.35 ? 'warn' : 'good' }]
+        : [];
+
     const box = document.getElementById('lumi-quincena-tip-cat');
     if (box) {
         const amount = parseMoneyInput(document.getElementById('new-cat-limit')?.value || '0');
         const label = document.getElementById('new-cat-name')?.value?.trim() || 'Categoría';
         if (amount > 0) {
             const plan = window.getQuincenaPlanSummary(amount, null);
-            box.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount }) : '';
+            box.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount, healthPills: makeCatPills(amount) }) : '';
         } else {
             box.innerHTML = '';
         }
@@ -11715,7 +20406,7 @@ window.renderLumiQuincenaTipCat = () => {
         const label = document.getElementById('cat-edit-name-input')?.value?.trim() || 'Categoría';
         if (amount > 0) {
             const plan = window.getQuincenaPlanSummary(amount, null);
-            editCatBox.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount }) : '';
+            editCatBox.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount, healthPills: makeCatPills(amount) }) : '';
         } else {
             editCatBox.innerHTML = '';
         }
@@ -11727,14 +20418,14 @@ window.renderLumiQuincenaTipCat = () => {
         const label = document.getElementById('subcat-edit-name-input')?.value?.trim() || 'Subcategoría';
         if (amount > 0) {
             const plan = window.getQuincenaPlanSummary(amount, null);
-            subcatBox.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount }) : '';
+            subcatBox.innerHTML = plan ? window.buildLumiQuincenaTipHTML({ plan, label, payDay: null, amount, healthPills: makeCatPills(amount) }) : '';
         } else {
             subcatBox.innerHTML = '';
         }
     }
 };
 
-// 4. Tip en Nuevo Préstamo / Crédito
+// 4. Tip en Nuevo Préstamo / Crédito (con impacto real en pilar Deuda)
 window.renderLumiQuincenaTipDebt = () => {
     const box = document.getElementById('lumi-quincena-tip-debt');
     if (!box) return;
@@ -11761,6 +20452,17 @@ window.renderLumiQuincenaTipDebt = () => {
 
     if (!plan) { box.innerHTML = ''; return; }
 
+    const hCtx = window.getLumiFinancialHealthContext(getMonthId(currentDate));
+    const baseInc = hCtx.cap?.baseIncome || plan.baseMonthlyIncome || 0;
+    const curDebtPct = hCtx.cap?.usedPct || 0;
+    const nextDebtPct = baseInc > 0 ? round2(((round2(hCtx.cap?.committedMonthly || 0) + quota) / baseInc) * 100) : 0;
+    const maxDebt = hCtx.goals.debt || 30;
+    const healthPills = [
+        baseInc > 0 ? { label: 'Deuda', value: `${Math.round(curDebtPct)}% → ${Math.round(nextDebtPct)}% (tope ${maxDebt}%)`, tone: nextDebtPct > maxDebt ? 'danger' : (nextDebtPct > maxDebt * 0.85 ? 'warn' : 'good') } : null,
+        principal > 0 ? { label: 'Patrimonio', value: `−${formatCompact(principal)} pasivo`, tone: 'neutral' } : null
+    ];
+    const tone = (baseInc > 0 && nextDebtPct > maxDebt) ? 'danger' : '';
+
     let customNote = '';
     if (plan.isMonthly) {
         customNote = isPayroll
@@ -11769,13 +20471,13 @@ window.renderLumiQuincenaTipDebt = () => {
     } else {
         customNote = isPayroll
             ? `Al ser <b>libranza</b>, descontará <b>${formatMoney(round2(quota / 2))}</b> en cada quincena (${formatMoney(quota)}/mes) directamente de tu nómina.`
-            : `Una cuota estimada de <b>${formatMoney(quota)}/mes</b> encaja mejor en tu <b>${plan.targetQ}</b>${payDay ? ` (día de pago ${payDay})` : ''}. Así quedan tus salditos libres proyectados:`;
+            : `Una cuota estimada de <b>${formatMoney(quota)}/mes</b> encaja mejor en tu <b>${plan.targetQ}</b>${payDay ? ` (día de pago ${payDay})` : ''}. Así quedan tus saldos libres proyectados:`;
     }
 
-    box.innerHTML = window.buildLumiQuincenaTipHTML({ plan, label, payDay: isPayroll ? null : payDay, amount: quota, customNote });
+    box.innerHTML = window.buildLumiQuincenaTipHTML({ plan, label, payDay: isPayroll ? null : payDay, amount: quota, customNote, healthPills, tone });
 };
 
-// 5. Tip en Nueva Tarjeta de Crédito
+// 5. Tip en Nueva Tarjeta de Crédito (con impacto en Deuda)
 window.renderLumiQuincenaTipCard = () => {
     const box = document.getElementById('lumi-quincena-tip-card');
     if (!box) return;
@@ -11795,6 +20497,16 @@ window.renderLumiQuincenaTipCard = () => {
     const plan = window.getQuincenaPlanSummary(monthlyEst, payDay || null);
     if (!plan) { box.innerHTML = ''; return; }
 
+    const hCtx = window.getLumiFinancialHealthContext(getMonthId(currentDate));
+    const baseInc = hCtx.cap?.baseIncome || plan.baseMonthlyIncome || 0;
+    const curDebtPct = hCtx.cap?.usedPct || 0;
+    const nextDebtPct = (baseInc > 0 && monthlyEst > 0) ? round2(((round2(hCtx.cap?.committedMonthly || 0) + monthlyEst) / baseInc) * 100) : curDebtPct;
+    const maxDebt = hCtx.goals.debt || 30;
+    const healthPills = monthlyEst > 0 && baseInc > 0
+        ? [{ label: 'Deuda', value: `${Math.round(curDebtPct)}% → ${Math.round(nextDebtPct)}%`, tone: nextDebtPct > maxDebt ? 'danger' : (nextDebtPct > maxDebt * 0.85 ? 'warn' : 'good') }]
+        : [];
+    const tone = (baseInc > 0 && monthlyEst > 0 && nextDebtPct > maxDebt) ? 'danger' : '';
+
     let customNote = '';
     if (plan.isMonthly) {
         customNote = payDay
@@ -11806,23 +20518,24 @@ window.renderLumiQuincenaTipCard = () => {
             : `Tu <b>${plan.targetQ}</b> tiene más margen disponible para respaldar esta tarjeta.`;
     }
 
-    box.innerHTML = window.buildLumiQuincenaTipHTML({ plan, label, payDay: payDay || null, amount: monthlyEst, customNote });
+    box.innerHTML = window.buildLumiQuincenaTipHTML({ plan, label, payDay: payDay || null, amount: monthlyEst, customNote, healthPills, tone });
 };
 
-const lumiTipTxModal = document.getElementById('transaction-modal');
-if (lumiTipTxModal && !lumiTipTxModal.dataset.lumiTipObs) {
-    lumiTipTxModal.dataset.lumiTipObs = '1';
-    new MutationObserver(() => {
-        if (!lumiTipTxModal.classList.contains('hidden')) {
-            setTimeout(() => window.renderLumiQuincenaTipTx?.(), 60);
-        }
-    }).observe(lumiTipTxModal, { attributes: true, attributeFilter: ['class'] });
-}
+document.addEventListener('lumen:tx-modal-open', () => {
+    setTimeout(() => {
+        if (typeof window.scheduleTxLiveTipsUpdate === 'function') window.scheduleTxLiveTipsUpdate(true);
+        else window.renderLumiQuincenaTipTx?.();
+    }, 60);
+});
 
 ['input', 'change'].forEach(evt => {
     document.addEventListener(evt, (e) => {
         const id = e.target?.id;
-        if (['type', 'to-account', 'transfer-payment-mode', 'trans-category', 'trans-date', 'amount', 'trans-recurrence'].includes(id)) window.renderLumiQuincenaTipTx();
+        if (['type', 'account', 'to-account', 'transfer-payment-mode', 'transfer-extra-charges', 'trans-category', 'trans-date', 'amount', 'description', 'trans-recurrence', 'trans-installments', 'trans-rate', 'trans-rate-type', 'trans-zero-interest', 'tx-is-refund-check', 'is-shared-expense', 'shared-owed-amount', 'tx-apply-tc-advance-fee'].includes(id)) {
+            const isFastTyping = evt === 'input' && (id === 'amount' || id === 'description');
+            if (typeof window.scheduleTxLiveTipsUpdate === 'function') window.scheduleTxLiveTipsUpdate(!isFastTyping);
+            else window.renderLumiQuincenaTipTx?.();
+        }
         if (['new-sub-name', 'new-sub-amount', 'new-sub-next-date'].includes(id)) window.renderLumiQuincenaTipSub();
         if (['new-cat-name', 'new-cat-limit', 'cat-edit-name-input', 'cat-general-limit-input', 'subcat-edit-name-input', 'subcat-general-limit-input'].includes(id)) window.renderLumiQuincenaTipCat();
         if (['new-debt-name', 'new-debt-original', 'new-debt-current', 'new-debt-total-quotes', 'new-debt-rate', 'new-debt-rate-type', 'new-debt-monthly-payment', 'new-debt-payment-day', 'new-debt-payroll'].includes(id)) window.renderLumiQuincenaTipDebt();
@@ -11839,6 +20552,580 @@ document.addEventListener('click', (e) => {
         window.renderLumiQuincenaTipCard();
     }, 120);
 });
+// ============================================================================
+// CONTROLADOR DEL REDISEÑO "REGISTRO EN 5 SEGUNDOS" (#transaction-modal)
+// ============================================================================
+(() => {
+    const txModal = document.getElementById('transaction-modal');
+    if (!txModal || txModal.dataset.txRedesignInit) return;
+    txModal.dataset.txRedesignInit = '1';
+
+    const CURR_SYMBOLS = { COP: '$', USD: 'US$', EUR: '€' };
+    const REC_LABELS = { biweekly: 'Quincenal', monthly: 'Mensual', bimonthly: 'Bimestral', quarterly: 'Trimestral', annual: 'Anual' };
+
+    const syncTxHeroAndSubmit = () => {
+        const typeVal = document.getElementById('type')?.value || 'expense';
+        const heroCard = document.getElementById('tx-hero-amount-card');
+        if (heroCard) heroCard.setAttribute('data-tx-type', typeVal);
+
+        const currSym = document.getElementById('tx-hero-curr-symbol');
+        const activeCurr = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
+        if (currSym) currSym.textContent = CURR_SYMBOLS[activeCurr] || '$';
+
+        const submitBtn = document.querySelector('#transaction-modal button[type="submit"]');
+        if (submitBtn) {
+            const baseLabel = typeVal === 'transfer' ? 'Guardar Transferencia' : (typeVal === 'income' ? 'Guardar Ingreso' : 'Guardar Gasto');
+            const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+            if (rawAmt > 0) {
+                const fxRate = activeCurr !== 'COP'
+                    ? ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420))
+                    : 1;
+                const amtCop = round2(rawAmt * fxRate);
+                submitBtn.textContent = `${baseLabel} · ${formatCompact(amtCop)}`;
+            } else {
+                submitBtn.textContent = baseLabel;
+            }
+        }
+    };
+
+    const syncTxTriggerMetas = () => {
+        const typeVal = document.getElementById('type')?.value || 'expense';
+        const dateVal = document.getElementById('trans-date')?.value || '';
+        const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
+        const monthId = typeof getMonthId === 'function' ? getMonthId(refDate) : getMonthId(currentDate);
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(monthId) : { bals: currentBalances || {} };
+
+        const fillAccMeta = (selectId, metaId) => {
+            const metaEl = document.getElementById(metaId);
+            const accId = document.getElementById(selectId)?.value || '';
+            if (!metaEl) return;
+            metaEl.className = 'tx-trigger-meta';
+            if (!accId || accId === 'CxC_Gastos_Acompanante') {
+                metaEl.textContent = accId === 'CxC_Gastos_Acompanante' ? 'Sin descuento' : '';
+                return;
+            }
+            const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accId));
+            const pocket = (financeData.pockets || []).find(p => String(p.id) === String(accId));
+            if (pocket) {
+                const bal = typeof computePocketMetrics === 'function' ? computePocketMetrics(pocket).balance : round2((pocket.principal || 0) + (pocket.yields || 0));
+                metaEl.textContent = `Ahorro: ${formatCompact(bal)}`;
+                metaEl.classList.add('good');
+            } else if (acc && acc.category === 'credit_card') {
+                const debt = Math.max(0, round2(snap.bals[acc.id] || 0));
+                const avail = Math.max(0, round2((acc.creditLimit || 0) - debt));
+                metaEl.textContent = acc.creditLimit > 0 ? `Cupo: ${formatCompact(avail)}` : `Deuda: ${formatCompact(debt)}`;
+                metaEl.classList.add(avail <= 0 && acc.creditLimit > 0 ? 'danger' : 'good');
+            } else if (acc && acc.category === 'debt') {
+                const debt = Math.max(0, round2(snap.bals[acc.id] || 0));
+                metaEl.textContent = `Saldo: ${formatCompact(debt)}`;
+                metaEl.classList.add(debt > 0 ? 'warn' : 'good');
+            } else if (acc) {
+                const bal = round2(snap.bals[acc.id] || 0);
+                metaEl.textContent = `Disp: ${formatCompact(bal)}`;
+                metaEl.classList.add(bal < 0 ? 'danger' : 'good');
+            } else {
+                metaEl.textContent = '';
+            }
+        };
+
+        fillAccMeta('account', 'tx-account-meta');
+        fillAccMeta('to-account', 'tx-to-account-meta');
+
+        const catMeta = document.getElementById('tx-category-meta');
+        const budgetGroup = document.getElementById('group-budgeted-amount');
+        const rawCat = document.getElementById('trans-category')?.value || '';
+        const trip = financeData.tripMode;
+        const isIsolatedTrip = !!(trip && trip.active && trip.isolateBudget !== false && typeVal === 'expense');
+
+        if (budgetGroup) {
+            const hideEmptyBudget = (typeVal !== 'transfer' && !rawCat && !isIsolatedTrip);
+            budgetGroup.classList.toggle('tx-budget-empty', hideEmptyBudget);
+        }
+
+        if (catMeta) {
+            catMeta.className = 'tx-trigger-meta';
+            if (typeVal === 'transfer' || !rawCat) {
+                catMeta.textContent = isIsolatedTrip ? 'Modo Viaje aislado' : '';
+                if (isIsolatedTrip) catMeta.classList.add('good');
+            } else if (isIsolatedTrip) {
+                catMeta.textContent = 'No suma al mes';
+                catMeta.classList.add('good');
+            } else if (typeof getRemainingBudgetForSelection === 'function') {
+                const [catName, subName] = rawCat.split('::');
+                const editId = document.getElementById('edit-id')?.value || null;
+                const info = getRemainingBudgetForSelection(typeVal, catName, subName || 'General', monthId, editId);
+                if (info && info.hasBudget) {
+                    if (typeVal === 'income') {
+                        catMeta.textContent = info.remaining <= 0 ? 'Meta cumplida' : `Faltan: ${formatCompact(info.remaining)}`;
+                        catMeta.classList.add(info.remaining <= 0 ? 'good' : 'warn');
+                    } else {
+                        catMeta.textContent = info.remaining >= 0 ? `Quedan: ${formatCompact(info.remaining)}` : `Excedido: ${formatCompact(Math.abs(info.remaining))}`;
+                        catMeta.classList.add(info.remaining > 0 ? 'good' : 'danger');
+                    }
+                } else {
+                    catMeta.textContent = 'Sin tope definido';
+                }
+            }
+        }
+    };
+
+    const syncTxDateTimePill = () => {
+        const lbl = document.getElementById('tx-datetime-pill-label');
+        const dVal = document.getElementById('trans-date')?.value || '';
+        const tVal = document.getElementById('trans-time')?.value || '';
+        if (!lbl || !dVal) return;
+
+        const todayIso = new Date().toLocaleDateString('en-CA');
+        const yest = new Date(); yest.setDate(yest.getDate() - 1);
+        const yestIso = yest.toLocaleDateString('en-CA');
+
+        let dateLabel = dVal;
+        if (dVal === todayIso) {
+            dateLabel = 'Hoy';
+        } else if (dVal === yestIso) {
+            dateLabel = 'Ayer';
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(dVal)) {
+            const dt = new Date(`${dVal}T12:00:00`);
+            dateLabel = `${dt.getDate()} ${getShortMonthLabel(dt).toLowerCase()}.`;
+        }
+
+        let timeLabel = tVal;
+        if (/^\d{2}:\d{2}$/.test(tVal)) {
+            const [hh, mm] = tVal.split(':').map(Number);
+            const suffix = hh >= 12 ? 'p.m.' : 'a.m.';
+            const h12 = (hh % 12) || 12;
+            timeLabel = `${h12}:${String(mm).padStart(2, '0')} ${suffix}`;
+        }
+        lbl.textContent = timeLabel ? `${dateLabel} · ${timeLabel}` : dateLabel;
+    };
+
+    const syncTxCCSummaryBar = () => {
+        const txtEl = document.getElementById('tx-cc-summary-text');
+        const actEl = document.getElementById('tx-cc-summary-action');
+        const detWrap = document.getElementById('tx-cc-details-wrap');
+        if (!txtEl) return;
+
+        const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+        const zeroChk = !!document.getElementById('trans-zero-interest')?.checked;
+        const fianzaVal = parseMoneyInput(document.getElementById('trans-fianza')?.value || '0');
+        const quotaTxt = document.getElementById('cc-preview-quota')?.innerText || '';
+        const isOpen = detWrap?.classList.contains('is-open');
+
+        const isTransferNow = (document.getElementById('type')?.value === 'transfer');
+        const isBridgeToCxc = isTransferNow && String(document.getElementById('to-account')?.value || '').startsWith('CxC_');
+        const cuotaWord = inst === 1 ? 'cuota' : 'cuotas';
+        if (isBridgeToCxc) {
+            const waiveTag = document.getElementById('tx-cxc-waive-interest')?.checked ? ' · Solo cap.' : '';
+            const intTag = zeroChk ? 'Sin interés' : (quotaTxt && quotaTxt !== '$ 0,00' ? `${quotaTxt}/m` : 'con interés');
+            txtEl.textContent = `Cupo prestado · ${inst} ${cuotaWord} · ${intTag}${fianzaVal > 0 ? ' + fianza' : ''}${waiveTag}`;
+        } else if (isTransferNow) {
+            const intTag = zeroChk ? '0%' : (quotaTxt && quotaTxt !== '$ 0,00' ? `${quotaTxt}/m` : 'interés día 1');
+            txtEl.textContent = `Avance · ${inst} ${cuotaWord} · ${intTag}`;
+        } else if (inst === 1 && fianzaVal <= 0 && zeroChk) {
+            txtEl.textContent = '1 cuota · Sin interés';
+        } else {
+            const intTag = zeroChk ? '0%' : (quotaTxt && quotaTxt !== '$ 0,00' ? `${quotaTxt}/m` : 'con interés');
+            txtEl.textContent = `${inst} ${cuotaWord} · ${intTag}${fianzaVal > 0 ? ' + fianza' : ''}`;
+        }
+        if (actEl) actEl.textContent = isOpen ? 'Ocultar ▴' : 'Cuotas ▾';
+    };
+
+    const normalizeMatchTxt = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const SHARED_HINT_RE = /\b(restaurante|cena|almuerzo|comida|pizza|hamburguesa|burger|sushi|cine|bar|cafe|domicilio|rappi|uber|didi|salida|plan|regalo|asado|fiesta|copas|cerveza|parrilla|helado)\b/;
+    const MIXED_SPLIT_RE = /\b(exito|d1|ara|jumbo|carulla|olimpica|alkosto|mercado|supermercado|farmacia|drogueria|homecenter|dollarcity|falabella|ikea|makro|pricesmart)\b/;
+    const RECURRING_HINT_RE = /\b(arriendo|alquiler|administracion|internet|wifi|celular|plan\s+movil|gimnasio|gym|parqueadero|colegio|universidad|seguro|prepagada|agua|luz|energia|gas|netflix|spotify|icloud|youtube|prime|disney|hbo|chatgpt)\b/;
+
+    let lastGlowKey = '';
+    let suggestedHistoricalTag = '';
+
+    const ensureSharedHalfBtn = () => {
+        const calcBtn = document.getElementById('toggle-shared-calc-btn');
+        if (!calcBtn || document.getElementById('btn-shared-half-quick')) return;
+        const applyRatio = (ratio) => {
+            const totalAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+            if (totalAmt <= 0) return;
+            const owedInp = document.getElementById('shared-owed-amount');
+            if (!owedInp) return;
+            owedInp.value = formatNumberInput(round2(totalAmt * ratio));
+            owedInp.dispatchEvent(new Event('input', { bubbles: true }));
+            if (typeof updateCCInstallmentsPreview === 'function') updateCCInstallmentsPreview(false);
+        };
+        const halfBtn = document.createElement('button');
+        halfBtn.type = 'button';
+        halfBtn.id = 'btn-shared-half-quick';
+        halfBtn.className = 'mini-action-btn';
+        halfBtn.title = 'Dividir 50/50 del monto total';
+        halfBtn.style.cssText = 'padding:0 8px; min-height:44px; border-radius:12px; font-size:11px; font-weight:800; color:var(--accent); flex-shrink:0;';
+        halfBtn.textContent = '50%';
+        halfBtn.addEventListener('click', () => applyRatio(0.5));
+
+        const fullBtn = document.createElement('button');
+        fullBtn.type = 'button';
+        fullBtn.id = 'btn-shared-full-quick';
+        fullBtn.className = 'mini-action-btn';
+        fullBtn.title = '100% para la otra persona (mi gasto queda en $0)';
+        fullBtn.style.cssText = 'padding:0 8px; min-height:44px; border-radius:12px; font-size:11px; font-weight:800; color:var(--positive); flex-shrink:0;';
+        fullBtn.textContent = '100%';
+        fullBtn.addEventListener('click', () => applyRatio(1));
+
+        calcBtn.insertAdjacentElement('beforebegin', halfBtn);
+        calcBtn.insertAdjacentElement('beforebegin', fullBtn);
+    };
+    ensureSharedHalfBtn();
+
+    const findHistoricalTagForDesc = (descNorm) => {
+        if (!descNorm || descNorm.length < 3) return '';
+        const txs = financeData.transactions || [];
+        for (let i = txs.length - 1; i >= 0; i--) {
+            const t = txs[i];
+            if (!t || t.isDeleted || !Array.isArray(t.tags) || t.tags.length === 0) continue;
+            const tDesc = normalizeMatchTxt(t.description || '');
+            if (tDesc && (tDesc.includes(descNorm) || (tDesc.length >= 4 && descNorm.includes(tDesc)))) {
+                return String(t.tags[0] || '').replace(/^#/, '');
+            }
+        }
+        return '';
+    };
+
+    const syncTxToolsTray = () => {
+        const typeVal = document.getElementById('type')?.value || 'expense';
+        const editId = document.getElementById('edit-id')?.value || '';
+        const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+        const activeCurr = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
+        const fxRate = activeCurr !== 'COP'
+            ? ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420))
+            : 1;
+        const amountCop = round2(rawAmt * fxRate);
+        const accId = document.getElementById('account')?.value || '';
+        const accObj = (financeData.customAccounts || []).find(a => String(a.id) === String(accId));
+        const descNorm = normalizeMatchTxt(document.getElementById('description')?.value || '');
+        const catNorm = normalizeMatchTxt(document.getElementById('trans-category')?.value || '');
+        const dateVal = document.getElementById('trans-date')?.value || '';
+        const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
+        const mId = typeof getMonthId === 'function' ? getMonthId(refDate) : getMonthId(currentDate);
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(mId) : { bals: currentBalances || {} };
+        const originBal = (accObj && accObj.category === 'asset') ? round2(snap.bals[accObj.id] || 0) : null;
+
+        // 1. Etiquetas
+        const tagsChip = document.getElementById('tx-chip-tags');
+        const tagsVal = (document.getElementById('trans-tags')?.value || '').trim();
+        const hasTags = tagsVal.length > 0;
+        if (tagsChip) {
+            tagsChip.classList.toggle('has-value', hasTags);
+            const firstTag = tagsVal.split(/\s+/)[0] || '';
+            const lbl = tagsChip.querySelector('.tx-chip-label');
+            if (lbl) lbl.textContent = firstTag ? (firstTag.startsWith('#') ? firstTag : `#${firstTag}`) : 'Etiquetas';
+        }
+
+        // 2. Vuelto / Redondeo (visible solo si #coin-round-wrapper está habilitado)
+        const coinChip = document.getElementById('tx-chip-coin');
+        const coinWrap = document.getElementById('coin-round-wrapper');
+        const coinEligible = Boolean(coinWrap && !coinWrap.classList.contains('hidden'));
+        const coinOn = !!document.getElementById('is-coin-round')?.checked;
+        const coinAmt = parseMoneyInput(document.getElementById('coin-round-amount')?.value || '0');
+        const hasCoin = coinEligible && coinOn && coinAmt > 0;
+        if (coinChip) {
+            coinChip.classList.toggle('hidden', !coinEligible);
+            if (!coinEligible) document.getElementById('tx-drawer-coin')?.classList.remove('is-open');
+            coinChip.classList.toggle('has-value', hasCoin);
+            const lbl = coinChip.querySelector('.tx-chip-label');
+            if (lbl) lbl.textContent = hasCoin ? `Vuelto +${formatCompact(coinAmt)}` : 'Vuelto';
+        }
+
+        // 3. Gasto Compartido (solo en expense)
+        const sharedChip = document.getElementById('tx-chip-shared');
+        const sharedEligible = typeVal === 'expense' && accId !== 'CxC_Gastos_Acompanante';
+        const sharedOn = !!document.getElementById('is-shared-expense')?.checked;
+        const owedAmt = parseMoneyInput(document.getElementById('shared-owed-amount')?.value || '0');
+        const debtor = (document.getElementById('shared-debtor-name')?.value || '').trim();
+        const hasShared = sharedEligible && sharedOn && owedAmt > 0;
+        if (sharedChip) {
+            sharedChip.classList.toggle('hidden', !sharedEligible);
+            if (!sharedEligible) document.getElementById('tx-drawer-shared')?.classList.remove('is-open');
+            sharedChip.classList.toggle('has-value', hasShared);
+            const lbl = sharedChip.querySelector('.tx-chip-label');
+            if (lbl) {
+                lbl.textContent = hasShared
+                    ? `${debtor ? `${debtor} · ` : ''}${formatCompact(owedAmt)}`
+                    : 'Compartido';
+            }
+        }
+
+        // 4. Dividir (solo en expense / income y creación)
+        const splitChip = document.getElementById('tx-chip-split');
+        const splitProxy = document.getElementById('btn-open-split-modal');
+        const splitEligible = Boolean(splitProxy && !splitProxy.classList.contains('hidden') && !editId && typeVal !== 'transfer');
+        if (splitChip) {
+            splitChip.classList.toggle('hidden', !splitEligible);
+        }
+
+        // 5. Repetir (oculto en edición)
+        const recChip = document.getElementById('tx-chip-recurrence');
+        const recGroup = document.getElementById('group-recurrence');
+        const recEligible = Boolean(recGroup && !recGroup.classList.contains('hidden') && !editId);
+        const recVal = document.getElementById('trans-recurrence')?.value || 'none';
+        const recCount = parseInt(document.getElementById('trans-recurrence-count')?.value, 10) || 12;
+        const hasRec = recEligible && recVal !== 'none';
+        if (recChip) {
+            recChip.classList.toggle('hidden', !recEligible);
+            if (!recEligible) document.getElementById('tx-drawer-recurrence')?.classList.remove('is-open');
+            recChip.classList.toggle('has-value', hasRec);
+            const lbl = recChip.querySelector('.tx-chip-label');
+            if (lbl) lbl.textContent = hasRec ? `${REC_LABELS[recVal] || 'Repetir'} ×${recCount}` : 'Repetir';
+        }
+
+        // --- ILUMINACIÓN INTELIGENTE DE CHIPS (Máx. 2 sugeridos simultáneamente por prioridad) ---
+        const candidates = [];
+
+        // A. Dividir: prioridad 1 si el monto supera el saldo de la cuenta origen
+        const isInsufficientLiquid = splitEligible && typeVal === 'expense' && originBal !== null && originBal > 0 && amountCop > originBal;
+        const isMixedLargeBuy = splitEligible && typeVal === 'expense' && amountCop >= 50000 && MIXED_SPLIT_RE.test(descNorm);
+        if (isInsufficientLiquid) {
+            candidates.push({ chip: splitChip, tool: 'split', glow: 'violet', priority: 100, title: `Saldo corto en ${stripLeadingEmoji(accObj.name)}: divide entre 2 cuentas` });
+        } else if (isMixedLargeBuy) {
+            candidates.push({ chip: splitChip, tool: 'split', glow: 'violet', priority: 60, title: 'Compra grande o mixta: puedes dividirla por categorías' });
+        }
+
+        if (coinWrap && !coinWrap.dataset.trayObs) {
+            coinWrap.dataset.trayObs = '1';
+            new MutationObserver(() => syncTxToolsTray()).observe(coinWrap, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        // B. Vuelto: efectivo con pico de billete ($2k/$5k) o cuenta digital con pico != múltiplo de $1k
+        if (coinEligible && !hasCoin && !coinChip?.classList.contains('is-open') && amountCop > 0 && !isInsufficientLiquid) {
+            const isCash = accId === 'Efectivo' || accObj?.accountSubType === 'cash';
+            const roundedAmt = Math.round(amountCop);
+            const suggestedCoinAmt = parseMoneyInput(document.getElementById('coin-round-amount')?.value || '0');
+            const cashHasCoins = isCash && (roundedAmt % 2000 !== 0 || roundedAmt % 5000 !== 0);
+            const digitalHasOdd = !isCash && (roundedAmt % 1000 !== 0);
+            if (cashHasCoins) {
+                candidates.push({
+                    chip: coinChip,
+                    tool: 'coin',
+                    glow: 'amber',
+                    priority: 95,
+                    title: suggestedCoinAmt > 0
+                        ? `Guardar ${formatMoney(suggestedCoinAmt)} del vuelto en tu alcancía`
+                        : 'Aplica ahorro de monedas del vuelto'
+                });
+            } else if (digitalHasOdd) {
+                candidates.push({
+                    chip: coinChip,
+                    tool: 'coin',
+                    glow: 'amber',
+                    priority: 85,
+                    title: suggestedCoinAmt > 0
+                        ? `Redondear +${formatMoney(suggestedCoinAmt)} a tu bolsillo de ahorro`
+                        : 'Redondea el pico a tu bolsillo de ahorro'
+                });
+            }
+        }
+
+        // C. Compartido: plan social / restaurante / domicilio con monto representativo (fuera de viaje 50/50)
+        const inSharedTrip = Boolean(financeData.tripMode?.active && financeData.tripMode?.isShared);
+        if (sharedEligible && !hasShared && !sharedChip?.classList.contains('is-open') && !inSharedTrip && amountCop > 0) {
+            const matchesSocial = SHARED_HINT_RE.test(descNorm) || /\b(restaurante|entretenimiento|ocio|salidas|viaje)\b/.test(catNorm);
+            const minSocialAmt = /\b(cine|pizza|bar|cerveza|uber|didi)\b/.test(descNorm) ? 20000 : 35000;
+            if (matchesSocial && amountCop >= minSocialAmt) {
+                candidates.push({ chip: sharedChip, tool: 'shared', glow: 'sky', priority: 80, title: '¿Dividen la cuenta? Activa Gasto Compartido' });
+            }
+        }
+
+        // D. Repetir: gasto periódico típico que aún no existe como recurrente activo
+        if (recEligible && !hasRec && !recChip?.classList.contains('is-open') && typeVal === 'expense' && RECURRING_HINT_RE.test(descNorm)) {
+            const alreadySub = (financeData.subscriptions || []).some(s =>
+                s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly &&
+                descNorm.includes(normalizeMatchTxt(stripLeadingEmoji(s.name || '')))
+            );
+            if (!alreadySub) {
+                candidates.push({ chip: recChip, tool: 'recurrence', glow: 'indigo', priority: 70, title: 'Parece un gasto periódico: puedes programarlo aquí' });
+            }
+        }
+
+        // E. Etiquetas: comercio/concepto que en tu historial ya tiene una etiqueta asociada
+        suggestedHistoricalTag = (!hasTags && descNorm.length >= 3) ? findHistoricalTagForDesc(descNorm) : '';
+        if (tagsChip && !hasTags && !tagsChip.classList.contains('is-open') && suggestedHistoricalTag) {
+            candidates.push({ chip: tagsChip, tool: 'tags', glow: 'mint', priority: 65, title: `Antes usaste #${suggestedHistoricalTag} en este concepto` });
+        }
+
+        // Aplicar máximo 2 chips iluminados (los de mayor prioridad)
+        candidates.sort((a, b) => b.priority - a.priority);
+        const winners = new Map(candidates.slice(0, 2).map(c => [c.tool, c]));
+
+        [
+            ['tags', tagsChip],
+            ['coin', coinChip],
+            ['shared', sharedChip],
+            ['split', splitChip],
+            ['recurrence', recChip]
+        ].forEach(([toolKey, el]) => {
+            if (!el) return;
+            const win = winners.get(toolKey);
+            if (win) {
+                el.classList.add('is-suggested');
+                el.setAttribute('data-glow', win.glow);
+                el.setAttribute('title', win.title);
+            } else {
+                el.classList.remove('is-suggested');
+                el.removeAttribute('data-glow');
+                el.removeAttribute('title');
+            }
+        });
+
+        // Deslizar suavemente la bandeja si el chip principal iluminado quedó fuera de vista
+        const topWinner = candidates[0];
+        const nextGlowKey = topWinner ? `${topWinner.tool}:${topWinner.glow}` : '';
+        if (topWinner && nextGlowKey !== lastGlowKey) {
+            lastGlowKey = nextGlowKey;
+            const tray = document.getElementById('tx-tools-tray');
+            if (tray && topWinner.chip) {
+                const chipLeft = topWinner.chip.offsetLeft;
+                const chipRight = chipLeft + topWinner.chip.offsetWidth;
+                if (chipRight > tray.scrollLeft + tray.clientWidth || chipLeft < tray.scrollLeft) {
+                    tray.scrollTo({ left: Math.max(0, chipLeft - 12), behavior: 'smooth' });
+                }
+            }
+        } else if (!topWinner) {
+            lastGlowKey = '';
+        }
+    };
+
+    const resetTxRedesignDrawers = () => {
+        ['tx-drawer-datetime', 'tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
+            document.getElementById(id)?.classList.remove('is-open');
+        });
+        document.querySelectorAll('#tx-tools-tray .tx-tool-chip').forEach(c => c.classList.remove('is-open'));
+        document.getElementById('tx-datetime-pill')?.setAttribute('aria-expanded', 'false');
+
+        // Expandir cuotas automáticamente solo si el movimiento ya trae >1 cuota o fianza (ej. edición)
+        const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+        const fianza = parseMoneyInput(document.getElementById('trans-fianza')?.value || '0');
+        const ccDet = document.getElementById('tx-cc-details-wrap');
+        if (ccDet) {
+            const shouldOpenCC = inst > 1 || fianza > 0;
+            ccDet.classList.toggle('is-open', shouldOpenCC);
+            document.getElementById('tx-cc-summary-bar')?.setAttribute('aria-expanded', String(shouldOpenCC));
+        }
+
+        const scrollEl = document.getElementById('tx-form-scroll-body');
+        if (scrollEl) scrollEl.scrollTop = 0;
+    };
+
+    window.syncTxRedesignUI = () => {
+        syncTxHeroAndSubmit();
+        syncTxTriggerMetas();
+        syncTxDateTimePill();
+        syncTxCCSummaryBar();
+        syncTxToolsTray();
+    };
+
+    // Click en píldora Fecha/Hora
+    document.getElementById('tx-datetime-pill')?.addEventListener('click', (e) => {
+        const drawer = document.getElementById('tx-drawer-datetime');
+        if (!drawer) return;
+        const willOpen = !drawer.classList.contains('is-open');
+        drawer.classList.toggle('is-open', willOpen);
+        e.currentTarget.setAttribute('aria-expanded', String(willOpen));
+        const caret = e.currentTarget.querySelector('.tx-datetime-pill-caret');
+        if (caret) caret.textContent = willOpen ? 'Listo ▴' : 'Cambiar ▾';
+    });
+
+    // Click en barra compacta de Cuotas TC
+    document.getElementById('tx-cc-summary-bar')?.addEventListener('click', (e) => {
+        const det = document.getElementById('tx-cc-details-wrap');
+        if (!det) return;
+        const willOpen = !det.classList.contains('is-open');
+        det.classList.toggle('is-open', willOpen);
+        e.currentTarget.setAttribute('aria-expanded', String(willOpen));
+        syncTxCCSummaryBar();
+    });
+
+    // Click en bandeja de chips opcionales
+    document.getElementById('tx-tools-tray')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('.tx-tool-chip');
+        if (!chip) return;
+        const tool = chip.getAttribute('data-tx-tool');
+        if (tool === 'split') {
+            document.getElementById('btn-open-split-modal')?.click();
+            return;
+        }
+        const drawerId = `tx-drawer-${tool}`;
+        const drawer = document.getElementById(drawerId);
+        if (!drawer) return;
+
+        const willOpen = !drawer.classList.contains('is-open');
+        // Cerrar otros cajones opcionales para mantener el modal limpio
+        ['tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
+            if (id !== drawerId) document.getElementById(id)?.classList.remove('is-open');
+        });
+        document.querySelectorAll('#tx-tools-tray .tx-tool-chip').forEach(c => {
+            if (c !== chip) c.classList.remove('is-open');
+        });
+
+        drawer.classList.toggle('is-open', willOpen);
+        chip.classList.toggle('is-open', willOpen);
+
+        const wasSuggested = chip.classList.contains('is-suggested');
+        if (willOpen) {
+            if (tool === 'tags') {
+                const tagsInp = document.getElementById('trans-tags');
+                if (wasSuggested && suggestedHistoricalTag && tagsInp && !tagsInp.value.trim()) {
+                    tagsInp.value = `#${suggestedHistoricalTag}`;
+                    tagsInp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                setTimeout(() => tagsInp?.focus(), 40);
+            }
+            if (tool === 'shared') {
+                ensureSharedHalfBtn();
+                const chk = document.getElementById('is-shared-expense');
+                if (chk && !chk.checked) {
+                    chk.checked = true;
+                    chk.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            if (tool === 'coin') {
+                const chk = document.getElementById('is-coin-round');
+                if (chk && !chk.checked) {
+                    chk.checked = true;
+                    chk.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            if (tool === 'recurrence' && wasSuggested) {
+                const recSel = document.getElementById('trans-recurrence');
+                if (recSel && recSel.value === 'none') {
+                    recSel.value = 'monthly';
+                    recSel.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            setTimeout(() => drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+        }
+        syncTxToolsTray();
+    });
+
+    // Sincronización en vivo con cualquier interacción del formulario
+    ['input', 'change'].forEach(evt => {
+        txModal.addEventListener(evt, () => {
+            requestAnimationFrame(() => window.syncTxRedesignUI());
+        });
+    });
+    document.querySelectorAll('#tx-currency-pills .pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTimeout(() => window.syncTxRedesignUI(), 35));
+    });
+    txModal.addEventListener('click', (e) => {
+        if (e.target.closest('.tx-type-btn, [data-lumi-apply-amt], [data-lumi-switch-acc], #btn-tx-quick-payroll, #btn-tx-advance-payroll, #btn-parse-sms-text')) {
+            setTimeout(() => window.syncTxRedesignUI(), 45);
+        }
+    });
+
+    // Escuchar apertura del modal para reiniciar cajones y refrescar metadatos
+    document.addEventListener('lumen:tx-modal-open', () => {
+        setTimeout(() => {
+            resetTxRedesignDrawers();
+            window.syncTxRedesignUI();
+        }, 50);
+    });
+})();
+
 // ============================================================================
 // AUTO-SCROLL A MOVIMIENTOS AL PULSAR "FILTRAR" EN ALERTAS INTELIGENTES
 // ============================================================================
@@ -11886,9 +21173,9 @@ document.addEventListener('click', (e) => {
         });
     }, 140);
 }, true);
-// (#toggle-privacy-btn sincroniza el banner de nómina directamente en su listener principal)
+// // (#toggle-privacy-btn sincroniza el banner de nómina directamente en su listener principal)
 // ============================================================================
-// BOTÓN FLOTANTE "↑ VOLVER ARRIBA" (COMPATIBLE iOS PWA + ANDROID CAPACITOR)
+// BOTÓN FLOTANTE "↑ VOLVER ARRIBA" EN ZONA DEL PULGAR (iOS PWA + ANDROID)
 // ============================================================================
 (() => {
     const oldBtn = document.getElementById('lumen-scroll-top-btn');
@@ -11901,31 +21188,26 @@ document.addEventListener('click', (e) => {
     st.textContent = `
         #lumen-scroll-top-btn {
             position: fixed;
-            top: calc(env(safe-area-inset-top, 0px) + 146px);
-            left: 50%;
-            transform: translate3d(-50%, -12px, 0);
-            -webkit-transform: translate3d(-50%, -12px, 0);
-            z-index: 1200;
+            bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+            right: 84px;
+            width: 46px;
+            height: 46px;
+            padding: 0;
+            border-radius: 50%;
+            z-index: 900;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 8px 15px;
-            border-radius: 999px;
+            justify-content: center;
             border: 1px solid rgba(255, 255, 255, 0.16);
             background-color: #080c14;
             color: #ffffff;
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 800;
-            letter-spacing: -0.1px;
-            line-height: 1;
-            box-shadow: 0 8px 22px rgba(8, 12, 20, 0.28);
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
+            box-shadow: 0 6px 18px rgba(8, 12, 20, 0.24);
             cursor: pointer;
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
+            transform: translate3d(0, 12px, 0) scale(0.92);
+            -webkit-transform: translate3d(0, 12px, 0) scale(0.92);
             transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
             -webkit-tap-highlight-color: transparent;
             user-select: none;
@@ -11935,12 +21217,20 @@ document.addEventListener('click', (e) => {
             opacity: 1;
             visibility: visible;
             pointer-events: auto;
-            transform: translate3d(-50%, 0, 0);
-            -webkit-transform: translate3d(-50%, 0, 0);
+            transform: translate3d(0, 0, 0) scale(1);
+            -webkit-transform: translate3d(0, 0, 0) scale(1);
+        }
+        body:has(.modal:not(.hidden)) #lumen-scroll-top-btn,
+        body.drawer-open #lumen-scroll-top-btn,
+        body.app-locked #lumen-scroll-top-btn {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+            transition: none !important;
         }
         #lumen-scroll-top-btn:active {
-            transform: translate3d(-50%, 0, 0) scale(0.95);
-            -webkit-transform: translate3d(-50%, 0, 0) scale(0.95);
+            transform: translate3d(0, 0, 0) scale(0.92);
+            -webkit-transform: translate3d(0, 0, 0) scale(0.92);
         }
         html[data-color-mode="dark"] #lumen-scroll-top-btn,
         html[data-color-mode="black"] #lumen-scroll-top-btn {
@@ -11956,16 +21246,21 @@ document.addEventListener('click', (e) => {
     btn.type = 'button';
     btn.id = 'lumen-scroll-top-btn';
     btn.setAttribute('aria-label', 'Volver arriba');
+    btn.title = 'Volver arriba';
     btn.innerHTML = `
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="19" x2="12" y2="5"></line>
             <polyline points="5 12 12 5 19 12"></polyline>
         </svg>
-        <span>Volver arriba</span>
     `;
     document.body.appendChild(btn);
 
     let lastScrollTarget = null;
+    let isBtnShown = false;
+
+    const isInsideOverlay = (el) => Boolean(
+        el && el.nodeType === 1 && typeof el.closest === 'function' && el.closest('.modal, #side-drawer, #quick-calendar-popover')
+    );
 
     const getScrollY = (target = null) => {
         let maxTop = Math.max(
@@ -11974,36 +21269,54 @@ document.addEventListener('click', (e) => {
             document.documentElement.scrollTop || 0,
             document.body.scrollTop || 0
         );
-        if (target && target !== document && target !== window && typeof target.scrollTop === 'number') {
+        if (target && target !== document && target !== window && !isInsideOverlay(target) && typeof target.scrollTop === 'number') {
             maxTop = Math.max(maxTop, target.scrollTop || 0);
         }
-        if (lastScrollTarget && lastScrollTarget.isConnected) {
+        if (lastScrollTarget && lastScrollTarget.isConnected && !isInsideOverlay(lastScrollTarget)) {
             maxTop = Math.max(maxTop, lastScrollTarget.scrollTop || 0);
         }
         return maxTop;
     };
 
-    const getSafeHeaderBottom = () => {
-        const availEl = document.getElementById('header-liquidity-trigger')
-            || document.querySelector('header [id*="avail"], header [class*="avail"], header button');
-        if (availEl) {
-            const r = availEl.getBoundingClientRect();
-            if (r.height > 0 && r.bottom > 40) {
-                return Math.min(Math.round(r.bottom + 8), 220);
-            }
+    const refreshDockSlotPosition = () => {
+        const fabEl = document.getElementById('fab-btn') || document.querySelector('.fab-btn, .fab');
+        const navEl = document.querySelector('.bottom-nav, nav.bottom-nav, #bottom-nav, .floating-bottom-nav')
+            || document.getElementById('nav-budget')?.closest('nav, div');
+
+        if (!fabEl || !navEl) return;
+
+        const fabRect = fabEl.getBoundingClientRect();
+        const navRect = navEl.getBoundingClientRect();
+        if (fabRect.width <= 0 || navRect.width <= 0) return;
+
+        const gap = Math.round(fabRect.left - navRect.right);
+        if (gap >= 44) {
+            const size = Math.min(48, Math.max(38, gap - 8));
+            const leftPx = Math.round(navRect.right + (gap - size) / 2);
+            const centerY = (fabRect.top + fabRect.bottom) / 2;
+            const bottomPx = Math.max(12, Math.round(window.innerHeight - centerY - (size / 2)));
+
+            btn.style.width = `${size}px`;
+            btn.style.height = `${size}px`;
+            btn.style.left = `${leftPx}px`;
+            btn.style.right = 'auto';
+            btn.style.bottom = `${bottomPx}px`;
+        } else {
+            // Respaldo en pantallas muy angostas: sube justo encima del borde derecho de la barra
+            const size = 44;
+            const leftPx = Math.max(12, Math.min(window.innerWidth - size - 12, Math.round(navRect.right - size)));
+            const bottomPx = Math.max(76, Math.round(window.innerHeight - Math.min(navRect.top, fabRect.top) + 10));
+
+            btn.style.width = `${size}px`;
+            btn.style.height = `${size}px`;
+            btn.style.left = `${leftPx}px`;
+            btn.style.right = 'auto';
+            btn.style.bottom = `${bottomPx}px`;
         }
-        const headerEl = document.querySelector('header');
-        if (headerEl) {
-            const rect = headerEl.getBoundingClientRect();
-            if (rect.height > 0 && rect.height < 260 && rect.bottom > 40) {
-                return Math.min(Math.round(rect.bottom + 10), 220);
-            }
-        }
-        return 146;
     };
 
     const updateScrollTopBtn = (scrollEventTarget = null) => {
-        if (scrollEventTarget && scrollEventTarget !== document && scrollEventTarget !== window && typeof scrollEventTarget.scrollTop === 'number') {
+        if (scrollEventTarget && scrollEventTarget !== document && scrollEventTarget !== window && !isInsideOverlay(scrollEventTarget) && typeof scrollEventTarget.scrollTop === 'number') {
             lastScrollTarget = scrollEventTarget;
         }
 
@@ -12012,17 +21325,24 @@ document.addEventListener('click', (e) => {
             || (typeof isAnyModalOpen === 'function' && isAnyModalOpen());
 
         if (blocked || getScrollY(scrollEventTarget) <= 320) {
-            btn.classList.remove('is-visible');
+            if (isBtnShown) {
+                isBtnShown = false;
+                btn.classList.remove('is-visible');
+            }
             return;
         }
 
-        btn.style.top = `${getSafeHeaderBottom()}px`;
-        btn.classList.add('is-visible');
+        if (!isBtnShown) {
+            refreshDockSlotPosition();
+            isBtnShown = true;
+            btn.classList.add('is-visible');
+        }
     };
 
     let scrollRaf = null;
     let pendingTarget = null;
     const onScroll = (e) => {
+        if (e && e.target && isInsideOverlay(e.target)) return;
         if (e && e.target) pendingTarget = e.target;
         if (scrollRaf) return;
         scrollRaf = requestAnimationFrame(() => {
@@ -12035,8 +21355,10 @@ document.addEventListener('click', (e) => {
 
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    window.addEventListener('resize', () => updateScrollTopBtn(), { passive: true });
-    document.addEventListener('click', () => setTimeout(() => updateScrollTopBtn(), 80));
+    window.addEventListener('resize', () => {
+        if (isBtnShown) refreshDockSlotPosition();
+        updateScrollTopBtn();
+    }, { passive: true });
 
     btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -12196,8 +21518,7 @@ const syncRefundIncomeUI = () => {
     }
 
     const curType = typeSelect?.value || 'expense';
-    const isEdit = !!(document.getElementById('edit-id')?.value);
-    if (curType !== 'income' || isEdit) {
+    if (curType !== 'income') {
         wrap.classList.add('hidden');
         const chk = document.getElementById('tx-is-refund-check');
         if (chk) chk.checked = false;
@@ -12288,19 +21609,15 @@ const renderSmsImporterUI = () => {
     if (!wrap) {
         wrap = document.createElement('div');
         wrap.id = 'tx-sms-importer-wrap';
-        wrap.style.cssText = 'margin-bottom:10px;';
-        const descGroup = document.getElementById('description')?.closest('.form-group');
-        if (descGroup) descGroup.insertAdjacentElement('beforebegin', wrap);
+        wrap.style.cssText = 'margin:0;';
+        const heroCard = document.getElementById('tx-hero-amount-card');
+        const scrollBody = document.getElementById('tx-form-scroll-body');
+        if (heroCard) heroCard.insertAdjacentElement('beforebegin', wrap);
+        else if (scrollBody) scrollBody.prepend(wrap);
         else txForm.prepend(wrap);
 
         wrap.innerHTML = `
-            <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
-                <button type="button" id="btn-toggle-sms-importer" class="mini-action-btn" style="font-size:11px; color:var(--accent); font-weight:700; gap:5px;">
-                    ${renderIcon('receipt', 13)}
-                    <span>Pegar SMS / Notificación</span>
-                </button>
-            </div>
-            <div id="tx-sms-importer-panel" class="glass-sub-box hidden" style="padding:10px 12px; margin-bottom:4px;">
+            <div id="tx-sms-importer-panel" class="glass-sub-box hidden" style="padding:10px 12px; margin-bottom:10px;">
                 <label style="font-size:10px; margin-bottom:4px;">Pega el texto del SMS o alerta bancaria (100% local)</label>
                 <textarea id="tx-sms-raw-input" rows="2" placeholder="Ej. Bancolombia: Compra por $ 48.500 en EXITO COLOMBIA el 25/11/2026" style="width:100%; font-size:12px; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:vertical;"></textarea>
                 <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:7px;">
@@ -12385,7 +21702,12 @@ const renderSmsImporterUI = () => {
 
     const isEdit = !!(document.getElementById('edit-id')?.value);
     const curType = typeSelect?.value || 'expense';
-    wrap.classList.toggle('hidden', isEdit || curType === 'transfer');
+    const hideSms = isEdit || curType === 'transfer';
+    wrap.classList.toggle('hidden', hideSms);
+    if (hideSms) {
+        document.getElementById('tx-sms-importer-panel')?.classList.add('hidden');
+        document.getElementById('btn-toggle-sms-importer')?.classList.remove('is-open');
+    }
 };
 
 ['amount', 'account', 'type', 'trans-date'].forEach(id => {
@@ -12397,20 +21719,2588 @@ document.querySelectorAll('#tx-currency-pills .pill-btn').forEach(btn => {
     btn.addEventListener('click', () => setTimeout(renderDuplicateTransactionAlert, 30));
 });
 typeSelect?.addEventListener('change', () => {
-    setTimeout(() => {
-        syncRefundIncomeUI();
-        renderSmsImporterUI();
-        renderDuplicateTransactionAlert();
-    }, 20);
+    syncRefundIncomeUI();
+    renderSmsImporterUI();
+    renderDuplicateTransactionAlert();
 });
-if (txModalEl) {
-    new MutationObserver(() => {
-        if (!txModalEl.classList.contains('hidden')) {
-            setTimeout(() => {
-                syncRefundIncomeUI();
-                renderSmsImporterUI();
-                renderDuplicateTransactionAlert();
-            }, 30);
+document.addEventListener('lumen:tx-modal-open', () => {
+    syncRefundIncomeUI();
+    renderSmsImporterUI();
+    renderDuplicateTransactionAlert();
+});
+// ============================================================
+// PACK A: BLINDAJE TRANSFERENCIAS (⇄), PENDIENTE Y AVANCES
+// ============================================================
+(() => {
+    const txModal = document.getElementById('transaction-modal');
+    const typeSel = document.getElementById('type');
+    const accSel = document.getElementById('account');
+    const toAccSel = document.getElementById('to-account');
+    const swapBtn = document.getElementById('btn-swap-transfer-accounts');
+    const dateInp = document.getElementById('trans-date');
+    const statusInp = document.getElementById('trans-status');
+    const pendingChk = document.getElementById('tx-status-pending-check');
+    const pendingRow = document.getElementById('tx-pending-toggle-row');
+    const pendingSub = document.getElementById('tx-pending-toggle-sub');
+    const datePill = document.getElementById('tx-datetime-pill');
+    const datePillLbl = document.getElementById('tx-datetime-pill-label');
+
+    let userTouchedPending = false;
+    let autoSuggestedPending = false;
+
+    const getTodayIsoLocal = () => (typeof toLocalIsoDateStr === 'function'
+        ? toLocalIsoDateStr(new Date())
+        : new Date().toLocaleDateString('en-CA'));
+
+    // 1. Garantizar Origen !== Destino en Transferencias y sincronizar botón ⇄
+    const ensureDistinctTransferAccounts = () => {
+        const isTransfer = (typeSel?.value || 'expense') === 'transfer';
+        if (swapBtn) {
+            swapBtn.classList.toggle('hidden', !isTransfer);
         }
-    }).observe(txModalEl, { attributes: true, attributeFilter: ['class'] });
-}
+        if (!isTransfer || !accSel || !toAccSel) return;
+
+        const editId = document.getElementById('edit-id')?.value || '';
+        const fromVal = String(accSel.value || '');
+        const toVal = String(toAccSel.value || '');
+
+        if (!editId && fromVal && fromVal === toVal) {
+            const altOpt = Array.from(toAccSel.options).find(o => o.value && String(o.value) !== fromVal);
+            if (altOpt) {
+                toAccSel.value = altOpt.value;
+                toAccSel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+    };
+
+    swapBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!accSel || !toAccSel || (typeSel?.value || '') !== 'transfer') return;
+        const curFrom = String(accSel.value || '');
+        const curTo = String(toAccSel.value || '');
+        if (!curFrom || !curTo || curFrom === curTo) return;
+
+        const canPutToInFrom = Array.from(accSel.options).some(o => String(o.value) === curTo);
+        const canPutFromInTo = Array.from(toAccSel.options).some(o => String(o.value) === curFrom);
+        if (!canPutToInFrom || !canPutFromInTo) {
+            alert('Una de las cuentas seleccionadas no admite invertir el sentido de la transferencia.');
+            return;
+        }
+
+        accSel.value = curTo;
+        toAccSel.value = curFrom;
+        accSel.dispatchEvent(new Event('change', { bubbles: true }));
+        toAccSel.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+    });
+
+    typeSel?.addEventListener('change', () => setTimeout(ensureDistinctTransferAccounts, 15));
+    accSel?.addEventListener('change', () => setTimeout(ensureDistinctTransferAccounts, 15));
+
+    // 2. Sincronizar estado Pendiente (#trans-status) y auto-sugerencia en fecha futura
+    const syncPendingPillSuffix = () => {
+        if (!datePill || !datePillLbl || !statusInp) return;
+        const isPend = statusInp.value === 'pending';
+        datePill.classList.toggle('is-pending-state', isPend);
+        const baseTxt = String(datePillLbl.textContent || '').replace(/\s*·\s*Pendiente$/i, '').trim();
+        datePillLbl.textContent = isPend && baseTxt ? `${baseTxt} · Pendiente` : baseTxt;
+    };
+
+    const syncPendingUIFromStatus = () => {
+        if (!statusInp || !pendingChk) return;
+        const isPend = statusInp.value === 'pending';
+        pendingChk.checked = isPend;
+        pendingRow?.classList.toggle('is-active', isPend);
+        if (pendingSub) {
+            pendingSub.textContent = isPend
+                ? 'Quedará programado sin afectar tu saldo real hasta confirmarlo'
+                : 'No descuenta saldo hoy; queda por confirmar';
+        }
+        setTimeout(syncPendingPillSuffix, 15);
+    };
+
+    pendingChk?.addEventListener('change', () => {
+        userTouchedPending = true;
+        autoSuggestedPending = false;
+        if (statusInp) {
+            statusInp.value = pendingChk.checked ? 'pending' : 'closed';
+        }
+        syncPendingUIFromStatus();
+        if (typeof renderTransactionGmfPreview === 'function') renderTransactionGmfPreview();
+    });
+
+    dateInp?.addEventListener('change', () => {
+        const editId = document.getElementById('edit-id')?.value || '';
+        const dateVal = dateInp.value || '';
+        const todayIso = getTodayIsoLocal();
+
+        if (!editId && !userTouchedPending && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+            if (dateVal > todayIso && statusInp?.value !== 'pending') {
+                statusInp.value = 'pending';
+                autoSuggestedPending = true;
+                document.getElementById('tx-drawer-datetime')?.classList.add('is-open');
+                datePill?.setAttribute('aria-expanded', 'true');
+            } else if (dateVal <= todayIso && autoSuggestedPending && statusInp?.value === 'pending') {
+                statusInp.value = 'closed';
+                autoSuggestedPending = false;
+            }
+        }
+        syncPendingUIFromStatus();
+        if (typeof renderTransactionGmfPreview === 'function') renderTransactionGmfPreview();
+    });
+
+    document.getElementById('trans-time')?.addEventListener('change', () => setTimeout(syncPendingPillSuffix, 20));
+    document.getElementById('duplicate-tx-btn')?.addEventListener('click', () => {
+        userTouchedPending = false;
+        autoSuggestedPending = false;
+        setTimeout(syncPendingUIFromStatus, 20);
+    });
+
+    document.addEventListener('lumen:tx-modal-open', () => {
+        userTouchedPending = false;
+        autoSuggestedPending = false;
+        ensureDistinctTransferAccounts();
+        syncPendingUIFromStatus();
+    });
+
+    // 3. Mostrar badge de cuotas en Avances diferidos dentro de Movimientos del Mes
+    if (typeof window.renderTransactionHistory === 'function' && !window.renderTransactionHistory._advanceQuotaPatched) {
+        const _origRenderTxHistory = window.renderTransactionHistory;
+        const wrappedRenderHistory = function (...args) {
+            const res = _origRenderTxHistory.apply(this, args);
+            const listEl = document.getElementById('transaction-list');
+            if (!listEl || typeof financeData === 'undefined') return res;
+
+            listEl.querySelectorAll('.history-item[data-action="edit-tx"][data-id]').forEach(li => {
+                const txId = li.getAttribute('data-id');
+                if (!txId || String(txId).startsWith('v_')) return;
+                const t = (financeData.transactions || []).find(x => String(x.id) === String(txId));
+                if (!t || t.type !== 'transfer' || t.isBridgeCredit || String(t.toAccount || '').startsWith('CxC_')) return;
+                const inst = parseInt(t.installments, 10) || 1;
+                if (!t.isCardAdvance && inst <= 1) return;
+                if (inst <= 1) return;
+
+                const infoCol = li.querySelector('.history-info');
+                if (!infoCol || infoCol.querySelector('.tx-advance-quota-badge')) return;
+                if (/Cuotas:\s*\d+\s*\/\s*\d+/i.test(infoCol.textContent || '')) return;
+
+                const paid = Math.min(inst, Math.max(0, parseInt(t.paidInstallments, 10) || 0));
+                const badge = document.createElement('small');
+                badge.className = 'tx-advance-quota-badge';
+                badge.style.cssText = 'display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:800; color:#007aff; background:rgba(0, 122, 255, 0.10); padding:2px 7px; border-radius:99px; width:fit-content; margin-top:2px;';
+                badge.textContent = (t.wasClosedByExtra && paid >= inst)
+                    ? `Avance saldado (${inst}c)`
+                    : `Avance · Cuotas: ${paid}/${inst}`;
+                infoCol.appendChild(badge);
+            });
+            return res;
+        };
+        wrappedRenderHistory._advanceQuotaPatched = true;
+        window.renderTransactionHistory = wrappedRenderHistory;
+    }
+})();
+// ============================================================
+// PACK B: VELOCIDAD DE CAPTURA («REGISTRO EN 3 SEGUNDOS»)
+// 1. Guardar y otro (+ Otro)  2. Chips descripciones frecuentes
+// 3. Atajos Hoy/Ayer/Mañana   4. +10% Servicio en calculadora
+// ============================================================
+(() => {
+    const txModal = document.getElementById('transaction-modal');
+    const txForm = document.getElementById('transaction-form');
+    const typeSel = document.getElementById('type');
+    const descInp = document.getElementById('description');
+    const freqWrap = document.getElementById('tx-freq-desc-chips');
+    const dateInp = document.getElementById('trans-date');
+    const quickDateWrap = document.getElementById('tx-quick-date-pills');
+    const tip10Btn = document.getElementById('btn-calc-tip10');
+    const calcPanel = document.getElementById('tx-calculator-panel');
+
+    const getLocalIsoWithOffset = (dayOffset = 0) => {
+        const now = new Date();
+        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0);
+        return typeof toLocalIsoDateStr === 'function'
+            ? toLocalIsoDateStr(dt)
+            : dt.toLocaleDateString('en-CA');
+    };
+
+    // --- 1. ATAJOS HOY · AYER · MAÑANA EN CAJÓN DE FECHA ---
+    const syncQuickDatePills = () => {
+        if (!quickDateWrap || !dateInp) return;
+        const curVal = String(dateInp.value || '').trim();
+        const mapIso = {
+            '0': getLocalIsoWithOffset(0),
+            '-1': getLocalIsoWithOffset(-1),
+            '1': getLocalIsoWithOffset(1)
+        };
+        quickDateWrap.querySelectorAll('.tx-quick-date-btn[data-day-offset]').forEach(btn => {
+            const off = btn.getAttribute('data-day-offset');
+            btn.classList.toggle('active', Boolean(curVal && mapIso[off] === curVal));
+        });
+    };
+
+    quickDateWrap?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('.tx-quick-date-btn[data-day-offset]');
+        if (!btn || !dateInp) return;
+        ev.preventDefault();
+        const offset = parseInt(btn.getAttribute('data-day-offset'), 10) || 0;
+        const nextIso = getLocalIsoWithOffset(offset);
+        if (dateInp.value !== nextIso) {
+            dateInp.value = nextIso;
+            dateInp.dispatchEvent(new Event('input', { bubbles: true }));
+            dateInp.dispatchEvent(new Event('change', { bubbles: true }));
+            if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+        }
+        syncQuickDatePills();
+    });
+
+    dateInp?.addEventListener('change', syncQuickDatePills);
+    dateInp?.addEventListener('input', syncQuickDatePills);
+
+    // --- 2. BOTÓN +10% SERVICIO VOLUNTARIO EN CALCULADORA ---
+    const syncCalcTip10State = () => {
+        if (!tip10Btn) return;
+        const expr = typeof calcExpression === 'string' ? calcExpression : '';
+        tip10Btn.classList.toggle('is-active', /\+10%$/.test(expr));
+    };
+
+    tip10Btn?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof evaluateCalculatorExpression !== 'function' || typeof updateCalculatorDisplay !== 'function') return;
+
+        if (!calcExpression && activeCalcInput) {
+            const seedAmt = parseMoneyInput(activeCalcInput.value);
+            if (seedAmt > 0) {
+                calcExpression = formatNumberInput(seedAmt).replace(/\./g, '');
+            }
+        }
+        if (!calcExpression) return;
+
+        if (/\+10%$/.test(calcExpression)) {
+            calcExpression = calcExpression.slice(0, -4);
+            updateCalculatorDisplay();
+            syncCalcTip10State();
+            return;
+        }
+
+        const cleanedExpr = String(calcExpression).replace(/[+\-×÷,]+$/, '');
+        const evalRes = evaluateCalculatorExpression(cleanedExpr);
+        if (!evalRes.valid || evalRes.value <= 0) return;
+
+        const baseStr = formatNumberInput(evalRes.value).replace(/\./g, '');
+        calcExpression = `${baseStr}+10%`;
+        updateCalculatorDisplay();
+        syncCalcTip10State();
+    });
+
+    calcPanel?.addEventListener('click', () => setTimeout(syncCalcTip10State, 0));
+    document.getElementById('toggle-tx-calc-btn')?.addEventListener('click', () => setTimeout(syncCalcTip10State, 10));
+    document.getElementById('toggle-shared-calc-btn')?.addEventListener('click', () => setTimeout(syncCalcTip10State, 10));
+
+    // --- 3. CHIPS DE CONCEPTOS FRECUENTES BAJO DESCRIPCIÓN ---
+    const SYSTEM_DESC_RE = /^(saldo inicial|ajuste\b|reconcil|conciliaci[oó]n|redondeo|ahorro de monedas|4x1000|intereses\s*\(|comisi[oó]n avance|cuota de manejo|venta activo:|gasto activo:)/i;
+
+    const getFrequentDescriptions = (targetType) => {
+        if (typeof financeData === 'undefined' || !Array.isArray(financeData.transactions)) return [];
+        const stats = new Map();
+
+        financeData.transactions.forEach(t => {
+            if (!t || t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee || t.isInterestCharge || t.linkedToTransfer || t.parentId) return;
+            if (t.type !== targetType) return;
+
+            let clean = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(t.description || '') : String(t.description || '');
+            clean = clean
+                .replace(/\s*\[[\d.,]+\s*[A-Z]{3}\]\s*$/i, '')
+                .replace(/\s*\(\+Fianza[^)]*\)\s*$/i, '')
+                .replace(/\s*\(\d+\/\d+\)\s*$/, '')
+                .trim();
+
+            if (clean.length < 2 || clean.length > 34 || SYSTEM_DESC_RE.test(clean)) return;
+
+            const key = clean.toLowerCase();
+            const ts = Number(t.id) || 0;
+            let entry = stats.get(key);
+            if (!entry) {
+                entry = { label: clean, count: 0, lastId: 0, catCounts: new Map() };
+                stats.set(key, entry);
+            }
+            entry.count += 1;
+            if (ts >= entry.lastId) {
+                entry.lastId = ts;
+                entry.label = clean;
+            }
+            if (targetType !== 'transfer' && t.category) {
+                const catKey = `${t.category}::${t.subcategory || 'General'}`;
+                entry.catCounts.set(catKey, (entry.catCounts.get(catKey) || 0) + 1);
+            }
+        });
+
+        return Array.from(stats.values())
+            .sort((a, b) => (b.count - a.count) || (b.lastId - a.lastId))
+            .slice(0, 5)
+            .map(item => {
+                let bestCat = '';
+                let bestCnt = 0;
+                item.catCounts.forEach((cnt, cKey) => {
+                    if (cnt > bestCnt) {
+                        bestCnt = cnt;
+                        bestCat = cKey;
+                    }
+                });
+                return { label: item.label, bestCat };
+            });
+    };
+
+    const renderFrequentDescChips = () => {
+        if (!freqWrap || !descInp) return;
+        const editId = document.getElementById('edit-id')?.value || '';
+        const hasText = descInp.value.trim().length > 0;
+
+        if (editId || hasText) {
+            freqWrap.classList.add('hidden');
+            return;
+        }
+
+        const curType = typeSel?.value || 'expense';
+        const items = getFrequentDescriptions(curType);
+        if (items.length === 0) {
+            freqWrap.classList.add('hidden');
+            freqWrap.innerHTML = '';
+            return;
+        }
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        freqWrap.innerHTML = items.map(it =>
+            `<button type="button" class="tx-freq-desc-chip" data-freq-desc="${escA(it.label)}" data-freq-cat="${escA(it.bestCat || '')}">${esc(it.label)}</button>`
+        ).join('');
+        freqWrap.classList.remove('hidden');
+    };
+
+    freqWrap?.addEventListener('click', (ev) => {
+        const chip = ev.target.closest('.tx-freq-desc-chip[data-freq-desc]');
+        if (!chip || !descInp) return;
+        ev.preventDefault();
+
+        const chosenDesc = chip.getAttribute('data-freq-desc') || '';
+        const fallbackCat = chip.getAttribute('data-freq-cat') || '';
+        if (!chosenDesc) return;
+
+        descInp.value = chosenDesc;
+        freqWrap.classList.add('hidden');
+        descInp.dispatchEvent(new Event('input', { bubbles: true }));
+        descInp.dispatchEvent(new Event('change', { bubbles: true }));
+
+        // Si el predictor no asignó categoría y el usuario no había fijado una manualmente, usar la histórica
+        const curType = typeSel?.value || 'expense';
+        const catSel = document.getElementById('trans-category');
+        const manualLocked = typeof txManualCategory !== 'undefined' && Boolean(txManualCategory);
+        if (curType !== 'transfer' && fallbackCat && catSel && !catSel.value && !manualLocked) {
+            if (Array.from(catSel.options).some(o => o.value === fallbackCat)) {
+                catSel.value = fallbackCat;
+                catSel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+        const amtInp = document.getElementById('amount');
+        if (amtInp && parseMoneyInput(amtInp.value) <= 0) {
+            amtInp.focus();
+        }
+    });
+
+    descInp?.addEventListener('input', renderFrequentDescChips);
+    typeSel?.addEventListener('change', () => setTimeout(renderFrequentDescChips, 20));
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-apply-tpl], #btn-tx-quick-payroll, #btn-tx-advance-payroll, #btn-parse-sms-text')) {
+            setTimeout(renderFrequentDescChips, 25);
+        }
+    });
+
+    // --- 4. BOTÓN «+ OTRO» (GUARDAR Y REGISTRAR OTRO EN RÁFAGA) ---
+    const syncSaveAndAnotherBtn = (isEditMode = false) => {
+        if (!txForm) return;
+        const submitBtn = txForm.querySelector('button[type="submit"]');
+        if (!submitBtn) return;
+
+        let primaryRow = document.getElementById('tx-primary-submit-row');
+        let anotherBtn = document.getElementById('btn-save-and-another');
+
+        if (!primaryRow) {
+            primaryRow = document.createElement('div');
+            primaryRow.id = 'tx-primary-submit-row';
+            primaryRow.className = 'tx-primary-submit-row';
+            const parent = submitBtn.parentElement || txForm;
+            parent.insertBefore(primaryRow, submitBtn);
+
+            anotherBtn = document.createElement('button');
+            anotherBtn.type = 'button';
+            anotherBtn.id = 'btn-save-and-another';
+            anotherBtn.className = 'btn btn-secondary tx-save-another-btn';
+            anotherBtn.title = 'Guardar este movimiento y registrar otro seguido';
+            anotherBtn.innerHTML = `
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Otro</span>
+            `;
+            primaryRow.appendChild(anotherBtn);
+            primaryRow.appendChild(submitBtn);
+
+            anotherBtn.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                if (typeof txForm.reportValidity === 'function' && !txForm.reportValidity()) return;
+
+                const savedType = typeSel?.value || 'expense';
+                const rawAcc = document.getElementById('account')?.value || '';
+                const savedToAcc = document.getElementById('to-account')?.value || '';
+                const savedDate = dateInp?.value || '';
+                const savedTime = document.getElementById('trans-time')?.value || '';
+                const savedStatus = document.getElementById('trans-status')?.value || 'closed';
+                const savedCurr = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
+                const wasSharedTripOn = !!document.getElementById('tx-is-shared-check')?.checked;
+                const savedTripPayer = document.getElementById('tx-hidden-payer')?.value || 'me';
+                const isCompanionAcc = rawAcc === 'CxC_Gastos_Acompanante';
+
+                if (txModal) txModal.classList.add('tx-burst-reopen');
+
+                if (typeof txForm.requestSubmit === 'function') {
+                    txForm.requestSubmit(submitBtn);
+                } else {
+                    txForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+
+                // Si la validación detuvo el guardado, el modal sigue abierto: salir sin tocar campos
+                if (!txModal || !txModal.classList.contains('hidden') || typeof window.openOmniModal !== 'function') {
+                    txModal?.classList.remove('tx-burst-reopen');
+                    return;
+                }
+
+                // Reapertura síncrona en el mismo fotograma (0 ms = cero parpadeo)
+                window.openOmniModal({
+                    mode: 'create',
+                    type: savedType,
+                    account: isCompanionAcc ? '' : rawAcc,
+                    toAccount: savedType === 'transfer' ? savedToAcc : '',
+                    status: savedStatus
+                });
+
+                if (dateInp && savedDate) dateInp.value = savedDate;
+                const timeEl = document.getElementById('trans-time');
+                if (timeEl && savedTime) timeEl.value = savedTime;
+
+                const accEl = document.getElementById('account');
+                if (accEl && !isCompanionAcc && rawAcc) {
+                    accEl.value = rawAcc;
+                    accEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                const toEl = document.getElementById('to-account');
+                if (savedType === 'transfer' && toEl && savedToAcc) {
+                    toEl.value = savedToAcc;
+                    toEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                if (dateInp) {
+                    dateInp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                const statusEl = document.getElementById('trans-status');
+                const pendChk = document.getElementById('tx-status-pending-check');
+                if (statusEl && statusEl.value !== savedStatus) {
+                    statusEl.value = savedStatus;
+                    if (pendChk) {
+                        pendChk.checked = (savedStatus === 'pending');
+                        pendChk.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
+
+                if (savedCurr !== 'COP') {
+                    document.querySelector(`#tx-currency-pills .pill-btn[data-curr="${savedCurr}"]`)?.click();
+                }
+
+                if (wasSharedTripOn) {
+                    const tripChk = document.getElementById('tx-is-shared-check');
+                    if (tripChk && !tripChk.checked) {
+                        tripChk.checked = true;
+                        tripChk.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (savedTripPayer === 'companion') {
+                        document.querySelector('[data-trip-payer="companion"]')?.click();
+                    }
+                }
+
+                const scrollBody = document.getElementById('tx-form-scroll-body');
+                if (scrollBody) scrollBody.scrollTop = 0;
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+
+                syncQuickDatePills();
+                renderFrequentDescChips();
+                document.getElementById('amount')?.focus();
+
+                const oldToast = document.getElementById('tx-burst-saved-toast');
+                if (oldToast) oldToast.remove();
+                const toast = document.createElement('div');
+                toast.id = 'tx-burst-saved-toast';
+                toast.className = 'sw-toast';
+                toast.style.gap = '7px';
+                toast.innerHTML = `${typeof renderIcon === 'function' ? renderIcon('check', 15) : '✓'}<span>Guardado · Listo para el siguiente</span>`;
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 1900);
+
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => txModal.classList.remove('tx-burst-reopen'));
+                });
+            });
+        }
+
+        const isLocked = Boolean(typeSel?.disabled);
+        const hideAnother = Boolean(isEditMode || isLocked);
+        if (anotherBtn) {
+            anotherBtn.classList.toggle('hidden', hideAnother);
+            anotherBtn.style.display = hideAnother ? 'none' : 'inline-flex';
+        }
+        submitBtn.style.flex = hideAnother ? '1 1 100%' : '1 1 auto';
+        submitBtn.style.width = hideAnother ? '100%' : 'auto';
+    };
+
+    if (typeof window.syncTxModalActionButtons === 'function' && !window.syncTxModalActionButtons._packBWrapped) {
+        const _origSyncBtns = window.syncTxModalActionButtons;
+        const wrappedSyncBtns = function (isEditMode = false) {
+            const res = _origSyncBtns.apply(this, arguments);
+            syncSaveAndAnotherBtn(isEditMode);
+            return res;
+        };
+        wrappedSyncBtns._packBWrapped = true;
+        window.syncTxModalActionButtons = wrappedSyncBtns;
+    }
+
+    document.addEventListener('lumen:tx-modal-open', () => {
+        const isEdit = Boolean(document.getElementById('edit-id')?.value);
+        syncSaveAndAnotherBtn(isEdit);
+        syncQuickDatePills();
+        renderFrequentDescChips();
+        syncCalcTip10State();
+    });
+})();
+// ============================================================
+// FASE 3: RENDERIZADOR UNIFICADO DE TIPS EN VIVO + MOTOR ASESOR EN #transaction-modal
+// (Seguro CSP/Anti-XSS, .privacy-sensitive, tope máx. 2 tips y purga en bóveda)
+// ============================================================
+(() => {
+    const SPARKLE_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
+    let txLiveTipsDebounceTimer = null;
+
+    const isVaultClosedNow = () => Boolean(
+        window.LumenSecurity?.isVaultLocked?.() ||
+        document.body?.classList?.contains('app-locked')
+    );
+
+    const escTxt = (v) => (typeof window.escapeHtml === 'function'
+        ? window.escapeHtml(v)
+        : String(v ?? '').replace(/[&<>"'`]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[ch])));
+
+    const escAttrVal = (v) => (typeof window.escapeAttr === 'function'
+        ? window.escapeAttr(v)
+        : escTxt(v).replace(/[\r\n]/g, ' '));
+
+    const fmtMoneySensitive = (val, compact = false) => {
+        const raw = compact ? formatCompact(val) : formatMoney(val);
+        return `<span class="privacy-sensitive">${escTxt(raw)}</span>`;
+    };
+
+    window.renderLumiPartsHtml = (parts) => {
+        if (!Array.isArray(parts)) return '';
+        return parts.map(p => {
+            if (!p) return '';
+            if (p.t === 'money') return fmtMoneySensitive(p.v, Boolean(p.compact));
+            if (p.t === 'strong') return `<strong>${escTxt(p.v)}</strong>`;
+            return escTxt(p.v);
+        }).join('');
+    };
+
+    window.renderLiveTipsInto = (containerEl, evalResult) => {
+        if (!containerEl) return 0;
+        if (isVaultClosedNow() || !evalResult || evalResult.status !== 'ok' || !Array.isArray(evalResult.tips) || evalResult.tips.length === 0) {
+            if (containerEl.innerHTML !== '') containerEl.innerHTML = '';
+            delete containerEl.dataset.lumiTipsSig;
+            return 0;
+        }
+
+        const privFlag = localStorage.getItem('myFinancesPrivacyMode') === 'true' ? '1' : '0';
+        const sig = `${privFlag}|${evalResult.tips.map(t => `${t.id}:${t.tone}:${t.badge}:${t.titleText}:${t.bodyText}:${t.action?.cmd || ''}`).join('||')}`;
+        if (containerEl.dataset.lumiTipsSig === sig && containerEl.childElementCount === evalResult.tips.length) {
+            return evalResult.tips.length;
+        }
+        containerEl.dataset.lumiTipsSig = sig;
+
+        containerEl.innerHTML = evalResult.tips.map(tip => {
+            const toneClass = tip.tone === 'danger'
+                ? 'is-danger'
+                : (tip.tone === 'warn' ? 'is-warn' : (tip.tone === 'good' ? 'is-good' : 'is-info'));
+            const iconHtml = typeof renderIcon === 'function' ? renderIcon(tip.icon || 'info', 13) : SPARKLE_ICON;
+            const titleHtml = window.renderLumiPartsHtml(tip.titleParts);
+            const bodyHtml = window.renderLumiPartsHtml(tip.bodyParts);
+
+            const pillsHtml = (Array.isArray(tip.pills) && tip.pills.length > 0)
+                ? `<div class="lumi-smart-tip-pills">${tip.pills.map(pl => {
+                    const valHtml = pl.isMoney ? fmtMoneySensitive(pl.value, Boolean(pl.compact)) : escTxt(pl.value);
+                    return `<span class="lumi-smart-tip-pill">${escTxt(pl.label)}: <b>${valHtml}</b></span>`;
+                }).join('')}</div>`
+                : '';
+
+            let actionHtml = '';
+            if (tip.action && tip.action.cmd && tip.action.label) {
+                const actIcon = typeof renderIcon === 'function' ? renderIcon(tip.action.icon || tip.icon || 'card', 12) : '';
+                actionHtml = `
+                    <div class="lumi-smart-tip-actions">
+                        <button type="button" class="lumi-smart-tip-action-btn" data-lumen-cmd="${escAttrVal(tip.action.cmd)}" data-lumen-args="${escAttrVal(JSON.stringify(tip.action.args || []))}">
+                            ${actIcon}<span>${escTxt(tip.action.label)}</span>
+                        </button>
+                    </div>`;
+            }
+
+            return `
+                <div class="lumi-smart-tip ${toneClass}" data-live-tip-axis="${escAttrVal(tip.axis || '')}">
+                    <div class="lumi-smart-tip-head">
+                        <span class="lumi-smart-tip-title">${iconHtml}<span>${titleHtml}</span></span>
+                        ${tip.badge ? `<span class="lumi-smart-tip-badge">${escTxt(tip.badge)}</span>` : ''}
+                    </div>
+                    <div class="lumi-smart-tip-body">${bodyHtml}</div>
+                    ${pillsHtml}
+                    ${actionHtml}
+                </div>`;
+        }).join('');
+
+        return evalResult.tips.length;
+    };
+
+    window.selectTxAccountFromTip = (targetAccountId) => {
+        if (isVaultClosedNow() || !targetAccountId) return false;
+        const accSel = document.getElementById('account');
+        if (!accSel) return false;
+        const match = Array.from(accSel.options).some(o => String(o.value) === String(targetAccountId));
+        if (!match) return false;
+        if (typeof tripUserOverrodeAccount !== 'undefined') tripUserOverrodeAccount = true;
+        accSel.value = String(targetAccountId);
+        accSel.dispatchEvent(new Event('change', { bubbles: true }));
+        window.scheduleTxLiveTipsUpdate?.(true);
+        return true;
+    };
+
+    const ensureTxLiveTipsContainer = () => {
+        let el = document.getElementById('tx-live-tips-container');
+        if (el) return el;
+        const quincenaBox = document.getElementById('lumi-quincena-tip-tx');
+        if (!quincenaBox || !quincenaBox.parentElement) return null;
+        el = document.createElement('div');
+        el.id = 'tx-live-tips-container';
+        el.className = 'lumi-live-tips-stack';
+        el.setAttribute('aria-live', 'polite');
+        quincenaBox.insertAdjacentElement('beforebegin', el);
+        return el;
+    };
+
+    const hideLegacyUnusualBanner = () => {
+        const legacyUnusual = document.getElementById('tx-unusual-expense-alert');
+        if (legacyUnusual) {
+            legacyUnusual.classList.add('hidden');
+            legacyUnusual.innerHTML = '';
+        }
+    };
+
+    window.purgeAllLiveTipsDom = () => {
+        if (txLiveTipsDebounceTimer) {
+            clearTimeout(txLiveTipsDebounceTimer);
+            txLiveTipsDebounceTimer = null;
+        }
+        const clearIds = [
+            'tx-live-tips-container',
+            'lumi-quincena-tip-tx',
+            'tx-unusual-expense-alert',
+            'tx-duplicate-warning-box',
+            'tx-gmf-impact-box',
+            'tx-tc-advance-fee-box',
+            'tx-bnpl-impact-box',
+            'tx-budget-variance-box',
+            'tx-budget-info-banner',
+            'lumi-quincena-tip-cat',
+            'lumi-quincena-tip-edit-cat',
+            'lumi-quincena-tip-subcat',
+            'lumi-quincena-tip-card',
+            'lumi-quincena-tip-debt',
+            'lumi-quincena-tip-sub',
+            'card-detail-live-tips-slot',
+            'account-detail-live-tips-slot',
+            'expenses-lumi-tip-slot',
+            'exp-cat-detail-body',
+            'health-nba-slot',
+            'budget-calibrator-body',
+            'cat-median-hint-slot'
+        ];
+        const hideIds = new Set([
+            'tx-unusual-expense-alert',
+            'tx-duplicate-warning-box',
+            'tx-gmf-impact-box',
+            'tx-tc-advance-fee-box',
+            'tx-bnpl-impact-box',
+            'tx-budget-variance-box'
+        ]);
+        document.getElementById('budget-calibrator-modal')?.classList.add('hidden');
+        clearIds.forEach(id => {
+            const node = document.getElementById(id);
+            if (!node) return;
+            node.innerHTML = '';
+            delete node.dataset.lumiTipsSig;
+            if (hideIds.has(id)) node.classList.add('hidden');
+        });
+    };
+
+    const getHourlyNetRate = () => {
+        try {
+            const salCfg = JSON.parse(localStorage.getItem('myFinancesSalary') || 'null');
+            if (!salCfg || !(Number(salCfg.basicSalary) > 0) || typeof calculateLaborMetrics !== 'function') return 0;
+            const labor = calculateLaborMetrics(salCfg, currentDate);
+            const weeklyHours = parseFloat(salCfg.weeklyHours) || 42;
+            const monthlyHours = round2((weeklyHours / 6) * 30);
+            return (labor.net > 0 && monthlyHours > 0) ? round2(labor.net / monthlyHours) : 0;
+        } catch (_) {
+            return 0;
+        }
+    };
+
+    const getCardTimingInfo = (cardObj, txDateObj) => {
+        const cDay = Math.max(1, Math.min(31, parseInt(cardObj.cutoffDay, 10) || 15));
+        const pDay = Math.max(1, Math.min(31, parseInt(cardObj.paymentDay, 10) || 30));
+        const y = txDateObj.getFullYear();
+        const m = txDateObj.getMonth();
+        const txDay = txDateObj.getDate();
+        const daysInM = new Date(y, m + 1, 0).getDate();
+        const effCutDay = Math.min(cDay, daysInM);
+        const isBeforeOrOnCut = txDay <= effCutDay;
+        const daysToCut = isBeforeOrOnCut ? (effCutDay - txDay) : -1;
+
+        const cutMonthOffset = isBeforeOrOnCut ? 0 : 1;
+        const cutDate = new Date(y, m + cutMonthOffset, 1);
+        const cutDays = new Date(cutDate.getFullYear(), cutDate.getMonth() + 1, 0).getDate();
+        const closeCutObj = new Date(cutDate.getFullYear(), cutDate.getMonth(), Math.min(cDay, cutDays), 12, 0, 0);
+
+        const payMonthShift = pDay <= cDay ? 1 : 0;
+        const payProbe = new Date(closeCutObj.getFullYear(), closeCutObj.getMonth() + payMonthShift, 1);
+        const payDays = new Date(payProbe.getFullYear(), payProbe.getMonth() + 1, 0).getDate();
+        const payDateObj = new Date(payProbe.getFullYear(), payProbe.getMonth(), Math.min(pDay, payDays), 12, 0, 0);
+
+        const baseNoon = new Date(y, m, txDay, 12, 0, 0);
+        const daysToPay = Math.max(1, Math.round((payDateObj.getTime() - baseNoon.getTime()) / 86400000));
+        const payLabel = `${payDateObj.getDate()} ${typeof getShortMonthLabel === 'function' ? getShortMonthLabel(payDateObj).toLowerCase() : ''}`.trim();
+        const nextDayLabel = effCutDay < daysInM ? `el día ${effCutDay + 1}` : 'el día 1 del próximo mes';
+
+        return { cDay, pDay, daysToCut, daysToPay, payLabel, nextDayLabel, justAfterCut: !isBeforeOrOnCut && (txDay - effCutDay) <= 7 };
+    };
+
+    window.renderLumiQuincenaTipTx = () => {
+        const box = document.getElementById('lumi-quincena-tip-tx');
+        const liveContainer = ensureTxLiveTipsContainer();
+        if (!box) return;
+
+        if (isVaultClosedNow()) {
+            box.innerHTML = '';
+            if (liveContainer) {
+                liveContainer.innerHTML = '';
+                delete liveContainer.dataset.lumiTipsSig;
+            }
+            return;
+        }
+
+        const typeVal = document.getElementById('type')?.value || 'expense';
+        const dateVal = document.getElementById('trans-date')?.value || '';
+        const accVal = document.getElementById('account')?.value || '';
+        const toAccVal = document.getElementById('to-account')?.value || '';
+        const editId = document.getElementById('edit-id')?.value || '';
+        const rawCat = document.getElementById('trans-category')?.value || '';
+        const catName = rawCat ? rawCat.split('::')[0] : '';
+        const descVal = document.getElementById('description')?.value || '';
+        const instVal = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
+        const zeroIntVal = !!document.getElementById('trans-zero-interest')?.checked;
+        const txDateObj = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
+        const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+        const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
+            ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+            : 1;
+        const amountCop = round2(rawAmt * fxRate);
+
+        // 1. Evaluar primero el Motor Puro Unificado de Fase 3 (Ejes 1, 2 y 3A)
+        let coreTipsCount = 0;
+        const activeCoreAxes = new Set();
+        if (typeof evaluateLiveTips === 'function' && liveContainer) {
+            hideLegacyUnusualBanner();
+            if (accVal && accVal !== 'CxC_Gastos_Acompanante') {
+                const maxCoreTips = typeVal === 'expense' ? 2 : 1;
+                const liveRes = evaluateLiveTips({
+                    scope: 'tx_modal',
+                    txType: typeVal,
+                    accountId: accVal,
+                    toAccountId: toAccVal,
+                    amountCop,
+                    installments: instVal,
+                    zeroInterest: zeroIntVal,
+                    categoryName: catName,
+                    description: descVal,
+                    dateObj: txDateObj,
+                    excludeTxId: editId || null,
+                    maxTips: maxCoreTips
+                });
+                coreTipsCount = window.renderLiveTipsInto(liveContainer, liveRes);
+                (liveRes.tips || []).forEach(t => activeCoreAxes.add(t.axis));
+            } else {
+                window.renderLiveTipsInto(liveContainer, null);
+            }
+        }
+
+        // Respeto estricto al tope máximo de 2 tips simultáneos en #transaction-modal
+        if (typeVal === 'expense' && coreTipsCount >= 2) {
+            box.innerHTML = '';
+            return;
+        }
+
+        if (typeVal === 'transfer') {
+            if (typeof window.renderLumiDebtPaymentTipTx === 'function') window.renderLumiDebtPaymentTipTx();
+            return;
+        }
+        if (typeVal === 'income') {
+            if (typeof window.renderLumiIncomeTipTx === 'function') window.renderLumiIncomeTipTx(box);
+            return;
+        }
+
+        if (typeVal !== 'expense' || !dateVal || accVal === 'CxC_Gastos_Acompanante') {
+            box.innerHTML = '';
+            return;
+        }
+
+        const accObj = typeof getAccountObj === 'function' ? getAccountObj(accVal) : null;
+        if (!accObj) {
+            box.innerHTML = '';
+            return;
+        }
+
+        const accName = escTxt(stripLeadingEmoji(accObj.name || 'Cuenta'));
+        const txMonthId = typeof getMonthId === 'function' ? getMonthId(txDateObj) : '';
+        const isPendingTx = (document.getElementById('trans-status')?.value || 'closed') === 'pending';
+
+        // Si el monto está en $0: silencio en cuentas líquidas; solo consejo táctico de fecha de corte en TC
+        if (amountCop <= 0) {
+            if (accObj.category === 'credit_card' && !activeCoreAxes.has('cc_cutoff')) {
+                const tc = getCardTimingInfo(accObj, txDateObj);
+                const nearCut = tc.daysToCut >= 0 && tc.daysToCut <= 3;
+                const toneCls = nearCut ? 'is-warn' : 'is-good';
+                const badge = nearCut
+                    ? (tc.daysToCut === 0 ? 'Corta hoy' : (tc.daysToCut === 1 ? 'Corta mañana' : `Corta en ${tc.daysToCut} días`))
+                    : `${tc.daysToPay} ${tc.daysToPay === 1 ? 'día' : 'días'} sin interés`;
+                const body = nearCut
+                    ? `<b>${accName}</b> cierra extracto ${tc.daysToCut === 0 ? '<b>hoy mismo</b>' : `en <b>${tc.daysToCut} ${tc.daysToCut === 1 ? 'día' : 'días'}</b>`}. Si esta compra puede esperar a ${tc.nextDayLabel}, ganas <b>1 mes adicional</b> para pagarla.`
+                    : `Comprando hoy a <b>1 cuota</b> con <b>${accName}</b> no pagas intereses y tienes <b>${tc.daysToPay} ${tc.daysToPay === 1 ? 'día' : 'días'}</b> de plazo (pago el <b>${escTxt(tc.payLabel)}</b>).`;
+
+                box.innerHTML = `
+                    <div class="lumi-smart-tip ${toneCls}">
+                        <div class="lumi-smart-tip-head">
+                            <span class="lumi-smart-tip-title">${SPARKLE_ICON}<span>Consejo de Lumi</span></span>
+                            <span class="lumi-smart-tip-badge">${escTxt(badge)}</span>
+                        </div>
+                        <div class="lumi-smart-tip-body">${body}</div>
+                    </div>`;
+            } else {
+                box.innerHTML = '';
+            }
+            return;
+        }
+
+        const editingClosedTx = editId
+            ? (financeData.transactions || []).find(t => String(t.id) === String(editId) && t.status !== 'pending')
+            : null;
+        const deltaAmount = editingClosedTx ? Math.max(0, round2(amountCop - round2(editingClosedTx.amount || 0))) : amountCop;
+
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(txMonthId) : { bals: currentBalances || {} };
+        const safeInfo = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(txMonthId, snap) : { safeToSpend: 0 };
+        const marginInfo = typeof computeDailyMarginUntilNextPayday === 'function' ? computeDailyMarginUntilNextPayday(txMonthId, snap, txDateObj) : null;
+        const payDay = Number(dateVal.split('-')[2]) || 1;
+        const plan = typeof window.getQuincenaPlanSummary === 'function'
+            ? window.getQuincenaPlanSummary(deltaAmount, payDay, false, { targetMonthId: txMonthId, deductCurrentAdvances: true, excludeTxId: editId || null })
+            : null;
+
+        let toneCls = '';
+        let badgeTxt = '';
+        let adviceHtml = '';
+        let quickActionHtml = '';
+        const pills = [];
+
+        const hourlyRate = getHourlyNetRate();
+        if (hourlyRate > 0 && amountCop >= hourlyRate * 0.45) {
+            const hrs = round2(amountCop / hourlyRate);
+            if (hrs >= 8) {
+                const workDays = round2(hrs / 7);
+                pills.push(`Equivale a <b>${String(workDays).replace('.', ',')} días</b> de tu trabajo`);
+            } else {
+                pills.push(`Equivale a <b>${String(hrs).replace('.', ',')} h</b> de tu trabajo`);
+            }
+        }
+
+        // --- PRIORIDAD 1: TARJETA DE CRÉDITO / CUPO ROTATIVO (sin duplicar Eje 1 de corte TC) ---
+        if (accObj.category === 'credit_card' || accObj.debtType === 'revolving') {
+            const rateVal = zeroIntVal ? 0 : parseMoneyInput(document.getElementById('trans-rate')?.value || '0');
+            const rateType = document.getElementById('trans-rate-type')?.value || 'monthly';
+            const limit = round2(accObj.creditLimit || 0);
+            const curDebt = Math.max(0, round2(snap.bals[accObj.id] || 0));
+            const nextDebt = round2(curDebt + deltaAmount);
+            const utilBefore = limit > 0 ? Math.round((curDebt / limit) * 100) : 0;
+            const utilAfter = limit > 0 ? Math.round((nextDebt / limit) * 100) : 0;
+
+            if (limit > 0 && nextDebt > limit) {
+                toneCls = 'is-danger';
+                badgeTxt = 'Excede cupo';
+                adviceHtml = `Superas el cupo disponible de <b>${accName}</b> por <b>${fmtMoneySensitive(round2(nextDebt - limit))}</b>. Baja el monto o divide el pago con otra cuenta.`;
+            } else if (instVal > 1 && rateVal > 0 && typeof calculateAmortization === 'function') {
+                const amort = calculateAmortization(amountCop, instVal, rateVal, rateType);
+                const zeroMax = parseInt(accObj.zeroInterestMax, 10) || 1;
+                toneCls = 'is-warn';
+                badgeTxt = `+${formatCompact(amort.totalInterest)} interés`;
+                if (safeInfo.safeToSpend >= amountCop) {
+                    adviceHtml = `A <b>${instVal} cuotas</b> pagarás <b>${fmtMoneySensitive(amort.totalInterest)}</b> solo en intereses. Tu Libre Seguro (${fmtMoneySensitive(safeInfo.safeToSpend, true)}) alcanza para pagarlo a <b>1 cuota</b> y ahorrarte ese sobrecosto.`;
+                } else if (zeroMax > 1 && instVal > zeroMax) {
+                    adviceHtml = `A <b>${instVal} cuotas</b> sumas <b>+${fmtMoneySensitive(amort.totalInterest)}</b> en intereses. Recuerda que <b>${accName}</b> te da 0% hasta <b>${zeroMax} cuotas</b>.`;
+                } else {
+                    adviceHtml = `Diferirlo a <b>${instVal} cuotas</b> encarece la compra en <b>+${fmtMoneySensitive(amort.totalInterest)}</b> (+${Math.round((amort.totalInterest / amountCop) * 100)}%). Menos cuotas o abono extra el próximo mes reducen ese costo.`;
+                }
+                pills.push(`Cuota: <b>${fmtMoneySensitive(amort.payment, true)}/mes</b>`);
+            } else if (accObj.category === 'credit_card' && !activeCoreAxes.has('cc_cutoff')) {
+                const tc = getCardTimingInfo(accObj, txDateObj);
+                if (limit > 0 && utilAfter >= 70 && utilBefore < 70) {
+                    toneCls = 'is-warn';
+                    badgeTxt = `Cupo al ${utilAfter}%`;
+                    adviceHtml = `Esta compra sube el uso de <b>${accName}</b> del <b>${utilBefore}% al ${utilAfter}%</b>. Superar el 70% de utilización aprieta tu capacidad crediticia.`;
+                } else if (coreTipsCount === 0 && (tc.daysToCut < 0 || tc.daysToCut > 3)) {
+                    toneCls = 'is-good';
+                    badgeTxt = `${tc.daysToPay} ${tc.daysToPay === 1 ? 'día' : 'días'} a 0%`;
+                    adviceHtml = `A ${instVal === 1 ? '<b>1 cuota</b>' : `<b>${instVal} cuotas al 0%</b>`} aprovechas <b>${tc.daysToPay} ${tc.daysToPay === 1 ? 'día' : 'días'}</b> sin interés (primer pago el <b>${escTxt(tc.payLabel)}</b>). Mantén ese monto reservado para pagar el extracto completo.`;
+                }
+            }
+        }
+
+        // --- PRIORIDAD 2: CUENTAS LÍQUIDAS (SALDO Y 4x1000) ---
+        if (!adviceHtml && accObj.category === 'asset') {
+            const originBal = round2(snap.bals[accObj.id] || 0);
+
+            if (!isPendingTx && deltaAmount > originBal) {
+                const altAcc = (financeData.customAccounts || []).find(a =>
+                    a.category === 'asset' && a.id !== accObj.id && !String(a.id).startsWith('CxC_') && round2(snap.bals[a.id] || 0) >= deltaAmount
+                );
+                toneCls = 'is-danger';
+                badgeTxt = 'Saldo corto';
+                adviceHtml = `A <b>${accName}</b> le faltan <b>${fmtMoneySensitive(round2(deltaAmount - originBal))}</b>.${altAcc ? ` Puedes cambiar a <b>${escTxt(stripLeadingEmoji(altAcc.name))}</b> o tocar <b>Dividir</b> arriba.` : ' Toca <b>Dividir</b> arriba para cubrirlo entre dos cuentas.'}`;
+                if (altAcc) {
+                    quickActionHtml = `<div class="lumi-action-row"><button type="button" class="lumi-quick-switch-btn" data-lumi-switch-acc="${escAttrVal(altAcc.id)}">Cambiar a ${escTxt(stripLeadingEmoji(altAcc.name))}</button></div>`;
+                }
+            }
+
+            if (!adviceHtml && !editId && !isPendingTx && typeof calculateTransactionGmf === 'function') {
+                const gmfNow = calculateTransactionGmf({ accountId: accVal, amount: amountCop, type: 'expense', dateObj: txDateObj });
+                if (gmfNow && gmfNow.gmfAmount > 0) {
+                    const exemptAlt = (financeData.customAccounts || []).find(a => {
+                        if (a.category !== 'asset' || a.id === accObj.id || String(a.id).startsWith('CxC_')) return false;
+                        if (round2(snap.bals[a.id] || 0) < amountCop) return false;
+                        const altGmf = calculateTransactionGmf({ accountId: a.id, amount: amountCop, type: 'expense', dateObj: txDateObj });
+                        return !altGmf || altGmf.gmfAmount <= 0;
+                    });
+                    if (exemptAlt) {
+                        toneCls = 'is-warn';
+                        badgeTxt = `Ahorra ${formatCompact(gmfNow.gmfAmount)}`;
+                        adviceHtml = `Desde <b>${accName}</b> pagarás <b>+${fmtMoneySensitive(gmfNow.gmfAmount)}</b> de 4x1000. Si pagas con <b>${escTxt(stripLeadingEmoji(exemptAlt.name))}</b> te ahorras ese impuesto.`;
+                        quickActionHtml = `<div class="lumi-action-row"><button type="button" class="lumi-quick-switch-btn" data-lumi-switch-acc="${escAttrVal(exemptAlt.id)}">Usar ${escTxt(stripLeadingEmoji(exemptAlt.name))} (sin 4x1000)</button></div>`;
+                    }
+                }
+            }
+        }
+
+        // --- PRIORIDAD 3: LIQUIDEZ COMPROMETIDA, QUINCENA Y MARGEN DIARIO ---
+        if (!adviceHtml) {
+            const safeBefore = round2(safeInfo.safeToSpend || 0);
+            const isQuincenal = Boolean(plan && !plan.isMonthly && (plan.q1Income > 0 || plan.q2Income > 0));
+            const chosenQFree = isQuincenal ? (plan.targetQ === '1Q' ? plan.q1Free : plan.q2Free) : 0;
+            const otherQFree = isQuincenal ? (plan.targetQ === '1Q' ? plan.q2Free : plan.q1Free) : 0;
+            const otherQLabel = isQuincenal ? (plan.targetQ === '1Q' ? `2Q (día ${plan.d2})` : `1Q (día ${plan.d1})`) : '';
+
+            if (isQuincenal && chosenQFree < 0 && otherQFree >= 0) {
+                toneCls = 'is-warn';
+                badgeTxt = `Mover a ${plan.targetQ === '1Q' ? '2Q' : '1Q'}`;
+                adviceHtml = `Este gasto deja tu <b>${plan.targetQ}</b> apretada (${fmtMoneySensitive(chosenQFree)}), mientras tu <b>${otherQLabel}</b> tiene <b>${fmtMoneySensitive(otherQFree)}</b> de holgura. Si no es urgente, aplázalo tras ese pago.`;
+            } else if (safeBefore <= 0 && !isPendingTx) {
+                const projFree = plan ? (plan.isMonthly ? plan.monthlyFree : chosenQFree) : 0;
+                toneCls = projFree > 0 ? 'is-warn' : 'is-danger';
+                badgeTxt = projFree > 0 ? 'Esperar nómina' : 'Caja ajustada';
+                adviceHtml = projFree > 0
+                    ? `Tu efectivo de hoy ya está reservado para cuotas/presupuesto del mes; la holgura real (<b>${fmtMoneySensitive(projFree)}</b>) entra con tu próxima nómina. Si no es urgente, espera ese ingreso.`
+                    : `Hoy no tienes margen libre disponible sin tocar dinero de tus compromisos fijos o deudas del mes. Evalúa si este gasto puede esperar.`;
+            } else if (safeBefore > 0 && deltaAmount > safeBefore && !isPendingTx) {
+                const excess = round2(deltaAmount - safeBefore);
+                toneCls = 'is-warn';
+                badgeTxt = 'Toca reservas';
+                adviceHtml = `Supera tu <b>Libre Seguro Hoy</b> por <b>${fmtMoneySensitive(excess)}</b>: estarías tomando dinero reservado para pagos pendientes o topes del mes.`;
+            } else if (coreTipsCount === 0 && marginInfo && safeBefore > 0) {
+                let daysLeft = Math.max(1, marginInfo.daysUntil || 1);
+                let horizonLabel = marginInfo.targetLabel || 'fin de mes';
+
+                if (marginInfo.isPaydayOverdue || marginInfo.isPaydayToday) {
+                    const baseToday = new Date(txDateObj.getFullYear(), txDateObj.getMonth(), txDateObj.getDate());
+                    let nextFutureDt = new Date(txDateObj.getFullYear(), txDateObj.getMonth() + 1, 0);
+                    horizonLabel = 'fin de mes';
+                    try {
+                        const sCfg = JSON.parse(localStorage.getItem('myFinancesSalary') || 'null');
+                        if (sCfg && Number(sCfg.basicSalary) > 0 && typeof window.getResolvedSalaryPayDays === 'function') {
+                            const fut = [];
+                            for (let off = 0; off <= 2; off++) {
+                                const pr = new Date(txDateObj.getFullYear(), txDateObj.getMonth() + off, 1);
+                                const py = pr.getFullYear(), pm = pr.getMonth();
+                                const maxD = new Date(py, pm + 1, 0).getDate();
+                                window.getResolvedSalaryPayDays(sCfg, py, pm).forEach(dNum => {
+                                    const cand = new Date(py, pm, Math.min(dNum, maxD));
+                                    if (cand > baseToday) fut.push(cand);
+                                });
+                                if (fut.length > 0) break;
+                            }
+                            fut.sort((a, b) => a - b);
+                            if (fut.length > 0) {
+                                nextFutureDt = fut[0];
+                                horizonLabel = `tu próxima nómina (${nextFutureDt.getDate()} ${getShortMonthLabel(nextFutureDt).toLowerCase()}.)`;
+                            }
+                        }
+                    } catch (_) {}
+                    daysLeft = Math.max(1, Math.round((nextFutureDt.getTime() - baseToday.getTime()) / 86400000));
+                }
+
+                const dailyNow = round2(safeBefore / daysLeft);
+                const nextSafe = Math.max(0, round2(safeBefore - deltaAmount));
+                const nextDaily = round2(nextSafe / daysLeft);
+                const daysConsumed = dailyNow > 0 ? round2(deltaAmount / dailyNow) : 0;
+
+                if (daysConsumed >= 1.8 && daysLeft > 1) {
+                    toneCls = 'is-warn';
+                    badgeTxt = `${String(daysConsumed).replace('.', ',')}d de margen`;
+                    adviceHtml = `Consume el equivalente a <b>${String(daysConsumed).replace('.', ',')} días</b> de tu margen libre diario. Para llegar holgado a ${escTxt(horizonLabel)}, mantén un ritmo de <b>${fmtMoneySensitive(nextDaily)}/día</b>.`;
+                } else {
+                    toneCls = 'is-good';
+                    badgeTxt = 'Dentro de margen';
+                    adviceHtml = `Cabe tranquilo en tu ritmo: tu margen libre queda en <b>${fmtMoneySensitive(nextDaily)}/día</b> durante los próximos <b>${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}</b> hasta ${escTxt(horizonLabel)}.`;
+                }
+            } else if (coreTipsCount === 0 && isPendingTx) {
+                toneCls = 'is-good';
+                badgeTxt = 'Programado';
+                adviceHtml = `Quedará agendado como <b>Pendiente</b>: se reserva en tu proyección del mes sin descontar saldo real hoy.`;
+            } else {
+                box.innerHTML = '';
+                return;
+            }
+        }
+
+        const pillsHtml = pills.length > 0
+            ? `<div class="lumi-smart-tip-pills">${pills.slice(0, 2).map(p => `<span class="lumi-smart-tip-pill">${p}</span>`).join('')}</div>`
+            : '';
+
+        box.innerHTML = `
+            <div class="lumi-smart-tip ${toneCls}">
+                <div class="lumi-smart-tip-head">
+                    <span class="lumi-smart-tip-title">${SPARKLE_ICON}<span>Consejo de Lumi</span></span>
+                    ${badgeTxt ? `<span class="lumi-smart-tip-badge">${escTxt(badgeTxt)}</span>` : ''}
+                </div>
+                <div class="lumi-smart-tip-body">${adviceHtml}</div>
+                ${pillsHtml}
+                ${quickActionHtml}
+            </div>`;
+
+        box.querySelectorAll('[data-lumi-switch-acc]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.getAttribute('data-lumi-switch-acc');
+                if (targetId) window.selectTxAccountFromTip(targetId);
+            });
+        });
+    };
+
+    window.scheduleTxLiveTipsUpdate = (immediate = false) => {
+        if (txLiveTipsDebounceTimer) {
+            clearTimeout(txLiveTipsDebounceTimer);
+            txLiveTipsDebounceTimer = null;
+        }
+        if (isVaultClosedNow()) {
+            window.purgeAllLiveTipsDom();
+            return;
+        }
+        if (immediate) {
+            window.renderLumiQuincenaTipTx?.();
+            requestAnimationFrame(hideLegacyUnusualBanner);
+            return;
+        }
+        txLiveTipsDebounceTimer = setTimeout(() => {
+            txLiveTipsDebounceTimer = null;
+            window.renderLumiQuincenaTipTx?.();
+            hideLegacyUnusualBanner();
+        }, 120);
+    };
+
+    document.getElementById('tx-status-pending-check')?.addEventListener('change', () => window.scheduleTxLiveTipsUpdate(true));
+    document.addEventListener('lumen:tx-modal-close', () => {
+        if (txLiveTipsDebounceTimer) {
+            clearTimeout(txLiveTipsDebounceTimer);
+            txLiveTipsDebounceTimer = null;
+        }
+        const liveEl = document.getElementById('tx-live-tips-container');
+        if (liveEl) {
+            liveEl.innerHTML = '';
+            delete liveEl.dataset.lumiTipsSig;
+        }
+        const qBox = document.getElementById('lumi-quincena-tip-tx');
+        if (qBox) qBox.innerHTML = '';
+    });
+    window.addEventListener('lumen:vault-locked', () => {
+        window.purgeAllLiveTipsDom();
+    });
+})();
+// ============================================================
+// PACK C: PULIDO EN «MOVIMIENTOS DEL MES»
+// 1. Separadores por día con subtotal diario
+// 2. Suma en vivo al buscar o filtrar + botón rápido ✕ en buscador
+// ============================================================
+(() => {
+    const searchInp = document.getElementById('history-search-input');
+    const searchWrap = searchInp?.closest('.history-search-wrap');
+
+    // 1. Botón ✕ rápido dentro del buscador de Movimientos
+    let clearSearchBtn = document.getElementById('btn-clear-history-search');
+    if (searchWrap && searchInp && !clearSearchBtn) {
+        searchInp.style.paddingRight = '36px';
+        clearSearchBtn = document.createElement('button');
+        clearSearchBtn.type = 'button';
+        clearSearchBtn.id = 'btn-clear-history-search';
+        clearSearchBtn.className = 'history-search-clear-btn hidden';
+        clearSearchBtn.setAttribute('aria-label', 'Limpiar búsqueda');
+        clearSearchBtn.textContent = '✕';
+        searchWrap.appendChild(clearSearchBtn);
+
+        clearSearchBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            searchInp.value = '';
+            if (typeof historySearchQuery !== 'undefined') historySearchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            if (typeof updateDashboard === 'function') updateDashboard();
+        });
+    }
+
+    const syncClearSearchBtn = () => {
+        if (!clearSearchBtn || !searchInp) return;
+        const hasQ = Boolean((typeof historySearchQuery !== 'undefined' && historySearchQuery) || searchInp.value.trim());
+        clearSearchBtn.classList.toggle('hidden', !hasQ);
+    };
+
+    const formatDayGroupHeading = (isoStr, todayIso, yesterdayIso, currentYear) => {
+        if (isoStr === todayIso) {
+            const [, m, d] = isoStr.split('-').map(Number);
+            const dt = new Date(currentYear, m - 1, d, 12, 0, 0);
+            const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+            return `Hoy · ${d} ${mon}`.trim();
+        }
+        if (isoStr === yesterdayIso) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d, 12, 0, 0);
+            const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+            return `Ayer · ${d} ${mon}`.trim();
+        }
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d, 12, 0, 0);
+        const wkRaw = dt.toLocaleDateString('es-CO', { weekday: 'short' }).replace(/[.,]/g, '').trim();
+        const wkCap = wkRaw ? (wkRaw.charAt(0).toUpperCase() + wkRaw.slice(1)) : '';
+        const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+        const yrSuffix = y !== currentYear ? ` ${y}` : '';
+        return `${wkCap}, ${d} ${mon}${yrSuffix}`.trim();
+    };
+
+    const buildSubtotalBadgeHtml = ({ inc = 0, exp = 0, transf = 0, cxcSale = 0, adjCount = 0 }) => {
+        if (inc > 0 || exp > 0) {
+            const net = round2(inc - exp);
+            if (net > 0.009) {
+                return `<span class="history-day-total is-pos">+${formatMoney(net)}</span>`;
+            }
+            if (net < -0.009) {
+                return `<span class="history-day-total is-neg">${formatMoney(net)}</span>`;
+            }
+            return `<span class="history-day-total">${formatMoney(0)}</span>`;
+        }
+        if (cxcSale > 0) {
+            return `<span class="history-day-total is-transfer">Por cobrar ${formatCompact(cxcSale)}</span>`;
+        }
+        if (transf > 0) {
+            return `<span class="history-day-total is-transfer">Transf. ${formatCompact(transf)}</span>`;
+        }
+        if (adjCount > 0) {
+            return `<span class="history-day-total">Ajuste de saldo</span>`;
+        }
+        return '';
+    };
+
+    const enhanceTransactionHistoryDOM = () => {
+        syncClearSearchBtn();
+        syncHistoryBentoFiltersBar();
+
+        const listEl = document.getElementById('transaction-list');
+        if (!listEl || typeof financeData === 'undefined') return;
+
+        // Limpiar separadores previos si se re-ejecuta sobre el mismo DOM
+        listEl.querySelectorAll('.history-day-sep').forEach(el => el.remove());
+
+        const itemNodes = Array.from(listEl.querySelectorAll('li.history-item[data-action="edit-tx"][data-id]'));
+        const txMap = new Map();
+        (financeData.transactions || []).forEach(t => {
+            if (t && !t.isDeleted) txMap.set(String(t.id), t);
+        });
+
+        const isPrivacy = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+
+        // Extraer metadatos exactos de cada fila visible (incluye virtuales v_*)
+        const rowsMeta = itemNodes.map(li => {
+            const idStr = String(li.getAttribute('data-id') || '');
+            const isVirtual = idStr.startsWith('v_');
+            const tx = !isVirtual ? txMap.get(idStr) : null;
+            const isPending = Boolean(tx ? tx.status === 'pending' : li.classList.contains('pending-item'));
+
+            let type = tx ? tx.type : (li.getAttribute('data-tx-type') || 'expense');
+            let amt = 0;
+            let isAdj = Boolean(tx?.isAdjustment || tx?.isCxcWriteOff);
+            let isCompOnly = Boolean(tx?.isSharedTrip && tx?.paidBy === 'companion');
+            const isCxcSale = Boolean(tx && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(tx)) || (tx.type === 'income' && !tx.isAdjustment && String(tx.account || '').startsWith('CxC_'))));
+            const realizedCxcInc = (tx && !isPending && tx.type === 'transfer' && String(tx.account || '').startsWith('CxC_'))
+                ? round2(tx.realizedIncomeAmt || 0)
+                : 0;
+
+            if (tx) {
+                amt = isPending ? round2(tx.budgetedAmount || tx.amount || 0) : round2(tx.amount || 0);
+            } else {
+                const rawDataAmt = parseFloat(li.getAttribute('data-amount'));
+                if (Number.isFinite(rawDataAmt)) {
+                    amt = round2(Math.abs(rawDataAmt));
+                } else {
+                    const amtNode = li.querySelector('.history-amount');
+                    amt = isPrivacy ? 0 : Math.abs(parseMoneyInput(amtNode?.textContent || '0'));
+                }
+            }
+
+            let dayIso = 'pending';
+            if (!isPending && tx) {
+                const effDt = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(tx, currentDate)
+                    : new Date(Number(tx.id) || Date.now());
+                dayIso = typeof toLocalIsoDateStr === 'function'
+                    ? toLocalIsoDateStr(effDt)
+                    : effDt.toLocaleDateString('en-CA');
+            }
+
+            return { li, idStr, tx, isVirtual, isPending, type, amt, isAdj, isCompOnly, isCxcSale, realizedCxcInc, dayIso };
+        });
+
+        // --- A. PÍLDORA DE REPORTE EN VIVO AL BUSCAR O FILTRAR ---
+        let liveBar = document.getElementById('history-live-filter-bar');
+        if (!liveBar) {
+            liveBar = document.createElement('div');
+            liveBar.id = 'history-live-filter-bar';
+            liveBar.className = 'history-live-filter-bar hidden';
+            const clearModeBanner = document.getElementById('clear-mode-banner');
+            if (clearModeBanner) clearModeBanner.insertAdjacentElement('beforebegin', liveBar);
+            else listEl.insertAdjacentElement('beforebegin', liveBar);
+
+            liveBar.addEventListener('click', (ev) => {
+                if (!ev.target.closest('[data-reset-history-filters]')) return;
+                ev.preventDefault();
+                if (typeof historySearchQuery !== 'undefined') historySearchQuery = '';
+                if (searchInp) searchInp.value = '';
+                if (typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = null;
+                if (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter !== 'all') {
+                    activeHistoryFilter = 'all';
+                    document.querySelectorAll('.pill-btn[data-filter]').forEach(b => {
+                        b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+                    });
+                }
+                syncClearSearchBtn();
+                if (typeof updateDashboard === 'function') updateDashboard();
+            });
+        }
+
+        const qStr = (typeof historySearchQuery !== 'undefined' ? String(historySearchQuery || '') : '').trim();
+        const filterMode = typeof activeHistoryFilter !== 'undefined' ? activeHistoryFilter : 'all';
+        const calDay = (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) ? String(selectedCalendarDay) : '';
+        const tagSummaryEl = document.getElementById('history-tag-summary');
+        const isPureTagSummaryVisible = Boolean(
+            qStr.startsWith('#') &&
+            filterMode === 'all' &&
+            !calDay &&
+            tagSummaryEl &&
+            !tagSummaryEl.classList.contains('hidden')
+        );
+
+        // Corregir caso de solo transferencias o ventas por cobrar en #history-tag-summary cuando filtras un #tag
+        if (isPureTagSummaryVisible && rowsMeta.length > 0) {
+            let tInc = 0, tExp = 0, tTrf = 0, tCxc = 0;
+            rowsMeta.forEach(r => {
+                if (r.isAdj) return;
+                if (r.isCxcSale) tCxc = round2(tCxc + r.amt);
+                else if (r.realizedCxcInc > 0) {
+                    tInc = round2(tInc + r.realizedCxcInc);
+                    const remL = Math.max(0, round2(r.amt - r.realizedCxcInc));
+                    if (remL > 0) tTrf = round2(tTrf + remL);
+                }
+                else if (r.type === 'income') tInc = round2(tInc + r.amt);
+                else if (r.type === 'expense') tExp = round2(tExp + r.amt);
+                else if (r.type === 'transfer') tTrf = round2(tTrf + r.amt);
+            });
+            const amtStrong = tagSummaryEl.querySelector('strong.negative, strong.positive');
+            if (amtStrong && tInc === 0 && tExp === 0 && (tCxc > 0 || tTrf > 0)) {
+                amtStrong.className = '';
+                amtStrong.style.color = '#007aff';
+                amtStrong.textContent = tCxc > 0 ? `${formatMoney(tCxc)} (por cobrar)` : `${formatMoney(tTrf)} (transf.)`;
+            }
+        }
+
+        const shouldShowLiveBar = !isPureTagSummaryVisible && Boolean(qStr || filterMode !== 'all' || calDay);
+        if (!shouldShowLiveBar) {
+            liveBar.classList.add('hidden');
+            liveBar.innerHTML = '';
+        } else {
+            let sumInc = 0, sumExp = 0, sumTrf = 0, sumCxcSale = 0;
+            rowsMeta.forEach(r => {
+                if (r.isCompOnly || r.isAdj) return;
+                if (filterMode === 'transfer') {
+                    if (r.type === 'transfer') sumTrf = round2(sumTrf + r.amt);
+                    return;
+                }
+                if (r.isCxcSale) sumCxcSale = round2(sumCxcSale + r.amt);
+                else if (r.realizedCxcInc > 0) {
+                    sumInc = round2(sumInc + r.realizedCxcInc);
+                    const remLoan = Math.max(0, round2(r.amt - r.realizedCxcInc));
+                    if (remLoan > 0) sumTrf = round2(sumTrf + remLoan);
+                }
+                else if (r.type === 'income') sumInc = round2(sumInc + r.amt);
+                else if (r.type === 'expense') sumExp = round2(sumExp + r.amt);
+                else if (r.type === 'transfer') sumTrf = round2(sumTrf + r.amt);
+            });
+
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+            const FILTER_NAMES = {
+                pending: 'Pendientes',
+                income: 'Ingresos',
+                expense: 'Gastos',
+                transfer: 'Transferencias'
+            };
+            const ctxParts = [];
+            if (filterMode !== 'all' && FILTER_NAMES[filterMode]) ctxParts.push(FILTER_NAMES[filterMode]);
+            if (qStr) ctxParts.push(`"${esc(qStr.slice(0, 22))}${qStr.length > 22 ? '…' : ''}"`);
+            if (calDay) {
+                const [cy, cm, cd] = calDay.split('-').map(Number);
+                const cDt = new Date(cy, cm - 1, cd, 12, 0, 0);
+                ctxParts.push(`${cd} ${typeof getShortMonthLabel === 'function' ? getShortMonthLabel(cDt).toLowerCase() : ''}`.trim());
+            }
+
+            const countLbl = `${rowsMeta.length} mov${rowsMeta.length === 1 ? '' : 's'}`;
+            const leftLabel = ctxParts.length > 0 ? `${countLbl} · ${ctxParts.join(' · ')}` : countLbl;
+
+            let rightTotalHtml = `<strong class="history-live-total">${formatMoney(0)}</strong>`;
+            if (rowsMeta.length > 0) {
+                if (filterMode === 'transfer' || (sumInc === 0 && sumExp === 0 && sumTrf > 0)) {
+                    rightTotalHtml = `<strong class="history-live-total is-transfer">${formatMoney(sumTrf)}</strong>`;
+                } else if (sumInc === 0 && sumExp === 0 && sumCxcSale > 0) {
+                    rightTotalHtml = `<strong class="history-live-total is-transfer">Por cobrar ${formatCompact(sumCxcSale)}</strong>`;
+                } else if (sumInc > 0 && sumExp > 0) {
+                    const net = round2(sumInc - sumExp);
+                    const netCls = net >= 0 ? 'is-pos' : 'is-neg';
+                    const netPrefix = net > 0 ? '+' : '';
+                    rightTotalHtml = `
+                        <span class="history-live-split">
+                            <span class="is-pos">+${formatCompact(sumInc)}</span>
+                            <span style="opacity:0.45;">/</span>
+                            <span class="is-neg">-${formatCompact(sumExp)}</span>
+                        </span>
+                        <strong class="history-live-total ${netCls}">${netPrefix}${formatMoney(net)}</strong>
+                    `;
+                } else if (sumInc > 0) {
+                    rightTotalHtml = `<strong class="history-live-total is-pos">+${formatMoney(sumInc)}</strong>`;
+                } else if (sumExp > 0) {
+                    rightTotalHtml = `<strong class="history-live-total is-neg">-${formatMoney(sumExp)}</strong>`;
+                }
+            }
+
+            liveBar.innerHTML = `
+                <span class="history-live-meta">${leftLabel}</span>
+                <div class="history-live-right">
+                    ${rightTotalHtml}
+                    <button type="button" class="history-live-reset-btn" data-reset-history-filters="1" title="Quitar filtros">✕</button>
+                </div>
+            `;
+            liveBar.classList.remove('hidden');
+        }
+
+        // --- B. AGRUPACIÓN VISUAL POR DÍA CON SUBTOTAL DIARIO ---
+        if (rowsMeta.length === 0) return;
+
+        const nowReal = new Date();
+        const todayIso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(nowReal) : nowReal.toLocaleDateString('en-CA');
+        const yestObj = new Date(nowReal.getFullYear(), nowReal.getMonth(), nowReal.getDate() - 1, 12, 0, 0);
+        const yesterdayIso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(yestObj) : yestObj.toLocaleDateString('en-CA');
+        const currentYear = nowReal.getFullYear();
+
+        // Agrupar filas consecutivas con la misma llave (pending arriba, luego YYYY-MM-DD descendente)
+        const groups = [];
+        rowsMeta.forEach(row => {
+            const key = row.isPending ? 'pending' : row.dayIso;
+            let grp = groups.length > 0 && groups[groups.length - 1].key === key ? groups[groups.length - 1] : null;
+            if (!grp) {
+                grp = { key, isPending: row.isPending, firstLi: row.li, count: 0, inc: 0, exp: 0, transf: 0, cxcSale: 0, adjCount: 0 };
+                groups.push(grp);
+            }
+            grp.count += 1;
+            if (row.isCompOnly) return;
+            if (row.isAdj) {
+                grp.adjCount += 1;
+                return;
+            }
+            if (row.isCxcSale) {
+                grp.cxcSale = round2(grp.cxcSale + row.amt);
+            } else if (row.realizedCxcInc > 0) {
+                grp.inc = round2(grp.inc + row.realizedCxcInc);
+                const remLoan = Math.max(0, round2(row.amt - row.realizedCxcInc));
+                if (remLoan > 0) grp.transf = round2(grp.transf + remLoan);
+            } else if (row.type === 'income') {
+                grp.inc = round2(grp.inc + row.amt);
+            } else if (row.type === 'expense') {
+                grp.exp = round2(grp.exp + row.amt);
+            } else if (row.type === 'transfer') {
+                grp.transf = round2(grp.transf + row.amt);
+            }
+        });
+
+        const escSep = window.escapeHtml || ((s) => String(s ?? ''));
+        groups.forEach((grp, idx) => {
+            const sepLi = document.createElement('li');
+            sepLi.className = `history-day-sep${grp.isPending ? ' is-pending-group' : ''}${idx === 0 ? ' is-first' : ''}`;
+
+            const headingTxt = grp.isPending
+                ? `Por confirmar (${grp.count})`
+                : formatDayGroupHeading(grp.key, todayIso, yesterdayIso, currentYear);
+
+            const subtotalHtml = buildSubtotalBadgeHtml(grp);
+            sepLi.innerHTML = `
+                <span class="history-day-label">${escSep(headingTxt)}</span>
+                ${subtotalHtml}
+            `;
+            listEl.insertBefore(sepLi, grp.firstLi);
+        });
+    };
+
+    const BENTO_FILTER_ICONS = Object.freeze({
+        sliders: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
+        hash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+        chevron: '<svg class="bento-trigger-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+        check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+        all: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+        pending: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+        income: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+        expense: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>',
+        transfer: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>'
+    });
+
+    const STATUS_FILTER_META = Object.freeze([
+        { key: 'all', label: 'Todos los movimientos', shortLabel: 'Todos', icon: 'all', color: '' },
+        { key: 'pending', label: 'Pendientes por confirmar', shortLabel: 'Pendientes', icon: 'pending', color: '#d97706' },
+        { key: 'income', label: 'Solo ingresos', shortLabel: 'Ingresos', icon: 'income', color: 'var(--positive)' },
+        { key: 'expense', label: 'Solo gastos', shortLabel: 'Gastos', icon: 'expense', color: 'var(--negative)' },
+        { key: 'transfer', label: 'Transferencias y pagos', shortLabel: 'Transferencias', icon: 'transfer', color: '#007aff' }
+    ]);
+
+    const computeMonthBentoFilterStats = () => {
+        const counts = { all: 0, pending: 0, income: 0, expense: 0, transfer: 0 };
+        const tagMap = new Map();
+        if (typeof financeData === 'undefined' || !Array.isArray(financeData?.transactions)) {
+            return { counts, tags: [] };
+        }
+
+        const vMonthId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined'
+            ? getMonthId(viewDate)
+            : '';
+        const calDay = (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay)
+            ? String(selectedCalendarDay)
+            : '';
+
+        financeData.transactions.forEach(t => {
+            if (!t || t.isDeleted || (vMonthId && getTxMonthId(t) !== vMonthId)) return;
+            if (t.isSharedTrip && t.paidBy === 'companion') return;
+
+            if (calDay) {
+                const effDt = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(t, currentDate)
+                    : new Date(Number(t.id) || Date.now());
+                const dayIso = typeof toLocalIsoDateStr === 'function'
+                    ? toLocalIsoDateStr(effDt)
+                    : effDt.toLocaleDateString('en-CA');
+                if (dayIso !== calDay) return;
+            }
+
+            counts.all += 1;
+            if (t.status === 'pending') counts.pending += 1;
+            if (t.type === 'income') counts.income += 1;
+            else if (t.type === 'expense') counts.expense += 1;
+            else if (t.type === 'transfer') counts.transfer += 1;
+
+            if (Array.isArray(t.tags) && t.tags.length > 0) {
+                t.tags.forEach(rawTg => {
+                    const cleanTg = String(rawTg || '').replace(/^#+/, '').trim();
+                    if (!cleanTg) return;
+                    const key = cleanTg.toLowerCase();
+                    let entry = tagMap.get(key);
+                    if (!entry) {
+                        entry = { key, label: cleanTg, count: 0 };
+                        tagMap.set(key, entry);
+                    }
+                    entry.count += 1;
+                });
+            }
+        });
+
+        const tags = Array.from(tagMap.values()).sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label, 'es'));
+        return { counts, tags };
+    };
+
+    const getActiveHistoryTagKey = () => {
+        const q = (typeof historySearchQuery !== 'undefined' ? String(historySearchQuery || '') : '').trim();
+        if (!q.startsWith('#') || q.length < 2) return '';
+        return q.slice(1).trim().toLowerCase();
+    };
+
+    const applyStatusFilterFromBento = (nextFilterKey) => {
+        const allowed = new Set(['all', 'pending', 'income', 'expense', 'transfer']);
+        const safeKey = allowed.has(String(nextFilterKey)) ? String(nextFilterKey) : 'all';
+        if (typeof activeHistoryFilter !== 'undefined') {
+            activeHistoryFilter = safeKey;
+        }
+        document.querySelectorAll('.pill-btn[data-filter]').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-filter') === safeKey);
+        });
+        if (typeof updateDashboard === 'function') updateDashboard();
+    };
+
+    const applyTagFilterFromBento = (rawTagLabel) => {
+        const cleanTag = String(rawTagLabel || '').replace(/^#+/, '').trim();
+        const curTagKey = getActiveHistoryTagKey();
+        let nextQuery = '';
+
+        if (cleanTag && cleanTag.toLowerCase() !== curTagKey) {
+            nextQuery = `#${cleanTag}`;
+        }
+
+        if (typeof historySearchQuery !== 'undefined') {
+            if (!nextQuery) {
+                if (String(historySearchQuery || '').trim().startsWith('#')) {
+                    historySearchQuery = '';
+                }
+            } else {
+                historySearchQuery = nextQuery;
+            }
+        }
+        if (searchInp) {
+            searchInp.value = typeof historySearchQuery !== 'undefined' ? historySearchQuery : nextQuery;
+        }
+        syncClearSearchBtn();
+        if (typeof updateDashboard === 'function') updateDashboard();
+    };
+
+    const openHistoryBentoFilterSheet = (focusSection = 'status') => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+
+        let modalEl = document.getElementById('history-bento-filter-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'history-bento-filter-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.style.cssText = 'z-index: 2648; align-items: flex-end; justify-content: center; padding: 0;';
+            document.body.appendChild(modalEl);
+
+            modalEl.addEventListener('click', (ev) => {
+                if (ev.target === modalEl) {
+                    modalEl.classList.add('hidden');
+                }
+            });
+        }
+
+        const { counts, tags } = computeMonthBentoFilterStats();
+        const curStatus = typeof activeHistoryFilter !== 'undefined' ? activeHistoryFilter : 'all';
+        const curTagKey = getActiveHistoryTagKey();
+        const hasAnyActive = curStatus !== 'all' || Boolean(curTagKey);
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+
+        const statusRowsHtml = STATUS_FILTER_META.map(item => {
+            const isSel = curStatus === item.key;
+            const iconColorStyle = item.color && !isSel ? `style="color:${item.color};"` : '';
+            const cVal = counts[item.key] ?? 0;
+            return `
+                <button type="button" class="bento-picker-option ${isSel ? 'selected' : ''}" data-bento-hist-status="${escA(item.key)}">
+                    <span class="history-bento-opt-left">
+                        <span class="history-bento-opt-icon" ${iconColorStyle}>${BENTO_FILTER_ICONS[item.icon] || BENTO_FILTER_ICONS.all}</span>
+                        <span class="bento-picker-opt-title">${esc(item.label)}</span>
+                    </span>
+                    <span class="history-bento-opt-right">
+                        <span class="bento-picker-amt-pill">${cVal}</span>
+                        <span class="history-bento-check-slot">
+                            ${isSel ? `<span class="bento-picker-check">${BENTO_FILTER_ICONS.check}</span>` : ''}
+                        </span>
+                    </span>
+                </button>
+            `;
+        }).join('');
+
+        const statusSectionHtml = `
+            <div data-bento-sec="status">
+                <div class="bento-picker-group-label">${BENTO_FILTER_ICONS.sliders}<span>Filtrar por estado o tipo</span></div>
+                <div class="bento-picker-island">${statusRowsHtml}</div>
+            </div>
+        `;
+
+        let tagsSectionHtml = '';
+        if (tags.length > 0 || curTagKey) {
+            const isAllTags = !curTagKey;
+            const totalTaggedSum = tags.reduce((s, x) => s + x.count, 0);
+            const tagOptionsHtml = [
+                `<button type="button" class="bento-picker-option ${isAllTags ? 'selected' : ''}" data-bento-hist-tag="">
+                    <span class="history-bento-opt-left">
+                        <span class="history-bento-opt-icon">${BENTO_FILTER_ICONS.hash}</span>
+                        <span class="bento-picker-opt-title">Todas las etiquetas</span>
+                    </span>
+                    <span class="history-bento-opt-right">
+                        <span class="bento-picker-amt-pill">${totalTaggedSum}</span>
+                        <span class="history-bento-check-slot">
+                            ${isAllTags ? `<span class="bento-picker-check">${BENTO_FILTER_ICONS.check}</span>` : ''}
+                        </span>
+                    </span>
+                </button>`,
+                ...tags.map(tg => {
+                    const isSel = curTagKey === tg.key;
+                    return `
+                        <button type="button" class="bento-picker-option ${isSel ? 'selected' : ''}" data-bento-hist-tag="${escA(tg.label)}">
+                            <span class="history-bento-opt-left">
+                                <span class="history-bento-opt-icon" style="color:var(--accent);">${BENTO_FILTER_ICONS.hash}</span>
+                                <span class="bento-picker-opt-title">#${esc(tg.label)}</span>
+                            </span>
+                            <span class="history-bento-opt-right">
+                                <span class="bento-picker-amt-pill">${tg.count}</span>
+                                <span class="history-bento-check-slot">
+                                    ${isSel ? `<span class="bento-picker-check">${BENTO_FILTER_ICONS.check}</span>` : ''}
+                                </span>
+                            </span>
+                        </button>
+                    `;
+                })
+            ].join('');
+
+            tagsSectionHtml = `
+                <div data-bento-sec="tags">
+                    <div class="bento-picker-group-label">${BENTO_FILTER_ICONS.hash}<span>Filtrar por etiqueta (#tag)</span></div>
+                    <div class="bento-picker-island">${tagOptionsHtml}</div>
+                </div>
+            `;
+        }
+
+        const orderedSections = (focusSection === 'tags' && tagsSectionHtml)
+            ? `${tagsSectionHtml}${statusSectionHtml}`
+            : `${statusSectionHtml}${tagsSectionHtml}`;
+
+        const sheetTitle = focusSection === 'tags' ? 'Etiquetas y Filtros' : 'Filtrar Movimientos';
+
+        modalEl.innerHTML = `
+            <div class="bento-picker-sheet">
+                <div class="bento-picker-handle"></div>
+                <div class="bento-picker-header">
+                    <div style="min-width:0;">
+                        <strong style="display:block; font-size:15.5px; font-weight:800; color:var(--text-main); letter-spacing:-0.2px;">${sheetTitle}</strong>
+                        <small style="display:block; font-size:11px; color:var(--text-muted);">Puedes combinar estado y #etiqueta a la vez</small>
+                    </div>
+                    <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+                        ${hasAnyActive ? `<button type="button" id="btn-bento-hist-reset-all" class="mini-action-btn" style="color:var(--accent); font-weight:800; font-size:11px; padding:5px 10px;">Restablecer</button>` : ''}
+                        <button type="button" id="btn-bento-hist-close" class="mini-action-btn" style="font-size:11.5px; padding:5px 10px;">Listo</button>
+                    </div>
+                </div>
+                <div class="bento-picker-scroll" id="history-bento-filter-scroll">
+                    ${orderedSections}
+                </div>
+            </div>
+        `;
+
+        modalEl.querySelector('#btn-bento-hist-close')?.addEventListener('click', () => {
+            modalEl.classList.add('hidden');
+        });
+
+        modalEl.querySelector('#btn-bento-hist-reset-all')?.addEventListener('click', () => {
+            if (typeof historySearchQuery !== 'undefined' && String(historySearchQuery || '').trim().startsWith('#')) {
+                historySearchQuery = '';
+                if (searchInp) searchInp.value = '';
+            }
+            if (typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = null;
+            syncClearSearchBtn();
+            applyStatusFilterFromBento('all');
+            modalEl.classList.add('hidden');
+        });
+
+        modalEl.querySelectorAll('[data-bento-hist-status]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const chosen = btn.getAttribute('data-bento-hist-status') || 'all';
+                applyStatusFilterFromBento(chosen);
+                modalEl.classList.add('hidden');
+            });
+        });
+
+        modalEl.querySelectorAll('[data-bento-hist-tag]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const chosenTag = btn.getAttribute('data-bento-hist-tag') || '';
+                applyTagFilterFromBento(chosenTag);
+                modalEl.classList.add('hidden');
+            });
+        });
+
+        modalEl.classList.remove('hidden');
+    };
+
+    function syncHistoryBentoFiltersBar() {
+        if (!searchWrap || !searchWrap.parentElement) return;
+        const hostEl = searchWrap.parentElement;
+        hostEl.classList.add('bento-filters-host-upgraded');
+        const legacyTagStrip = document.getElementById('history-tags-strip');
+        if (legacyTagStrip) {
+            legacyTagStrip.classList.add('hidden');
+            legacyTagStrip.style.setProperty('display', 'none', 'important');
+        }
+
+        let barEl = document.getElementById('history-bento-filters-bar');
+        if (!barEl) {
+            barEl = document.createElement('div');
+            barEl.id = 'history-bento-filters-bar';
+            barEl.className = 'history-bento-filters-grid';
+            barEl.innerHTML = `
+                <button type="button" id="btn-bento-filter-status" class="history-bento-trigger" aria-haspopup="dialog">
+                    <span class="history-bento-trigger-left">
+                        <span class="history-bento-trigger-icon">${BENTO_FILTER_ICONS.sliders}</span>
+                        <span class="history-bento-trigger-copy">
+                            <span class="history-bento-trigger-kicker">Estado</span>
+                            <span class="history-bento-trigger-val" id="bento-filter-status-val">Todos</span>
+                        </span>
+                    </span>
+                    <span class="history-bento-trigger-right">
+                        <span class="history-bento-count-pill" id="bento-filter-status-cnt">0</span>
+                        ${BENTO_FILTER_ICONS.chevron}
+                    </span>
+                </button>
+                <button type="button" id="btn-bento-filter-tags" class="history-bento-trigger" aria-haspopup="dialog">
+                    <span class="history-bento-trigger-left">
+                        <span class="history-bento-trigger-icon">${BENTO_FILTER_ICONS.hash}</span>
+                        <span class="history-bento-trigger-copy">
+                            <span class="history-bento-trigger-kicker">Etiqueta</span>
+                            <span class="history-bento-trigger-val" id="bento-filter-tags-val">Todas</span>
+                        </span>
+                    </span>
+                    <span class="history-bento-trigger-right">
+                        <span class="history-bento-count-pill" id="bento-filter-tags-cnt">0</span>
+                        ${BENTO_FILTER_ICONS.chevron}
+                    </span>
+                </button>
+            `;
+            searchWrap.insertAdjacentElement('afterend', barEl);
+
+            barEl.querySelector('#btn-bento-filter-status')?.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                openHistoryBentoFilterSheet('status');
+            });
+            barEl.querySelector('#btn-bento-filter-tags')?.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                openHistoryBentoFilterSheet('tags');
+            });
+        }
+
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            return;
+        }
+
+        const { counts, tags } = computeMonthBentoFilterStats();
+        const curStatus = typeof activeHistoryFilter !== 'undefined' ? activeHistoryFilter : 'all';
+        const statusMeta = STATUS_FILTER_META.find(m => m.key === curStatus) || STATUS_FILTER_META[0];
+        const curTagKey = getActiveHistoryTagKey();
+        const activeTagObj = curTagKey ? tags.find(t => t.key === curTagKey) : null;
+
+        const statusBtn = document.getElementById('btn-bento-filter-status');
+        const statusValEl = document.getElementById('bento-filter-status-val');
+        const statusCntEl = document.getElementById('bento-filter-status-cnt');
+        if (statusBtn) statusBtn.classList.toggle('is-active', curStatus !== 'all');
+        if (statusValEl) statusValEl.textContent = statusMeta.shortLabel;
+        if (statusCntEl) statusCntEl.textContent = String(counts[curStatus] ?? counts.all);
+
+        const tagsBtn = document.getElementById('btn-bento-filter-tags');
+        const tagsValEl = document.getElementById('bento-filter-tags-val');
+        const tagsCntEl = document.getElementById('bento-filter-tags-cnt');
+        const showTagsTrigger = tags.length > 0 || Boolean(curTagKey);
+
+        barEl.classList.toggle('is-single-col', !showTagsTrigger);
+        if (tagsBtn) {
+            tagsBtn.classList.toggle('hidden', !showTagsTrigger);
+            tagsBtn.classList.toggle('is-active', Boolean(curTagKey));
+        }
+        if (tagsValEl) {
+            tagsValEl.textContent = curTagKey
+                ? `#${activeTagObj ? activeTagObj.label : curTagKey}`
+                : 'Todas';
+        }
+        if (tagsCntEl) {
+            tagsCntEl.textContent = curTagKey
+                ? String(activeTagObj ? activeTagObj.count : 0)
+                : String(tags.length);
+        }
+    }
+
+    window.addEventListener('lumen:vault-locked', () => {
+        const scrollEl = document.getElementById('history-bento-filter-scroll');
+        if (scrollEl) scrollEl.innerHTML = '';
+        document.getElementById('history-bento-filter-modal')?.classList.add('hidden');
+        const stVal = document.getElementById('bento-filter-status-val');
+        const stCnt = document.getElementById('bento-filter-status-cnt');
+        const tgVal = document.getElementById('bento-filter-tags-val');
+        const tgCnt = document.getElementById('bento-filter-tags-cnt');
+        if (stVal) stVal.textContent = 'Todos';
+        if (stCnt) stCnt.textContent = '0';
+        if (tgVal) tgVal.textContent = 'Todas';
+        if (tgCnt) tgCnt.textContent = '0';
+    });
+
+    if (typeof window.renderTransactionHistory === 'function' && !window.renderTransactionHistory._packCPatched) {
+        const _prevRenderHistory = window.renderTransactionHistory;
+        const wrappedPackCHistory = function (...args) {
+            const res = _prevRenderHistory.apply(this, args);
+            enhanceTransactionHistoryDOM();
+            return res;
+        };
+        wrappedPackCHistory._packCPatched = true;
+        window.renderTransactionHistory = wrappedPackCHistory;
+    }
+
+    enhanceTransactionHistoryDOM();
+})();
+// ============================================================
+// ANIMACIÓN MORPHING ESTILO iOS (EXPANSIÓN Y REPLIEGUE DESDE EL BOTÓN +)
+// ============================================================
+(() => {
+    if (IS_ANDROID_ENV) return;
+    const txModal = document.getElementById('transaction-modal');
+    if (!txModal) return;
+
+    const isIosMorphSupported = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+
+    if (!isIosMorphSupported) {
+        let androidOpenTimer = null;
+        document.addEventListener('lumen:tx-modal-open', () => {
+            txModal.classList.remove('tx-android-open');
+            if (
+                txModal.classList.contains('tx-burst-reopen') ||
+                document.body?.classList.contains('no-animations') ||
+                window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+            ) {
+                return;
+            }
+            void txModal.offsetWidth;
+            txModal.classList.add('tx-android-open');
+            if (androidOpenTimer) clearTimeout(androidOpenTimer);
+            androidOpenTimer = setTimeout(() => {
+                txModal.classList.remove('tx-android-open');
+                androidOpenTimer = null;
+            }, 240);
+        });
+        document.addEventListener('lumen:tx-modal-close', () => {
+            txModal.classList.remove('tx-android-open');
+            if (androidOpenTimer) {
+                clearTimeout(androidOpenTimer);
+                androidOpenTimer = null;
+            }
+        });
+        return;
+    }
+
+    const getSheetEl = () => txModal.querySelector(':scope > .modal-content');
+    let lastTriggerEl = null;
+    let lastTriggerRect = null;
+    let activeOriginRect = null;
+    let cachedSheetMetrics = null;
+    let wasHidden = txModal.classList.contains('hidden');
+    let openAnimTimer = null;
+    let closeGhostTimer = null;
+    let isInsideOpenOmni = false;
+
+    const isAndroidGpu = /Android/i.test(navigator.userAgent || '');
+    const prefersNoMotion = () => Boolean(
+        isAndroidGpu ||
+        document.body?.classList.contains('no-animations') ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    );
+
+    const getFabRect = () => {
+        const fab = document.getElementById('fab-btn');
+        if (!fab) return null;
+        const r = fab.getBoundingClientRect();
+        return (r.width > 0 && r.height > 0) ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+    };
+
+    const getOriginRect = () => {
+        if (lastTriggerEl && lastTriggerEl.isConnected) {
+            const r = lastTriggerEl.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) return { left: r.left, top: r.top, width: r.width, height: r.height };
+        }
+        if (lastTriggerRect && lastTriggerRect.width > 0 && lastTriggerRect.height > 0) {
+            return lastTriggerRect;
+        }
+        return getFabRect();
+    };
+
+    // Guardar geometría y estilos reales de la hoja mientras está visible (antes de que .hidden la colapse a 0x0)
+    const snapshotSheetMetrics = () => {
+        if (txModal.classList.contains('hidden')) return;
+        const sheet = getSheetEl();
+        if (!sheet) return;
+        const r = sheet.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+
+        const cs = window.getComputedStyle(sheet);
+        const scrollEl = sheet.querySelector('#tx-form-scroll-body');
+        cachedSheetMetrics = {
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+            border: cs.border,
+            background: cs.background,
+            boxShadow: cs.boxShadow,
+            scrollTop: scrollEl ? scrollEl.scrollTop : 0
+        };
+    };
+
+    // Registrar desde qué botón o fila se abre el modal, y refrescar snapshot justo antes de cualquier clic de cierre
+    const capturePointer = (ev) => {
+        if (!txModal.classList.contains('hidden')) {
+            snapshotSheetMetrics();
+            return;
+        }
+        const trg = ev.target?.closest?.('#fab-btn, .history-item[data-action="edit-tx"], .btn-confirm-pending, [data-pocket-tx-id]');
+        if (!trg) return;
+        const r = trg.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+            lastTriggerEl = trg;
+            lastTriggerRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+        }
+    };
+    document.addEventListener('pointerdown', capturePointer, true);
+    document.addEventListener('click', capturePointer, true);
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && !txModal.classList.contains('hidden')) snapshotSheetMetrics();
+    }, true);
+
+    const clearGhost = () => {
+        if (closeGhostTimer) {
+            clearTimeout(closeGhostTimer);
+            closeGhostTimer = null;
+        }
+        document.getElementById('tx-morph-close-ghost')?.remove();
+    };
+
+    const computeMorphVars = (originRect, targetRect) => {
+        const oCx = originRect.left + originRect.width / 2;
+        const oCy = originRect.top + originRect.height / 2;
+        const tCx = targetRect.left + targetRect.width / 2;
+        const tCy = targetRect.top + targetRect.height / 2;
+
+        const dx = Math.round(oCx - tCx);
+        const dy = Math.round(oCy - tCy);
+        const isSmallFab = originRect.width <= 96 && originRect.height <= 96;
+        const rawScale = isSmallFab
+            ? Math.max(0.14, Math.min(0.24, originRect.width / Math.max(1, targetRect.width)))
+            : Math.max(0.28, Math.min(0.72, originRect.height / Math.max(1, targetRect.height)));
+        const startRadius = isSmallFab ? '140px' : '32px';
+
+        return { dx, dy, scale: Number(rawScale.toFixed(3)), startRadius, isSmallFab };
+    };
+
+    const runOpenMorph = () => {
+        clearGhost();
+        const sheet = getSheetEl();
+        if (!sheet) return;
+
+        // Medir en reposo antes de aplicar la clase de apertura
+        txModal.classList.remove('tx-morph-open');
+        snapshotSheetMetrics();
+
+        if (txModal.classList.contains('tx-burst-reopen') || prefersNoMotion()) return;
+
+        const originRect = getOriginRect();
+        if (!originRect || !cachedSheetMetrics) return;
+
+        activeOriginRect = { ...originRect };
+        const { dx, dy, scale, startRadius, isSmallFab } = computeMorphVars(activeOriginRect, cachedSheetMetrics);
+        txModal.style.setProperty('--tx-morph-x', `${dx}px`);
+        txModal.style.setProperty('--tx-morph-y', `${dy}px`);
+        txModal.style.setProperty('--tx-morph-s', String(scale));
+        txModal.style.setProperty('--tx-morph-r', startRadius);
+
+        const fab = document.getElementById('fab-btn');
+        if (fab && isSmallFab) fab.classList.add('tx-fab-morphed');
+
+        void sheet.offsetWidth;
+        txModal.classList.add('tx-morph-open');
+
+        if (openAnimTimer) clearTimeout(openAnimTimer);
+        openAnimTimer = setTimeout(() => {
+            txModal.classList.remove('tx-morph-open');
+            snapshotSheetMetrics();
+            openAnimTimer = null;
+        }, 420);
+    };
+
+    const spawnCloseMorphGhost = () => {
+        const fab = document.getElementById('fab-btn');
+        if (
+            prefersNoMotion() ||
+            isInsideOpenOmni ||
+            txModal.classList.contains('tx-burst-reopen') ||
+            window.returnToPocketHistoryId ||
+            window.returnToExpenseCategoryDetail
+        ) {
+            fab?.classList.remove('tx-fab-morphed');
+            return;
+        }
+
+        const sheet = getSheetEl();
+        const originRect = activeOriginRect || getFabRect();
+        if (!sheet || !cachedSheetMetrics || !originRect) {
+            fab?.classList.remove('tx-fab-morphed');
+            return;
+        }
+
+        clearGhost();
+
+        const targetRect = cachedSheetMetrics;
+        const { dx, dy, scale, startRadius, isSmallFab } = computeMorphVars(originRect, targetRect);
+
+        const ghostOverlay = document.createElement('div');
+        ghostOverlay.id = 'tx-morph-close-ghost';
+        ghostOverlay.className = 'tx-morph-ghost-overlay';
+        ghostOverlay.setAttribute('aria-hidden', 'true');
+
+        const sheetClone = sheet.cloneNode(true);
+        const origInputs = sheet.querySelectorAll('input, textarea, select');
+        const cloneInputs = sheetClone.querySelectorAll('input, textarea, select');
+        origInputs.forEach((inp, idx) => {
+            const cInp = cloneInputs[idx];
+            if (!cInp) return;
+            if (inp.type === 'checkbox' || inp.type === 'radio') cInp.checked = inp.checked;
+            else cInp.value = inp.value;
+        });
+
+        const cloneScroll = sheetClone.querySelector('#tx-form-scroll-body');
+        sheetClone.removeAttribute('id');
+        sheetClone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        sheetClone.classList.add('tx-morph-ghost-sheet');
+        sheetClone.style.position = 'fixed';
+        sheetClone.style.left = `${targetRect.left}px`;
+        sheetClone.style.top = `${targetRect.top}px`;
+        sheetClone.style.width = `${targetRect.width}px`;
+        sheetClone.style.height = `${targetRect.height}px`;
+        sheetClone.style.maxHeight = `${targetRect.height}px`;
+        sheetClone.style.margin = '0';
+        if (targetRect.border) sheetClone.style.border = targetRect.border;
+        if (targetRect.background) sheetClone.style.background = targetRect.background;
+        if (targetRect.boxShadow) sheetClone.style.boxShadow = targetRect.boxShadow;
+
+        ghostOverlay.style.setProperty('--tx-morph-x', `${dx}px`);
+        ghostOverlay.style.setProperty('--tx-morph-y', `${dy}px`);
+        ghostOverlay.style.setProperty('--tx-morph-s', String(scale));
+        ghostOverlay.style.setProperty('--tx-morph-r', startRadius);
+
+        ghostOverlay.appendChild(sheetClone);
+        document.body.appendChild(ghostOverlay);
+        if (cloneScroll && targetRect.scrollTop > 0) cloneScroll.scrollTop = targetRect.scrollTop;
+
+        if (fab && isSmallFab) {
+            setTimeout(() => fab.classList.remove('tx-fab-morphed'), 150);
+        } else {
+            fab?.classList.remove('tx-fab-morphed');
+        }
+
+        closeGhostTimer = setTimeout(() => {
+            ghostOverlay.remove();
+            fab?.classList.remove('tx-fab-morphed');
+            closeGhostTimer = null;
+        }, 320);
+    };
+
+    if (typeof window.openOmniModal === 'function' && !window.openOmniModal._txMorphWrapped) {
+        const _origOpenOmni = window.openOmniModal;
+        const wrappedOpenOmni = function (...args) {
+            isInsideOpenOmni = true;
+            try {
+                return _origOpenOmni.apply(this, args);
+            } finally {
+                isInsideOpenOmni = false;
+            }
+        };
+        wrappedOpenOmni._txMorphWrapped = true;
+        window.openOmniModal = wrappedOpenOmni;
+    }
+
+    // Escucha las transiciones reales de apertura y cierre del despachador único
+    document.addEventListener('lumen:tx-modal-open', () => {
+        wasHidden = false;
+        runOpenMorph();
+    });
+    document.addEventListener('lumen:tx-modal-close', () => {
+        wasHidden = true;
+        txModal.classList.remove('tx-morph-open');
+        if (openAnimTimer) {
+            clearTimeout(openAnimTimer);
+            openAnimTimer = null;
+        }
+        spawnCloseMorphGhost();
+    });
+})();
+// ==========================================
+// SUITE DE 4 WIDGETS NATIVOS ANDROID (ARRANQUE EN FRÍO + CALIENTE + PRIVACIDAD)
+// ==========================================
+(() => {
+    const ALLOWED_WIDGET_ACTIONS = new Set([
+        'expense', 'income', 'transfer', 'lumi', 'notifications', 'projection', 'widget_settings'
+    ]);
+    const OPTIN_STORAGE_KEY = 'lumen_android_home_widgets_optin';
+    let queuedWidgetAction = null;
+    let unlockObserver = null;
+    let readinessPollTimer = null;
+    let expireTimer = null;
+    let syncDebounceTimer = null;
+    let lastHandledAction = '';
+    let lastHandledAt = 0;
+
+    const getWidgetPlugin = () => window.Capacitor?.Plugins?.LumenWidgets || null;
+
+    const hasNativeWidgetBridge = () => Boolean(
+        window.Capacitor?.getPlatform?.() === 'android' && (
+            getWidgetPlugin() ||
+            (typeof window.AndroidNativeBridge === 'object' &&
+                window.AndroidNativeBridge !== null &&
+                typeof window.AndroidNativeBridge.syncHomeWidgets === 'function')
+        )
+    );
+
+    const pushSyncPayloadToNative = (payloadJson) => {
+        const plugin = getWidgetPlugin();
+        if (plugin && typeof plugin.syncHomeWidgets === 'function') {
+            plugin.syncHomeWidgets({ payload: payloadJson }).catch(() => {});
+            return;
+        }
+        try { window.AndroidNativeBridge?.syncHomeWidgets?.(payloadJson); } catch (e) {}
+    };
+
+    const pushClearToNative = () => {
+        const plugin = getWidgetPlugin();
+        if (plugin && typeof plugin.clearHomeWidgetsData === 'function') {
+            plugin.clearHomeWidgetsData().catch(() => {});
+            return;
+        }
+        try { window.AndroidNativeBridge?.clearHomeWidgetsData?.(); } catch (e) {}
+    };
+
+    const isHomeWidgetsOptedIn = () => localStorage.getItem(OPTIN_STORAGE_KEY) === 'true';
+
+    const clearQueuedWidgetAction = () => {
+        queuedWidgetAction = null;
+        if (unlockObserver) {
+            unlockObserver.disconnect();
+            unlockObserver = null;
+        }
+        if (readinessPollTimer) {
+            clearInterval(readinessPollTimer);
+            readinessPollTimer = null;
+        }
+        if (expireTimer) {
+            clearTimeout(expireTimer);
+            expireTimer = null;
+        }
+    };
+
+    const isAppReadyForWidgetAction = () => {
+        if (!document.body || document.readyState !== 'complete') return false;
+        const splashEl = document.getElementById('lumen-splash-screen');
+        if (splashEl && splashEl.dataset.dismissed !== '1') return false;
+        if (window.LumenSecurity?.isVaultLocked?.()) return false;
+        if (document.body.classList.contains('app-locked')) return false;
+        const authOverlay = document.getElementById('auth-overlay');
+        if (authOverlay && !authOverlay.classList.contains('hidden')) return false;
+        return true;
+    };
+
+    const openWidgetPrivacySettings = () => {
+        if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+        const profModal = document.getElementById('profile-modal');
+        const notifView = document.getElementById('profile-notifications-view');
+        if (!profModal || !notifView) return;
+        ensureAndroidWidgetOptInCard();
+        document.getElementById('profile-main-view')?.classList.add('hidden');
+        profModal.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
+        notifView.classList.remove('hidden');
+        profModal.classList.remove('hidden');
+        if (typeof renderNotificationsPrefsUI === 'function') renderNotificationsPrefsUI();
+        setTimeout(() => {
+            document.getElementById('android-home-widgets-optin-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+    };
+
+    const executeWidgetAction = (action) => {
+        if (!ALLOWED_WIDGET_ACTIONS.has(action)) return;
+        if (document.visibilityState === 'visible') {
+            document.body?.classList.remove('app-bg-shield');
+        }
+        if (typeof closeSideDrawer === 'function') closeSideDrawer();
+
+        if (action === 'expense' && typeof window.openOmniModal === 'function') {
+            window.openOmniModal({ type: 'expense' });
+        } else if (action === 'income' && typeof window.openOmniModal === 'function') {
+            window.openOmniModal({ type: 'income' });
+        } else if (action === 'transfer' && typeof window.openOmniModal === 'function') {
+            window.openOmniModal({ type: 'transfer' });
+        } else if (action === 'lumi' && typeof window.openLumenAssistant === 'function') {
+            window.openLumenAssistant();
+        } else if (action === 'notifications') {
+            if (typeof window.openSubscriptionsFlow === 'function') {
+                window.openSubscriptionsFlow();
+            } else if (typeof attemptCloseModals === 'function' && attemptCloseModals()) {
+                document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+                if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+            }
+        } else if (action === 'projection' && typeof window.openCashProjectionFlow === 'function') {
+            window.openCashProjectionFlow('15d');
+        } else if (action === 'widget_settings') {
+            openWidgetPrivacySettings();
+        }
+    };
+
+    const tryFlushQueuedWidgetAction = () => {
+        if (!queuedWidgetAction || !isAppReadyForWidgetAction()) return;
+        const nextAction = queuedWidgetAction;
+        clearQueuedWidgetAction();
+        setTimeout(() => executeWidgetAction(nextAction), 140);
+    };
+
+    const handleWidgetAction = (rawAction) => {
+        const action = String(rawAction || '').trim();
+        if (!ALLOWED_WIDGET_ACTIONS.has(action)) return false;
+
+        const nowMs = Date.now();
+        if (action === lastHandledAction && (nowMs - lastHandledAt) < 900) {
+            return true;
+        }
+        lastHandledAction = action;
+        lastHandledAt = nowMs;
+
+        clearQueuedWidgetAction();
+
+        if (isAppReadyForWidgetAction()) {
+            requestAnimationFrame(() => executeWidgetAction(action));
+            return true;
+        }
+
+        // App cerrada o bóveda bloqueada: conservar acción en RAM hasta terminar arranque + desbloqueo
+        queuedWidgetAction = action;
+        expireTimer = setTimeout(clearQueuedWidgetAction, 90000);
+
+        unlockObserver = new MutationObserver(tryFlushQueuedWidgetAction);
+        if (document.body) {
+            unlockObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        }
+        const authOverlay = document.getElementById('auth-overlay');
+        if (authOverlay) {
+            unlockObserver.observe(authOverlay, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        readinessPollTimer = setInterval(tryFlushQueuedWidgetAction, 220);
+        return true;
+    };
+
+    // Punto de entrada directo con confirmación ACK para MainActivity.java (frío y caliente)
+    window.__lumenReceiveWidgetAction = (rawAction) => {
+        return handleWidgetAction(rawAction) ? 'ACK' : 'IGNORED';
+    };
+
+    window.addEventListener('lumen:widget-action', (ev) => {
+        handleWidgetAction(ev?.detail?.action);
+    });
+    window.addEventListener('focus', tryFlushQueuedWidgetAction);
+    window.addEventListener('load', tryFlushQueuedWidgetAction);
+
+    const formatPlainCopForWidget = (rawAmount) => {
+        const val = typeof round2 === 'function' ? round2(rawAmount || 0) : Number(rawAmount || 0);
+        const prefs = (typeof financeData !== 'undefined' && financeData?.preferences) ? financeData.preferences : {};
+        const decimals = prefs.decimals !== undefined ? prefs.decimals : 0;
+        const symbol = prefs.showCurrencySymbol !== false ? '$ ' : '';
+        const abs = Math.abs(val);
+
+        if (typeof financeData !== 'undefined' && financeData?.useCompactNumbers && abs >= 1000000) {
+            const mStr = (abs / 1000000).toFixed(decimals > 0 ? Math.min(2, decimals) : 1).replace('.', ',');
+            return `${val < 0 ? '-' : ''}${symbol}${mStr}M`;
+        }
+
+        const numStr = new Intl.NumberFormat('es-CO', {
+            style: 'decimal',
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals
+        }).format(abs);
+        return `${val < 0 ? '-' : ''}${symbol}${numStr}`;
+    };
+
+    const collectUnifiedDueItemsForWidget = (refNow, currSnap) => {
+        const startDay = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate(), 0, 0, 0);
+        const currMonthId = typeof getMonthId === 'function' ? getMonthId(startDay) : startDay.toISOString().slice(0, 7);
+        const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const calcDiff = (d) => {
+            const clean = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0);
+            return Math.round((clean.getTime() - startDay.getTime()) / 86400000);
+        };
+        const cleanTxt = (s) => (typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(String(s || '')) : String(s || '')).trim();
+
+        const list = [];
+        const seenKeys = new Set();
+        const pushUnique = (key, label, discrete, dueDateObj, diffDays) => {
+            if (!label || !dueDateObj || seenKeys.has(key)) return;
+            seenKeys.add(key);
+            list.push({
+                label: label.slice(0, 38),
+                discrete,
+                dueIso: toIso(dueDateObj),
+                diffDays
+            });
+        };
+
+        (financeData.subscriptions || []).forEach(sub => {
+            if (!sub || sub.status !== 'active' || sub.type === 'income' || sub.isPatrimonialOnly || !sub.nextBillingDate) return;
+            if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
+            const [y, m, d] = String(sub.nextBillingDate).split('-').map(Number);
+            if (!y || !m || !d) return;
+            const dueDt = new Date(y, m - 1, d, 12, 0, 0);
+            const dueMId = typeof getMonthId === 'function' ? getMonthId(dueDt) : `${y}-${String(m).padStart(2, '0')}`;
+            if (typeof isRecurringPaidInMonth === 'function' && (
+                isRecurringPaidInMonth(sub, dueMId) ||
+                (String(sub.nextBillingDate).startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId))
+            )) return;
+            const diff = calcDiff(dueDt);
+            if (diff >= -7 && diff <= 30) {
+                const name = cleanTxt(sub.name || 'Recurrente');
+                pushUnique(`sub_${name.toLowerCase()}_${toIso(dueDt)}`, name, 'Pago fijo', dueDt, diff);
+            }
+        });
+
+        (financeData.customAccounts || []).filter(a => a.category === 'credit_card' && a.paymentDay && a.notifRule !== 'off').forEach(card => {
+            const bal = round2(currSnap?.bals?.[card.id] || 0);
+            const nextDue = typeof getNextUnpaidLiabilityCycle === 'function' ? getNextUnpaidLiabilityCycle(card, bal, startDay, 3) : null;
+            if (!nextDue || nextDue.diffDays < -7 || nextDue.diffDays > 30) return;
+            const cleanCard = cleanTxt(card.name);
+            const cardLabel = /^(tc\b|tarjeta\b)/i.test(cleanCard) ? cleanCard : `TC ${cleanCard}`;
+            pushUnique(`card_${card.id}`, cardLabel, 'Tarjeta de crédito', nextDue.dueDate, nextDue.diffDays);
+        });
+
+        (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction && a.paymentDay && a.notifRule !== 'off').forEach(debt => {
+            const bal = round2(currSnap?.bals?.[debt.id] || 0);
+            const nextDue = typeof getNextUnpaidLiabilityCycle === 'function' ? getNextUnpaidLiabilityCycle(debt, bal, startDay, 5) : null;
+            if (!nextDue || nextDue.diffDays < -7 || nextDue.diffDays > 30) return;
+            pushUnique(`debt_${debt.id}`, cleanTxt(debt.name), 'Cuota de crédito', nextDue.dueDate, nextDue.diffDays);
+        });
+
+        if (typeof getAllUpcomingAssetObligations === 'function') {
+            getAllUpcomingAssetObligations(30, startDay).forEach(entry => {
+                const dueIso = String(entry?.metrics?.nextDueDate || entry?.obligation?.dueDate || '');
+                const [y, m, d] = dueIso.split('-').map(Number);
+                if (!y || !m || !d) return;
+                const dueDt = new Date(y, m - 1, d, 12, 0, 0);
+                const obName = cleanTxt(entry.obligation?.name || 'Obligación');
+                const assetName = cleanTxt(entry.assetName || '');
+                const fullLabel = assetName ? `${obName} · ${assetName}` : obName;
+                const dupSubKey = `sub_${obName.toLowerCase()}_${toIso(dueDt)}`;
+                if (seenKeys.has(dupSubKey)) return;
+                pushUnique(`ob_${entry.assetId}_${obName.toLowerCase()}`, fullLabel, 'Obligación anual', dueDt, entry.metrics.daysToDue ?? calcDiff(dueDt));
+            });
+        }
+
+        (financeData.transactions || []).forEach(tx => {
+            if (!tx || tx.isDeleted || tx.status !== 'pending' || tx.type !== 'expense') return;
+            const txDate = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(tx, startDay) : new Date(tx.id);
+            const diff = calcDiff(txDate);
+            if (diff >= -5 && diff <= 30) {
+                const title = cleanTxt(tx.description || tx.category || 'Pago pendiente');
+                pushUnique(`ptx_${tx.id}`, title, 'Pago programado', txDate, diff);
+            }
+        });
+
+        list.sort((a, b) => a.diffDays - b.diffDays);
+        return {
+            totalCount: list.length,
+            topItems: list.slice(0, 3).map(({ label, discrete, dueIso }) => ({ label, discrete, dueIso }))
+        };
+    };
+
+    const syncAndroidHomeWidgetsNow = (opts = {}) => {
+        if (!hasNativeWidgetBridge()) return;
+        if (!isHomeWidgetsOptedIn()) {
+            pushClearToNative();
+            return;
+        }
+        if (!isAppReadyForWidgetAction() || typeof financeData === 'undefined') return;
+
+        try {
+            const now = new Date();
+            const currMonthId = getMonthId(now);
+            const currSnap = computeBalancesUpTo(currMonthId);
+            const dailyInfo = typeof computeDailyMarginUntilNextPayday === 'function'
+                ? computeDailyMarginUntilNextPayday(currMonthId, currSnap, now)
+                : (typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(currMonthId, currSnap) : { safeToSpend: 0 });
+
+            const safeToSpend = Number(dailyInfo?.safeToSpend || 0);
+            const dailyAllowance = Number(dailyInfo?.dailyAllowance || 0);
+            const safeAmount = formatPlainCopForWidget(safeToSpend);
+            const safeSubtitle = dailyAllowance > 0
+                ? `${formatPlainCopForWidget(dailyAllowance)} / día · ${dailyInfo?.hasSalaryConfig ? `hasta ${dailyInfo.targetShortDate}` : 'fin de mes'}`
+                : (safeToSpend > 0 ? 'Disponible libre hoy' : 'Presupuesto ajustado hoy');
+
+            const dueData = collectUnifiedDueItemsForWidget(now, currSnap);
+            const globalPriv = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+
+            const payload = {
+                optIn: true,
+                safeAmount,
+                safeSubtitle,
+                dueTotalCount: dueData.totalCount,
+                dueItems: dueData.topItems,
+                globalPrivacy: globalPriv
+            };
+            if (typeof opts.forceMask === 'boolean') {
+                payload.forceMask = opts.forceMask;
+            }
+
+            pushSyncPayloadToNative(JSON.stringify(payload));
+        } catch (err) {
+            console.warn('Widget sync skip:', err);
+        }
+    };
+
+    window.syncAndroidHomeWidgets = (opts = {}) => {
+        if (!hasNativeWidgetBridge()) return;
+        if (typeof opts.forceMask === 'boolean') {
+            syncAndroidHomeWidgetsNow(opts);
+            return;
+        }
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => syncAndroidHomeWidgetsNow(opts), 140);
+    };
+
+    const ensureAndroidWidgetOptInCard = () => {
+        if (!hasNativeWidgetBridge()) return;
+        const notifView = document.getElementById('profile-notifications-view');
+        if (!notifView || document.getElementById('android-home-widgets-optin-card')) {
+            const chkExisting = document.getElementById('android-home-widgets-optin-toggle');
+            if (chkExisting) chkExisting.checked = isHomeWidgetsOptedIn();
+            return;
+        }
+
+        const card = document.createElement('div');
+        card.id = 'android-home-widgets-optin-card';
+        card.style.cssText = 'padding:14px; border-radius:16px; border:1px solid var(--border-color); background:var(--card-inner-bg); margin-top:12px;';
+        card.innerHTML = `
+            <label style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; cursor:pointer;">
+                <div style="min-width:0;">
+                    <strong style="display:block; font-size:13.5px; font-weight:800; color:var(--text-main); margin-bottom:3px;">
+                        Widgets informativos en pantalla de inicio
+                    </strong>
+                    <small style="display:block; font-size:11.5px; color:var(--text-muted); line-height:1.42;">
+                        Permite mostrar tu <b>Libre Seguro Hoy</b> y tus <b>Próximos Vencimientos</b> (sin saldos) en los widgets 4×2 de Android. Incluye botón de ojo en el escritorio para ocultar datos al instante.
+                    </small>
+                </div>
+                <input type="checkbox" id="android-home-widgets-optin-toggle" style="width:20px; height:20px; accent-color:var(--accent); flex-shrink:0; margin-top:2px;">
+            </label>
+        `;
+        notifView.appendChild(card);
+
+        const toggle = card.querySelector('#android-home-widgets-optin-toggle');
+        if (toggle) {
+            toggle.checked = isHomeWidgetsOptedIn();
+            toggle.addEventListener('change', (e) => {
+                const enabled = Boolean(e.target.checked);
+                localStorage.setItem(OPTIN_STORAGE_KEY, enabled ? 'true' : 'false');
+                if (enabled) {
+                    syncAndroidHomeWidgetsNow({ forceMask: localStorage.getItem('myFinancesPrivacyMode') === 'true' });
+                    window.showLumenToast?.('Widgets de escritorio activados', 'success');
+                } else {
+                    pushClearToNative();
+                    window.showLumenToast?.('Datos retirados de los widgets de escritorio', 'info');
+                }
+            });
+        }
+    };
+
+    if (typeof window.updateDashboard === 'function' && !window.updateDashboard._androidWidgetsWrapped) {
+        const _origUpdateDash = window.updateDashboard;
+        const wrappedWidgetDash = function (...args) {
+            const res = _origUpdateDash.apply(this, args);
+            ensureAndroidWidgetOptInCard();
+            window.syncAndroidHomeWidgets?.();
+            return res;
+        };
+        wrappedWidgetDash._androidWidgetsWrapped = true;
+        window.updateDashboard = wrappedWidgetDash;
+    }
+
+    document.getElementById('toggle-privacy-btn')?.addEventListener('click', () => {
+        setTimeout(() => {
+            const privNow = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+            window.syncAndroidHomeWidgets?.({ forceMask: privNow });
+        }, 40);
+    });
+
+    document.getElementById('menu-notifications-btn')?.addEventListener('click', () => {
+        setTimeout(ensureAndroidWidgetOptInCard, 30);
+    });
+
+    ['btn-wipe-data', 'btn-wipe-data-fallback', 'btn-clear-demo'].forEach(btnId => {
+        document.getElementById(btnId)?.addEventListener('click', () => {
+            setTimeout(() => {
+                if (!localStorage.getItem('myFinancesAuth')) {
+                    pushClearToNative();
+                }
+            }, 400);
+        });
+    });
+
+    const bootNativeWidgetsBridge = async () => {
+        ensureAndroidWidgetOptInCard();
+        const plugin = getWidgetPlugin();
+        if (plugin && typeof plugin.consumePendingAction === 'function') {
+            try {
+                const res = await plugin.consumePendingAction();
+                if (res?.action) handleWidgetAction(res.action);
+            } catch (e) {}
+        } else {
+            try { window.AndroidNativeBridge?.requestPendingWidgetAction?.(); } catch (e) {}
+        }
+        window.syncAndroidHomeWidgets?.();
+    };
+
+    if (document.readyState === 'complete') {
+        setTimeout(bootNativeWidgetsBridge, 120);
+    } else {
+        window.addEventListener('load', () => setTimeout(bootNativeWidgetsBridge, 120), { once: true });
+    }
+})();

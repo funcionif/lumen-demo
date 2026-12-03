@@ -1,9 +1,8 @@
 // ==========================================
-// INFO.JS - CENTRO DE AYUDA, LEGAL Y NOTAS DE VERSION (v2.2.3)
-// Modulo independiente para mantener app.js ligero y limpio.
+// INFO.JS - CENTRO DE AYUDA, LEGAL Y NOTAS DE VERSIÓN (v2.2.7)
+// Módulo independiente para mantener app.js ligero y limpio.
 // ==========================================
-
-const APP_VERSION = '2.2.3';
+const APP_VERSION = '2.2.7';
 
 const getLumenLegalPlatform = () => {
     const capPlatform = window.Capacitor?.getPlatform?.();
@@ -73,7 +72,7 @@ function openUniversalInfoModal(sectionKey) {
             <div class="modal-content">
                 <div class="modal-header">
                     <h3 id="universal-info-title">Información</h3>
-                    <button type="button" class="btn-close-modal" aria-label="Cerrar">✕</button>
+                    <button type="button" class="btn-close-modal" aria-label="Cerrar">Cerrar</button>
                 </div>
                 <div id="universal-info-body"></div>
             </div>
@@ -94,8 +93,16 @@ function openUniversalInfoModal(sectionKey) {
             }
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !uModal.classList.contains('hidden')) {
-                e.stopPropagation();
+            if (e.key !== 'Escape' || uModal.classList.contains('hidden')) return;
+            const copyFallback = document.getElementById('bento-copy-fallback-modal');
+            if (copyFallback && !copyFallback.classList.contains('hidden')) {
+                e.stopImmediatePropagation();
+                copyFallback.remove();
+                return;
+            }
+            const authOverlay = document.getElementById('auth-overlay');
+            if ((authOverlay && !authOverlay.classList.contains('hidden')) || typeof window.attemptCloseModals !== 'function') {
+                e.stopImmediatePropagation();
                 uModal.classList.add('hidden');
             }
         });
@@ -110,7 +117,7 @@ function openUniversalInfoModal(sectionKey) {
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (!key) continue;
-        const val = Storage.prototype.getItem.call(localStorage, key) || localStorage.getItem(key) || '';
+        const val = localStorage.getItem(key) || '';
         totalBytes += (String(val).length + key.length) * 2;
     }
     const isVaultEncrypted = Boolean(localStorage.getItem('lumen_vault_v1'));
@@ -125,7 +132,10 @@ function openUniversalInfoModal(sectionKey) {
     const txCountLabel = isVaultCurrentlyLocked ? 'Protegidos (Bóveda bloqueada)' : `${activeTxCount} activos`;
     const storageColor = storagePctNum > 80 ? 'var(--negative)' : (storagePctNum > 50 ? '#f59e0b' : 'var(--positive)');
 
-    const diagText = `Lumen v${APP_VERSION} | Plataforma: ${_legalCtx.osName} | Boveda: ${isVaultEncrypted ? 'AES-256-GCM' : 'Sin PIN'} | Movimientos: ${isVaultCurrentlyLocked ? 'Bloqueados' : activeTxCount} | Pantalla: ${window.innerWidth}x${window.innerHeight}`;
+    const rawDiagText = typeof window.buildSanitizedTechDiag === 'function'
+        ? window.buildSanitizedTechDiag()
+        : `Lumen v${APP_VERSION} | Plataforma: ${_legalCtx.osName} | Bóveda: ${isVaultEncrypted ? 'AES-256-GCM' : 'Sin PIN'} | Movimientos: ${isVaultCurrentlyLocked ? 'Bloqueados' : activeTxCount} | Pantalla: ${window.innerWidth}x${window.innerHeight}`;
+    const diagText = typeof window.escapeHtml === 'function' ? window.escapeHtml(rawDiagText) : rawDiagText;
 
     const contentMap = {
         storage: {
@@ -237,7 +247,7 @@ function openUniversalInfoModal(sectionKey) {
                 <div class="glass-sub-box" style="font-size:12px; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:11px; color:var(--text-muted); margin:0 0 12px 0;">
                         <b>Última actualización:</b> 25 de noviembre de 2026 • <b>Versión:</b> v${APP_VERSION}<br>
-                        <b>Titular:</b> Función IF • Colombia •
+                        <b>Titular:</b> Función IF • Colombia • <b>Soporte:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
 
                     <p style="margin-bottom:10px;">Al descargar, instalar o utilizar <b>Lumen</b> en ${_legalCtx.osName}, aceptas estos Términos y Condiciones de Uso.</p>
@@ -270,7 +280,7 @@ function openUniversalInfoModal(sectionKey) {
                 <div class="glass-sub-box" style="font-size:12px; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:11px; color:var(--text-muted); margin:0 0 12px 0;">
                         <b>Última actualización:</b> 25 de noviembre de 2026 • <b>Versión:</b> v${APP_VERSION}<br>
-                        <b>Responsable:</b> Función IF • Colombia •
+                        <b>Responsable:</b> Función IF • Colombia • <b>Contacto:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a> 
                     </p>
 
                     <p style="margin-bottom:10px;">En <b>Lumen</b> protegemos tu privacidad financiera conforme a las políticas de ${_legalCtx.storeName} y la normativa colombiana aplicable (Ley 1581 de 2012).</p>
@@ -325,17 +335,62 @@ function openUniversalInfoModal(sectionKey) {
 
                 <h4 style="font-size:13px; font-weight:800; margin:14px 0 8px 0; text-align:left;">Historial de Versiones</h4>
 
-                <details class="changelog-accordion" data-changelog-v223="1" open>
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('shield', 14) : ''} Versión 2.2.3 • Bóveda Cifrada y Presupuesto Vivo (Actual)</span><span>▾</span></summary>
+                <details class="changelog-accordion" data-changelog-v227="1" open>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Versión 2.2.7 • Sincronización Total y Blindaje de Producción (Actual)</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Seguridad • Bóveda Cifrada Real (AES-256-GCM + PBKDF2):</b> Al activar PIN numérico (4–6 dígitos), Clave Maestra alfanumérica (8–64 caracteres) o Biometría, tus cuentas, movimientos, nómina, parámetros UVT, CDTs y cierres anuales en IndexedDB se cifran en disco con 210.000 iteraciones. Incluye cortina instantánea al minimizar, arranque Fail-Closed, auto-bloqueo real a los 30 segundos y bloqueo progresivo tras 4 intentos fallidos.</li>
-                        <li><b>Seguridad • Respaldos y Reportes Cifrados (.lumen y .lumen-csv):</b> Exporta e importa copias de seguridad cifradas con contraseña (retrocompatibles con respaldos .json), borrado total seguro, tipografía Montserrat 100% local, CSP estricta y cortafuegos sin telemetría (solo consulta pública de TRM cuando lo solicitas).</li>
-                        <li><b>Nuevo • Recurrentes ↔ Presupuesto ↔ OmniModal:</b> Renombramiento integral a <i>Recurrentes</i> con multimoneda (COP, USD, EUR), creación de subcategorías al vuelo, opción para provisionar mes a mes o cargar el mes del cobro, desglose <i>Fijo vs. Variable</i>, pre-llenado en 1 toque dentro de <b>+</b>, ajuste opcional de tarifa y reversión automática desde la Papelera.</li>
-                        <li><b>Nuevo • Productividad y Captura Inteligente:</b> Plantillas frecuentes en 1 toque, confirmación de pendientes por lote, compromisos próximos 7 días, atajo de sobrante sin asignar, <b>Gasto Compartido + Split simultáneo</b> (Padre + Hijos), <b>Modo Reembolso / Devolución / Cashback</b> con guía de ayuda (<code>?</code>) que compensa el gasto sin inflar ingresos ni el tope DIAN, <b>extractor offline de SMS bancarios</b> y detector en vivo de posibles duplicados.</li>
-                        <li><b>Nuevo • Presupuesto Vivo y Memoria Histórica:</b> Consulta tu <b>Hoja de Balance en cualquier fecha histórica</b> desde la píldora de fecha, revisa tu <b>margen diario hasta la próxima nómina</b> debajo de <i>Libre Seguro Hoy</i>, cubre sobregiros en 1 toque moviendo cupo libre entre categorías y busca en solo lectura dentro de tus años archivados en <b>IndexedDB</b> sin ocupar <code>localStorage</code>.</li>
-                        <li><b>Nuevo • Estrategia Patrimonial y Tributaria Colombia:</b> Redondeo de ahorro en cuentas digitales, <b>Simulador Reducir plazo vs. cuota</b> en Tarjetas y Cupos Rotativos, <b>Simulador de Compra de Cartera</b> con tus deudas reales, <b>Agenda Anual en Activos Fijos</b> (SOAT, Tecnomecánica, Predial, Vehicular) vinculable a bolsillos existentes y recurrentes, comparador interanual de Nómina/DIAN y <b>Paquete para el Contador</b> cifrado (<code>.lumen-csv</code>) desbloqueable a Excel.</li>
-                        <li><b>Mejora • Lumi Contextual y Alertas Preventivas:</b> Preguntas rápidas dinámicas según el módulo abierto, avisos de gasto inusualmente alto, alerta preventiva al alcanzar el 80% del tope mensual 4x1000 (350 / 65 UVT), recordatorios de respaldo y alertas de obligaciones anuales en Activos Fijos.</li>
-                        <li><b>Correcciones • Integridad Contable, iOS y PWA:</b> Preservación de bolsillos y gastos 50/50 en <i>Sincronización y Recálculo</i>, eliminación de doble conteo en presupuestos y tarjetas (intereses compensatorios, cuota de manejo y seguro ya cobrados), motor salarial y DIAN unificado (bordes FSP, 790/1.340 UVT, primas y anticipos), fechas locales sin desfase UTC en CDTs y <code>.ics</code>, Service Worker atómico, ajustes de modales e inputs de 16px para iOS Safari y limpieza total de emojis en toda la app.</li>
+                        <li><b>Nuevo • Plan de Salida de Deudas v2 (Estrategia Híbrida):</b> Compara en paralelo <i>Avalancha</i>, <i>Híbrida</i> y <i>Bola de Nieve</i> con cambio en 1 toque, mes estimado de tu primera deuda liquidada, costo exacto de priorizar motivación y desglose del ahorro en intereses y seguros fijos mensuales.</li>
+                        <li><b>Nuevo • Simulador de Negociación y Contraoferta Salarial:</b> En <i>Mi Salario y Proyecciones</i> despeja el sueldo básico necesario para llegar a tu meta de <i>Neto Total</i> o evalúa una oferta con desglose de Salud, Pensión, tope FSP (4 SMMLV), Retefuente (UVT), paquete anual integral y alternativas de bono no salarial (Ley 1393) y trabajo remoto.</li>
+                        <li><b>Nuevo • Escalera de Fondo de Emergencia en Bolsillos:</b> Calcula tus metas de 1, 3 y 6 meses sobre tus gastos fijos y cuotas reales, muestra cuántos meses cubres hoy y ofrece 3 ritmos de ahorro aterrizados a tu flujo libre y margen diario para aplicarlos en 1 toque.</li>
+                        <li><b>Mejora • Fugas y Gastos Hormiga (Este mes / 90 días):</b> Vista unificada en <i>Analítica</i> con selector de período para medir cuotas de manejo, 4x1000 y compras pequeñas sin contradicciones, destacando el ahorro bancario evitable (con simulación directa en deudas) y filtrando alzas menores en recurrentes.</li>
+                        <li><b>Mejora • Sincronización Total (Presupuesto, Recurrentes y Activos Fijos):</b> Vincula obligaciones anuales con recurrentes existentes sin duplicarlos y conserva su reserva en Presupuesto. Al desmarcar, pausar, editar o eliminar un recurrente, el cambio se refleja automáticamente en los tres módulos.</li>
+                        <li><b>Mejora • Formularios Protegidos y Borrador Temporal:</b> Confirmación antes de perder avances en formularios largos (Movimientos, Préstamos, Tarjetas y Nómina) y recuperación en 1 toque si cierras por accidente un movimiento a medio llenar (solo en memoria temporal, nunca en disco).</li>
+                        <li><b>Mejora • Estabilidad, Carga Fluida y Seguridad:</b> Aislamiento por bloques con opción de reintentar en Inicio y Análisis, bloqueo de PINs obvios (como <code>1234</code> o dígitos repetidos), estados de carga claros al cifrar o consultar tasas y registro técnico local sin saldos en <i>Reportar un Problema</i>.</li>
+                        <li><b>Correcciones • Cupos Rotativos y Pulido Visual:</b> Los créditos rotativos con límite ahora muestran su barra real de consumo en <i>Préstamos Vigentes</i> sin alterar el porcentaje global pagado; además, corregimos el encuadre del aviso en <i>Ajustes contables</i> y renovamos el ícono de huella dactilar en el acceso biométrico.</li>
+                        ${_plat === 'android' ? '<li><b>Nuevo • 4 Widgets de Pantalla de Inicio (Claro/Oscuro):</b> Registra movimientos o abre Lumi en 1 toque (<b>4×1</b> y <b>2×2</b>), revisa tus <i>Próximos Vencimientos</i> sin exponer saldos y consulta tu <i>Libre Seguro Hoy</i> con botón de ojo discreto en el escritorio.</li>' : ''}                    
+                    </ul>
+                </details>
+                <details class="changelog-accordion" data-changelog-v226="1">
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Versión 2.2.6 • Lumi Conversacional, Super-Calendario y Nómina en Recurrentes</span><span>▾</span></summary>
+                    <ul>
+                        <li><b>Nuevo • Lumi Conversacional:</b> Chat multi-turno con memoria temporal (se purga al bloquear la app), comprensión tolerante a errores al escribir, botones de acción en 1 toque y nuevas consultas de deuda, Renta DIAN y anomalías.</li>
+                        <li><b>Nuevo • Pulso del Día y Campana:</b> Radar en Inicio que resalta baches de caja, vencimientos o tu margen libre diario, con botón <b>✓</b> para mover avisos a la campana de notificaciones.</li>
+                        <li><b>Nuevo • Tips en Vivo y Radar de Anomalías:</b> Consejos al instante al registrar pagos (como cambiar a la tarjeta con más plazo a 0%) y detector de gastos atípicos o subidas en suscripciones.</li>
+                        <li><b>Nuevo • Siguiente Mejor Acción y Calibrador de Topes:</b> Recomendación prioritaria en <i>Salud Financiera</i> y ajuste automático de tus límites según tu mediana real de gasto.</li>
+                        <li><b>Nuevo • Super-Calendario Financiero:</b> Modos <i>Calor · Flujo · Saldo</i> para liquidez y tarjetas, vista ampliada desde el menú lateral y saldo proyectado en <i>Próximos 7 Días</i>.</li>
+                        <li><b>Nuevo • Créditos al Detalle y Presupuesto Ágil:</b> Tasas con 4 decimales, seguros mensuales separados, histórico de aportes, ingresos recurrentes con asiento automático, conciliación dual y guía de <i>Primeros pasos</i>.</li>
+                        <li><b>Nuevo • Nómina y Prestaciones en Recurrentes:</b> Al configurar tu salario, Lumen programa automáticamente tu sueldo (con festivos de Colombia), primas, intereses (12%) y cesantías sin duplicarlos en tu calendario ni proyecciones.</li>
+                        <li><b>Nuevo • Cesantías sin Inflar tu Liquidez:</b> Tu consignación al fondo aparece como <i>Fondo · No líquido</i> con botón directo <b>Consignar</b>. No altera tu efectivo diario y suma exacto a tu bolsillo y topes de Renta DIAN.</li>
+                        <li><b>Nuevo • Conciliación en Pagos Divididos y Tardíos:</b> Si pagas un gasto fijo entre dos cuentas (por ejemplo, banco + tarjeta), ambos tramos se enlazan al mismo compromiso y la fecha avanza una sola vez. Pagar un recibo vencido días después cubre el mes correcto sin ocultar el siguiente.</li>
+                        <li><b>Mejora • Ingresos Recurrentes en Toda la App:</b> El filtro <i>Pendientes</i>, las sugerencias en <b>+</b>, el planificador y <b>Lumi</b> ahora distinguen con claridad tus ingresos programados de tus gastos fijos.</li>
+                        <li><b>Correcciones • Precisión Contable y Seguridad:</b> Ajustes en fechas de fin de mes, mejor filtrado en alertas de crédito y mayor privacidad en el diagnóstico técnico cuando la bóveda está bloqueada.</li>
+                    </ul>
+                </details>
+                <details class="changelog-accordion" data-changelog-v225="1">
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('users', 14) : ''} Versión 2.2.5 • A Favor Inteligente y Gastos Compartidos Multipersona</span><span>▾</span></summary>
+                    <ul>
+                        <li><b>Nuevo • A Favor (Por Cobrar) y Cupos Prestados:</b> Diferencia préstamos propios, ventas por cobrar (suman al ingreso real y DIAN al cobrarse) y tarjetas o cupos prestados sin alterar tus gastos personales.</li>
+                        <li><b>Nuevo • Cobros en 1 Toque y «Solo Capital»:</b> Elige si te pagaron directo a la entidad o a tu cuenta, cobra solo capital en tarjetas con interés, activa el <i>Escudo DataCrédito</i> y descarga soporte en PDF.</li>
+                        <li><b>Nuevo • Gasto Compartido Multipersona:</b> Divide un gasto entre varias personas con atajos de <b>50%</b> y <b>100%</b>, multimoneda o cuotas, y revierte todo junto desde la Papelera.</li>
+                        <li><b>Mejora • Lumi y Fluidez en iOS:</b> Lumi detalla quién te debe y cómo afecta tus topes DIAN; además eliminamos destellos en el gesto <i>Atrás</i> y mejoramos la accesibilidad del menú.</li>
+                    </ul>
+                </details>
+                <details class="changelog-accordion" data-changelog-v224="1">
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('home', 14) : ''} Versión 2.2.4 • Nuevos Widgets para personalización de hoja "Resumen"</span><span>▾</span></summary>
+                    <ul>
+                        <li><b>Nuevo • Tres Hojas Principales Nativas:</b> <i>Resumen</i>, <i>Movimientos</i> y <i>Presupuesto</i> ahora viven en un flujo continuo con periodo sincronizado y <i>Reportes</i> dedicados en el menú lateral.</li>
+                        <li><b>Nuevo • Gestor de Widgets en Perfil:</b> Activa, oculta, busca, reordena y previsualiza en vivo los 20 bloques de tu pantalla de inicio desde <i>Perfil › Widgets de Resumen</i>.</li>
+                        <li><b>Mejora • Fluidez Móvil:</b> Pantalla de carga adaptativa (Claro/Oscuro/AMOLED), botón flotante <i>Volver arriba</i> y soporte completo para el botón físico <i>Atrás</i>.</li>
+                    </ul>
+                </details>
+                <details class="changelog-accordion" data-changelog-v223="1">
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('shield', 14) : ''} Versión 2.2.3 • Bóveda Cifrada y Presupuesto Vivo</span><span>▾</span></summary>
+                    <ul>
+                        <li><b>Seguridad • Bóveda Cifrada Real (AES-256):</b> Activa PIN, Clave Maestra o biometría para cifrar tus datos en el dispositivo, con cortina de privacidad al minimizar y auto-bloqueo a los 30 segundos.</li>
+                        <li><b>Seguridad • Respaldos Cifrados (.lumen):</b> Exporta e importa copias de seguridad protegidas con contraseña, retrocompatibles con archivos <code>.json</code> y sin telemetría externa.</li>
+                        <li><b>Nuevo • Recurrentes y Captura Rápida:</b> Pagos fijos en COP/USD/EUR, plantillas en 1 toque, confirmación por lote, extractor offline de SMS bancarios, detector de duplicados y <i>Modo Reembolso</i> sin inflar ingresos.</li>
+                        <li><b>Nuevo • Presupuesto Vivo e Historial:</b> Consulta tu balance en cualquier fecha pasada, revisa tu margen diario hasta la próxima nómina, cubre sobregiros moviendo cupo libre y busca en años archivados.</li>
+                        <li><b>Nuevo • Estrategia Patrimonial y DIAN:</b> Simulador de <i>Compra de Cartera</i>, abonos extra en tarjetas, redondeo de ahorro digital, agenda anual de activos (SOAT, Predial) y <i>Paquete para el Contador</i>.</li>
+                        <li><b>Mejora • Lumi Contextual y Precisión Contable:</b> Sugerencias según la pantalla abierta, alertas al 80% del tope 4x1000 y ajustes de exactitud en nómina, tarjetas y iOS Safari.</li>
                     </ul>
                 </details>
 
@@ -503,21 +558,196 @@ function openUniversalInfoModal(sectionKey) {
     uModal.classList.remove('hidden');
 }
 
-const _baseOpenUniversalInfoModal = openUniversalInfoModal;
+const formatSanitizedTechErrors = (isLocked = false) => {
+    try {
+        const logs = window.LumenSecurity?.getTechErrorLog?.();
+        if (!Array.isArray(logs) || logs.length === 0) return '0';
+        const parts = logs.slice(-5).reverse().map((it) => {
+            const loc = String(it?.loc || 'runtime:0').replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 36);
+            const err = String(it?.err || 'Error').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 28);
+            const ctx = String(it?.ctx || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+            const ts = String(it?.ts || '').replace(/[^0-9: -]/g, '').trim().slice(0, 11);
+            const cnt = Number(it?.n) > 1 ? ` x${Math.min(99, Number(it.n))}` : '';
+            const ctxTag = (!isLocked && ctx && ctx !== 'window' && ctx !== 'global') ? `@${ctx}` : '';
+            return `${ts ? ts + ' ' : ''}${loc} ${err}${ctxTag}${cnt}`;
+        });
+        return `${logs.length} [${parts.join(' ; ')}]`;
+    } catch {
+        return '0';
+    }
+};
 
+const buildSanitizedTechDiag = () => {
+    let totalBytes = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const v = localStorage.getItem(k) || '';
+        totalBytes += (v.length + k.length) * 2;
+    }
+    const kb = (totalBytes / 1024).toFixed(1);
+    const encrypted = localStorage.getItem('lumen_vault_v1') ? 'AES-256-GCM' : 'Sin PIN';
+    const isLocked = Boolean(window.LumenSecurity?.isVaultLocked?.());
+    const plat = getLumenLegalPlatform().toUpperCase();
+    const txCnt = (!isLocked && typeof financeData !== 'undefined' && Array.isArray(financeData?.transactions))
+        ? financeData.transactions.filter(t => !t.isDeleted).length
+        : 0;
+    const regLabel = isLocked ? 'Bloqueados' : txCnt;
+    const errLabel = formatSanitizedTechErrors(isLocked);
+    return `Lumen v${APP_VERSION} | Plataforma: ${plat} | Bóveda: ${encrypted} | Memoria: ${kb} KB | Registros: ${regLabel} | Pantalla: ${window.innerWidth}x${window.innerHeight} | Errores: ${errLabel}`;
+};
+window.buildSanitizedTechDiag = buildSanitizedTechDiag;
+
+const copyTechDiagToClipboard = async () => {
+    const rawDiagText = buildSanitizedTechDiag();
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(rawDiagText);
+            window.showLumenToast?.('Diagnóstico técnico copiado (sin datos financieros)', 'success');
+            return;
+        }
+    } catch (_) {}
+    window.openBentoCopyFallbackModal?.(rawDiagText, 'Diagnóstico técnico');
+};
+
+const LUMEN_SUPPORT_EMAIL = 'soporte@funcionif.co';
+const LUMEN_WHATSAPP_URL = 'https://wa.me/message/6YGAFROB344VI1';
+const LUMEN_INSTAGRAM_URL = 'https://www.instagram.com/lumen.appco/';
+
+const LUMEN_WA_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+const LUMEN_IG_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`;
+const LUMEN_MAIL_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`;
+
+const encodeMailParam = (str) => encodeURIComponent(String(str || ''))
+    .replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+const _baseOpenUniversalInfoModal = openUniversalInfoModal;
 window.openUniversalInfoModal = (sectionKey) => {
     _baseOpenUniversalInfoModal(sectionKey);
     const uModal = document.getElementById('universal-info-modal');
     if (!uModal) return;
 
-    // Asegura que cualquier enlace mailto: use protocolo seguro sin filtrar saldos ni cuentas
+    if (sectionKey === 'bug' && !uModal.querySelector('#lumen-bug-whatsapp-card')) {
+        const diagLine = typeof buildSanitizedTechDiag === 'function' ? buildSanitizedTechDiag() : `Lumen v${APP_VERSION}`;
+        const mailSubject = encodeMailParam(`Soporte Lumen v${APP_VERSION}`);
+        const mailBody = encodeMailParam(`Hola equipo de Función IF,\n\nDescribo el reporte o sugerencia:\n\n---\nDiagnóstico técnico:\n${diagLine}`);
+        const supportMailHref = `mailto:${LUMEN_SUPPORT_EMAIL}?subject=${mailSubject}&body=${mailBody}`;
+
+        const waCard = document.createElement('div');
+        waCard.id = 'lumen-bug-whatsapp-card';
+        waCard.className = 'glass-sub-box';
+        waCard.style.cssText = 'margin:12px 0; padding:12px 14px; border-color:rgba(37, 211, 102, 0.34); background:rgba(37, 211, 102, 0.08);';
+        waCard.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:13px; color:var(--text-main);">Canales oficiales de soporte</strong>
+                <span class="widget-badge good" style="font-size:9.5px;">Atención directa</span>
+            </div>
+            <p style="margin:0 0 10px 0; font-size:11.5px; color:var(--text-muted); line-height:1.4;">
+                ¿Tienes dudas, encontraste un error o quieres proponer una mejora? Escríbenos por WhatsApp o envíanos un correo con el diagnóstico técnico (sin saldos).
+            </p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <a href="${LUMEN_WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" class="btn" style="width:100%; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; background:#25D366; color:#0b141a; font-weight:800; font-size:12.5px; padding:11px 14px; border-radius:12px; border:none;">
+                    ${LUMEN_WA_ICON_SVG}<span>Escribir por WhatsApp</span>
+                </a>
+                <a href="${supportMailHref}" class="btn btn-secondary" style="width:100%; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:7px; text-decoration:none; font-weight:700; font-size:12px; padding:10px 14px; border-radius:12px;">
+                    ${LUMEN_MAIL_ICON_SVG}<span>${LUMEN_SUPPORT_EMAIL}</span>
+                </a>
+            </div>
+        `;
+        const diagBtn = uModal.querySelector('#btn-copy-bug-diag');
+        const bugHost = diagBtn?.closest('.glass-sub-box') || uModal.querySelector('.modal-content');
+        if (diagBtn && bugHost && bugHost.parentElement && bugHost.classList.contains('glass-sub-box')) {
+            bugHost.insertAdjacentElement('beforebegin', waCard);
+        } else if (bugHost) {
+            bugHost.appendChild(waCard);
+        }
+    }
+
+    if (sectionKey === 'about' && !uModal.querySelector('#lumen-about-social-card')) {
+        const socialCard = document.createElement('div');
+        socialCard.id = 'lumen-about-social-card';
+        socialCard.className = 'glass-sub-box';
+        socialCard.style.cssText = 'margin:12px 0; padding:12px 14px;';
+        socialCard.innerHTML = `
+            <strong style="display:block; font-size:12.5px; color:var(--text-main); margin-bottom:3px;">Comunidad y Soporte Oficial</strong>
+            <small style="display:block; font-size:11px; color:var(--text-muted); margin-bottom:10px; line-height:1.35;">
+                Tips financieros, novedades de versión y atención directa.
+            </small>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <a href="${LUMEN_INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:10px 10px; border-radius:12px; font-size:12px; font-weight:800; background:rgba(225, 48, 108, 0.12); color:#e1306c; border:1px solid rgba(225, 48, 108, 0.28);">
+                    ${LUMEN_IG_ICON_SVG}<span>@lumen.appco</span>
+                </a>
+                <a href="${LUMEN_WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:10px 10px; border-radius:12px; font-size:12px; font-weight:800; background:rgba(37, 211, 102, 0.13); color:#16a34a; border:1px solid rgba(37, 211, 102, 0.3);">
+                    ${LUMEN_WA_ICON_SVG}<span>WhatsApp</span>
+                </a>
+            </div>
+            <a href="mailto:${LUMEN_SUPPORT_EMAIL}" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:9px 10px; border-radius:12px; font-size:11.5px; font-weight:700; background:var(--card-bg); color:var(--text-main); border:1px solid var(--border-color);">
+                <span style="color:var(--accent); display:inline-flex;">${LUMEN_MAIL_ICON_SVG}</span><span>${LUMEN_SUPPORT_EMAIL}</span>
+            </a>
+        `;
+        const firstAcc = uModal.querySelector('details.changelog-accordion');
+        const aboutHost = uModal.querySelector('#universal-info-body, .modal-content');
+        if (firstAcc && firstAcc.parentElement) {
+            firstAcc.insertAdjacentElement('beforebegin', socialCard);
+        } else if (aboutHost) {
+            aboutHost.appendChild(socialCard);
+        }
+    }
+
+    // Asegura que cualquier enlace externo use protocolo seguro permitido sin filtrar saldos ni cuentas
     uModal.querySelectorAll('a[href]').forEach((link) => {
         const href = String(link.getAttribute('href') || '').trim();
-        if (!/^mailto:[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\?[a-zA-Z0-9_.%~&=-]*)?$/i.test(href) && !/^https:\/\/funcionif\.github\.io\//i.test(href)) {
+        const isSafeMail = /^mailto:[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\?[a-zA-Z0-9_.%~&=-]*)?$/i.test(href);
+        const isSafeWeb = /^https:\/\/funcionif\.github\.io\//i.test(href)
+            || href === 'https://play.google.com/store/apps/details?id=com.funcionif.lumen'
+            || href === LUMEN_WHATSAPP_URL
+            || href === LUMEN_INSTAGRAM_URL;
+        if (!isSafeMail && !isSafeWeb) {
             link.removeAttribute('href');
         }
     });
+
+    if (sectionKey === 'storage') {
+        const box = uModal.querySelector('.glass-sub-box');
+        if (box && !box.querySelector('#btn-copy-storage-diag')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-copy-storage-diag';
+            btn.className = 'btn btn-secondary';
+            btn.style.cssText = 'width:100%; margin-top:12px; font-size:12px; padding:10px 12px;';
+            btn.textContent = 'Copiar diagnóstico técnico (sin saldos)';
+            btn.addEventListener('click', copyTechDiagToClipboard);
+            box.appendChild(btn);
+        }
+    }
+
+    uModal.querySelector('#btn-copy-bug-diag')?.addEventListener('click', copyTechDiagToClipboard);
 };
+
+// Accesos sutiles a Instagram y WhatsApp al pie del Menú Lateral (#side-drawer)
+const mountDrawerSocialLinks = () => {
+    const drawerScroll = document.querySelector('#side-drawer .drawer-scroll');
+    if (!drawerScroll || document.getElementById('drawer-social-footer')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'drawer-social-footer';
+    wrap.style.cssText = 'margin:14px 2px 4px 2px; display:grid; grid-template-columns:1fr 1fr; gap:8px;';
+    wrap.innerHTML = `
+        <a href="${LUMEN_INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:9px 10px; border-radius:14px; font-size:12px; font-weight:700; background:var(--card-inner-bg); color:var(--text-main); border:1px solid var(--border-color);">
+            <span style="color:#e1306c; display:inline-flex;">${LUMEN_IG_ICON_SVG}</span><span>Instagram</span>
+        </a>
+        <a href="${LUMEN_WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; padding:9px 10px; border-radius:14px; font-size:12px; font-weight:700; background:var(--card-inner-bg); color:var(--text-main); border:1px solid var(--border-color);">
+            <span style="color:#25D366; display:inline-flex;">${LUMEN_WA_ICON_SVG}</span><span>WhatsApp</span>
+        </a>
+    `;
+    drawerScroll.appendChild(wrap);
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountDrawerSocialLinks, { once: true });
+} else {
+    mountDrawerSocialLinks();
+}
 
 const replaceVersionInTextNodes = (rootEl) => {
     if (!rootEl) return;
@@ -545,13 +775,15 @@ if (document.readyState === 'loading') {
     syncAllVersionBadges();
 }
 
+let _whatsNewToastTimer = null;
+
 const checkWhatsNewBanner = () => {
     if (typeof authData === 'undefined' || !authData) return;
     if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) return;
 
     const triggerBioDiscoveryIfNeeded = () => {
-        if (typeof window.checkWhatsNewBanner === 'function' && window.checkWhatsNewBanner !== checkWhatsNewBanner) {
-            window.checkWhatsNewBanner();
+        if (typeof window.checkBiometricDiscoveryBanner === 'function') {
+            window.checkBiometricDiscoveryBanner();
         }
     };
 
@@ -572,6 +804,10 @@ const checkWhatsNewBanner = () => {
         verToast.innerHTML = `${typeof renderIcon === 'function' ? renderIcon('award', 15) : ''}<span></span>`;
         document.body.appendChild(verToast);
         verToast.addEventListener('click', () => {
+            if (_whatsNewToastTimer) {
+                clearTimeout(_whatsNewToastTimer);
+                _whatsNewToastTimer = null;
+            }
             verToast.classList.add('hidden');
             window.openUniversalInfoModal('about');
         });
@@ -581,8 +817,12 @@ const checkWhatsNewBanner = () => {
     if (span) span.textContent = `Nueva versión v${APP_VERSION} • Ver novedades`;
     verToast.classList.remove('hidden');
 
-    setTimeout(() => {
+    if (_whatsNewToastTimer) clearTimeout(_whatsNewToastTimer);
+    _whatsNewToastTimer = setTimeout(() => {
+        _whatsNewToastTimer = null;
         verToast.classList.add('hidden');
         triggerBioDiscoveryIfNeeded();
     }, 6500);
 };
+
+window.checkWhatsNewBanner = checkWhatsNewBanner;
