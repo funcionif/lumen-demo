@@ -1,0 +1,3874 @@
+/* ==========================================
+   13. FICHAS DE DETALLE, TIPS EN VIVO Y FLUJOS SECUNDARIOS (100% SÓLIDOS)
+   ========================================== */
+
+/* 1. Gráfica mensual de extractos y diferidos en Detalle de Tarjeta */
+.statement-bars-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    align-items: end;
+    padding: 10px 8px 8px;
+    margin: 10px 0 12px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.statement-bar-col {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 76px;
+    padding: 6px 3px 5px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.statement-bar-col.active {
+    background-color: var(--surface-card);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.statement-bar-col > :has(> .statement-bar-fill) {
+    flex: 1;
+    width: 100%;
+    max-width: 18px;
+    border-radius: 6px;
+    background-color: var(--hover-bg);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+}
+
+.statement-bar-fill {
+    display: block;
+    width: 16px;
+    min-height: 4px;
+    border-radius: 5px 5px 2px 2px;
+    background-color: var(--text-muted);
+    opacity: 0.42;
+    transition: height 0.22s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.statement-bar-col > :has(> .statement-bar-fill) > .statement-bar-fill {
+    width: 100%;
+}
+
+.statement-bar-col.active .statement-bar-fill {
+    background-color: var(--accent);
+    opacity: 1;
+}
+
+.statement-bar-label {
+    font-size: 0.5938rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+    color: inherit;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.statement-month-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.3125rem 0.6875rem 0.3125rem 0.5625rem;
+    border-radius: 0.25rem 0.5rem 0.5rem 0.25rem;
+    border: none;
+    border-left: 3px solid var(--accent);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.deferred-item-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 3px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 2. Tips inteligentes en vivo de Lumi (Detalle TC, Añadir y formularios) */
+.lumi-smart-tip.is-good { border-left-color: var(--sem-income); }
+.lumi-smart-tip.is-warn { border-left-color: #F59E0B; }
+.lumi-smart-tip.is-critical { border-left-color: var(--sem-danger); }
+
+.lumi-smart-tip-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+
+.lumi-smart-tip-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.3;
+    min-width: 0;
+}
+
+.lumi-smart-tip-title svg {
+    flex-shrink: 0;
+    color: var(--accent);
+}
+
+.lumi-smart-tip-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+    border-radius: 0.25rem 0.375rem 0.375rem 0.25rem;
+    background-color: var(--accent-soft);
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    color: var(--accent);
+    font-size: 0.625rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lumi-smart-tip.is-warn .lumi-smart-tip-badge {
+    background-color: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.32);
+    color: #D97706;
+}
+
+.lumi-smart-tip.is-good .lumi-smart-tip-badge {
+    background-color: var(--sem-income-soft);
+    border-color: transparent;
+    color: var(--sem-income);
+}
+
+.lumi-smart-tip-body {
+    font-size: 0.7188rem;
+    line-height: 1.44;
+    color: var(--text-muted);
+}
+
+.lumi-smart-tip-body b,
+.lumi-smart-tip-body strong {
+    color: var(--text-main);
+}
+
+.lumi-smart-tip-pills,
+.lumi-health-strip,
+.tag-suggestions-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.lumi-smart-tip-pill,
+.lumi-health-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1875rem 0.5625rem 0.1875rem 0.4375rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    background-color: var(--surface-subtle);
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent);
+    color: var(--text-muted);
+    font-size: 0.6562rem;
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.lumi-smart-tip-pill b,
+.lumi-smart-tip-pill strong,
+.lumi-health-pill b {
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+.lumi-smart-tip-pill.good,
+.lumi-health-pill.good {
+    color: var(--sem-income);
+    border-color: color-mix(in srgb, var(--sem-income) 30%, var(--border-color));
+}
+
+.lumi-smart-tip-pill.warn,
+.lumi-health-pill.warn {
+    color: #D97706;
+    border-color: rgba(245, 158, 11, 0.32);
+}
+
+/* 3. Simuladores (Abono extra, Ahorro), Historial de Deuda, Activos y Bento Picker */
+.extra-sim-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.extra-sim-option-card {
+    padding: 11px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+}
+
+.extra-sim-option-card.is-recommended {
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+}
+
+.extra-sim-tag {
+    display: inline-block;
+    font-size: 0.5938rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    padding: 0.125rem 0.4375rem 0.125rem 0.375rem;
+    border-radius: 0.1875rem 0.375rem 0.375rem 0.1875rem;
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.extra-sim-tag.neutral {
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+}
+
+.debt-ledger-row {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.debt-ledger-row:last-child { border-bottom: none; }
+
+.debt-ledger-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+}
+
+.debt-ledger-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+}
+
+.debt-ledger-pill,
+.acc-mgmt-pill,
+.cdt-type-pill,
+.bento-picker-star-pill,
+.bento-picker-amt-pill,
+.tx-advance-quota-badge,
+.subcat-rec-paused-pill,
+.cat-median-hint-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1875rem 0.5625rem 0.1875rem 0.5rem;
+    border-radius: 0.25rem 0.5rem 0.5rem 0.25rem;
+    border: none;
+    border-left: 3px solid currentColor;
+    background-color: color-mix(in srgb, currentColor 8%, var(--surface-card));
+    color: var(--text-muted);
+    font-size: 0.6562rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bento-picker-amt-pill {
+    color: var(--sem-income);
+    font-weight: 800;
+}
+
+.cdt-type-pill,
+.bento-picker-star-pill,
+.tx-advance-quota-badge,
+.cat-median-hint-pill {
+    color: var(--accent);
+}
+
+label > .cdt-type-pill {
+    border-left: none;
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.subcat-rec-paused-pill {
+    color: var(--sem-alert);
+}
+
+.debt-ledger-pill.is-cap,
+#detail-debt-history-list .debt-ledger-pill.is-cap {
+    color: var(--sem-income);
+    background-color: var(--sem-income-soft);
+    border-left-color: var(--sem-income);
+}
+
+.debt-ledger-pill.is-int,
+#detail-debt-history-list .debt-ledger-pill.is-int {
+    color: var(--sem-danger);
+    background-color: var(--sem-danger-soft);
+    border-left-color: var(--sem-danger);
+}
+
+.asset-ob-preset-btn,
+.asset-ob-link-rec-btn,
+.asset-ob-edit-btn,
+.asset-ob-pay-btn,
+.asset-ob-del-btn,
+.cat-median-apply-btn,
+.bs-quick-date-btn,
+.ia-preset-btn,
+.qa-route-btn,
+.widget-error-retry-btn,
+.tag-suggestion-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.asset-ob-pay-btn {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.asset-ob-del-btn {
+    color: var(--sem-danger);
+    background-color: var(--sem-danger-soft);
+    border-color: transparent;
+}
+
+.sav-sim-bar-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+    display: flex;
+    margin: 8px 0;
+}
+
+.sav-sim-bar-principal { height: 100%; background-color: var(--accent); }
+.sav-sim-bar-interest { height: 100%; background-color: var(--sem-income); }
+.table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* 4. Calendario Financiero Ampliado y Centro de Notificaciones */
+.notif-center-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.urgent-strip-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.full-cal-cell { position: relative; }
+
+.cal-card-cycle-tag {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #0EA5E9;
+}
+
+.cal-card-cycle-tag.is-pay { background-color: #F59E0B; }
+.full-cal-cell-top { width: 100%; display: flex; align-items: center; justify-content: center; }
+
+.full-cal-metrics {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    margin-top: 2px;
+    min-height: 14px;
+}
+
+.full-cal-day-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.full-cal-day-stats,
+.full-cal-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.full-cal-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5625rem 0.25rem 0.5rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    background-color: var(--surface-subtle);
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.full-cal-day-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* 5. Revisión de Recurrentes Automáticos (.arr-*) e Inicio Rápido (.qs-*) */
+.arr-modal-card {
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: 88dvh;
+}
+
+.arr-hero-head {
+    position: relative;
+    padding: 20px 18px 14px;
+    text-align: center;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.arr-close-x {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.arr-eyebrow-pill,
+.qs-colilla-pill,
+.qs-finish-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1875rem 0.625rem 0.1875rem 0.5rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.arr-items-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.arr-item-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.arr-item-top,
+.arr-scheduled-bar,
+.arr-card-foot,
+.arr-amount-meta,
+.tx-variance-box,
+.cxc-pdf-pick-row,
+.shared-extra-debtor-row,
+.qs-colilla-head,
+.qs-fixed-item-top,
+.qs-fixed-controls-row,
+.qs-item-bottom-meta,
+.qs-finish-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.arr-item-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.arr-item-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.arr-item-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.arr-type-badge,
+.arr-gmf-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1875rem 0.5rem 0.1875rem 0.4375rem;
+    border-radius: 0.25rem 0.375rem 0.375rem 0.25rem;
+    background-color: var(--surface-subtle);
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent);
+    font-size: 0.625rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.arr-amount-box,
+.qs-finish-kpi-box,
+.qs-quincena-box,
+.calibrator-stat-cell {
+    padding: 10px 12px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.arr-amount-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.arr-edit-cue-btn,
+.arr-reset-amt-btn,
+.arr-inline-defer-btn,
+.qs-pill-choice,
+.qs-cycle-mini-btn,
+.qs-remove-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.qs-pill-choice.active,
+.qs-cycle-mini-btn.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.arr-held-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background-color: rgba(245, 158, 11, 0.09);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    font-size: 0.7188rem;
+    line-height: 1.42;
+    color: var(--text-main);
+}
+
+.qs-finish-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+/* Separación simétrica de 10 px entre Corte/Pago, consejo de Lumi y extracto */
+.lumi-live-tips-stack > .lumi-smart-tip:last-child {
+    margin-bottom: 0;
+}
+
+#account-detail-view .lumi-live-tips-stack {
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+
+#account-detail-view :not(.lumi-live-tips-stack) > .lumi-smart-tip {
+    margin-top: 10px;
+}
+
+/* Extender hojas inferiores casi al tope en móviles (sin tocar diálogos centrados) */
+@media (max-width: 639px) {
+    .modal:not([style*="align-items: center"]):not([style*="align-items:center"]) {
+        padding-top: calc(var(--safe-top) + 10px);
+    }
+
+    #accounts-modal > .modal-content,
+    #accounts-list-view,
+    #cards-modal > .modal-content,
+    #debts-modal > .modal-content,
+    #receivables-modal > .modal-content,
+    #pockets-modal > .modal-content,
+    #subscriptions-modal > .modal-content,
+    #assets-modal > .modal-content,
+    #analytics-modal > .modal-content,
+    #profile-modal > .modal-content,
+    #notifications-center-modal > .modal-content,
+    #full-calendar-modal > .modal-content,
+    #transaction-modal > .modal-content.tx-modal-shell {
+        max-height: calc(100dvh - var(--safe-top) - 10px) !important;
+    }
+
+    #accounts-modal > .modal-content:has(#account-detail-view:not(.hidden)) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        height: calc(100dvh - var(--safe-top) - 10px) !important;
+    }
+
+    #account-detail-view:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+}
+
+/* Optimización extra de altura útil para teléfonos compactos (ej. iPhone SE 375x667) */
+@media (max-width: 639px) and (max-height: 700px) {
+    .modal:not([style*="align-items: center"]):not([style*="align-items:center"]) {
+        padding-top: calc(var(--safe-top) + 6px);
+    }
+
+    #accounts-modal > .modal-content,
+    #accounts-list-view,
+    #cards-modal > .modal-content,
+    #debts-modal > .modal-content,
+    #receivables-modal > .modal-content,
+    #pockets-modal > .modal-content,
+    #subscriptions-modal > .modal-content,
+    #assets-modal > .modal-content,
+    #analytics-modal > .modal-content,
+    #profile-modal > .modal-content,
+    #notifications-center-modal > .modal-content,
+    #full-calendar-modal > .modal-content,
+    #transaction-modal > .modal-content.tx-modal-shell {
+        max-height: calc(100dvh - var(--safe-top) - 6px) !important;
+    }
+
+    #accounts-modal > .modal-content:has(#account-detail-view:not(.hidden)) {
+        height: calc(100dvh - var(--safe-top) - 6px) !important;
+    }
+
+    #account-detail-view .modal-header {
+        padding: 12px 16px 10px 16px !important;
+    }
+
+    #detail-account-name {
+        font-size: 1.1562rem !important;
+        margin-bottom: 10px !important;
+    }
+
+    .statement-bar-col {
+        height: 66px;
+    }
+}
+
+/* 6. Unificación global de inputs fuera de .form-group y switches armónicos */
+#reconcile-real-amount,
+#recovery-code-input,
+#cdt-entidad,
+#cdt-capital,
+#cdt-tasa,
+#cdt-plazo,
+#cdt-fecha,
+#cdt-retefuente,
+#bento-quick-cat-name,
+#bento-quick-cat-limit,
+.ns-item-name,
+.ns-item-amount,
+.qs-std-input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: max(16px, 1rem);
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#reconcile-real-amount:focus,
+#recovery-code-input:focus,
+#cdt-entidad:focus,
+#cdt-capital:focus,
+#cdt-tasa:focus,
+#cdt-plazo:focus,
+#cdt-fecha:focus,
+#cdt-retefuente:focus,
+#bento-quick-cat-name:focus,
+#bento-quick-cat-limit:focus,
+.ns-item-name:focus,
+.ns-item-amount:focus,
+.qs-std-input:focus {
+    border-color: var(--accent);
+    background-color: var(--surface-card);
+}
+
+/* 7. Coherencia Bento en Detalle de Cuenta / Tarjeta (conservando colores semánticos de valores) */
+#card-extra-info.card-specs-box {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin-bottom: 12px;
+}
+
+#card-extra-info .specs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 15px 12px 15px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px 18px 0 0;
+    margin: 0;
+}
+
+#card-extra-info .specs-grid small {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+}
+
+#card-extra-info .specs-grid strong {
+    display: block;
+    font-size: max(16px, 1rem);
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+#card-extra-info .specs-dates {
+    padding: 8px 15px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-top: none;
+    border-radius: 0 0 18px 18px;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 0 0 10px 0;
+}
+
+#card-min-payment-box {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px !important;
+    padding: 14px 15px !important;
+    margin: 10px 0 !important;
+}
+
+.statement-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.statement-chart-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 32px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.statement-chart-toggle.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.statement-meta-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 0;
+    margin: 8px 0 4px 0;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+}
+
+.statement-meta-list b {
+    color: var(--text-main);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Rubros del extracto mensual: contenedor en COLUMNA para que la pestaña desplegada abra ABAJO */
+#detail-card-min-breakdown.statement-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 4px;
+}
+
+#detail-card-min-breakdown > * {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 2px !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+#detail-card-min-breakdown > *:last-child {
+    border-bottom: none !important;
+}
+
+/* Fila superior clicable (Concepto a la izquierda + Valor y ▾ a la derecha) */
+#detail-card-min-breakdown > div:has(> :nth-child(2)) > :first-child,
+#detail-card-min-breakdown > details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    cursor: pointer;
+}
+
+#detail-card-min-breakdown > div:has(> :nth-child(2)) > :first-child > :first-child,
+#detail-card-min-breakdown > details > summary > :first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+#detail-card-min-breakdown > div:has(> :nth-child(2)) > :first-child > :first-child > :first-child {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
+}
+
+#detail-card-min-breakdown > div:has(> :nth-child(2)) > :first-child > :first-child > :nth-child(n+2) {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.28;
+}
+
+#detail-card-min-breakdown > div:has(> :nth-child(2)) > :first-child > :last-child,
+#detail-card-min-breakdown > details > summary > :last-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Pestaña desplegada abajo (Capital / Interés / botón Editar) a ancho completo sin encimarse */
+#detail-card-min-breakdown > div > :nth-child(n+2),
+#detail-card-min-breakdown > details > div {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+    line-height: 1.4;
+    white-space: normal;
+}
+
+#btn-detail-card-ics {
+    min-height: 40px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin: 0 0 10px 0 !important;
+}
+
+/* Compras Diferidas Activas y Cupos Rotativos (mantiene rojo/verde en valores) */
+#card-deferred-section {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px;
+    padding: 13px 15px !important;
+    margin: 0 0 10px 0 !important;
+}
+
+.deferred-item-card {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+.deferred-item-card:first-child { padding-top: 4px !important; }
+.deferred-item-card:last-child { border-bottom: none !important; padding-bottom: 2px !important; }
+
+.deferred-item-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.deferred-item-top > span:first-child {
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
+    min-width: 0;
+    flex: 1;
+}
+
+.deferred-item-top > span:last-child {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.deferred-item-sub b {
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.card-rev-extra-sim-accordion {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px !important;
+    padding: 12px 14px !important;
+    margin: 0 0 10px 0 !important;
+}
+
+/* Bloque inferior de conciliación (conserva color rojo/verde del saldo registrado) */
+#account-detail-view .glass-sub-box:has(#reconcile-form) {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 14px 15px;
+}
+
+#account-detail-view #detail-account-balance {
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+#account-detail-view #reconcile-form button[type="submit"] {
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 0 16px;
+}
+
+/* 8. Widgets de Pasivos (Préstamos vigentes y Tarjetas de crédito) en Resumen */
+.dash-liability-kpi-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.bento-cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bento-cards-stack > .dash-tc-row {
+    margin-bottom: 0;
+}
+
+.dash-tc-row {
+    padding: 12px 13px;
+    border-radius: 15px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dash-tc-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+}
+
+.dash-tc-top > span:first-child {
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    min-width: 0;
+}
+
+.dash-tc-top > span:last-child {
+    margin-left: auto;
+    text-align: right;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Evita que "/ $ 6.000.000,00" se parta dejando la barra "/" huérfana arriba */
+.dash-tc-top small,
+#dashboard-cards-widget .dash-tc-row small {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+#dashboard-cards-widget .dash-tc-row > div {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.dash-tc-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.32;
+}
+
+/* En Préstamos vigentes, apilar Cuota y metadatos en 2 líneas limpias de ancho completo */
+#dashboard-debts-widget .dash-tc-sub {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+/* 9. Control Anual, Hoja de Balance (Analítica), Detalles de Deuda y Atajos de Nómina */
+.bs-row-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.bs-cell-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.bs-cell-name-text {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.25;
+}
+
+.widget-mini-footer-pill,
+.pbo-sel-bottom {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+#debt-extra-info div[style*="justify-content:space-between"],
+#debt-extra-info div[style*="justify-content: space-between"] {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+#quick-payroll-shortcut button {
+    font-size: 0.7188rem !important;
+    line-height: 1.25 !important;
+    padding: 8px 10px !important;
+}
+
+@media (max-width: 420px) {
+    /* Unificar KPIs de 3 columnas (Tarjetas en Resumen y Control Anual) al patrón Bento 1 + 2 sin recortes */
+    #dashboard-cards-widget > .dash-strip-grid,
+    #annual-control-modal .dash-strip-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        padding: 11px 12px !important;
+    }
+
+    #dashboard-cards-widget > .dash-strip-grid > .dash-strip-item:first-child {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    #dashboard-cards-widget > .dash-strip-grid > .dash-strip-item:nth-child(2) {
+        text-align: left;
+        border-left: none;
+        border-right: none;
+        padding: 0;
+    }
+
+    #dashboard-cards-widget > .dash-strip-grid > .dash-strip-item:last-child {
+        text-align: right;
+    }
+
+    #annual-control-modal .dash-strip-grid > .dash-strip-item:first-child {
+        text-align: left;
+    }
+
+    #annual-control-modal .dash-strip-grid > .dash-strip-item:nth-child(2) {
+        text-align: right;
+        border-left: none;
+        border-right: none;
+        padding: 0;
+    }
+
+    #annual-control-modal .dash-strip-grid > .dash-strip-item:last-child {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-color);
+    }
+}
+
+/* Respiro al final de Resumen para no chocar con el botón flotante ↑ */
+#dashboard-widgets-container {
+    padding-bottom: 58px;
+}
+
+#lumen-scroll-top-btn.is-visible ~ #dashboard-widgets-container,
+body:has(#lumen-scroll-top-btn.is-visible) #dashboard-widgets-container {
+    padding-bottom: 68px;
+}
+
+/* 10. Acordeones compactos en Patrimonio y cuentas (#balance-sheet-list) */
+#balance-sheet-list.bento-list-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+details.bs-group-card {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+    margin: 0;
+}
+
+details.bs-group-card > summary.bs-group-head {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 11px;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+details.bs-group-card > summary.bs-group-head::-webkit-details-marker {
+    display: none;
+}
+
+.bs-group-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.bs-group-left .entity-icon-box,
+.bs-group-body .entity-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+}
+
+.bs-group-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.bs-group-title {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+.bs-group-sub {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+.bs-group-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.bs-group-total {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bs-group-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: transform 180ms ease;
+    flex-shrink: 0;
+}
+
+details.bs-group-card[open] > summary.bs-group-head .bs-group-chevron {
+    transform: rotate(180deg);
+}
+
+.bs-group-body {
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--border-color);
+    padding: 2px 11px;
+}
+
+.bs-group-body .bs-row {
+    padding: 9px 0;
+}
+
+/* 11. Aire y alineación limpia en Metas de ahorro, Tarjetas y Préstamos (Resumen) */
+#dash-savings-top-pockets {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px solid var(--border-color);
+}
+
+#dash-savings-top-pockets .extra-widget-mini-bar-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+}
+
+#dash-savings-top-pockets .extra-widget-mini-bar-row > div:first-child {
+    width: 100%;
+    margin-bottom: 0 !important;
+    font-size: 0.7812rem !important;
+    align-items: baseline !important;
+}
+
+#dash-savings-top-pockets .pace-bar-track {
+    width: 100%;
+    height: 6px !important;
+}
+
+/* Quitar sangría forzada de 28px y dar respiro interno en tarjetas de Resumen */
+#dashboard-cards-widget .dash-tc-row,
+#dashboard-debts-widget .dash-tc-row {
+    padding: 13px 14px;
+    gap: 9px;
+}
+
+#dashboard-cards-widget .dash-tc-row > div {
+    padding-left: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+#dashboard-cards-widget .dash-tc-sub {
+    margin-top: 0 !important;
+    font-size: 0.7188rem;
+    gap: 4px 12px;
+}
+
+/* Acordeón desplegable limpio para listas de Tarjetas y Préstamos en Resumen */
+details.dash-collapse-list {
+    margin-top: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+details.dash-collapse-list > summary.dash-collapse-head {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 13px;
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+details.dash-collapse-list > summary.dash-collapse-head::-webkit-details-marker {
+    display: none;
+}
+
+details.dash-collapse-list > summary.dash-collapse-head .bs-group-chevron {
+    transition: transform 180ms ease;
+}
+
+details.dash-collapse-list[open] > summary.dash-collapse-head .bs-group-chevron {
+    transform: rotate(180deg);
+}
+
+.dash-collapse-body {
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--border-color);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* 12. Equilibrio en Salud financiera (2x2 en línea) y Préstamos vigentes (todos los tamaños) */
+#dash-health-pillars-mini.health-hairline-2x2,
+#dash-health-pillars-mini.health-mini-pillars-grid {
+    margin-top: 10px;
+}
+
+#dash-health-pillars-mini .health-pillar-cell,
+#dash-health-pillars-mini .health-mini-pillar-cell {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px 9px 2px;
+}
+
+#dash-health-pillars-mini .health-pillar-cell:nth-child(2n),
+#dash-health-pillars-mini .health-mini-pillar-cell:nth-child(2n) {
+    padding: 9px 2px 9px 12px;
+}
+
+#dash-health-pillars-mini .health-pillar-cell strong,
+#dash-health-pillars-mini .health-mini-pillar-cell strong {
+    font-size: 0.875rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Préstamos vigentes: estructura uniforme en 2 líneas limpias (título arriba, saldo alineado a la izquierda abajo) */
+#dashboard-debts-widget .dash-tc-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+#dashboard-debts-widget .dash-tc-top > span:first-child {
+    width: 100%;
+}
+
+#dashboard-debts-widget .dash-tc-top > span:last-child {
+    margin-left: 0;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: 1.25;
+}
+
+/* Contraste visible para la pista de la barra dentro de tarjetas sobre --surface-subtle */
+.dash-tc-row .pace-bar-track {
+    background-color: color-mix(in srgb, var(--text-muted) 18%, transparent);
+    overflow: hidden;
+}
+
+#dashboard-cards-widget .dash-tc-row .pace-bar-track {
+    overflow: visible;
+}
+
+/* 13. Personalización de Cuentas y Tarjetas: Todo el recuadro vs. Solo el borde */
+#entity-card-style-wrap .segmented-btn.active {
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Cuentas: modo Solo el borde (tinte editorial sutil + acento tipográfico AA) */
+.acc-mate-row.is-outline {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 4%, var(--surface-card));
+    border: 1.5px solid color-mix(in srgb, var(--entity-solid, var(--border-color)) 78%, transparent);
+}
+
+.acc-mate-row.is-outline .acc-mate-title span:first-child {
+    color: var(--entity-fg, var(--text-main));
+}
+
+.acc-mate-row.is-outline .acc-mate-bal:not(.is-neg):not(.is-zero) {
+    color: var(--entity-fg, var(--text-main));
+}
+
+.acc-mate-row.is-outline .btn-icon-only:not([data-lumen-cmd="deleteAccount"]) {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    border-color: color-mix(in srgb, var(--entity-solid, var(--border-color)) 24%, transparent);
+    color: var(--entity-fg, var(--text-main));
+}
+
+/* Cuentas: modo Todo el recuadro con contraste automático AA */
+.acc-mate-row.is-solid {
+    background-color: var(--entity-solid, #1E293B);
+    color: var(--entity-ink, #FFFFFF);
+    border: 1px solid color-mix(in srgb, var(--entity-ink, #FFFFFF) 18%, transparent);
+}
+
+.acc-mate-row.is-solid .acc-mate-title,
+.acc-mate-row.is-solid .acc-mate-title span,
+.acc-mate-row.is-solid .acc-mate-bal,
+.acc-mate-row.is-solid .acc-mate-bal.is-neg,
+.acc-mate-row.is-solid .acc-mate-bal.is-zero {
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+.acc-mate-row.is-solid .acc-mate-sub,
+.acc-mate-row.is-solid .acc-mate-right > span {
+    color: var(--entity-ink, #FFFFFF) !important;
+    opacity: 0.84;
+}
+
+.acc-mate-row.is-solid .entity-icon-box {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 16%, transparent) !important;
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+.acc-mate-row.is-solid .btn-icon-only {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 26%, transparent) !important;
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+/* Préstamos y Deudas: modo Solo el borde */
+.debt-mate-card.is-outline {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 4%, var(--surface-card));
+    border: 1.5px solid color-mix(in srgb, var(--entity-solid, var(--border-color)) 82%, transparent);
+}
+
+.debt-mate-card.is-outline .acc-mate-title > span:first-child,
+.debt-mate-card.is-outline .acc-mate-bal:not(.is-zero) {
+    color: var(--entity-fg, var(--text-main));
+}
+
+.debt-mate-card.is-outline .btn-icon-only:not([data-lumen-cmd="deleteAccount"]) {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    border-color: color-mix(in srgb, var(--entity-solid, var(--border-color)) 26%, transparent);
+    color: var(--entity-fg, var(--text-main));
+}
+
+.debt-mate-card.is-outline .debt-card-foot,
+.debt-mate-card.is-outline .debt-mate-meta-row {
+    border-top-color: color-mix(in srgb, var(--entity-solid, var(--border-color)) 22%, var(--border-color));
+}
+
+/* Préstamos y Deudas: modo Todo el recuadro con contraste automático AA */
+.debt-mate-card.is-solid {
+    background-color: var(--entity-solid, #1E293B);
+    color: var(--entity-ink, #FFFFFF);
+    border: 1px solid color-mix(in srgb, var(--entity-ink, #FFFFFF) 18%, transparent);
+}
+
+.debt-mate-card.is-solid .acc-mate-title,
+.debt-mate-card.is-solid .acc-mate-title > span:first-child,
+.debt-mate-card.is-solid .acc-mate-bal,
+.debt-mate-card.is-solid .debt-quota-val,
+.debt-mate-card.is-solid .debt-libranza-inline {
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+.debt-mate-card.is-solid .acc-mate-sub,
+.debt-mate-card.is-solid .acc-mate-right > span,
+.debt-mate-card.is-solid .debt-card-chevron,
+.debt-mate-card.is-solid .debt-mate-meta-row {
+    color: var(--entity-ink, #FFFFFF) !important;
+    opacity: 0.86;
+}
+
+.debt-mate-card.is-solid .debt-card-foot,
+.debt-mate-card.is-solid .debt-mate-meta-row {
+    border-top-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 20%, transparent);
+}
+
+.debt-mate-card.is-solid .entity-icon-box,
+.debt-mate-card.is-solid .widget-badge,
+.debt-mate-card.is-solid .debt-amort-tag {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 16%, transparent) !important;
+    border-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 24%, transparent) !important;
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+.debt-mate-card.is-solid .widget-badge {
+    border-left-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 82%, transparent) !important;
+}
+
+.debt-mate-card.is-solid .btn-icon-only {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 26%, transparent) !important;
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+/* Tarjetas de crédito: modo Solo el borde (estética editorial tintada + contraste AA) */
+.mate-credit-card.is-outline {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 5%, var(--surface-card));
+    color: var(--text-main);
+    border: 1.8px solid color-mix(in srgb, var(--entity-solid, var(--accent)) 85%, transparent);
+}
+
+.mate-credit-card.is-outline .mate-card-title {
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+.mate-credit-card.is-outline .mate-card-title svg {
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+.mate-credit-card.is-outline .mate-card-debt {
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+.mate-credit-card.is-outline .mate-card-avail {
+    color: var(--text-main);
+    opacity: 0.78;
+}
+
+.mate-credit-card.is-outline .mate-card-meta {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+.mate-credit-card.is-outline strong.mate-card-meta {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    color: var(--entity-fg, var(--entity-solid));
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.mate-credit-card.is-outline .mate-card-status:not(.is-warn) {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+.mate-credit-card.is-outline .card-palette-btn {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    border-color: color-mix(in srgb, var(--entity-solid, var(--border-color)) 24%, transparent);
+    color: var(--entity-fg, var(--text-main));
+}
+
+.mate-credit-card.is-outline .mate-card-bar-track {
+    background-color: var(--entity-soft, var(--surface-subtle));
+}
+
+.mate-credit-card.is-outline .mate-card-bar-fill {
+    background-color: var(--entity-solid, var(--accent));
+}
+
+/* 14. Distribución equilibrada en Tarjetas de Crédito y Cuentas y Liquidez */
+.mate-credit-card {
+    padding: 16px;
+}
+
+.mate-card-top {
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.mate-card-title {
+    min-width: 0;
+    flex: 1;
+    gap: 7px;
+    font-size: 0.9062rem;
+    line-height: 1.2;
+}
+
+.mate-card-title svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.mate-card-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.mate-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.mate-card-status {
+    font-size: 0.6562rem;
+    padding: 3px 8px;
+    white-space: nowrap;
+}
+
+.card-palette-btn {
+    width: 26px;
+    height: 26px;
+}
+
+.mate-card-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mate-card-hero-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.mate-card-kicker {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    opacity: 0.78;
+    margin-bottom: 2px;
+}
+
+.mate-card-debt {
+    font-size: 1.375rem;
+    line-height: 1.12;
+    letter-spacing: -0.6px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.mate-card-pct {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 16%, transparent);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.mate-credit-card .mate-card-bar-track {
+    margin: 12px 0 10px 0;
+}
+
+.mate-card-specs {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.mate-card-spec-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px 10px;
+}
+
+.mate-card-avail,
+.mate-card-limit,
+.mate-card-meta,
+.mate-card-min {
+    display: inline-block;
+    margin-top: 0;
+    font-size: 0.7188rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.mate-card-limit {
+    opacity: 0.82;
+    font-weight: 600;
+}
+
+.mate-card-min {
+    font-weight: 800;
+    opacity: 1;
+}
+
+/* Ajustes tipográficos del modo Solo el borde en Tarjetas */
+.mate-credit-card.is-outline .mate-card-kicker,
+.mate-credit-card.is-outline .mate-card-limit,
+.mate-credit-card.is-outline .mate-card-meta {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+.mate-credit-card.is-outline .mate-card-avail {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+.mate-credit-card.is-outline .mate-card-avail b {
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.mate-credit-card.is-outline .mate-card-pct {
+    background-color: var(--entity-soft, var(--surface-subtle));
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+.mate-credit-card.is-outline .mate-card-min {
+    color: var(--entity-fg, var(--entity-solid));
+}
+
+/* Cuentas y Liquidez: 2 filas simétricas de ancho completo (cero espacio muerto) */
+.acc-mate-row.acc-mate-v2 {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 11px 13px;
+}
+
+.acc-card-head,
+.acc-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.acc-mate-v2 .acc-mate-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.acc-mate-v2 .entity-icon-box {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    flex-shrink: 0;
+}
+
+.acc-mate-v2 .acc-mate-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.acc-mate-v2 .acc-mate-title span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.acc-default-star {
+    color: var(--accent);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+}
+
+.acc-mate-v2.is-solid .acc-default-star {
+    color: var(--entity-ink, #FFFFFF) !important;
+}
+
+.acc-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.acc-mate-v2 .btn-icon-only {
+    width: 27px;
+    height: 27px;
+    border-radius: 9px;
+}
+
+.acc-card-foot {
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+}
+
+.acc-mate-v2.is-solid .acc-card-foot {
+    border-top-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 18%, transparent);
+}
+
+.acc-mate-v2 .acc-mate-sub {
+    font-size: 0.7188rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+}
+
+.acc-card-bal-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.acc-mate-v2 .acc-mate-bal {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.acc-card-chevron {
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.acc-mate-v2.is-solid .acc-card-chevron {
+    color: var(--entity-ink, #FFFFFF);
+    opacity: 0.8;
+}
+
+/* 15. Fijar cabecera de Cuentas en 1 línea y micro-indicador GMF (UVT) discreto */
+#accounts-summary-list .acc-mate-row.acc-mate-v2 {
+    gap: 8px;
+}
+
+#accounts-summary-list .acc-mate-row.acc-mate-v2 > .acc-card-head {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+#accounts-summary-list .acc-mate-row.acc-mate-v2 > .acc-card-head > .acc-mate-left {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+#accounts-summary-list .acc-mate-row.acc-mate-v2 > .acc-card-head > .acc-card-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.acc-gmf-micro {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 1px 0;
+}
+
+.acc-gmf-micro-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.625rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.2;
+    letter-spacing: 0.05px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.acc-gmf-micro-pct {
+    font-weight: 700;
+    opacity: 0.9;
+    white-space: nowrap;
+}
+
+.acc-gmf-micro-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--text-muted) 16%, transparent);
+    overflow: hidden;
+}
+
+.acc-gmf-micro-fill {
+    height: 100%;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 68%, transparent);
+    transition: width 0.25s ease;
+}
+
+.acc-gmf-micro.is-warn .acc-gmf-micro-top {
+    color: var(--sem-alert);
+}
+
+.acc-gmf-micro.is-warn .acc-gmf-micro-fill {
+    background-color: var(--sem-alert);
+}
+
+.acc-gmf-micro.is-over .acc-gmf-micro-top {
+    color: var(--sem-danger);
+    font-weight: 700;
+}
+
+.acc-gmf-micro.is-over .acc-gmf-micro-fill {
+    background-color: var(--sem-danger);
+}
+
+.acc-mate-v2.is-solid .acc-gmf-micro-top {
+    color: var(--entity-ink, #FFFFFF) !important;
+    opacity: 0.82;
+}
+
+.acc-mate-v2.is-solid .acc-gmf-micro-track {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 22%, transparent);
+}
+
+.acc-mate-v2.is-solid .acc-gmf-micro-fill {
+    background-color: color-mix(in srgb, var(--entity-ink, #FFFFFF) 84%, transparent);
+}
+
+/* 16. Cierre de auditoría integral: histórico de aportes, Modal Préstamos, Analítica y Control Anual */
+#detail-debt-history-list .debt-ledger-row {
+    padding: 10px 12px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+#detail-debt-history-list .debt-ledger-row-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    font-size: 0.7812rem;
+}
+
+#detail-debt-history-list .debt-ledger-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+#detail-debt-history-list .debt-ledger-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+    border-radius: 0.25rem 0.375rem 0.375rem 0.25rem;
+    font-size: 0.6562rem;
+    font-weight: 700;
+    background-color: var(--surface-subtle);
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, currentColor 70%, transparent);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+#detail-debt-history-list .debt-ledger-pill.is-cap {
+    background-color: var(--sem-income-soft);
+    border-color: transparent;
+    color: var(--sem-income);
+}
+
+#detail-debt-history-list .debt-ledger-pill.is-int {
+    background-color: var(--sem-danger-soft);
+    border-color: transparent;
+    color: var(--sem-danger);
+}
+
+/* Modal Préstamos: dar ancho completo al saldo protagonista y envolver Plan Avalancha en móvil */
+#debts-modal *:has(> #open-debt-planner-btn) {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+#debts-modal *:has(> #open-debt-planner-btn) > div:has(#debts-total-amount) {
+    flex: 1 1 220px !important;
+    min-width: 0 !important;
+}
+
+#debts-modal #debts-total-amount {
+    font-size: clamp(1.375rem, 6.4vw, 1.75rem) !important;
+}
+
+/* Modal Analítica (Hoja de Balance): ajustar las 4 píldoras de filtro sin desborde derecho */
+#analytics-balancesheet-card .bs-filter-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#analytics-balancesheet-card .bs-filter-strip .pill-btn {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 0.7188rem;
+}
+
+/* Modal Control Anual: pasar el resumen de 3 columnas estrechas a 2 + 1 en móvil compacto */
+@media (max-width: 420px) {
+    #annual-control-modal .annual-hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    #annual-control-modal .annual-hero-cell:last-child {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #annual-control-modal .annual-hero-cell:last-child small,
+    #annual-control-modal .annual-hero-cell:last-child span {
+        margin: 0;
+    }
+
+    #annual-control-modal .annual-hero-cell:last-child strong {
+        margin-left: auto;
+    }
+}
+
+/* 17. Lectura completa del banco en Histórico de aportes + holgura en Transferencia */
+#detail-debt-history-list .debt-ledger-row-top {
+    align-items: flex-start;
+}
+
+#detail-debt-history-list .debt-ledger-row-top > span {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.32;
+    word-break: break-word;
+}
+
+#tx-type-segmented.tx-type-segmented {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 0.94fr) minmax(0, 1.18fr);
+    gap: 4px;
+}
+
+#tx-type-segmented .tx-type-btn {
+    font-size: 0.75rem;
+    padding: 0 6px;
+    gap: 4px;
+}
+
+/* 18. Filtro Bento de Movimientos (ESTADO / ETIQUETA + hoja Filtrar Movimientos) */
+.history-bento-trigger-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+}
+
+.history-bento-trigger-copy small {
+    font-size: 0.5938rem;
+    font-weight: 800;
+    letter-spacing: 0.45px;
+    color: var(--text-muted);
+    line-height: 1.1;
+}
+
+.history-bento-trigger-copy strong {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-bento-chev {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+}
+
+.history-bento-trigger.is-active .history-bento-trigger-icon,
+.history-bento-trigger.is-active .history-bento-count-pill {
+    background-color: var(--surface-card);
+    color: var(--accent);
+}
+
+.hbf-section-block {
+    margin-bottom: 14px;
+}
+
+.hbf-section-block:last-child {
+    margin-bottom: 4px;
+}
+
+.hbf-section-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin: 2px 4px 8px 4px;
+}
+
+.hbf-group-card {
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background-color: var(--surface-card);
+    overflow: hidden;
+}
+
+.hbf-option-row {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-main);
+    padding: 11px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.hbf-option-row:last-child {
+    border-bottom: none;
+}
+
+.hbf-option-row.is-active {
+    background-color: var(--accent-soft);
+}
+
+.hbf-opt-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+}
+
+.hbf-opt-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+}
+
+.hbf-opt-icon.is-accent,
+.hbf-opt-icon.is-trf { background-color: var(--accent-soft); color: var(--accent); }
+.hbf-opt-icon.is-warn { background-color: var(--sem-alert-soft); color: var(--sem-alert); }
+.hbf-opt-icon.is-inc { background-color: var(--sem-income-soft); color: var(--sem-income); }
+.hbf-opt-icon.is-exp { background-color: var(--sem-danger-soft); color: var(--sem-danger); }
+
+.hbf-opt-label {
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hbf-opt-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.hbf-opt-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* 19. Presupuesto unificado con filtro Bento (VISTA + OPCIONES) */
+.budget-legacy-hidden {
+    display: none !important;
+}
+
+#budget-bento-filters-bar {
+    margin: 2px 0 4px 0;
+}
+
+.budget-edit-mode-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 13px;
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.bbf-section-head-split {
+    justify-content: space-between;
+}
+
+.bbf-help-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.bbf-opt-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+}
+
+.bbf-opt-sub {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.25;
+}
+
+.bbf-cap-editor {
+    padding: 10px 12px 12px 12px;
+    background-color: var(--surface-subtle);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bbf-cap-editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.bbf-cap-editor-head small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+/* 20. Modo Viaje Multi-Destino, Grupo, Abonos y Liquidación Coherente con Lumen */
+#trip-mode-form {
+    gap: 11px;
+}
+
+.trip-basic-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.trip-bento-section {
+    margin: 0;
+    padding: 12px 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+
+.trip-switch-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.trip-switch-head strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.trip-switch-head small {
+    display: block;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.trip-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.trip-sec-kicker {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.trip-total-pill,
+.trip-pct-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1875rem 0.5625rem 0.1875rem 0.4375rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    background-color: var(--surface-card);
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.trip-pct-status-pill.is-ok {
+    background-color: var(--sem-income-soft);
+    border-left-color: var(--sem-income);
+    color: var(--sem-income);
+}
+
+.trip-pct-status-pill.is-warn {
+    background-color: var(--sem-alert-soft);
+    border-left-color: var(--sem-alert);
+    color: var(--sem-alert);
+}
+
+/* Tarjetas de Destinos / Tramos */
+.trip-legs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.trip-leg-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.trip-leg-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--border-color);
+}
+
+.trip-leg-card-tag {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    color: var(--accent);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trip-leg-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.trip-leg-curr-select-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.trip-leg-remove-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.trip-leg-remove-btn:active {
+    color: var(--sem-danger);
+    border-color: var(--sem-danger);
+}
+
+.trip-leg-fields-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+}
+
+.trip-leg-fields-grid.has-fx {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+}
+
+.trip-leg-card .form-group label {
+    font-size: 0.6875rem;
+}
+
+.trip-leg-card .modal-input {
+    min-height: 40px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+}
+
+.trip-leg-card .modal-input:focus {
+    background-color: var(--surface-card);
+    border-color: var(--accent);
+}
+
+.trip-add-dashed-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 9px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--accent-border);
+    background-color: var(--surface-card);
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+/* Lista limpia de Viajeros (estilo nativo Lumen) */
+#trip-split-mode-segmented {
+    background-color: color-mix(in srgb, var(--text-main) 5%, var(--surface-subtle));
+}
+
+.trip-travelers-list {
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background-color: var(--surface-card);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.trip-traveler-row {
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.trip-traveler-row:last-child {
+    border-bottom: none;
+}
+
+.trip-trv-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.trip-trv-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.trip-trv-name-wrap {
+    min-width: 0;
+    flex: 1;
+}
+
+.trip-trv-name-label {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trip-trv-role-sub {
+    display: block;
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.15;
+}
+
+.trip-trv-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.trip-trv-pct-badge {
+    padding: 0.25rem 0.625rem 0.25rem 0.5rem;
+    border-radius: 0.25rem 0.5rem 0.5rem 0.25rem;
+    background-color: var(--surface-subtle);
+    border: none;
+    border-left: 3px solid var(--accent);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-trv-pct-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0 8px 0 4px;
+    height: 34px;
+    transition: border-color 0.15s ease;
+}
+
+.trip-trv-pct-box:focus-within {
+    border-color: var(--accent);
+    background-color: var(--surface-card);
+}
+
+.trip-trv-pct-input {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 48px !important;
+    min-height: 30px !important;
+    padding: 2px !important;
+    border: none !important;
+    background: transparent !important;
+    text-align: right;
+    font-size: max(16px, 1rem) !important;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--text-main);
+    outline: none;
+}
+
+.trip-trv-pct-suffix {
+    font-size: 0.7188rem;
+    font-weight: 800;
+    color: var(--text-muted);
+}
+
+.trip-row-remove-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.trip-row-remove-btn:active {
+    color: var(--sem-danger);
+    border-color: var(--sem-danger);
+}
+
+.trip-add-traveler-bar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 9px;
+}
+
+.trip-add-traveler-bar .modal-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 41px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+}
+
+.trip-add-traveler-bar .modal-input:focus {
+    border-color: var(--accent);
+}
+
+.trip-add-traveler-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 41px;
+    padding: 0 13px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.7812rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Banner de Resumen: cabecera simétrica, píldoras con fade y barra de grupo en 1 fila */
+.trip-banner-top-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.trip-banner-kicker {
+    font-size: 0.625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    color: var(--accent);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trip-banner-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 3px;
+}
+
+.trip-banner-title-row h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    color: var(--text-main);
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trip-banner-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.trip-banner-legs-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 9px 18px 2px 0;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+
+.trip-banner-legs-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.trip-banner-leg-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    flex-shrink: 0;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.trip-banner-leg-pill.active {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.trip-banner-budget-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-banner-budget-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.trip-banner-budget-col.is-right {
+    text-align: right;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+
+.trip-banner-budget-label {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.trip-banner-budget-val {
+    color: var(--text-main);
+    font-weight: 800;
+    font-size: 0.75rem;
+}
+
+.trip-banner-budget-fx {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    opacity: 0.85;
+}
+
+.trip-banner-group-bar {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.trip-banner-group-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+    min-width: 0;
+    flex: 1;
+}
+
+.trip-banner-group-kicker {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.trip-banner-group-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+/* Controles de viaje dentro del modal Nuevo Movimiento (+) */
+.tx-trip-leg-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 11px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+}
+
+.tx-trip-leg-bar small {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    color: var(--accent);
+}
+
+.tx-trip-leg-select-pills {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tx-trip-leg-select-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.trip-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.trip-payer-chip,
+.trip-part-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 32px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums lining-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.trip-payer-chip.active {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 800;
+}
+
+.trip-part-chip.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.trip-part-chip.is-excluded {
+    opacity: 0.55;
+    border-style: dashed;
+}
+
+.trip-tx-split-preview {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--accent-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Tabla Bento de Liquidación Inteligente */
+.trip-sett-balance-list,
+.trip-sett-transfer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.trip-sett-balance-row,
+.trip-sett-transfer-row {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 13px;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-sett-transfer-row.is-mine {
+    background-color: var(--surface-card);
+    border-color: var(--accent-border);
+}
+
+.trip-sett-transfer-row.is-peer {
+    opacity: 0.78;
+}
+
+.trip-sett-row-copy {
+    min-width: 0;
+    flex: 1;
+    text-align: left;
+}
+
+.trip-sett-row-copy strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trip-sett-row-copy small {
+    display: block;
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 1px;
+}
+
+/* Barra fija de distribución del presupuesto general entre destinos */
+.trip-budget-dist-box {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    margin: 9px 0 2px 0;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--accent-border);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.trip-budget-dist-box.is-over {
+    border-color: var(--sem-alert);
+    background-color: color-mix(in srgb, var(--sem-alert) 14%, var(--surface-card));
+}
+
+.trip-budget-dist-box.is-exact {
+    border-color: color-mix(in srgb, var(--sem-income) 35%, transparent);
+    background-color: color-mix(in srgb, var(--sem-income) 13%, var(--surface-card));
+}
+
+.trip-add-secondary-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 36px;
+    margin-top: 6px;
+    padding: 6px 11px;
+    border-radius: 11px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.trip-budget-dist-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-budget-dist-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.trip-leg-fx-hint {
+    display: block;
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-curr-sheet-toolbar {
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.trip-curr-sheet-toolbar .modal-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 38px;
+    padding: 6px 11px;
+    border-radius: 11px;
+    font-size: max(16px, 1rem);
+}
+
+/* Modal de Cierre / Liquidación del Viaje en 3 zonas sin recorte de scroll */
+#trip-settlement-modal > .modal-content.trip-sett-shell {
+    width: 100%;
+    max-width: 410px;
+    max-height: min(88dvh, 650px);
+    margin: auto;
+    padding: 0 !important;
+    border-radius: 26px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--modal-bg);
+    border: 1px solid var(--border-color);
+}
+
+.trip-sett-header {
+    flex-shrink: 0;
+    padding: 15px 18px 12px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.trip-sett-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.trip-sett-footer {
+    flex-shrink: 0;
+    padding: 12px 18px calc(15px + var(--safe-bottom)) 18px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.trip-sett-verdict-card {
+    border-radius: 16px;
+    padding: 13px 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border: 1px solid transparent;
+}
+
+.trip-sett-verdict-card.is-collect {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.trip-sett-verdict-card.is-pay {
+    background-color: var(--sem-danger-soft);
+    color: var(--sem-danger);
+}
+
+.trip-sett-verdict-kicker {
+    font-size: 0.625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    opacity: 0.92;
+}
+
+.trip-sett-verdict-amount {
+    font-size: 1.4375rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-sett-verdict-sub {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.trip-sett-accordion {
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.trip-sett-accordion > summary {
+    list-style: none;
+    padding: 10px 12px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.trip-sett-accordion > summary::-webkit-details-marker {
+    display: none;
+}
+
+.trip-sett-chev {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+}
+
+.trip-sett-accordion[open] > summary {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.trip-sett-accordion[open] .trip-sett-chev {
+    transform: rotate(180deg);
+}
+
+.trip-sett-accordion-body {
+    padding: 9px 10px;
+    background-color: var(--surface-card);
+}
+
+.trip-sett-footer .btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.8438rem;
+}
+
+.trip-sett-note {
+    display: block;
+    margin: 1px 0 0 0;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+    text-align: center;
+}
+
+@media (max-width: 370px) {
+    .extra-sim-compare-grid,
+    .full-cal-day-actions,
+    .trip-leg-fields-grid.has-fx {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+body.no-animations .statement-bar-fill,
+body.no-animations .bs-group-chevron,
+body.no-animations .acc-gmf-micro-fill,
+body.no-animations .trip-sett-chev { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+    .statement-bar-fill,
+    .bs-group-chevron,
+    .acc-gmf-micro-fill,
+    .trip-sett-chev { transition: none !important; }
+}
+
+/* Mantener ocultas las insignias duplicadas de estado en Movimientos y Presupuesto */
+#mov-period-status-badge,
+#bud-period-status-badge,
+#mov-cycle-range-pill,
+#bud-cycle-range-pill {
+    display: none !important;
+}
+
+/* ==========================================
+   9. VISTA 5: PERSONALIZACIÓN ARMÓNICA (ESTUDIO DE COLOR)
+   ========================================== */
+.harmony-preview-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.harmony-preview-tag {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 4px 12px;
+    border-radius: 10px 10px 0 0;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+}
+
+.harmony-mini-hero {
+    width: 100%;
+    max-width: 280px;
+    background-color: var(--hero-bg);
+    color: var(--hero-ink);
+    border: 1px solid var(--hero-border);
+    border-radius: 18px;
+    padding: 13px 15px;
+}
+
+.harmony-step-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.harmony-step-card h4 { font-size: 0.9375rem; font-weight: 800; color: var(--text-main); margin-bottom: 3px; }
+.harmony-step-card p { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 14px; }
+
+.harmony-swatches-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px 8px;
+    justify-items: center;
+}
+
+.harmony-circle-btn {
+    width: clamp(36px, 10.5vw, 44px);
+    height: clamp(36px, 10.5vw, 44px);
+    border-radius: 50%;
+    border: 1.5px solid var(--border-color);
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease;
+}
+
+.harmony-sem-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.harmony-sem-row:first-child {
+    padding-top: 2px;
+}
+
+.harmony-sem-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.harmony-sem-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.harmony-sem-role-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.harmony-sem-active-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 0.1875rem 0.5625rem 0.1875rem 0.4375rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    background-color: var(--surface-subtle);
+    white-space: nowrap;
+}
+
+.harmony-sem-swatches-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    justify-items: center;
+}
+
+.harmony-circle-btn.is-sem {
+    width: 32px;
+    height: 32px;
+}
+
+.harmony-step-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.harmony-step-head-row h4 {
+    margin-bottom: 0;
+}
+
+.harmony-custom-color-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.harmony-custom-color-btn:active {
+    transform: scale(0.98);
+}
+
+.harmony-custom-color-btn.is-active {
+    border-color: var(--text-main);
+    background-color: var(--surface-card);
+}
+
+.harmony-custom-color-swatch {
+    width: 44px;
+    height: 36px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border-color);
+    flex-shrink: 0;
+}
+
+.harmony-custom-color-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.harmony-custom-color-text strong {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.harmony-custom-color-text small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.25;
+}
+
+.harmony-custom-color-arrow {
+    font-size: max(16px, 1rem);
+    font-weight: 800;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    padding-right: 2px;
+}
+
+body.no-animations .harmony-custom-color-btn {
+    transition: none;
+}
+
+/* Degradado tonal monocromático sutil en tarjetas protagonistas y tarjetas sólidas */
+.lumen-hero-card,
+.harmony-mini-hero,
+.profile-hero-card {
+    background-color: var(--hero-bg);
+    background-image: var(--hero-surface, none);
+}
+
+.mate-credit-card:not(.is-outline),
+.acc-mate-row.is-solid,
+.debt-mate-card.is-solid {
+    background-image: linear-gradient(160deg, rgba(4, 9, 20, 0.30) 0%, rgba(4, 9, 20, 0.04) 52%, rgba(255, 255, 255, 0.14) 100%);
+}
+
+.mate-credit-card.is-outline,
+.acc-mate-row.is-outline,
+.debt-mate-card.is-outline {
+    background-image: none;
+}
+
+/* Mantener lectura nítida en enlaces/etiquetas con acento sobre fondo claro */
+.accent,
+.btn-back,
+.tx-tag-pill,
+.header-add-pill,
+.drawer-version-pill {
+    color: var(--accent-text, var(--accent));
+}
+
+/* iOS Safari / PWA: sacar capas ocultas de top:0 y separar iconos del borde de estado sin cambiar colores */
+.ios-status-bar-cap {
+    display: none;
+}
+
+.side-drawer.closed {
+    visibility: hidden;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.26s;
+}
+
+#lumen-custom-hero-picker {
+    top: auto !important;
+    bottom: 0 !important;
+    visibility: hidden !important;
+}
+
+@supports (-webkit-touch-callout: none) {
+    .ios-status-bar-cap {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: env(safe-area-inset-top, 0px);
+        background-color: var(--bg-canvas);
+        z-index: 901;
+        pointer-events: none;
+    }
+
+    .top-bar {
+        padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    }
+
+    body {
+        padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 14px);
+    }
+
+    .drawer-header {
+        padding-top: calc(18px + env(safe-area-inset-top, 0px));
+    }
+}
+
+#lumen-splash-screen.splash-hide {
+    top: -200vh !important;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s, top 0s linear 0.46s !important;
+}
+
+#accounts-vault-backdrop[aria-hidden="true"] {
+    display: none !important;
+}
+
+.top-bar,
+.side-drawer,
+.drawer-header,
+#drawer-version-btn,
+#close-drawer-btn,
+.side-drawer-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+.drawer-header .drawer-brand h2 {
+    color: var(--accent-ink, #FFFFFF);
+}
+
+.drawer-header .drawer-version-pill,
+.drawer-header .drawer-close-btn {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: var(--accent-ink, #FFFFFF);
+    border: none;
+}
+.drawer-header .drawer-version-pill {
+    border-left: 2.5px solid color-mix(in srgb, var(--accent-ink, #FFFFFF) 82%, transparent);
+}
+
+/* Responsividad integral 320px -> 1280px: evitar signos -$ partidos y desbordes en tablas/KPIs */
+#full-cal-kpi-grid strong,
+.full-cal-kpi-card strong {
+    display: block;
+    font-size: clamp(0.7812rem, 3.4vw, 0.9375rem) !important;
+    line-height: 1.2;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.full-cal-stat-pill,
+#analytics-modal td.privacy-sensitive,
+#nw-comp-body td,
+#cf-comp-body td,
+.cash-proj-flows-col > span,
+#cards-modal b,
+#cards-modal strong.positive {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#pocket-history-principal,
+#pocket-history-yields {
+    display: inline-block;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#pocket-history-modal div:has(> span > #pocket-history-principal) {
+    flex-wrap: wrap;
+    gap: 4px 12px !important;
+}
+
+#pocket-history-modal span:has(> #pocket-history-principal),
+#pocket-history-modal span:has(> #pocket-history-yields) {
+    white-space: nowrap;
+}
+
+.subs-inc-copy {
+    min-width: 0;
+}
+
+.subs-inc-sub {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 380px) {
+    #analytics-modal td.privacy-sensitive,
+    #nw-comp-body td,
+    #cf-comp-body td {
+        font-size: 0.6875rem;
+        padding-left: 5px;
+        padding-right: 5px;
+    }
+
+    .cash-proj-item {
+        gap: 8px;
+    }
+
+    .cash-proj-left {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 3px !important;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .cash-proj-date-col {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        width: auto !important;
+    }
+
+    .cash-proj-flows-col > span {
+        font-size: 0.7188rem;
+    }
+
+    #cards-modal b,
+    #cards-modal strong.positive {
+        font-size: 0.7188rem;
+    }
+}
+
+.harmony-circle-btn:active { transform: scale(0.92); }
+
+.harmony-circle-btn.active {
+    outline: 2.5px solid var(--text-main);
+    outline-offset: 3px;
+}
+
+.harmony-verified-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    margin-top: 0.75rem;
+    padding: 0.25rem 0.6875rem 0.25rem 0.5625rem;
+    border-radius: 0.25rem 0.5rem 0.5rem 0.25rem;
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.harmony-entity-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.harmony-entity-chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    min-width: 0;
+}
+
+.harmony-entity-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+
+.mate-palette-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding: 8px 0;
+}

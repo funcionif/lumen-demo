@@ -1,0 +1,596 @@
+/* ============================================================
+   CSS/COMPONENTS.CSS — REGISTRO INTELIGENTE (BORDES NEUTROS)
+   Propósito único: estilos limpios y semánticos de #transaction-modal
+   en Claro, Oscuro y AMOLED sin bordes coloreados.
+   ============================================================ */
+
+/* Variables semánticas dinámicas por modalidad */
+:root,
+#transaction-modal[data-tx-mode="expense"],
+#transaction-modal:not([data-tx-mode]) {
+    --tx-tone: #E11D48;
+    --tx-tone-soft: rgba(225, 29, 72, 0.07);
+}
+
+#transaction-modal[data-tx-mode="income"] {
+    --tx-tone: #059669;
+    --tx-tone-soft: rgba(5, 150, 105, 0.08);
+}
+
+#transaction-modal[data-tx-mode="transfer"] {
+    --tx-tone: #0033AA;
+    --tx-tone-soft: rgba(0, 51, 170, 0.08);
+}
+
+html[data-color-mode="dark"],
+html[data-color-mode="black"],
+html[data-color-mode="dark"] #transaction-modal[data-tx-mode="expense"],
+html[data-color-mode="black"] #transaction-modal[data-tx-mode="expense"],
+html[data-color-mode="dark"] #transaction-modal:not([data-tx-mode]),
+html[data-color-mode="black"] #transaction-modal:not([data-tx-mode]) {
+    --tx-tone: #FB7185;
+    --tx-tone-soft: rgba(251, 113, 133, 0.12);
+}
+
+html[data-color-mode="dark"] #transaction-modal[data-tx-mode="income"],
+html[data-color-mode="black"] #transaction-modal[data-tx-mode="income"] {
+    --tx-tone: #00C49F;
+    --tx-tone-soft: rgba(0, 196, 159, 0.12);
+}
+
+html[data-color-mode="dark"] #transaction-modal[data-tx-mode="transfer"],
+html[data-color-mode="black"] #transaction-modal[data-tx-mode="transfer"] {
+    --tx-tone: #60A5FA;
+    --tx-tone-soft: rgba(96, 165, 250, 0.13);
+}
+
+/* 1. Hoja modal con borde neutro limpio y cabecera con baño sutil */
+#transaction-modal {
+    z-index: 2600 !important;
+}
+
+#transaction-modal > .modal-content.tx-modal-shell {
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal .tx-modal-header {
+    background-color: var(--modal-bg);
+    background-image: none;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#transaction-modal #tx-type-segmented .tx-type-btn.active {
+    background-color: var(--surface-card) !important;
+    border-color: var(--border-color) !important;
+    color: var(--tx-tone) !important;
+}
+
+/* 2. Ocultar barra heredada duplicada */
+#transaction-modal #tx-tools-tray,
+#transaction-modal #tx-drawer-tags,
+#transaction-modal #tx-drawer-coin,
+#transaction-modal #tx-drawer-shared,
+#transaction-modal #tx-drawer-recurrence {
+    display: none !important;
+}
+
+/* 3. Franja superior de plantillas + Pegar SMS */
+#transaction-modal #tx-templates-strip.tx-templates-bar {
+    margin: 2px 0 10px 0;
+    min-height: 30px;
+}
+
+/* 4. Tarjeta protagonista del monto con fondo tonal suave y borde neutro */
+#transaction-modal #tx-hero-amount-card.tx-hero-amount-card {
+    background-color: var(--tx-tone-soft) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 12px !important;
+    transition: background-color 0.18s ease;
+}
+
+#transaction-modal #tx-hero-amount-card .tx-hero-amount-label {
+    color: var(--tx-tone);
+}
+
+#transaction-modal #tx-hero-amount-card .tx-hero-amount-input {
+    font-size: 32px !important;
+    letter-spacing: -0.9px;
+    line-height: 1.1;
+}
+
+#transaction-modal #tx-hero-amount-card .tx-hero-curr-symbol {
+    font-size: 24px;
+    color: var(--tx-tone) !important;
+}
+
+#transaction-modal #tx-hero-amount-card #tx-currency-pills .pill-btn.active {
+    background-color: var(--tx-tone) !important;
+    border-color: transparent !important;
+    color: #FFFFFF !important;
+}
+
+#transaction-modal #tx-hero-amount-card .tx-hero-calc-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--tx-tone);
+}
+
+/* 5. Tarjeta Bento de información esencial */
+#transaction-modal .tx-essential-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+
+#transaction-modal .tx-essential-card .tx-accounts-row {
+    margin-bottom: 10px !important;
+}
+
+#transaction-modal .tx-essential-card .tx-accounts-row > .form-group {
+    margin-bottom: 0 !important;
+}
+
+#transaction-modal .tx-essential-card .bento-select-trigger.tx-rich-trigger {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    padding: 7px 11px !important;
+    min-height: 46px;
+}
+
+#transaction-modal .tx-essential-card .form-group:has(#description) {
+    margin-bottom: 10px !important;
+}
+
+#transaction-modal .tx-essential-card #description {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#transaction-modal .tx-essential-card #description:focus {
+    background-color: var(--surface-card) !important;
+    border-color: color-mix(in srgb, var(--text-muted) 45%, var(--border-color)) !important;
+}
+
+#transaction-modal .tx-essential-card #tx-freq-desc-chips {
+    margin-top: 7px;
+}
+
+/* Acceso contextual de Nómina y Anticipo en Ingreso */
+#transaction-modal .tx-essential-card #quick-payroll-shortcut {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 0 0 10px 0;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+}
+
+#transaction-modal .tx-essential-card #quick-payroll-shortcut.hidden {
+    display: none !important;
+}
+
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background-color: var(--tx-tone-soft);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+/* Fila de fecha y hora */
+#transaction-modal .tx-essential-card .tx-datetime-bar {
+    margin: 0 !important;
+}
+
+#transaction-modal .tx-essential-card #tx-datetime-pill {
+    width: 100%;
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    padding: 8px 12px !important;
+    min-height: 38px;
+}
+
+#transaction-modal .tx-essential-card #tx-datetime-pill-label {
+    color: var(--text-main) !important;
+}
+
+#transaction-modal .tx-essential-card #tx-datetime-pill > svg,
+#transaction-modal .tx-essential-card #tx-datetime-pill > span:not(#tx-datetime-pill-label) {
+    color: var(--tx-tone) !important;
+}
+
+#transaction-modal .tx-essential-card #tx-drawer-datetime.is-open {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+/* 6. Componente colapsable «Aplicación del abono» (Transferencias) */
+#transaction-modal #transfer-debt-allocation-box {
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    margin-bottom: 10px;
+}
+
+.tx-alloc-accordion-head {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 13px;
+    border: none;
+    background-color: var(--tx-tone-soft);
+    color: var(--text-main);
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.tx-alloc-head-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.tx-alloc-icon-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background-color: var(--surface-card);
+    color: var(--tx-tone);
+    border: 1px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tx-alloc-copy,
+.tx-adv-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.tx-alloc-copy strong,
+.tx-adv-copy strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.tx-alloc-copy small,
+.tx-adv-copy small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tx-alloc-head-right,
+.tx-adv-toggle-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tx-alloc-smart-pill,
+.tx-adv-count-pill {
+    padding: 3px 9px 3px 8px;
+    border-radius: 4px 8px 8px 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border: none;
+    border-left: 3px solid currentColor;
+    background-color: color-mix(in srgb, currentColor 9%, var(--surface-card));
+    color: var(--tx-tone);
+    white-space: nowrap;
+}
+
+.tx-alloc-smart-pill.is-overdue {
+    color: var(--sem-danger);
+}
+
+.tx-alloc-chev,
+.tx-adv-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+}
+
+#transfer-debt-allocation-box.is-expanded .tx-alloc-chev,
+.tx-advanced-disclosure.is-open .tx-adv-chev {
+    transform: rotate(180deg);
+}
+
+.tx-alloc-collapsible-body {
+    padding: 10px 13px 12px 13px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+}
+
+/* 7. Gaveta única «Opciones adicionales» con bordes neutros */
+.tx-advanced-disclosure {
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+.tx-advanced-toggle-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 13px;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.tx-adv-toggle-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.tx-adv-icon-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background-color: var(--tx-tone-soft);
+    color: var(--tx-tone);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tx-advanced-drawer-body {
+    padding: 12px 13px 13px 13px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.tx-adv-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tx-adv-group-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.45px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding-left: 2px;
+}
+
+.tx-advanced-drawer-body .glass-sub-box,
+.tx-advanced-drawer-body #group-tags,
+.tx-advanced-drawer-body #group-budgeted-amount,
+.tx-advanced-drawer-body #shared-expense-wrapper,
+.tx-advanced-drawer-body #coin-round-wrapper,
+.tx-advanced-drawer-body #tx-refund-income-box,
+.tx-advanced-drawer-body #group-recurrence {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 11px 12px !important;
+    margin-bottom: 0 !important;
+}
+
+.tx-advanced-drawer-body input[type="text"],
+.tx-advanced-drawer-body input[type="number"],
+.tx-advanced-drawer-body select,
+.tx-advanced-drawer-body .bento-select-trigger {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
+}
+
+.tx-advanced-drawer-body input:focus {
+    background-color: var(--surface-card) !important;
+    border-color: color-mix(in srgb, var(--text-muted) 45%, var(--border-color)) !important;
+}
+
+.tx-advanced-drawer-body .tag-suggestion-chip {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+.tx-advanced-drawer-body .tag-suggestion-chip.selected {
+    background-color: var(--tx-tone-soft);
+    border-color: var(--border-color);
+    color: var(--tx-tone);
+}
+
+.tx-adv-split-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.tx-adv-split-btn-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tx-adv-split-btn-left svg {
+    color: var(--tx-tone);
+}
+
+/* 8. Gasto Compartido y Personas Adicionales */
+#transaction-modal #shared-expense-fields {
+    margin-top: 10px !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--border-color) !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    align-items: end;
+}
+
+#transaction-modal #shared-expense-fields.hidden {
+    display: none !important;
+}
+
+#transaction-modal #shared-expense-fields > * {
+    grid-column: 1 / -1;
+}
+
+#transaction-modal #shared-expense-fields > .form-group:has(#shared-owed-amount),
+#transaction-modal #shared-expense-fields > .form-group:has(#shared-debtor-name) {
+    grid-column: span 1 !important;
+    margin-bottom: 0 !important;
+}
+
+#transaction-modal #shared-extra-debtors-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+
+#transaction-modal .shared-extra-debtor-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+    padding: 10px 11px !important;
+    border-radius: 12px !important;
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+#transaction-modal .shared-extra-debtor-row > div:first-child {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+#transaction-modal .shared-extra-debtor-row .shared-extra-row-title {
+    color: var(--tx-tone) !important;
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+}
+
+#transaction-modal .shared-extra-debtor-row > .form-group {
+    grid-column: span 1 !important;
+    margin-bottom: 0 !important;
+    min-width: 0 !important;
+}
+
+#transaction-modal .shared-extra-debtor-row input {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    width: 100% !important;
+}
+
+#transaction-modal #btn-add-shared-debtor {
+    width: 100% !important;
+    justify-content: center !important;
+    background-color: var(--tx-tone-soft) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--tx-tone) !important;
+    font-weight: 800 !important;
+    padding: 8px 12px !important;
+    border-radius: 11px !important;
+}
+
+@media (max-width: 360px) {
+    #transaction-modal .tx-essential-card #quick-payroll-shortcut,
+    #transaction-modal #shared-expense-fields,
+    #transaction-modal .shared-extra-debtor-row {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    #transaction-modal #shared-expense-fields > .form-group:has(#shared-owed-amount),
+    #transaction-modal #shared-expense-fields > .form-group:has(#shared-debtor-name),
+    #transaction-modal .shared-extra-debtor-row > .form-group {
+        grid-column: 1 / -1 !important;
+    }
+}
+
+body.no-animations .tx-alloc-chev,
+body.no-animations .tx-adv-chev {
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tx-alloc-chev,
+    .tx-adv-chev {
+        transition: none !important;
+    }
+}

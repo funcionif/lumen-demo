@@ -1,0 +1,2457 @@
+/* ==========================================================================
+   REDISEÑO EDITORIAL: MI PERFIL Y CONFIGURACIÓN (#profile-modal)
+   ========================================================================== */
+#profile-modal .profile-banner-header {
+    background-color: var(--modal-bg);
+    background-image: none;
+    color: var(--text-main);
+    padding: 15px 18px 13px 18px;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    flex-shrink: 0;
+}
+
+#profile-modal .profile-sheet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 34px;
+}
+
+#profile-modal .profile-sheet-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+#profile-modal .profile-sheet-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#profile-modal .profile-header-back-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+#profile-modal .profile-header-back-btn:active {
+    background-color: var(--hover-bg);
+}
+
+#profile-modal .profile-sheet-title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.35px;
+    color: var(--text-main);
+    line-height: 1.2;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#profile-modal .profile-header-action-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    font-size: 0.7188rem;
+    font-weight: 800;
+    letter-spacing: -0.1px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+#profile-modal .profile-header-action-btn:active {
+    opacity: 0.82;
+}
+
+#profile-modal .profile-close-x {
+    position: static;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+#profile-modal .profile-close-x:active {
+    background-color: var(--hover-bg);
+    color: var(--text-main);
+}
+
+#profile-modal .profile-hero-card {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--hero-border, transparent);
+    color: var(--hero-ink);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#profile-modal:has(#profile-main-view.hidden) .profile-hero-card {
+    display: none;
+}
+
+#profile-modal .profile-hero-card .profile-avatar-edit-wrap {
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+#profile-modal .profile-hero-card .profile-avatar-circle {
+    width: 48px;
+    height: 48px;
+    font-size: 1.25rem;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+#profile-modal .profile-hero-card .profile-avatar-cam-badge {
+    width: 21px;
+    height: 21px;
+    right: -3px;
+    bottom: -2px;
+    box-shadow: none;
+}
+
+#profile-modal .profile-hero-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+#profile-modal #profile-modal-name {
+    margin: 0;
+    font-size: 1.0312rem;
+    font-weight: 800;
+    letter-spacing: -0.25px;
+    line-height: 1.2;
+    color: var(--hero-ink);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#profile-modal .profile-hero-edit-hint {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--hero-muted, rgba(255, 255, 255, 0.78));
+    font-size: 0.7188rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+#profile-modal #profile-main-view.profile-menu-list {
+    padding: 14px 18px calc(22px + var(--safe-bottom)) 18px;
+    gap: 18px;
+    background-color: var(--modal-bg);
+}
+
+#profile-modal .profile-sec-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#profile-modal .profile-sec-label {
+    display: block;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.65px;
+    color: var(--text-muted);
+    padding: 0 2px 4px 2px;
+}
+
+#profile-modal .profile-sec-items {
+    display: flex;
+    flex-direction: column;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn {
+    position: relative;
+    padding: 11px 4px;
+    border: none;
+    border-radius: 12px;
+    background-color: transparent;
+    gap: 10px;
+    min-height: 56px;
+    transition: background-color 140ms ease;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn::after {
+    content: "";
+    position: absolute;
+    left: 50px;
+    right: 4px;
+    bottom: 0;
+    height: 1px;
+    background-color: var(--border-color);
+    pointer-events: none;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn:last-child::after {
+    display: none;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn:active {
+    transform: none;
+    background-color: var(--hover-bg);
+}
+
+@media (hover: hover) {
+    #profile-modal .profile-sec-items .profile-menu-btn:hover {
+        background-color: var(--hover-bg);
+    }
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn > div:first-child,
+#profile-modal .profile-row-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+#profile-modal .profile-sec-items .profile-menu-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+#profile-modal .profile-sec-items .profile-menu-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+#profile-modal .profile-sec-items .profile-menu-text {
+    gap: 2px;
+}
+
+#profile-modal .profile-sec-items .profile-menu-text strong {
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: -0.15px;
+    line-height: 1.24;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+#profile-modal .profile-sec-items .profile-menu-text small {
+    font-size: 0.7188rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.32;
+    display: block;
+}
+
+#profile-modal .profile-sec-items .profile-menu-btn > .profile-row-end {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
+}
+
+#profile-modal .profile-row-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1875rem 0.5625rem 0.1875rem 0.4375rem;
+    border-radius: 0.25rem 0.4375rem 0.4375rem 0.25rem;
+    border: none;
+    border-left: 2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.625rem;
+    font-weight: 800;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+#profile-modal .profile-row-pill.is-accent {
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    border-left-color: var(--accent);
+}
+
+#profile-modal .profile-row-pill.is-good {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    border-left-color: var(--sem-income);
+}
+
+#profile-modal .profile-sec-items .profile-menu-arrow {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0.7;
+    line-height: 1;
+    padding-right: 2px;
+}
+
+#profile-modal .profile-footer-bar {
+    margin-top: 2px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#profile-modal .profile-footer-rate-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    padding: 6px 8px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text-main);
+    font-size: 0.7812rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+#profile-modal .profile-footer-rate-btn:active {
+    background-color: var(--hover-bg);
+}
+
+#profile-modal .profile-footer-star {
+    color: #f59e0b;
+    display: inline-flex;
+    align-items: center;
+}
+
+#profile-modal .profile-footer-bar .version-footer-btn {
+    width: auto;
+    margin: 0;
+    padding: 6px 8px;
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: right;
+    white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+    #profile-modal .profile-footer-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
+/* ==========================================================================
+   FIX DEFINITIVO INPUTS DATE / TIME EN iOS WEBKIT (SIN DESBORDES EN .form-row)
+   ========================================================================== */
+.form-row {
+    align-items: start;
+}
+
+.form-row > *,
+.form-group {
+    min-width: 0 !important;
+    max-width: 100%;
+}
+
+input[type="date"],
+input[type="time"],
+.form-group input[type="date"],
+.form-group input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px;
+    box-sizing: border-box !important;
+    padding: 9px 10px;
+    text-align: left;
+    line-height: 1.3;
+    overflow: hidden;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* ==========================================================================
+   BASE EDITORIAL PARA SUBVISTAS DE PERFIL (#profile-modal .profile-body)
+   ========================================================================== */
+#profile-modal .pe-legacy-hidden {
+    display: none !important;
+}
+
+#profile-modal .profile-body {
+    padding: 14px 18px calc(24px + var(--safe-bottom)) 18px;
+    background-color: var(--modal-bg);
+}
+
+#profile-modal .profile-body > p:first-of-type {
+    margin-top: 0;
+}
+
+.pe-lead {
+    margin: 0 0 14px 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.44;
+}
+
+.pe-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pe-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.pe-section + .pe-section {
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+
+.pe-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pe-section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.65px;
+    color: var(--text-muted);
+}
+
+.pe-section-meta {
+    font-size: 0.625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.pe-section-desc {
+    margin: -4px 0 2px 0;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.42;
+}
+
+.pe-flat-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.pe-flat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 2px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pe-flat-row:first-child {
+    padding-top: 4px;
+}
+
+.pe-flat-row:last-child {
+    border-bottom: none;
+    padding-bottom: 4px;
+}
+
+.pe-flat-row > div:first-child {
+    min-width: 0;
+    flex: 1;
+}
+
+.pe-flat-row strong {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.26;
+}
+
+.pe-flat-row small {
+    display: block;
+    font-size: 0.7188rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.35;
+    margin-top: 2px;
+}
+
+.pe-action-row {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 10px;
+    padding: 11px 4px;
+    transition: background-color 140ms ease;
+}
+
+.pe-action-row:active {
+    background-color: var(--hover-bg);
+}
+
+.pe-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: 4px 12px 12px 4px;
+    border: none;
+    border-left: 3px solid var(--accent);
+    background-color: var(--surface-subtle);
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.44;
+}
+
+.pe-callout.is-warn {
+    border-left-color: var(--sem-alert);
+    background-color: var(--sem-alert-soft);
+    color: var(--text-main);
+}
+
+.pe-callout.is-good {
+    border-left-color: var(--sem-income);
+    background-color: var(--sem-income-soft);
+}
+
+.pe-callout.is-danger {
+    border-left-color: var(--sem-danger);
+    background-color: var(--sem-danger-soft);
+}
+
+.pe-danger-zone {
+    padding-top: 16px;
+    border-top: 1px solid color-mix(in srgb, var(--sem-danger) 28%, var(--border-color));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ==========================================================================
+   TURNO 2: OPCIONES DE CÁLCULO Y MONEDA / DIVISAS (ESTILO EDITORIAL)
+   ========================================================================== */
+.pe-sec-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.pe-choice-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pe-choice-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pe-choice-card {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    text-align: left;
+    padding: 11px 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.pe-choice-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.pe-choice-card strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.pe-choice-card small {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.38;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.pe-choice-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+    border-radius: 0.25rem 0.375rem 0.375rem 0.25rem;
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    font-size: 0.5938rem;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pe-sim-strip {
+    padding: 11px 12px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.pe-sim-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 7px;
+}
+
+.pe-sim-grid-3 small {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 1px;
+}
+
+.pe-sim-grid-3 strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pe-sim-footnote {
+    display: block;
+    font-size: 0.6562rem;
+    line-height: 1.38;
+    color: var(--text-muted);
+}
+
+.pe-sim-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pe-sim-inline small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.pe-sim-inline strong {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pe-gmf-overrides {
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#calc-gmf-accounts-list .switch-row {
+    margin: 0 !important;
+    padding: 10px 2px !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+
+#calc-gmf-accounts-list .switch-row:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+}
+
+.pe-subsection-divider {
+    padding-top: 12px;
+    margin-top: 2px;
+    border-top: 1px solid var(--border-color);
+}
+
+#profile-modal .pe-flat-list .switch-row.pe-flat-row {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 11px 2px !important;
+    margin: 0 !important;
+}
+
+#profile-modal .pe-flat-list .switch-row.pe-flat-row:last-child {
+    border-bottom: none !important;
+    padding-bottom: 4px !important;
+}
+
+/* ==========================================================================
+   TURNO 4: PARÁMETROS LEGALES Y NÓMINA / PRESTACIONES (ESTILO EDITORIAL)
+   ========================================================================== */
+.pe-renta-host {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pe-renta-row {
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pe-renta-row:last-of-type {
+    border-bottom: none;
+}
+
+.pe-renta-row.is-exceeded {
+    padding: 9px 10px;
+    margin: 2px 0;
+    border-radius: 3px 10px 10px 3px;
+    border-bottom: none;
+    border-left: 3px solid var(--sem-danger);
+    background-color: color-mix(in srgb, var(--sem-danger) 7%, var(--modal-bg));
+}
+
+.pe-accordion {
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.pe-accordion-sum {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pe-accordion-sum::-webkit-details-marker {
+    display: none;
+}
+
+.pe-accordion-chev {
+    color: var(--text-muted);
+    font-size: 0.7812rem;
+    transition: transform 180ms ease;
+    flex-shrink: 0;
+}
+
+.pe-accordion[open] .pe-accordion-chev {
+    transform: rotate(180deg);
+}
+
+.pe-accordion-body {
+    padding: 12px 13px 13px 13px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+/* Nómina y Prestaciones: barra pegajosa sólida + lienzo limpio sin cajas anidadas */
+.pe-salary-sticky-bar {
+    position: sticky;
+    top: -14px;
+    z-index: 12;
+    margin: -14px -18px 14px -18px;
+    padding: 12px 18px 10px 18px;
+    background-color: var(--modal-bg);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pe-salary-switcher {
+    margin: 0;
+}
+
+#profile-salary-view[data-salary-pane="summary"] #salary-config-form {
+    display: none !important;
+}
+
+#profile-salary-view[data-salary-pane="config"] #salary-config-form ~ * {
+    display: none !important;
+}
+
+#profile-salary-view #salary-config-form > .glass-sub-box {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 0 0 16px 0 !important;
+    margin: 0 0 6px 0 !important;
+}
+
+#profile-salary-view #salary-config-form > .switch-row,
+#profile-salary-view #salary-config-form > .glass-sub-box > .switch-row {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 11px 2px !important;
+    margin: 0 !important;
+}
+
+/* Unificar acordeón Aplicar Aumento al lenguaje editorial (sin tintes verdes ni apilamiento) */
+#profile-salary-view #salary-raise-accordion {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 12px 13px !important;
+    margin: 10px 0 14px 0 !important;
+}
+
+#profile-salary-view #salary-raise-accordion > summary {
+    color: var(--text-main) !important;
+    font-size: 0.7812rem !important;
+}
+
+#profile-salary-view #salary-raise-accordion > summary svg {
+    color: var(--accent) !important;
+}
+
+#profile-salary-view #salary-raise-accordion[open] > div {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px !important;
+    padding-top: 12px !important;
+    border-top: 1px solid var(--border-color) !important;
+}
+
+#profile-salary-view #salary-raise-accordion .form-row {
+    gap: 10px !important;
+    margin: 0 !important;
+}
+
+#profile-salary-view #salary-raise-accordion .form-group {
+    gap: 6px;
+    margin: 0 !important;
+}
+
+#profile-salary-view #salary-raise-accordion input:not([type="checkbox"]),
+#profile-salary-view #salary-raise-accordion .bento-select-trigger {
+    background-color: var(--modal-bg);
+}
+
+#profile-salary-view #salary-raise-accordion .switch-row {
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 2px 2px 2px !important;
+    margin: 2px 0 0 0 !important;
+}
+
+#profile-salary-view #raise-retro-fields:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 !important;
+    padding: 12px !important;
+    background-color: var(--modal-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+}
+
+#profile-salary-view #raise-retro-fields input:not([type="checkbox"]),
+#profile-salary-view #raise-retro-fields .bento-select-trigger {
+    background-color: var(--surface-subtle);
+}
+
+#profile-salary-view #raise-preview-box {
+    margin: 0 !important;
+}
+
+#profile-salary-view #btn-apply-salary-raise {
+    background-color: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: var(--accent-ink, #FFFFFF) !important;
+}
+
+/* Quitar doble encajonamiento en Conceptos No Salariales */
+#profile-salary-view #non-salary-section {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 10px 0 0 0 !important;
+    margin-top: 2px !important;
+}
+
+#profile-salary-view #non-salary-items-list .non-salary-item-row {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+}
+
+/* Aplanar los 4 niveles de cajas anidadas dentro de Opciones Avanzadas */
+#profile-salary-view .lumen-adv-accordion {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+}
+
+#profile-salary-view .lumen-adv-body .glass-sub-box,
+#profile-salary-view .lumen-adv-body details.changelog-accordion {
+    background-color: var(--modal-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+
+#profile-salary-view .lumen-adv-body .glass-sub-box details.changelog-accordion {
+    background-color: var(--surface-subtle) !important;
+}
+
+/* Unificar Simuladores de Negociación y Bonificación (sin bordes ni títulos verdes viejos) */
+#profile-salary-view #salary-negotiation-accordion,
+#profile-salary-view #salary-bonus-accordion {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 12px 13px !important;
+}
+
+#profile-salary-view #salary-negotiation-accordion > summary,
+#profile-salary-view #salary-bonus-accordion > summary {
+    color: var(--text-main) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 800 !important;
+}
+
+#profile-salary-view #salary-negotiation-accordion > summary svg {
+    color: var(--accent) !important;
+}
+
+#profile-salary-view #salary-bonus-accordion > summary svg {
+    color: #8b5cf6 !important;
+}
+
+#profile-salary-view .salary-tabs-bar,
+#profile-salary-view [id^="tab-btn-salary-"] {
+    font-size: 0.75rem;
+}
+
+#profile-salary-view #salary-tab-monthly > .glass-sub-box,
+#profile-salary-view #salary-tab-annual > .glass-sub-box,
+#profile-salary-view #salary-tab-liquidation > .glass-sub-box {
+    background-color: var(--surface-card);
+    border-radius: 15px;
+}
+
+/* Mejor lectura en Depuración Retefuente: etiqueta sobria en Base Gravable */
+#profile-salary-view #salary-tab-monthly details .glass-sub-box > div[style*="var(--accent)"],
+#profile-salary-view #salary-tab-monthly details > div > div[style*="var(--accent)"] {
+    color: var(--text-main) !important;
+}
+
+/* ==========================================================================
+   FIXES VISUALES: AVATAR CON FOTO Y COMPARADOR INTERANUAL
+   ========================================================================== */
+/* Evita que el fondo --accent se filtre bajo el borde semitransparente de la foto */
+#profile-modal .profile-hero-card .profile-avatar-circle {
+    background-clip: padding-box;
+    border: 2px solid rgba(255, 255, 255, 0.48);
+}
+
+#profile-modal .profile-hero-card .profile-avatar-circle:has(img) {
+    background-color: transparent !important;
+}
+
+/* Botón de acción en cabecera con contraste editorial más sobrio */
+#profile-modal .profile-header-action-btn {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-color);
+    color: var(--text-main);
+}
+
+/* Guías desplegables "¿Cómo funciona...?" con acento cálido editorial */
+.pe-ia-guide {
+    border-radius: 6px 13px 13px 6px;
+    border: 1px solid color-mix(in srgb, var(--sem-alert) 26%, var(--border-color));
+    border-left: 3.5px solid var(--sem-alert);
+    background-color: var(--sem-alert-soft);
+    padding: 10px 12px;
+}
+
+.pe-ia-guide > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--sem-alert);
+    cursor: pointer;
+}
+
+.pe-ia-guide > summary svg {
+    color: var(--sem-alert);
+    flex-shrink: 0;
+}
+
+.pe-ia-guide .btn-secondary {
+    background-color: var(--modal-bg);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+    font-size: 0.7188rem !important;
+    font-weight: 800;
+}
+
+.pe-ia-guide > summary::-webkit-details-marker {
+    display: none;
+}
+
+.ia-presets-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ia-presets-row .ia-preset-btn {
+    height: auto;
+    min-height: 30px;
+    padding: 5px 10px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    border-color: var(--border-color);
+}
+
+.ia-presets-row .ia-preset-btn.active {
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    border-color: var(--accent-border);
+}
+
+.pe-ia-card {
+    padding: 11px 12px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    margin-bottom: 10px;
+    font-size: 0.7188rem;
+}
+
+.pe-ia-head {
+    font-weight: 800;
+    color: var(--text-muted);
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.625rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.pe-ia-row {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pe-ia-row:last-child,
+.pe-ia-row.is-total {
+    border-bottom: none;
+}
+
+.pe-ia-row.is-total {
+    padding-top: 9px;
+    padding-bottom: 2px;
+    font-size: 0.75rem;
+}
+
+.pe-ia-effect {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+}
+
+/* Velo mate de fondo para el Calendario Rápido (#quick-calendar-popover) */
+body.quick-cal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+.quick-cal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1140;
+    background-color: var(--modal-backdrop);
+    opacity: 1;
+    transition: opacity 0.18s ease;
+}
+
+.quick-cal-backdrop.hidden {
+    display: none;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#quick-calendar-popover {
+    z-index: 1150;
+}
+
+/* ==========================================================================
+   BLOQUE A: SISTEMA EDITORIAL PARA ASESORES Y SIMULADORES (js/view-simuladores.js)
+   ========================================================================== */
+.sim-modal-shell {
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--modal-bg);
+}
+
+.sim-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 15px 18px 13px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    flex-shrink: 0;
+}
+
+.sim-sheet-head-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.sim-sheet-head-copy h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.35px;
+    color: var(--text-main);
+    line-height: 1.22;
+}
+
+.sim-sheet-head-copy small {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.7188rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.32;
+}
+
+.sim-close-x {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sim-close-x:active {
+    background-color: var(--hover-bg);
+    color: var(--text-main);
+}
+
+.sim-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 18px calc(24px + var(--safe-bottom)) 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background-color: var(--modal-bg);
+}
+
+.sim-controls-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.sim-money-input {
+    font-size: 1.0938rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.25px;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sim-chips-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.sim-chips-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.sim-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sim-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sim-chip.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+
+.sim-chip:active {
+    opacity: 0.85;
+}
+
+.sim-empty-state {
+    padding: 24px 14px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.sim-empty-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background-color: var(--modal-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2px;
+}
+
+.sim-empty-state strong {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.sim-empty-state small {
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.42;
+    max-width: 280px;
+}
+
+/* 1. Asesor de Tarjeta: Ganadora destacada + alternativas en filas limpias */
+.sim-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sim-card-winner {
+    padding: 13px 14px;
+    margin-bottom: 10px;
+    border-radius: 16px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-left: 3.5px solid var(--sem-income);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sim-card-row {
+    padding: 13px 2px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sim-card-row:last-child {
+    border-bottom: none;
+    padding-bottom: 4px;
+}
+
+.sim-card-row.is-disabled {
+    opacity: 0.58;
+}
+
+.sim-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sim-card-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.9062rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.sim-card-name span:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sim-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background-color: var(--modal-bg);
+    border: 1px solid var(--border-color);
+}
+
+.sim-card-row .sim-card-metrics {
+    background-color: var(--surface-subtle);
+}
+
+.sim-card-metric small {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+.sim-card-metric strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sim-card-metric.is-right {
+    text-align: right;
+}
+
+.sim-card-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.38;
+}
+
+/* 2. Compra Inteligente: filas editoriales + botón de ayuda discreto */
+.sim-metric-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.sim-metric-item {
+    padding: 11px 2px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.sim-metric-item:first-child {
+    padding-top: 4px;
+}
+
+.sim-metric-item:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.sim-metric-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.sim-metric-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.7812rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.sim-metric-val {
+    text-align: right;
+    flex-shrink: 0;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sim-info-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.625rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.sim-info-note {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: var(--surface-subtle);
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.42;
+}
+
+/* ==========================================================================
+   BLOQUE A (TURNO B): SIMULADOR CRÉDITO, BANCO A VS B Y COMPRA DE CARTERA
+   ========================================================================== */
+.sim-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.sim-preset-grid .sim-chip {
+    width: 100%;
+    min-height: 36px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-align: center;
+}
+
+.sim-preset-grid .sim-chip.is-highlight {
+    background-color: var(--sem-income-soft);
+    border-color: transparent;
+    color: var(--sem-income);
+    font-weight: 800;
+}
+
+.sim-rate-seg {
+    min-height: 44px;
+    padding: 3px;
+    border-radius: 12px;
+}
+
+.sim-rate-seg .segmented-btn {
+    min-height: 36px;
+    font-size: 0.75rem;
+    padding: 4px 6px;
+}
+
+.sim-hero-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16));
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0 8px 0;
+}
+
+.sim-hero-bar-cap {
+    height: 100%;
+    background-color: var(--hero-accent, #00C49F);
+}
+
+.sim-hero-bar-int {
+    height: 100%;
+    background-color: var(--sem-danger);
+}
+
+.sim-hero-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--hero-muted, rgba(255, 255, 255, 0.82));
+}
+
+.sim-hero-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.sim-legend-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.sim-offer-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sim-check-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.sim-check-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 2px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    margin: 0;
+}
+
+.sim-check-row:last-child {
+    border-bottom: none;
+}
+
+.sim-check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.sim-summary-strip {
+    padding: 11px 13px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.sim-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.sim-compare-col {
+    padding: 12px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sim-compare-col.is-recommended {
+    border-left: 3.5px solid var(--sem-income);
+}
+
+.sim-compare-foot {
+    margin-top: 6px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.6875rem;
+}
+
+@media (max-width: 350px) {
+    .sim-compare-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ==========================================================================
+   AJUSTES ASESORES: BOTÓN VOLVER (<), TIPOGRAFÍA DE RESUMEN Y CUPO MÁXIMO
+   ========================================================================== */
+.sim-back-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.sim-back-btn:active {
+    background-color: var(--hover-bg);
+}
+
+.sim-sheet-head-copy h3 {
+    font-size: 1.0312rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sim-sheet-body .hero-kicker-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+}
+
+.sim-sheet-body .hero-status-pill {
+    font-size: 0.625rem;
+}
+
+/* Quitar relleno verde permanente en Cupo máximo */
+.sim-preset-grid .sim-chip.is-highlight {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-color);
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.sim-preset-grid .sim-chip.is-highlight.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+
+/* Tipografía proporcionada en el resumen de Compra de Cartera */
+.sim-summary-strip {
+    padding: 12px 13px;
+    gap: 8px;
+}
+
+.sim-summary-strip .pbo-sel-top > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    width: 100%;
+}
+
+.sim-summary-strip .pbo-sel-top small {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.25;
+}
+
+.sim-summary-strip .pbo-sel-top strong {
+    display: block;
+    font-size: 1.0938rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.22;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sim-summary-strip .pbo-sel-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.sim-summary-strip .pbo-sel-bottom b {
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+/* ==========================================================================
+   BLOQUE B: PRESUPUESTO (SUBCATEGORÍAS), ARCHIVO HISTÓRICO Y CENTRO DE AYUDA
+   ========================================================================== */
+/* Aviso de sobregiro en Presupuesto */
+#budget-rebalance-banner.pe-rebalance-banner {
+    margin: 0 0 12px 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#budget-rebalance-banner .pe-rebalance-btn {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--sem-alert) 38%, var(--border-color));
+    background-color: var(--modal-bg);
+    color: var(--sem-alert);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* Subcategorías plegables dentro de Editar Categoría (#cat-months-modal) */
+#cat-edit-subcategories-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+#cat-edit-subcategories-list .pe-sub-acc {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+#cat-edit-subcategories-list .pe-sub-acc:last-child {
+    border-bottom: none !important;
+}
+
+.pe-sub-acc-sum {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 2px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pe-sub-acc-sum::-webkit-details-marker {
+    display: none;
+}
+
+.pe-sub-acc-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pe-sub-sum-name {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pe-sub-sum-meta {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pe-sub-acc-chev {
+    color: var(--text-muted);
+    font-size: 0.7812rem;
+    transition: transform 160ms ease;
+    flex-shrink: 0;
+}
+
+.pe-sub-acc[open] .pe-sub-acc-chev {
+    transform: rotate(180deg);
+}
+
+.pe-sub-acc-body {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.pe-sub-acc-body input:not([type="checkbox"]) {
+    background-color: var(--modal-bg);
+}
+
+.pe-sub-acc-body .sim-chip {
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 0.6875rem;
+    background-color: var(--modal-bg);
+}
+
+.pe-sub-acc-body .sim-chip.active {
+    background-color: var(--accent-soft);
+}
+
+.pe-sub-acc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+}
+
+.pe-sub-fixed-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.pe-sub-del-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: var(--sem-danger-soft);
+    color: var(--sem-danger);
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+/* Buscador de Archivo Histórico: filas planas y buscador limpio */
+.pe-archive-search-wrap {
+    position: relative;
+}
+
+.pe-archive-search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    display: inline-flex;
+    pointer-events: none;
+}
+
+#archive-search-query.pe-archive-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px 10px 36px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: max(16px, 1rem);
+    font-weight: 600;
+    box-sizing: border-box;
+    outline: none;
+}
+
+#archive-search-query.pe-archive-input:focus {
+    border-color: var(--accent);
+}
+
+.pe-archive-summary {
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pe-archive-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.pe-archive-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 2px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pe-archive-row:last-child {
+    border-bottom: none;
+}
+
+.pe-archive-row-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pe-archive-row-copy strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pe-archive-row-copy small {
+    display: block;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
+/* Centro de Ayuda / Universal Info Modal (#universal-info-modal) */
+#universal-info-modal .sim-sheet-body {
+    gap: 14px;
+}
+
+#universal-info-modal .pe-info-block {
+    padding: 14px 0 4px 0;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#universal-info-modal .pe-info-block:first-child {
+    padding-top: 0;
+    border-top: none;
+}
+
+#universal-info-modal .pe-social-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#universal-info-modal .pe-social-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 0.7812rem;
+    font-weight: 800;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+/* ==========================================================================
+   CIERRE ASESORES: CALCULADORA DE AHORRO, RESUMEN DE CIERRE Y SIMULADOR 4x1000
+   ========================================================================== */
+#savings-simulator-form.pe-sav-sim-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0 0 14px 0;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+    background: transparent;
+}
+
+/* Quitar la caja punteada amarilla de Retención en la fuente dentro de Calculadora de Ahorro */
+#savings-simulator-form > div[style*="dashed"],
+#savings-simulator-form .glass-sub-box {
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 0 0 0 !important;
+    margin: 2px 0 0 0 !important;
+}
+
+/* Aplanar la caja envolvente de Comparativa por tarifa en Simulador 4x1000 */
+#gmf-calculator-modal .lumen-hero-card,
+#gmf-calculator-modal .tx-hero-amount-card {
+    margin-bottom: 0 !important;
+}
+
+#gmf-calculator-modal #gmf-mode-segmented,
+#gmf-calculator-modal #gmf-rate-segmented {
+    margin-bottom: 0 !important;
+}
+
+#gmf-calculator-modal #gmf-mode-caption {
+    margin: -6px 2px 0 2px !important;
+}
+
+#gmf-sim-compare-box > .glass-sub-box {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 2px 0 0 0 !important;
+    margin: 0 !important;
+}
+
+/* ==========================================================================
+   BLOQUE C1: RECURRENTES (BAJA DENSIDAD) Y MODO VIAJE (LIENZO EDITORIAL)
+   ========================================================================== */
+/* Recurrentes: tarjeta limpia con 1 acción principal y cajón desplegable (⋯) */
+#subscriptions-modal .sim-sheet-body {
+    gap: 12px;
+}
+
+#subscriptions-modal .lumen-hero-card {
+    margin: 0;
+}
+
+#subscriptions-modal #sub-details-wrapper {
+    margin: 0 !important;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+}
+
+#subscriptions-modal .sub-mate-card {
+    padding: 12px 13px;
+    border-radius: 15px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    margin-bottom: 8px;
+}
+
+#subscriptions-modal .sub-mate-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--border-color);
+}
+
+#subscriptions-modal .sub-mate-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+}
+
+#subscriptions-modal .sub-mate-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sub-more-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sub-more-btn.is-open {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+}
+
+.sub-drawer-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--border-color);
+}
+
+.sub-drawer-actions.hidden {
+    display: none !important;
+}
+
+.sub-drawer-actions .mini-action-btn {
+    width: 100%;
+    min-height: 34px;
+    justify-content: center;
+    font-size: 0.7188rem;
+    font-weight: 700;
+}
+
+/* Modo Viaje: lienzo abierto (.pe-section / .pe-flat-row) sin bordes punteados */
+#trip-mode-modal {
+    padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 6px) 0 0 0 !important;
+    align-items: stretch !important;
+}
+
+#trip-mode-modal #trip-mode-form {
+    gap: 0;
+}
+
+#trip-mode-modal #trip-mode-form > .switch-row {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 2px !important;
+    margin: 0 !important;
+}
+
+#trip-mode-modal #trip-mode-form > .trip-basic-stack {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border-color);
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#trip-mode-modal #trip-mode-form > .trip-bento-section {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 14px 2px !important;
+    margin: 0 !important;
+}
+
+#trip-mode-modal #trip-pocket-select-box,
+#trip-mode-modal #trip-shared-fields {
+    border-top: 1px solid var(--border-color) !important;
+}
+
+#trip-mode-modal .trip-add-dashed-btn {
+    border-style: solid !important;
+    background-color: var(--surface-subtle) !important;
+}
+
+#trip-mode-modal #trip-modal-stats-box,
+#trip-mode-modal #trip-modal-shared-balance-box {
+    margin: 12px 0 0 0 !important;
+    border-radius: 14px;
+}
+
+#trip-mode-modal #trip-mode-form > button[type="submit"] {
+    margin-top: 16px;
+}
+
+/* Gasto compartido en grupo dentro del modal (+) sin borde punteado */
+#tx-shared-trip-controls {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 3px solid var(--accent) !important;
+    border-radius: 6px 14px 14px 6px !important;
+}
+/* ==========================================================================
+   BLOQUE C2: ANALÍTICA (HOJA DE BALANCE) Y SUBMODALES DE BOLSILLOS
+   ========================================================================== */
+#analytics-modal .sim-sheet-head {
+    gap: 8px;
+}
+
+#analytics-modal .pe-analytics-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+#analytics-modal .pe-analytics-head-actions .mini-action-btn {
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    border-radius: 999px;
+}
+
+/* Hoja de Balance comparativa: secciones abiertas y menor ruido de badges */
+#analytics-balancesheet-card .bs-section-card {
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0;
+    padding: 13px 2px 4px 2px;
+    margin-bottom: 6px;
+}
+
+#analytics-balancesheet-card .bs-section-head {
+    padding-bottom: 8px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#analytics-balancesheet-card .bs-share-inline {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+#analytics-balancesheet-card .bs-delta-pill.neutral {
+    background: transparent;
+    border-left-color: transparent;
+    padding-left: 0;
+    padding-right: 0;
+    font-weight: 600;
+}
+
+/* Submodales de Bolsillos (Ganancias, FAQ y Rendimiento) */
+#pockets-earnings-modal .lumen-hero-card {
+    margin: 0;
+    text-align: center;
+}
+
+.pe-earnings-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px 13px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.pe-earnings-kpi-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pe-earnings-kpi-cell.is-right {
+    text-align: right;
+}
+
+.pe-earnings-kpi-cell small {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.pe-earnings-kpi-cell strong {
+    font-size: 0.9688rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#pocket-yield-estimate-banner {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* ==========================================================================
+   BLOQUE D: PLAN DE SALIDA DE DEUDAS Y CUADRAR CARGOS DEL EXTRACTO
+   ========================================================================== */
+#card-statement-charge-modal .pe-csc-bal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.7812rem;
+}
+
+#card-statement-charge-modal .pe-csc-bal-row span {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+#card-statement-charge-modal .pe-csc-bal-row strong {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}

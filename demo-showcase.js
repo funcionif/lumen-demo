@@ -1,16 +1,15 @@
 // ============================================================================
-// LUMEN - MODO VITRINA / DEMO INTERACTIVA WEB (v2.2.5)
+// LUMEN - MODO VITRINA / DEMO INTERACTIVA WEB (v2.3.0 Editorial)
 // Cargar SOLO en el sitio web de demostración, justo después de demo-data.js
-// y ANTES de security.js y core.js. NUNCA incluir en la compilación Android.
+// y ANTES de security.js, theme.js y core.js. NUNCA incluir en Android/iOS.
 // ============================================================================
 (function initLumenWebShowcase() {
     'use strict';
 
-    // CONFIGURACIÓN: Enlace oficial de tu app en Google Play
     const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.funcionif.lumen';
     const PLAY_STORE_CTA_TEXT = 'Obtener Lumen ($29.900)';
+    const DEMO_APP_VERSION = '2.3.0';
 
-    // Escudo de seguridad: jamás se activa dentro de la app nativa Android/iOS (Capacitor)
     if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
         return;
     }
@@ -23,7 +22,7 @@
 
     window.LUMEN_IS_WEB_DEMO = true;
 
-    // 1. SANDBOX 100% EN MEMORIA RAM (no persiste al recargar ni ensucia el navegador del visitante)
+    // 1. SANDBOX 100% EN MEMORIA RAM (no persiste en localStorage ni en IndexedDB)
     const ramStore = new Map();
 
     const getCurrMonthId = () => {
@@ -33,8 +32,10 @@
 
     const seedRamStore = () => {
         ramStore.clear();
-        const demoVersion = String(bundle.version || '2.2.3');
         const currMonthId = getCurrMonthId();
+        const basePrefs = (bundle.finances && typeof bundle.finances.preferences === 'object')
+            ? bundle.finances.preferences
+            : {};
 
         const demoFinances = Object.assign({}, bundle.finances || {}, {
             tripMode: {
@@ -46,8 +47,14 @@
                 linkedPocketId: null,
                 isShared: false,
                 companionName: ''
-            }
+            },
+            preferences: Object.assign({}, basePrefs, {
+                starterGuideDismissed: true,
+                showStarterGuide: false,
+                hasExportedBackup: true
+            })
         });
+
         ramStore.set('myFinances', JSON.stringify(demoFinances));
         if (bundle.salary) ramStore.set('myFinancesSalary', JSON.stringify(bundle.salary));
         if (bundle.taxParams) ramStore.set('myFinancesTaxParams', JSON.stringify(bundle.taxParams));
@@ -66,20 +73,21 @@
         ramStore.set('myFinancesTheme', bundle.theme || 'lumen');
         ramStore.set('myFinancesColorMode', bundle.colorMode || 'auto');
 
-        // Aterrizar directo en el Dashboard sin popups ni banners de cierre/sobrante
+        // Aterrizar directo en el Dashboard v2.3.0 sin modales promocionales ni guías iniciales
         ramStore.set('myFinancesAutoRecapSeenMonth', currMonthId);
         ramStore.set('myFinancesRecapDismissedMonth', currMonthId);
-        ramStore.set('myFinancesLastSeenVersion', demoVersion);
+        ramStore.set('myFinancesLastSeenVersion', DEMO_APP_VERSION);
         ramStore.set('lumenRebrandSeen_v1', 'true');
         ramStore.set('myFinancesBioBannerSeen', 'true');
         ramStore.set('myFinancesCoachmarksDone', 'true');
+        ramStore.set('lumen_release_lumi_v1', '1');
         ramStore.set('lumiReleaseBannerSeen_v1', '1');
         ramStore.set('lumi_release_banner_seen_v1', '1');
+        ramStore.set('lumen_lumi_bubble_seen', '1');
     };
 
     seedRamStore();
 
-    // Interceptar únicamente window.localStorage hacia ramStore
     try {
         const nativeLocal = window.localStorage;
         const proto = Storage.prototype;
@@ -143,14 +151,35 @@
         console.warn('[Lumen Demo] Fallback de sandbox:', err);
     }
 
-    // 2. DESACTIVAR SERVICE WORKER EN LA DEMO (evita instalación como PWA gratuita offline)
+    // 2. DESACTIVAR SERVICE WORKER Y CACHÉ OFFLINE EN LA DEMO WEB
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations()
             .then((regs) => regs.forEach((r) => r.unregister().catch(() => {})))
             .catch(() => {});
+        try {
+            const dummyReg = {
+                waiting: null,
+                installing: null,
+                active: null,
+                addEventListener: function () {},
+                removeEventListener: function () {},
+                update: function () { return Promise.resolve(); },
+                unregister: function () { return Promise.resolve(true); }
+            };
+            navigator.serviceWorker.register = function () {
+                return Promise.resolve(dummyReg);
+            };
+        } catch (_) {}
+    }
+    if ('caches' in window) {
+        caches.keys()
+            .then((names) => names.forEach((n) => {
+                if (/^lumen-/i.test(n)) caches.delete(n).catch(() => {});
+            }))
+            .catch(() => {});
     }
 
-    // 3. HOOKS DE DEMO: ARCHIVO 2025 EN RAM + RETIRAR BANNERS DE SOBRANTE Y CIERRE
+    // 3. HOOKS DE DEMO: ARCHIVO 2025 EN RAM + SILENCIAR REVISIÓN AUTOMÁTICA Y SOBRANTES
     const demoArchived2025 = Array.isArray(bundle.archivedTransactions) ? bundle.archivedTransactions : [];
     const applyDemoRuntimeHooks = () => {
         if (demoArchived2025.length > 0) {
@@ -163,18 +192,23 @@
             };
         }
 
-        // Retirar "Sobrante de Octubre disponible" y "Cierre de Octubre listo" en la demo
         window.renderUnassignedSurplusBanner = () => {
             document.getElementById('unassigned-surplus-banner')?.remove();
         };
+        window.scheduleAutoRecurringReviewModal = () => {
+            document.getElementById('auto-recurring-review-modal')?.remove();
+        };
+
         document.getElementById('unassigned-surplus-banner')?.remove();
         document.getElementById('proactive-recap-banner')?.remove();
+        document.getElementById('auto-recurring-review-modal')?.remove();
+        document.getElementById('lumen-starter-guide-card')?.remove();
     };
 
-    // 4. MODAL DE INVITACIÓN A GOOGLE PLAY PARA FUNCIONES EXCLUSIVAS DE LA APP NATIVA
+    // 4. INVITACIÓN A GOOGLE PLAY PARA FUNCIONES EXCLUSIVAS DE LA APP COMPLETA
     const openDemoPlayPrompt = (featureLabel) => {
         const title = 'Disponible en la App Lumen';
-        const message = `Estás probando la demo web con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y el guardado cifrado en tu teléfono están incluidos en la <b>App Lumen</b> (<b>un solo pago de por vida</b>, sin suscripciones ni mensualidades).`;
+        const message = `Estás explorando la demo interactiva con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y la bóveda cifrada local están incluidas en la <b>App Lumen</b> (<b>un solo pago de por vida</b>, sin suscripciones ni mensualidades).`;
 
         if (typeof window.openBentoConfirmModal === 'function') {
             window.openBentoConfirmModal({
@@ -193,13 +227,19 @@
         }
     };
 
-    // 5. BARRA FIJA JUSTO DEBAJO DE LA CABECERA (z-index 890: siempre debajo de modales y menú lateral)
+    // 5. BARRA EDITORIAL SÓLIDA DEBAJO DE .top-bar (z-index 890: debajo de modales y menú lateral)
     const mountDemoShowcaseUI = () => {
         applyDemoRuntimeHooks();
 
-        // Ocultar overlays promocionales secundarios que distraen en la demo
-        ['lumi-release-banner-overlay', 'bio-update-modal', 'gmf-welcome-modal', 'lumen-update-modal'].forEach((id) => {
-            document.getElementById(id)?.classList.add('hidden');
+        [
+            'lumi-release-banner-overlay',
+            'bio-update-modal',
+            'gmf-welcome-modal',
+            'lumen-update-modal',
+            'auto-recurring-review-modal'
+        ].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
         });
 
         if (document.getElementById('lumen-demo-showcase-bar')) return;
@@ -207,35 +247,50 @@
         const styleEl = document.createElement('style');
         styleEl.id = 'lumen-demo-showcase-style';
         styleEl.textContent = `
-            /* Reservar "Sobrante" y "Cierre de mes" como sorpresa de la app completa */
             #unassigned-surplus-banner,
-            #proactive-recap-banner {
+            #proactive-recap-banner,
+            #auto-recurring-review-modal,
+            #lumi-release-banner-overlay,
+            #lumen-starter-guide-card {
                 display: none !important;
+            }
+
+            body:not(.app-locked) {
+                padding-top: calc(var(--lumen-demo-top, calc(var(--header-h, 58px) + env(safe-area-inset-top, 0px))) + var(--lumen-demo-bar-h, 46px) + 0.5rem) !important;
             }
 
             #lumen-demo-showcase-bar {
                 position: fixed;
-                top: var(--lumen-demo-top, 106px);
+                top: var(--lumen-demo-top, calc(var(--header-h, 58px) + env(safe-area-inset-top, 0px)));
                 left: 0;
                 right: 0;
                 z-index: 890;
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-                color: #f8fafc;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-                box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+                background-color: var(--hero-bg, #0B0F19);
+                background-image: var(--hero-surface, none);
+                color: var(--hero-ink, #F8FAFC);
+                border-bottom: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.14));
                 font-family: inherit;
                 box-sizing: border-box;
-                padding: 8px 14px;
+                padding: 7px 14px;
             }
+
+            html:has(#lumen-splash-screen:not(.splash-hide)) #lumen-demo-showcase-bar,
+            body.app-locked #lumen-demo-showcase-bar {
+                opacity: 0 !important;
+                visibility: hidden !important;
+                pointer-events: none !important;
+            }
+
             .lumen-demo-inner {
                 width: 100%;
-                max-width: 600px;
+                max-width: 540px;
                 margin: 0 auto;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 10px;
             }
+
             .lumen-demo-left {
                 display: flex;
                 align-items: center;
@@ -243,139 +298,133 @@
                 min-width: 0;
                 flex: 1;
             }
+
             .lumen-demo-dot {
                 width: 8px;
                 height: 8px;
                 border-radius: 50%;
-                background: #00C49F;
-                box-shadow: 0 0 0 3px rgba(0, 196, 159, 0.25);
+                background-color: #00C49F;
                 flex-shrink: 0;
             }
+
             .lumen-demo-copy {
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
                 line-height: 1.18;
             }
+
             .lumen-demo-title {
-                font-size: 12px;
+                font-size: 0.75rem;
                 font-weight: 800;
-                color: #f8fafc;
+                color: var(--hero-ink, #F8FAFC);
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
+
             .lumen-demo-sub {
-                font-size: 10.5px;
-                font-weight: 500;
-                color: #94a3b8;
+                font-size: 0.6562rem;
+                font-weight: 600;
+                color: var(--hero-muted, rgba(248, 250, 252, 0.76));
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
+
             .lumen-demo-actions {
                 display: flex;
                 align-items: center;
                 gap: 6px;
                 flex-shrink: 0;
             }
+
             #btn-lumen-demo-reset {
-                background: rgba(255, 255, 255, 0.1);
-                color: #e2e8f0;
-                border: 1px solid rgba(255, 255, 255, 0.16);
+                appearance: none;
+                -webkit-appearance: none;
+                background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.14));
+                color: var(--hero-ink, #F8FAFC);
+                border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.24));
                 border-radius: 999px;
                 padding: 5px 10px;
-                font-size: 11px;
+                font-family: inherit;
+                font-size: 0.6875rem;
                 font-weight: 700;
                 cursor: pointer;
                 white-space: nowrap;
             }
+
             #btn-lumen-demo-cta {
-                background: linear-gradient(135deg, #00C49F 0%, #0ea5e9 100%);
-                color: #ffffff;
-                border: none;
+                background-color: #00C49F;
+                color: #052E24;
+                border: 1px solid rgba(5, 46, 36, 0.12);
                 border-radius: 999px;
                 padding: 6px 12px;
-                font-size: 11.5px;
+                font-size: 0.7188rem;
                 font-weight: 800;
                 text-decoration: none;
                 white-space: nowrap;
-                box-shadow: 0 4px 12px rgba(0, 196, 159, 0.3);
             }
-            #lumen-demo-spacer {
-                width: 100%;
-                height: var(--lumen-demo-spacer-h, 52px);
-                pointer-events: none;
-                flex-shrink: 0;
-            }
-            /* Desplazar "Volver arriba" exactamente debajo de la barra fija de demo */
-            #lumen-scroll-top-btn {
-                margin-top: var(--lumen-demo-spacer-h, 52px);
-            }
-            body.app-locked #lumen-demo-showcase-bar {
-                visibility: hidden !important;
-                pointer-events: none !important;
-            }
-            #lumen-demo-drawer-card {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                margin: 8px 0 2px 0;
-                padding: 9px 11px;
-                border-radius: 14px;
-                background: color-mix(in srgb, var(--accent) 8%, var(--card-inner-bg));
-                border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-color));
-                box-sizing: border-box;
-                width: 100%;
-                flex-shrink: 0;
-            }
-            .lumen-demo-drawer-left {
-                display: flex;
-                align-items: center;
-                gap: 7px;
-                min-width: 0;
-                flex: 1;
-            }
-            .lumen-demo-drawer-title {
-                display: block;
-                font-size: 11.5px;
-                font-weight: 800;
-                color: var(--text-main);
-                line-height: 1.2;
-            }
-            .lumen-demo-drawer-sub {
-                display: block;
-                font-size: 10px;
-                font-weight: 600;
-                color: var(--text-muted);
-                line-height: 1.2;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
+
+            #lumen-demo-drawer-card,
             #lumen-demo-profile-card {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 10px;
-                margin: 0 0 2px 0;
-                padding: 11px 14px;
-                border-radius: 16px;
-                background: color-mix(in srgb, var(--accent) 8%, var(--card-inner-bg));
-                border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-color));
+                padding: 10px 12px;
+                border-radius: 14px;
+                background-color: var(--surface-subtle);
+                border: 1px solid var(--border-color);
+                border-left: 3px solid var(--accent);
                 box-sizing: border-box;
                 width: 100%;
                 flex-shrink: 0;
             }
+
+            #lumen-demo-drawer-card {
+                margin: 8px 0 4px 0;
+            }
+
+            #lumen-demo-profile-card {
+                margin: 0 0 10px 0;
+            }
+
+            .lumen-demo-drawer-left {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+                flex: 1;
+            }
+
+            .lumen-demo-drawer-title {
+                display: block;
+                font-size: 0.75rem;
+                font-weight: 800;
+                color: var(--text-main);
+                line-height: 1.2;
+            }
+
+            .lumen-demo-drawer-sub {
+                display: block;
+                font-size: 0.6562rem;
+                font-weight: 600;
+                color: var(--text-muted);
+                line-height: 1.25;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
             #btn-lumen-demo-drawer-cta,
             #btn-lumen-demo-profile-cta {
-                background: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
-                color: var(--accent);
-                border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+                background-color: var(--accent-soft);
+                color: var(--accent-text, var(--accent));
+                border: 1px solid var(--accent-border);
                 border-radius: 999px;
                 padding: 5px 10px;
-                font-size: 11px;
+                font-size: 0.6875rem;
                 font-weight: 800;
                 text-decoration: none;
                 white-space: nowrap;
@@ -393,8 +442,8 @@
                 <div class="lumen-demo-left">
                     <span class="lumen-demo-dot"></span>
                     <div class="lumen-demo-copy">
-                        <span class="lumen-demo-title">Modo Demo</span>
-                        <span class="lumen-demo-sub">Datos ficticios 2026</span>
+                        <span class="lumen-demo-title">Modo Demo • v2.3.0</span>
+                        <span class="lumen-demo-sub">Datos ficticios en memoria</span>
                     </div>
                 </div>
                 <div class="lumen-demo-actions">
@@ -405,29 +454,18 @@
         `;
         document.body.appendChild(bar);
 
-        // Espaciador en el flujo normal para que la barra fija no tape las tarjetas de inicio
-        const spacer = document.createElement('div');
-        spacer.id = 'lumen-demo-spacer';
-        spacer.setAttribute('aria-hidden', 'true');
-        const headerEl = document.querySelector('header');
-        if (headerEl && headerEl.parentNode) {
-            headerEl.insertAdjacentElement('beforebegin', spacer);
-        } else {
-            document.body.prepend(spacer);
-        }
-
-        // Sincronizar posición exacta con el borde inferior real de .top-bar (iOS notch / Android / Desktop)
         const syncDemoBarMetrics = () => {
             const topBar = document.querySelector('.top-bar');
             if (topBar) {
                 const rect = topBar.getBoundingClientRect();
                 if (rect.height > 0) {
-                    document.documentElement.style.setProperty('--lumen-demo-top', `${Math.round(rect.bottom)}px`);
+                    const bottomPx = Math.round(rect.bottom > 0 ? rect.bottom : rect.height);
+                    document.documentElement.style.setProperty('--lumen-demo-top', `${bottomPx}px`);
                 }
             }
             const barRect = bar.getBoundingClientRect();
             if (barRect.height > 0) {
-                document.documentElement.style.setProperty('--lumen-demo-spacer-h', `${Math.round(barRect.height + 6)}px`);
+                document.documentElement.style.setProperty('--lumen-demo-bar-h', `${Math.round(barRect.height)}px`);
             }
         };
 
@@ -483,25 +521,32 @@
             window.location.reload();
         });
 
-        // Interceptar acciones de exportación, importación, PIN y borrado en fase de captura
         const blockedButtons = {
             '#btn-export-data': 'Exportar respaldos cifrados (.lumen)',
             '#btn-import-trigger': 'Importar respaldos personales',
+            'label[for="import-file-input"]': 'Importar respaldos personales',
             '#btn-import-csv-trigger': 'Importar extractos CSV',
+            'label[for="import-csv-input"]': 'Importar extractos CSV',
             '#btn-export-accountant-csv': 'Paquete Contador DIAN (.lumen-csv)',
             '#btn-decrypt-accountant-csv': 'Desbloquear Paquete Contador',
             '#btn-archive-year': 'Cierre y archivado de año',
             '#btn-wipe-data': 'Reiniciar base de datos local',
+            '#btn-wipe-data-fallback': 'Reiniciar base de datos local',
             '#btn-lock-app-profile': 'Bloqueo con PIN y Biometría',
-            '#btn-continue-trip-setup': 'Modo Viaje y Liquidación 50/50'
+            '#btn-continue-trip-setup': 'Modo Viaje Multi-Destino y Gastos en Grupo'
         };
 
         document.addEventListener('click', (e) => {
             if (e.target.closest('#drawer-share-app')) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                document.getElementById('side-drawer')?.classList.add('closed');
-                document.getElementById('side-drawer-backdrop')?.classList.add('hidden');
+                if (typeof window.closeSideDrawer === 'function') {
+                    window.closeSideDrawer();
+                } else {
+                    document.getElementById('side-drawer')?.classList.add('closed');
+                    document.getElementById('side-drawer-backdrop')?.classList.add('hidden');
+                    document.body.classList.remove('drawer-open');
+                }
 
                 const demoShareUrl = 'https://funcionif.github.io/lumen-demo/';
                 const shareText = `Conoce *Lumen*, una app colombiana para manejar tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada (sin conectar claves bancarias).\n\nPrueba la demo interactiva aquí (sin registro):\n${demoShareUrl}\n\nDescarga la App Lumen en Google Play (un solo pago de por vida, sin suscripciones):\n${PLAY_STORE_URL}`;
@@ -513,7 +558,7 @@
                     }).catch(() => {});
                 } else if (navigator.clipboard) {
                     navigator.clipboard.writeText(shareText)
-                        .then(() => alert('Mensaje de invitación copiado al portapapeles.'))
+                        .then(() => window.showLumenToast?.('Mensaje de invitación copiado al portapapeles.', 'success'))
                         .catch(() => {});
                 }
                 return;
@@ -541,7 +586,7 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 document.getElementById('trip-mode-modal')?.classList.add('hidden');
-                openDemoPlayPrompt('Modo Viaje y Liquidación 50/50');
+                openDemoPlayPrompt('Modo Viaje Multi-Destino y Gastos en Grupo');
             }
         }, true);
     };
@@ -550,11 +595,11 @@
         document.addEventListener('DOMContentLoaded', () => {
             mountDemoShowcaseUI();
             setTimeout(applyDemoRuntimeHooks, 150);
-            setTimeout(applyDemoRuntimeHooks, 500);
+            setTimeout(applyDemoRuntimeHooks, 550);
         });
     } else {
         mountDemoShowcaseUI();
         setTimeout(applyDemoRuntimeHooks, 150);
-        setTimeout(applyDemoRuntimeHooks, 500);
+        setTimeout(applyDemoRuntimeHooks, 550);
     }
 })();

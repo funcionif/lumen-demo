@@ -1,0 +1,2668 @@
+/* ==========================================================================
+   SISTEMA DE WIDGETS LUMEN — BENTO EDITORIAL MATE (.lw-*)
+   ========================================================================== */
+#dashboard-widgets-container {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+}
+
+#dashboard-widgets-container > * {
+    grid-column: span 12;
+    min-width: 0;
+    margin: 0 !important;
+}
+
+/* Emparejamiento inteligente en móvil (>= 360px): solo si 2 compactos son adyacentes */
+@media (min-width: 360px) and (max-width: 719px) {
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-paired-half {
+        grid-column: span 6;
+    }
+}
+
+/* Tablet (720px – 1023px): full=12, wide/half=6 */
+@media (min-width: 720px) {
+    #dashboard-widgets-container {
+        gap: 14px;
+    }
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="wide"],
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"] {
+        grid-column: span 6;
+    }
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="wide"].is-solo-row,
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-solo-row {
+        grid-column: span 12;
+    }
+}
+
+/* Escritorio (>= 1024px): half en tercios si hay grupo de 3, wide en mitades */
+@media (min-width: 1024px) {
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-triplet-half {
+        grid-column: span 4;
+    }
+}
+
+/* Superficie base editorial única por widget */
+#dashboard-widgets-container > .dashboard-widget-card {
+    container-type: inline-size;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px !important;
+    padding: 14px 15px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 120ms ease, border-color 160ms ease;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card[style*="cursor:pointer"]:active,
+#dashboard-widgets-container > .dashboard-widget-card.is-tappable:active {
+    transform: scale(0.992);
+}
+
+#dashboard-widgets-container > .dashboard-widget-card.edit-mode {
+    grid-column: span 12 !important;
+    transform: none !important;
+}
+
+/* Encabezado compacto editorial (máx. 24px de altura visual) */
+.lw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 22px;
+    margin: 0 !important;
+}
+
+.lw-head-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+}
+
+.lw-head-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.lw-head-title {
+    margin: 0;
+    font-size: 0.7812rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.1px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.lw-chev {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.75;
+}
+
+/* Escala tipográfica numérica adaptable por container query (cqi) */
+.lw-val-xl {
+    display: block;
+    font-size: clamp(1.25rem, 6.4cqi, 1.5625rem);
+    font-weight: 800;
+    letter-spacing: -0.55px;
+    line-height: 1.12;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-val-lg {
+    display: block;
+    font-size: clamp(1.0625rem, 5.4cqi, 1.3125rem);
+    font-weight: 800;
+    letter-spacing: -0.4px;
+    line-height: 1.15;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-sub-line {
+    display: block;
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.32;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Bloque protagonista abierto (sin sub-tarjetas internas) */
+.lw-hero-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.lw-hero-split {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Barra de progreso minimalista de 5px */
+.lw-bar-track {
+    position: relative;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: visible;
+}
+
+.lw-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--accent);
+    transition: width 240ms ease;
+}
+
+.lw-bar-track .pace-marker {
+    height: 11px !important;
+    top: -3px !important;
+    width: 2px;
+    border-radius: 2px;
+}
+
+/* Par métrico editorial separado solo por hairline (adiós a cajas anidadas) */
+.lw-pair-hairline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding-top: 9px;
+    border-top: 1px solid var(--border-color);
+}
+
+.lw-pair-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.lw-pair-cell:first-child {
+    padding-right: 10px;
+}
+
+.lw-pair-cell:last-child {
+    padding-left: 10px;
+    border-left: 1px solid var(--border-color);
+    text-align: right;
+}
+
+.lw-pair-cell small {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.lw-pair-cell strong {
+    font-size: clamp(0.75rem, 3.8cqi, 0.875rem);
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Metas de Ahorro: anillo compacto refinado + filas limpias */
+#widget-savings-goals .lw-savings-main {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+#widget-savings-goals .circle-chart-container {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+}
+
+#widget-savings-goals .circle-content strong {
+    font-size: 0.7812rem;
+    font-weight: 800;
+}
+
+#widget-savings-goals #dash-savings-top-pockets {
+    margin-top: 2px !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+/* Salud Financiera: pilares limpios sin ruido */
+#widget-financial-health .health-hairline-2x2 {
+    margin-top: 2px;
+}
+
+#widget-financial-health #dash-health-capacity-strip.widget-mini-footer-pill {
+    margin-top: 0;
+    padding-top: 9px;
+}
+
+/* Presupuesto del mes: barra fina y top categorías sin caja */
+#dashboard-budget-widget #dash-budget-pace-hint {
+    margin: -2px 0 0 0 !important;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+}
+
+/* Patrimonio y cuentas: grupos plegables planos sobre el lienzo de la tarjeta */
+#widget-balance-sheet .bento-list-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 2px;
+    border-top: 1px solid var(--border-color);
+}
+
+#widget-balance-sheet details.bs-group-card {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+}
+
+#widget-balance-sheet details.bs-group-card:last-child {
+    border-bottom: none !important;
+}
+
+#widget-balance-sheet details.bs-group-card > summary.bs-group-head {
+    padding: 10px 2px !important;
+}
+
+#widget-balance-sheet .bs-group-body {
+    padding: 0 2px 8px 10px !important;
+    border-top: none !important;
+}
+
+/* Tarjetas y Préstamos: acordeón plano sin cajas dobles */
+#dashboard-cards-widget details.dash-collapse-list,
+#dashboard-debts-widget details.dash-collapse-list {
+    margin-top: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+}
+
+#dashboard-cards-widget summary.dash-collapse-head,
+#dashboard-debts-widget summary.dash-collapse-head {
+    padding: 10px 2px 4px 2px !important;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+#dashboard-cards-widget .dash-collapse-body,
+#dashboard-debts-widget .dash-collapse-body {
+    padding: 6px 0 0 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+#dashboard-cards-widget .dash-tc-row,
+#dashboard-debts-widget .dash-tc-row {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 2px !important;
+    margin: 0 !important;
+    gap: 6px;
+}
+
+#dashboard-cards-widget .dash-tc-row:last-child,
+#dashboard-debts-widget .dash-tc-row:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+}
+
+/* Respetar preferencia de animaciones reducidas */
+body.no-animations #dashboard-widgets-container > .dashboard-widget-card,
+body.no-animations .lw-bar-fill {
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #dashboard-widgets-container > .dashboard-widget-card,
+    .lw-bar-fill {
+        transition: none !important;
+    }
+}
+
+/* ==========================================================================
+   SISTEMA DE WIDGETS LUMEN — BLOQUE 2: WIDGETS DINÁMICOS Y TEMPORALES
+   ========================================================================== */
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex: 1;
+}
+
+/* Unificar cabeceras heredadas de los 12 widgets dinámicos al estándar .lw-head */
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-body > .widget-header {
+    margin: 0 !important;
+    min-height: 22px;
+    gap: 6px;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-body > .widget-header h3 {
+    margin: 0;
+    font-size: 0.7812rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.1px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Aplanar sub-tarjetas internas (cero cajas dentro de cajas) */
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-hero-box {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-hero-box small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-hero-box strong {
+    font-size: clamp(1.125rem, 6cqi, 1.4375rem);
+    font-weight: 800;
+    letter-spacing: -0.45px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-pair-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 !important;
+    margin: 0 !important;
+    padding-top: 9px;
+    border-top: 1px solid var(--border-color);
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-cell {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-cell:first-child {
+    padding-right: 9px !important;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-cell:last-child {
+    padding-left: 9px !important;
+    border-left: 1px solid var(--border-color) !important;
+    text-align: right;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-cell small {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .dash-liability-cell strong {
+    font-size: clamp(0.75rem, 4.2cqi, 0.9062rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Filas limpias separadas por hairline dentro de widgets dinámicos */
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-row {
+    padding: 8px 0 !important;
+    margin: 0 !important;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.7812rem;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0 !important;
+}
+
+#dashboard-widgets-container > .dashboard-widget-card .extra-widget-empty {
+    background: transparent !important;
+    border: none !important;
+    padding: 8px 2px !important;
+    text-align: left;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* Adaptación automática cuando un widget "half" se empareja a 2 columnas en móvil */
+@container (max-width: 215px) {
+    .dash-liability-pair-grid,
+    .lw-pair-hairline {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 6px !important;
+    }
+
+    .dash-liability-cell:first-child,
+    .lw-pair-cell:first-child {
+        padding-right: 0 !important;
+    }
+
+    .dash-liability-cell:last-child,
+    .lw-pair-cell:last-child {
+        padding-left: 0 !important;
+        padding-top: 6px !important;
+        border-left: none !important;
+        border-top: 1px solid var(--border-color) !important;
+        text-align: left !important;
+    }
+
+    .extra-widget-row {
+        font-size: 0.7188rem !important;
+    }
+
+    .lw-head-icon {
+        display: none;
+    }
+}
+
+/* Arquetipo C · Temporal: Próximos 7 Días (#widget-upcoming-7d) */
+#widget-upcoming-7d .lw-tl-list {
+    display: flex;
+    flex-direction: column;
+}
+
+#widget-upcoming-7d .lw-tl-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#widget-upcoming-7d .lw-tl-row:first-child {
+    padding-top: 2px;
+}
+
+#widget-upcoming-7d .lw-tl-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+#widget-upcoming-7d .lw-tl-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background-color: var(--accent);
+}
+
+#widget-upcoming-7d .lw-tl-dot.is-danger {
+    background-color: var(--sem-danger);
+}
+
+#widget-upcoming-7d .lw-tl-dot.is-warn {
+    background-color: var(--sem-alert);
+}
+
+#widget-upcoming-7d .lw-tl-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#widget-upcoming-7d .lw-tl-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#widget-upcoming-7d .lw-tl-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#widget-upcoming-7d .lw-tl-when {
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+#widget-upcoming-7d .lw-tl-when.is-danger {
+    color: var(--sem-danger);
+}
+
+#widget-upcoming-7d .lw-tl-when.is-warn {
+    color: var(--sem-alert);
+}
+
+#widget-upcoming-7d .lw-tl-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+#widget-upcoming-7d .lw-tl-amt {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+}
+
+#widget-upcoming-7d .lw-tl-act-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 3px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--accent-text, var(--accent));
+    font-size: 0.6562rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   SISTEMA DE WIDGETS LUMEN — BLOQUE 3: DRAG & DROP, CATÁLOGO Y VISTA PREVIA
+   ========================================================================== */
+/* Manija táctil de arrastre real (Pointer Events) */
+.lw-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    color: var(--text-muted);
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.875rem;
+    line-height: 1;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    flex-shrink: 0;
+}
+
+.lw-drag-handle:active {
+    cursor: grabbing;
+    color: var(--accent-text, var(--accent));
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+}
+
+.lw-draggable-dragging {
+    position: relative;
+    z-index: 35 !important;
+    opacity: 0.94;
+    border-color: var(--accent) !important;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.lw-drop-target {
+    border-color: var(--accent) !important;
+    background-color: var(--accent-soft) !important;
+}
+
+/* Barra de edición limpia en Resumen y Analítica */
+.widget-edit-controls {
+    padding-bottom: 9px;
+    margin-bottom: 2px;
+}
+
+.widget-edit-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-standby {
+    border-top-style: solid !important;
+}
+
+#dashboard-widgets-picker-panel .widget-standby-chip {
+    border-style: solid !important;
+}
+
+/* Catálogo editorial en Mi Perfil (#profile-widgets-view) */
+#profile-widgets-view .pw-head-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#profile-widgets-view .pw-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+#profile-widgets-view .pw-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-top: 1px solid var(--border-color);
+}
+
+#profile-widgets-view .pw-card {
+    padding: 12px 2px;
+    border-radius: 0;
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+#profile-widgets-view .pw-card.is-active {
+    background-color: transparent;
+    border-color: var(--border-color);
+}
+
+#profile-widgets-view .pw-card.lw-drop-target {
+    padding-left: 8px;
+    padding-right: 8px;
+    border-radius: 12px;
+}
+
+#profile-widgets-view .pw-card-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#profile-widgets-view .pw-card-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+#profile-widgets-view .pw-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 44px;
+}
+
+#profile-widgets-view .pw-arch-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.lw-arch-tag {
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 2px 6px;
+    white-space: nowrap;
+}
+
+.lw-arch-tag.is-pos {
+    color: var(--accent-text, var(--accent));
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+}
+
+#profile-widgets-view .pw-card-actions {
+    padding-top: 0;
+    border-top: none;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+/* Vista Previa fiel 1:1 (#widget-preview-modal) */
+#widget-preview-modal {
+    padding: 16px !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#widget-preview-modal .widget-preview-modal-card {
+    width: 100%;
+    max-width: 440px;
+    max-height: 86dvh;
+    margin: auto;
+    border-radius: 22px;
+    overflow: hidden;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+}
+
+#widget-preview-modal .widget-preview-stage {
+    container-type: inline-size;
+    margin: 0;
+}
+
+#widget-preview-stage > .dashboard-widget-card,
+#widget-preview-stage > .card {
+    container-type: inline-size;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px !important;
+    padding: 14px 15px !important;
+    margin: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+#widget-preview-stage .extra-widget-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#widget-preview-stage .widget-header h3 {
+    margin: 0;
+    font-size: 0.7812rem !important;
+    font-weight: 700 !important;
+    color: var(--text-muted);
+}
+
+#widget-preview-stage .dash-liability-hero-box {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+#widget-preview-stage .dash-liability-pair-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 !important;
+    padding-top: 9px;
+    border-top: 1px solid var(--border-color);
+    margin: 0 !important;
+}
+
+#widget-preview-stage .dash-liability-cell {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+#widget-preview-stage .dash-liability-cell:last-child {
+    padding-left: 9px !important;
+    border-left: 1px solid var(--border-color) !important;
+    text-align: right;
+}
+
+#widget-preview-stage .extra-widget-row {
+    padding: 7px 0 !important;
+    margin: 0 !important;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.7812rem;
+}
+
+#widget-preview-stage .extra-widget-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0 !important;
+}
+
+/* Fix inmediato: evitar columnas de 198px en móvil sobre widgets con filas/botones y evitar recorte en Próximos 7d */
+@media (max-width: 719px) {
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-paired-half {
+        grid-column: span 12 !important;
+    }
+}
+
+#widget-upcoming-7d .lw-tl-meta {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.32;
+    flex-wrap: wrap;
+}
+/* ==========================================================================
+   WIDGETS EDITORIALES LUMEN — DIFERENCIACIÓN REAL POR ARQUETIPO
+   ========================================================================== */
+/* 1. Tira de 1 línea para widgets en estado vacío (cero espacio muerto) */
+#dashboard-widgets-container > .dashboard-widget-card:has(.lw-empty-strip) {
+    padding: 11px 14px !important;
+}
+
+.lw-empty-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.lw-empty-strip-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.lw-empty-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--border-color);
+    flex-shrink: 0;
+}
+
+.lw-empty-dot.is-good {
+    background-color: var(--sem-income);
+}
+
+.lw-empty-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.lw-empty-copy strong {
+    font-size: 0.7812rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-empty-copy small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 2. Salud Financiera: 4 micro-barras de nivel */
+.lw-pillar-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 6px 0 2px 0;
+}
+
+.lw-pillar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.lw-pillar-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lw-pillar-top small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.lw-pillar-top strong {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-pillar-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.lw-pillar-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+/* 3. Proyección de Caja 30d: mini sparkline SVG editorial */
+.lw-spark-wrap {
+    width: 100%;
+    padding: 4px 0 2px 0;
+}
+
+.lw-spark-svg {
+    width: 100%;
+    height: 48px;
+    display: block;
+    overflow: visible;
+}
+
+.lw-flow-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 4. ¿Con qué Tarjeta Pago Hoy?: identidad mate de la tarjeta ganadora */
+.lw-advisor-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 13px;
+    background-color: var(--entity-soft, var(--accent-soft));
+    border-left: 4px solid var(--entity-fg, var(--accent));
+}
+
+.lw-advisor-left {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lw-advisor-left strong {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-advisor-left small {
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.lw-advisor-days {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    line-height: 1.05;
+}
+
+.lw-advisor-days strong {
+    font-size: 1.375rem;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    color: var(--entity-fg, var(--accent));
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-advisor-days small {
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.25px;
+}
+
+/* 5. Nómina y Prestaciones: barra segmentada proporcional + leyenda 3 cols */
+.lw-seg-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+}
+
+.lw-seg-part {
+    height: 100%;
+    min-width: 4px;
+}
+
+.lw-seg-legend {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.lw-seg-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.lw-seg-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-seg-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.lw-seg-col strong {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 6. Deudas a Favor: avatar inicial mate + fila despejada sin colisiones */
+.lw-person-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.lw-person-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.lw-person-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.lw-person-avatar.is-overdue {
+    background-color: var(--sem-danger-soft);
+    color: var(--sem-danger);
+}
+
+.lw-person-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.lw-person-copy strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-person-copy small {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.lw-person-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.lw-collect-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--sem-income);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* 7. Viajes y Proyectos: chips envolventes interactivos */
+.lw-tags-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.lw-tag-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    font-size: 0.75rem;
+    max-width: 100%;
+}
+
+.lw-tag-chip .lw-tag-name {
+    font-weight: 800;
+    color: var(--accent-text, var(--accent));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-tag-chip .lw-tag-amt {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 8. Aviso temporal limpio (Activos / CDT / Radar) */
+.lw-alert-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+    border-left: 3px solid var(--accent);
+    font-size: 0.7188rem;
+}
+
+.lw-alert-strip.is-danger {
+    background-color: var(--sem-danger-soft);
+    border-left-color: var(--sem-danger);
+}
+
+.lw-alert-strip.is-warn {
+    background-color: var(--sem-alert-soft);
+    border-left-color: var(--sem-alert);
+}
+
+/* 9. Mapa de Calor Diario: celdas limpias sin bordes ruidosos */
+#dashboard-heatmap-widget .mini-hm-cell:not(.is-today):not(.is-selected) {
+    border-color: transparent !important;
+}
+
+/* ==========================================================================
+   EVOLUCIÓN VISUAL DE LOS 6 WIDGETS PRINCIPALES (PATRONES DIFERENCIADOS)
+   ========================================================================== */
+
+/* 1. PATRIMONIO Y CUENTAS — Sección editorial abierta en el lienzo (sin caja) */
+#dashboard-widgets-container > #widget-balance-sheet:not(.edit-mode) {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 8px 2px 4px 2px !important;
+    gap: 11px;
+}
+
+#widget-balance-sheet .lw-bs-ratio-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+}
+
+#widget-balance-sheet .lw-bs-ratio-pos {
+    height: 100%;
+    background-color: var(--sem-income);
+    transition: width 240ms ease;
+}
+
+#widget-balance-sheet .lw-bs-ratio-neg {
+    height: 100%;
+    background-color: var(--sem-danger);
+    transition: width 240ms ease;
+}
+
+#widget-balance-sheet .bento-list-wrap {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 4px 14px;
+    margin-top: 2px;
+}
+
+/* 2. METAS DE AHORRO — Carrusel horizontal de fichas de meta (Goal Tiles) */
+#widget-savings-goals .lw-sav-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#widget-savings-goals .lw-sav-yield-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#widget-savings-goals #dash-savings-top-pockets.lw-goal-deck {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 9px !important;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 2px 0 2px 0 !important;
+    margin-top: 2px !important;
+    border-top: none !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#widget-savings-goals #dash-savings-top-pockets.lw-goal-deck::-webkit-scrollbar {
+    display: none;
+}
+
+.lw-goal-tile {
+    flex: 0 0 154px;
+    scroll-snap-align: start;
+    background-color: var(--surface-subtle);
+    border-radius: 14px;
+    padding: 11px 12px 0 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.lw-goal-tile-name {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-goal-tile-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lw-goal-tile-amt {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lw-goal-tile-pct {
+    font-size: 0.7188rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lw-goal-tile-edge {
+    margin: 0 -12px;
+    height: 4px;
+    background-color: var(--border-color);
+}
+
+.lw-goal-tile-edge > div {
+    height: 100%;
+    transition: width 240ms ease;
+}
+
+/* 3. SALUD FINANCIERA — Instrumento con arco semicircular 180° */
+.lw-health-dial-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.lw-health-gauge {
+    position: relative;
+    width: 104px;
+    height: 60px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.lw-health-gauge svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.lw-health-gauge-val {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    padding-bottom: 2px;
+    line-height: 1;
+}
+
+.lw-health-gauge-val strong {
+    font-size: 1.4375rem;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-health-gauge-val span {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.lw-health-verdict {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+}
+
+#widget-financial-health #dash-health-capacity-strip.lw-health-cap-inline {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    font-size: 0.7188rem;
+    line-height: 1.3;
+}
+
+/* 4. PRESUPUESTO DEL MES — Cápsula táctil de ritmo (12px) sin prefijo rígido */
+#dashboard-budget-widget .lw-runway-track {
+    position: relative;
+    width: 100%;
+    height: 12px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: visible;
+}
+
+#dashboard-budget-widget .lw-runway-track .pace-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+#dashboard-budget-widget .lw-runway-track .pace-marker {
+    height: 18px !important;
+    top: -3px !important;
+    width: 2.5px;
+    border-radius: 999px;
+    background-color: var(--text-main);
+}
+
+#dashboard-budget-widget .lw-budget-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+/* 5. TARJETAS DE CRÉDITO — Carrusel horizontal de Mini-Tarjetas mate */
+#dashboard-cards-widget .lw-tc-exec-strip {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+#dashboard-cards-widget .lw-tc-exec-sub {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#dashboard-cards-widget #dash-tc-list.lw-card-deck {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 10px !important;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 2px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#dashboard-cards-widget #dash-tc-list.lw-card-deck::-webkit-scrollbar {
+    display: none;
+}
+
+.lw-mini-tc {
+    flex: 0 0 182px;
+    scroll-snap-align: start;
+    border-radius: 15px;
+    padding: 12px 13px;
+    background-color: var(--entity-soft, var(--surface-subtle));
+    border: 1px solid color-mix(in srgb, var(--entity-fg, var(--border-color)) 22%, var(--border-color));
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    cursor: pointer;
+    transition: transform 120ms ease;
+    min-width: 0;
+}
+
+.lw-mini-tc:active {
+    transform: scale(0.98);
+}
+
+.lw-mini-tc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lw-mini-tc-name {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-mini-tc-pct {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    color: var(--entity-fg, var(--accent));
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lw-mini-tc-bal {
+    display: block;
+    font-size: 0.9688rem;
+    font-weight: 800;
+    letter-spacing: -0.35px;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-mini-tc-bar {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--entity-fg, var(--text-muted)) 18%, transparent);
+    overflow: hidden;
+}
+
+.lw-mini-tc-bar > div {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.lw-mini-tc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* 6. PRÉSTAMOS VIGENTES — Rastreador de amortización con anillo verde */
+.lw-debt-hero-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.lw-debt-ring {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lw-debt-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.lw-debt-ring strong {
+    position: relative;
+    z-index: 1;
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--sem-income);
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-debt-hero-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lw-debt-item-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.lw-debt-item-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.lw-debt-item-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lw-debt-item-copy strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-debt-item-copy small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-debt-item-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.lw-debt-item-right strong {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lw-debt-item-right small {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   WIDGETS PRINCIPALES LUMEN — 6 IDENTIDADES VISUALES DIFERENCIADAS
+   ========================================================================== */
+/* 1. METAS DE AHORRO: Mosaico horizontal de bolsillos */
+#widget-savings-goals .lw-pockets-rail {
+    display: flex;
+    gap: 9px;
+    overflow-x: auto;
+    padding: 2px 0 4px 0;
+    margin: 2px -2px 0 -2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#widget-savings-goals .lw-pockets-rail::-webkit-scrollbar {
+    display: none;
+}
+
+.lw-pocket-tile {
+    flex: 0 0 142px;
+    min-width: 142px;
+    padding: 10px 11px 11px 11px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lw-pocket-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lw-pocket-tile-pct {
+    font-size: 0.7188rem;
+    font-weight: 800;
+    color: var(--accent-text, var(--accent));
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-pocket-tile-pct.is-done {
+    color: var(--sem-income);
+}
+
+.lw-pocket-tile-name {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-pocket-tile-amt {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-savings-yield-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* 2. SALUD FINANCIERA: Arco semicircular 180° + pilares lado a lado */
+.lw-health-stage {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+}
+
+.lw-health-gauge-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+}
+
+.lw-health-arc-svg {
+    width: 112px;
+    height: 64px;
+    display: block;
+    overflow: visible;
+}
+
+.lw-health-gauge-score {
+    margin-top: -26px;
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    line-height: 1;
+}
+
+.lw-health-gauge-score strong {
+    font-size: 1.625rem;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-health-gauge-score span {
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+#widget-financial-health .lw-pillar-grid {
+    gap: 8px 10px;
+    padding: 0;
+}
+
+@container (max-width: 315px) {
+    .lw-health-stage {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+}
+
+/* 3. PRESUPUESTO DEL MES: Pista arquitectónica de ritmo (10px) */
+#dashboard-budget-widget .lw-budget-track {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    overflow: visible;
+}
+
+#dashboard-budget-widget .lw-budget-track .pace-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+#dashboard-budget-widget .lw-budget-track .pace-marker {
+    height: 18px !important;
+    top: -4px !important;
+    width: 2.5px !important;
+    border-radius: 999px;
+    background-color: var(--text-main) !important;
+}
+
+/* 4. PATRIMONIO Y CUENTAS: Encabezado mate + barra proporcional Activos/Pasivos */
+.lw-bs-summary-cap {
+    padding: 12px 13px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.lw-bs-ratio-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--border-color);
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+}
+
+.lw-bs-ratio-assets {
+    height: 100%;
+    background-color: var(--sem-income);
+}
+
+.lw-bs-ratio-liab {
+    height: 100%;
+    background-color: var(--sem-danger);
+}
+
+/* 5. TARJETAS DE CRÉDITO: Carrusel horizontal de mini-tarjetas mate */
+#dashboard-cards-widget .lw-cards-deck {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 2px 0 4px 0;
+    margin: 0 -2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#dashboard-cards-widget .lw-cards-deck::-webkit-scrollbar {
+    display: none;
+}
+
+.lw-mini-cc {
+    flex: 0 0 184px;
+    min-width: 184px;
+    padding: 11px 12px;
+    border-radius: 15px;
+    background-color: var(--entity-soft, var(--surface-subtle));
+    border: 1px solid var(--border-color);
+    border-top: 3.5px solid var(--entity-fg, var(--accent));
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    cursor: pointer;
+    transition: transform 120ms ease;
+}
+
+.lw-mini-cc:active {
+    transform: scale(0.985);
+}
+
+.lw-mini-cc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.lw-mini-cc-name {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-mini-cc-pct {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    color: var(--entity-fg, var(--text-muted));
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-mini-cc-debt {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -0.35px;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-mini-cc-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--modal-bg);
+    overflow: hidden;
+}
+
+.lw-mini-cc-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.lw-mini-cc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 6. PRÉSTAMOS VIGENTES: Pill de avance circular + filas de 2 líneas sin barras repetidas */
+.lw-debt-ring-pill {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 62px;
+    padding: 6px 10px;
+    border-radius: 13px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    flex-shrink: 0;
+    line-height: 1.05;
+}
+
+.lw-debt-ring-pill strong {
+    font-size: 1.0625rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-debt-ring-pill small {
+    font-size: 0.5938rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.25px;
+}
+
+.lw-loan-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.lw-loan-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.lw-loan-pct-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background-color: var(--entity-soft, var(--surface-subtle));
+    color: var(--entity-fg, var(--accent));
+    font-size: 0.7188rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-loan-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lw-loan-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-loan-sub {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-loan-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-loan-bal {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.lw-loan-quota {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--accent-text, var(--accent));
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   FIX METAS DE AHORRO (FILA HORIZONTAL COMPACTA) Y TARJETAS (NAVEGACIÓN + VER TODAS)
+   ========================================================================== */
+/* 1. Vencer especificidad (2 IDs) de #widget-savings-goals #dash-savings-top-pockets */
+#widget-savings-goals #dash-savings-top-pockets.lw-pockets-rail {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x proximity;
+    border-top: none !important;
+    padding: 2px 0 4px 0 !important;
+    margin: 0 -2px !important;
+    gap: 9px !important;
+}
+
+#widget-savings-goals #dash-savings-top-pockets.lw-pockets-rail.is-expanded-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    overflow-x: visible !important;
+    gap: 8px !important;
+    margin: 0 !important;
+}
+
+#widget-savings-goals .lw-pocket-tile {
+    flex: 0 0 138px;
+    width: 138px;
+    min-width: 138px;
+    height: auto !important;
+    scroll-snap-align: start;
+    padding: 10px 11px;
+    border-radius: 13px;
+}
+
+#widget-savings-goals #dash-savings-top-pockets.is-expanded-grid .lw-pocket-tile {
+    width: auto;
+    min-width: 0;
+}
+
+/* 2. Tarjetas de crédito: 3.ª tarjeta asomando + esquinas limpias + vista completa */
+#dashboard-cards-widget .lw-cards-deck {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    scroll-snap-type: x proximity;
+    gap: 10px !important;
+}
+
+#dashboard-cards-widget .lw-cards-deck.is-expanded-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    overflow-x: visible !important;
+    gap: 9px !important;
+    margin: 0 !important;
+}
+
+#dashboard-cards-widget .lw-mini-cc {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 162px;
+    width: 162px;
+    min-width: 162px;
+    scroll-snap-align: start;
+    border-top: 1px solid var(--border-color) !important;
+    padding: 13px 11px 10px 11px;
+    gap: 6px;
+}
+
+#dashboard-cards-widget .lw-mini-cc::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background-color: var(--entity-fg, var(--accent));
+}
+
+#dashboard-cards-widget .lw-cards-deck.is-expanded-grid .lw-mini-cc {
+    width: auto;
+    min-width: 0;
+}
+
+#dashboard-cards-widget .lw-mini-cc-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+}
+
+#dashboard-cards-widget .lw-mini-cc-foot-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+#dashboard-cards-widget .lw-mini-cc-foot-col.is-right {
+    text-align: right;
+}
+
+#dashboard-cards-widget .lw-mini-cc-foot-col small {
+    font-size: 0.5938rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.1;
+}
+
+#dashboard-cards-widget .lw-mini-cc-foot-col span {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 3. Barra discreta de navegación para carruseles (‹ › + Ver todas) */
+.lw-rail-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: -2px;
+}
+
+.lw-rail-nav-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.lw-rail-arrow {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.lw-rail-arrow:active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+}
+
+.lw-rail-toggle-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: none;
+    padding: 3px 4px;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    color: var(--accent-text, var(--accent));
+    cursor: pointer;
+}
+/* Widget opcional Movimientos recientes */
+#home-recent-tx-section .lw-recent-list .tx-clean-row:first-child {
+    padding-top: 2px;
+}
+
+#home-recent-tx-section .lw-recent-list .tx-clean-row:last-child {
+    padding-bottom: 0;
+}
+
+/* ==========================================================================
+   FIX TIPOGRAFÍA Y DENSIDAD EN PANEL DE EDICIÓN (#dashboard-widgets-picker-panel)
+   ========================================================================== */
+#dashboard-widgets-picker-panel.widget-picker-panel {
+    padding: 13px 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+}
+
+#dashboard-widgets-picker-panel .widget-picker-header {
+    align-items: center;
+    gap: 10px;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-title {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-sub {
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    margin-top: 2px;
+}
+
+#dashboard-widgets-picker-panel .widget-default-pill-btn,
+#dashboard-widgets-picker-panel .widget-toggle-visibility-btn.add {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.6875rem;
+    padding: 5px 10px;
+    line-height: 1.2;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-list {
+    gap: 0;
+    margin-top: 10px;
+    border-top: 1px solid var(--border-color);
+}
+
+#dashboard-widgets-picker-panel .widget-picker-row {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+    padding: 9px 2px;
+    gap: 9px;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-row:last-child {
+    border-bottom: none;
+    padding-bottom: 4px;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-copy {
+    gap: 2px;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-copy strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--text-main);
+}
+
+#dashboard-widgets-picker-panel .widget-picker-copy small {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+#dashboard-widgets-picker-panel .widget-picker-empty {
+    margin-top: 10px;
+    padding: 9px 2px 2px 2px;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--text-muted);
+}
+
+#dashboard-widgets-picker-panel .widget-picker-standby small {
+    display: block;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
+#dashboard-widgets-picker-panel .widget-picker-open-full-btn {
+    margin-top: 10px;
+    padding: 8px 11px;
+    font-size: 0.7188rem;
+}
+/* ==========================================================================
+   REFINAMIENTO EDITORIAL: METAS DE AHORRO Y TARJETAS (CERO SUB-CAJAS)
+   ========================================================================== */
+/* 1. Metas de ahorro: barra global de composición + filas planas */
+.lw-sav-comp-bar {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+}
+
+.lw-sav-comp-seg {
+    height: 100%;
+    min-width: 3px;
+}
+
+#widget-savings-goals #dash-savings-top-pockets.lw-sav-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-top: 1px solid var(--border-color) !important;
+    overflow: visible !important;
+}
+
+.lw-sav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.lw-sav-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.lw-sav-row-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.lw-sav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--entity-fg, var(--accent));
+    flex-shrink: 0;
+}
+
+.lw-sav-name {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-sav-row-right {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.lw-sav-amt {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.lw-sav-pct {
+    min-width: 32px;
+    text-align: right;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    color: var(--text-muted);
+}
+
+.lw-sav-pct.is-done {
+    color: var(--sem-income);
+}
+
+/* 2. Tarjetas de crédito: mini-tarjeta física sólida + filas limpias */
+#dashboard-cards-widget #dash-tc-list.lw-cc-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-top: 1px solid var(--border-color);
+    overflow: visible !important;
+}
+
+.lw-cc-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    transition: opacity 120ms ease;
+}
+
+.lw-cc-row:last-child {
+    border-bottom: none;
+    padding-bottom: 2px;
+}
+
+.lw-cc-row:active {
+    opacity: 0.72;
+}
+
+.lw-cc-glyph {
+    position: relative;
+    width: 34px;
+    height: 23px;
+    border-radius: 6px;
+    background-color: var(--entity-fg, var(--accent));
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 5px;
+}
+
+.lw-cc-glyph::after {
+    content: "";
+    width: 7px;
+    height: 5px;
+    border-radius: 1.5px;
+    background-color: var(--surface-card);
+    opacity: 0.75;
+}
+
+.lw-cc-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.lw-cc-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.lw-cc-name {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lw-cc-debt {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.lw-cc-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lw-cc-util-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.lw-cc-micro-track {
+    width: 32px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.lw-cc-micro-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+.lw-cc-avail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Botón discreto "Ver todos" en línea */
+.lw-inline-more-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 8px 0 0 0;
+    margin: 0;
+    border: none;
+    border-top: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--accent-text, var(--accent));
+    font-size: 0.7188rem;
+    font-weight: 800;
+    text-align: center;
+    cursor: pointer;
+}

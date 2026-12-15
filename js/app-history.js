@@ -1,0 +1,2753 @@
+// ============================================================
+// JS/APP-HISTORY.JS — HISTORIAL, PAPELERA, ETIQUETAS (#TAGS) Y AGRUPACIÓN DIARIA
+// Propósito único: papelera de reciclaje y borrado en cascada, gestión de
+// etiquetas #tags, historial con buscador y selección por lotes, auto-scroll
+// desde alertas y agrupador/totales diarios (Pack C).
+// ============================================================
+
+// ============================================================
+// PACK C: AGRUPACIÓN DIARIA, SUMA EN VIVO Y PÍLDORA UNIFICADA DE #ETIQUETAS
+// ============================================================
+(() => {
+    const searchInp = document.getElementById('history-search-input');
+    const searchWrap = searchInp?.closest('.history-search-wrap');
+
+    let clearSearchBtn = document.getElementById('btn-clear-history-search');
+    if (searchWrap && searchInp && !clearSearchBtn) {
+        searchInp.style.paddingRight = '38px';
+        clearSearchBtn = document.createElement('button');
+        clearSearchBtn.type = 'button';
+        clearSearchBtn.id = 'btn-clear-history-search';
+        clearSearchBtn.className = 'btn-icon-only hidden';
+        clearSearchBtn.style.cssText = 'position:absolute; right:8px; top:50%; transform:translateY(-50%); width:26px; height:26px; border-radius:50%; font-size:0.6875rem; font-weight:800;';
+        clearSearchBtn.setAttribute('aria-label', 'Limpiar búsqueda');
+        clearSearchBtn.textContent = '✕';
+        searchWrap.appendChild(clearSearchBtn);
+
+        clearSearchBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            searchInp.value = '';
+            if (typeof historySearchQuery !== 'undefined') historySearchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            if (typeof updateDashboard === 'function') updateDashboard();
+        });
+    }
+
+    const syncClearSearchBtn = () => {
+        if (!clearSearchBtn || !searchInp) return;
+        const hasQ = Boolean((typeof historySearchQuery !== 'undefined' && historySearchQuery) || searchInp.value.trim());
+        clearSearchBtn.classList.toggle('hidden', !hasQ);
+    };
+
+    const formatDayGroupHeading = (isoStr, todayIso, yesterdayIso, currentYear) => {
+        if (isoStr === todayIso) {
+            const [, m, d] = isoStr.split('-').map(Number);
+            const dt = new Date(currentYear, m - 1, d, 12, 0, 0);
+            const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+            return `Hoy, ${d} ${mon}`.trim();
+        }
+        if (isoStr === yesterdayIso) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d, 12, 0, 0);
+            const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+            return `Ayer, ${d} ${mon}`.trim();
+        }
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d, 12, 0, 0);
+        const wkRaw = dt.toLocaleDateString('es-CO', { weekday: 'short' }).replace(/[.,]/g, '').trim();
+        const wkCap = wkRaw ? (wkRaw.charAt(0).toUpperCase() + wkRaw.slice(1)) : '';
+        const mon = typeof getShortMonthLabel === 'function' ? getShortMonthLabel(dt).toLowerCase() : '';
+        const yrSuffix = y !== currentYear ? ` ${y}` : '';
+        return `${wkCap}, ${d} ${mon}${yrSuffix}`.trim();
+    };
+
+    const buildSubtotalBadgeHtml = ({ inc = 0, exp = 0, transf = 0, cxcSale = 0, adjCount = 0 }) => {
+        if (inc > 0 || exp > 0) {
+            const net = round2(inc - exp);
+            if (net > 0.009) return `<span class="history-day-total is-pos privacy-sensitive">+${formatMoney(net)}</span>`;
+            if (net < -0.009) return `<span class="history-day-total is-neg privacy-sensitive">${formatMoney(net)}</span>`;
+            return `<span class="history-day-total privacy-sensitive">${formatMoney(0)}</span>`;
+        }
+        if (cxcSale > 0) return `<span class="history-day-total is-transfer privacy-sensitive">Por cobrar ${formatCompact(cxcSale)}</span>`;
+        if (transf > 0) return `<span class="history-day-total is-transfer privacy-sensitive">Transf. ${formatCompact(transf)}</span>`;
+        if (adjCount > 0) return `<span class="history-day-total">Saldo inicial / ajuste</span>`;
+        return '';
+    };
+
+    const BENTO_FILTER_ICONS = Object.freeze({
+        sliders: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
+        hash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+        check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+    });
+
+    const computeMonthTagStats = () => {
+        const tagMap = new Map();
+        if (typeof financeData === 'undefined' || !Array.isArray(financeData?.transactions)) return [];
+        const vMonthId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '';
+        financeData.transactions.forEach(t => {
+            if (!t || t.isDeleted || (vMonthId && getTxMonthId(t) !== vMonthId)) return;
+            if (t.isSharedTrip && t.paidBy === 'companion') return;
+            if (Array.isArray(t.tags)) {
+                t.tags.forEach(rawTg => {
+                    const cleanTg = String(rawTg || '').replace(/^#+/, '').trim();
+                    if (!cleanTg) return;
+                    const key = cleanTg.toLowerCase();
+                    let entry = tagMap.get(key);
+                    if (!entry) {
+                        entry = { key, label: cleanTg, count: 0 };
+                        tagMap.set(key, entry);
+                    }
+                    entry.count += 1;
+                });
+            }
+        });
+        return Array.from(tagMap.values()).sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label, 'es'));
+    };
+
+    const getActiveHistoryTagKey = () => {
+        const q = (typeof historySearchQuery !== 'undefined' ? String(historySearchQuery || '') : '').trim();
+        return (q.startsWith('#') && q.length >= 2) ? q.slice(1).trim().toLowerCase() : '';
+    };
+
+    const applyTagFilterFromSheet = (rawTagLabel) => {
+        const cleanTag = String(rawTagLabel || '').replace(/^#+/, '').trim();
+        const curTagKey = getActiveHistoryTagKey();
+        const nextQuery = (cleanTag && cleanTag.toLowerCase() !== curTagKey) ? `#${cleanTag}` : '';
+
+        if (typeof historySearchQuery !== 'undefined') {
+            if (!nextQuery && String(historySearchQuery || '').trim().startsWith('#')) historySearchQuery = '';
+            else if (nextQuery) historySearchQuery = nextQuery;
+        }
+        if (searchInp) searchInp.value = typeof historySearchQuery !== 'undefined' ? historySearchQuery : nextQuery;
+        syncClearSearchBtn();
+        if (typeof updateDashboard === 'function') updateDashboard();
+    };
+
+    const openHistoryTagsSheet = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        let modalEl = document.getElementById('history-bento-filter-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'history-bento-filter-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            document.body.appendChild(modalEl);
+            modalEl.addEventListener('click', (ev) => { if (ev.target === modalEl) modalEl.classList.add('hidden'); });
+        }
+
+        const tags = computeMonthTagStats();
+        const curTagKey = getActiveHistoryTagKey();
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const totalTaggedSum = tags.reduce((s, x) => s + x.count, 0);
+
+        const rowsHtml = [
+            `<button type="button" class="bento-picker-option ${!curTagKey ? 'selected' : ''}" data-bento-hist-tag="">
+                <span class="bento-picker-opt-title">Todas las etiquetas (${totalTaggedSum})</span>
+                ${!curTagKey ? `<span class="bento-picker-check">${BENTO_FILTER_ICONS.check}</span>` : ''}
+            </button>`,
+            ...tags.map(tg => {
+                const isSel = curTagKey === tg.key;
+                return `
+                    <button type="button" class="bento-picker-option ${isSel ? 'selected' : ''}" data-bento-hist-tag="${escA(tg.label)}">
+                        <span class="bento-picker-opt-title">#${esc(tg.label)} (${tg.count})</span>
+                        ${isSel ? `<span class="bento-picker-check">${BENTO_FILTER_ICONS.check}</span>` : ''}
+                    </button>
+                `;
+            })
+        ].join('');
+
+        modalEl.innerHTML = `
+            <div class="bento-picker-sheet">
+                <div class="bento-picker-handle"></div>
+                <div class="bento-picker-header">
+                    <strong style="font-size:max(16px, 1rem); font-weight:800; color:var(--text-main);">Filtrar por #etiqueta</strong>
+                    <button type="button" id="btn-bento-hist-close" class="btn-close-modal">Cerrar</button>
+                </div>
+                <div class="bento-picker-scroll" id="history-bento-filter-scroll">
+                    <div class="bento-picker-island">${rowsHtml}</div>
+                </div>
+            </div>
+        `;
+        modalEl.querySelector('#btn-bento-hist-close')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+        modalEl.querySelectorAll('[data-bento-hist-tag]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                applyTagFilterFromSheet(btn.getAttribute('data-bento-hist-tag') || '');
+                modalEl.classList.add('hidden');
+            });
+        });
+        modalEl.classList.remove('hidden');
+    };
+
+    const computeHistoryStatusAndTagCounts = () => {
+        const mId = typeof getMonthId === 'function' ? getMonthId(viewDate) : '';
+        const counts = { all: 0, pending: 0, income: 0, expense: 0, transfer: 0 };
+        const tagMap = new Map();
+        const txs = (typeof financeData === 'object' && Array.isArray(financeData?.transactions))
+            ? financeData.transactions
+            : [];
+
+        txs.forEach((t) => {
+            if (!t || t.isDeleted) return;
+            if (mId && typeof getTxMonthId === 'function' && getTxMonthId(t) !== mId) return;
+            counts.all += 1;
+            if (t.status === 'pending') counts.pending += 1;
+            if (t.type === 'income') counts.income += 1;
+            else if (t.type === 'expense') counts.expense += 1;
+            else if (t.type === 'transfer') counts.transfer += 1;
+
+            if (Array.isArray(t.tags)) {
+                t.tags.forEach((rawTag) => {
+                    const clean = String(rawTag || '').trim().replace(/^#+/, '');
+                    if (!clean) return;
+                    const key = clean.toLowerCase();
+                    const prev = tagMap.get(key);
+                    if (prev) prev.count += 1;
+                    else tagMap.set(key, { key, label: `#${clean}`, count: 1 });
+                });
+            }
+        });
+
+        const tags = Array.from(tagMap.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
+        return { counts, tags };
+    };
+
+    const openUnifiedHistoryFilterSheet = (focusSection = 'status') => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+
+        let modalEl = document.getElementById('history-bento-filter-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'history-bento-filter-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.innerHTML = `
+                <div class="bento-picker-sheet">
+                    <div class="bento-picker-handle" aria-hidden="true"></div>
+                    <div class="bento-picker-header">
+                        <div>
+                            <strong style="display:block; font-size:max(16px, 1rem); font-weight:800; color:var(--text-main);">Filtrar Movimientos</strong>
+                            <small id="history-bento-filter-sub" style="font-size:0.7188rem; color:var(--text-muted);">Puedes combinar estado y #etiqueta a la vez</small>
+                        </div>
+                        <button type="button" id="close-history-bento-filter-btn" class="btn-close-modal">Listo</button>
+                    </div>
+                    <div class="bento-picker-scroll" id="history-bento-filter-scroll"></div>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+            modalEl.addEventListener('click', (ev) => {
+                if (ev.target === modalEl || ev.target.closest('#close-history-bento-filter-btn')) {
+                    modalEl.classList.add('hidden');
+                }
+            });
+        }
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const svgFilter = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+        const svgCheck = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        const statusMeta = [
+            { key: 'all', label: 'Todos los movimientos', tone: 'is-accent', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' },
+            { key: 'pending', label: 'Pendientes por confirmar', tone: 'is-warn', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>' },
+            { key: 'income', label: 'Solo ingresos', tone: 'is-inc', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>' },
+            { key: 'expense', label: 'Solo gastos', tone: 'is-exp', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>' },
+            { key: 'transfer', label: 'Transferencias y pagos', tone: 'is-trf', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>' }
+        ];
+
+        const renderSheetBody = () => {
+            const { counts, tags } = computeHistoryStatusAndTagCounts();
+            const curStatus = (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter) ? activeHistoryFilter : 'all';
+            const curTagKey = typeof getActiveHistoryTagKey === 'function'
+                ? getActiveHistoryTagKey()
+                : ((typeof historySearchQuery === 'string' && historySearchQuery.trim().startsWith('#')) ? historySearchQuery.trim().slice(1).toLowerCase() : '');
+            const hasTagsSection = tags.length > 0 || Boolean(curTagKey);
+
+            const subEl = modalEl.querySelector('#history-bento-filter-sub');
+            if (subEl) {
+                subEl.textContent = hasTagsSection
+                    ? 'Puedes combinar estado y #etiqueta a la vez'
+                    : 'Elige qué movimientos del periodo quieres ver';
+            }
+
+            const statusRowsHtml = statusMeta.map((opt) => {
+                const isAct = curStatus === opt.key;
+                return `
+                    <button type="button" class="hbf-option-row${isAct ? ' is-active' : ''}" data-hbf-status="${opt.key}">
+                        <span class="hbf-opt-left">
+                            <span class="hbf-opt-icon ${opt.tone}">${opt.icon}</span>
+                            <span class="hbf-opt-label">${opt.label}</span>
+                        </span>
+                        <span class="hbf-opt-right">
+                            <span class="history-bento-count-pill">${counts[opt.key] ?? 0}</span>
+                            ${isAct ? `<span class="hbf-opt-check" aria-hidden="true">${svgCheck}</span>` : ''}
+                        </span>
+                    </button>`;
+            }).join('');
+
+            let tagsSectionHtml = '';
+            if (hasTagsSection) {
+                const tagRows = [
+                    `<button type="button" class="hbf-option-row${!curTagKey ? ' is-active' : ''}" data-hbf-tag="">
+                        <span class="hbf-opt-left">
+                            <span class="hbf-opt-icon is-accent">#</span>
+                            <span class="hbf-opt-label">Todas las etiquetas</span>
+                        </span>
+                        <span class="hbf-opt-right">
+                            <span class="history-bento-count-pill">${tags.length}</span>
+                            ${!curTagKey ? `<span class="hbf-opt-check" aria-hidden="true">${svgCheck}</span>` : ''}
+                        </span>
+                    </button>`,
+                    ...tags.map((tg) => {
+                        const isAct = curTagKey === tg.key;
+                        return `
+                            <button type="button" class="hbf-option-row${isAct ? ' is-active' : ''}" data-hbf-tag="${escA(tg.key)}">
+                                <span class="hbf-opt-left">
+                                    <span class="hbf-opt-icon is-accent">#</span>
+                                    <span class="hbf-opt-label">${esc(tg.label)}</span>
+                                </span>
+                                <span class="hbf-opt-right">
+                                    <span class="history-bento-count-pill">${tg.count}</span>
+                                    ${isAct ? `<span class="hbf-opt-check" aria-hidden="true">${svgCheck}</span>` : ''}
+                                </span>
+                            </button>`;
+                    })
+                ].join('');
+
+                tagsSectionHtml = `
+                    <div id="hbf-tags-section" class="hbf-section-block">
+                        <div class="hbf-section-head"><span>#</span><span>FILTRAR POR #ETIQUETA</span></div>
+                        <div class="hbf-group-card">${tagRows}</div>
+                    </div>`;
+            }
+
+            const scrollEl = modalEl.querySelector('#history-bento-filter-scroll');
+            if (!scrollEl) return;
+            scrollEl.innerHTML = `
+                <div class="hbf-section-block">
+                    <div class="hbf-section-head">${svgFilter}<span>FILTRAR POR ESTADO O TIPO</span></div>
+                    <div class="hbf-group-card">${statusRowsHtml}</div>
+                </div>
+                ${tagsSectionHtml}
+            `;
+
+            scrollEl.querySelectorAll('[data-hbf-status]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const nextKey = btn.getAttribute('data-hbf-status') || 'all';
+                    if (typeof activeHistoryFilter !== 'undefined') activeHistoryFilter = nextKey;
+                    document.querySelectorAll('.pill-btn[data-filter]').forEach((b) => {
+                        b.classList.toggle('active', b.getAttribute('data-filter') === nextKey);
+                    });
+                    if (typeof updateDashboard === 'function') updateDashboard();
+                    if (!hasTagsSection) modalEl.classList.add('hidden');
+                    else renderSheetBody();
+                });
+            });
+
+            scrollEl.querySelectorAll('[data-hbf-tag]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const tagVal = btn.getAttribute('data-hbf-tag') || '';
+                    if (typeof applyTagFilterFromSheet === 'function') {
+                        applyTagFilterFromSheet(tagVal);
+                    } else {
+                        const nextQ = tagVal ? `#${tagVal}` : '';
+                        if (typeof historySearchQuery !== 'undefined') historySearchQuery = nextQ;
+                        const inp = document.getElementById('history-search-input');
+                        if (inp) inp.value = nextQ;
+                        if (typeof updateDashboard === 'function') updateDashboard();
+                    }
+                    renderSheetBody();
+                });
+            });
+        };
+
+        renderSheetBody();
+        modalEl.classList.remove('hidden');
+
+        if (focusSection === 'tags') {
+            requestAnimationFrame(() => {
+                modalEl.querySelector('#hbf-tags-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+    };
+
+    const syncUnifiedTagFilterPill = () => {
+        document.getElementById('history-tags-strip')?.classList.add('hidden');
+        document.getElementById('btn-bento-filter-tags')?.remove();
+
+        const sheetBody = document.getElementById('movements-sheet-body');
+        const pillsRow = sheetBody?.querySelector('.filter-pills-row');
+        if (!sheetBody || !pillsRow) return;
+
+        // Mantener .filter-pills-row oculta (sin eliminarla) para preservar accesos directos de alertas
+        pillsRow.classList.add('hidden');
+
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            document.getElementById('history-bento-filters-bar')?.remove();
+            return;
+        }
+
+        const { counts, tags } = computeHistoryStatusAndTagCounts();
+        const curStatus = (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter) ? activeHistoryFilter : 'all';
+        const curTagKey = typeof getActiveHistoryTagKey === 'function'
+            ? getActiveHistoryTagKey()
+            : ((typeof historySearchQuery === 'string' && historySearchQuery.trim().startsWith('#')) ? historySearchQuery.trim().slice(1).toLowerCase() : '');
+
+        const statusLabels = {
+            all: 'Todos',
+            pending: 'Pendientes',
+            income: 'Ingresos',
+            expense: 'Gastos',
+            transfer: 'Transferencias'
+        };
+        const statusText = statusLabels[curStatus] || 'Todos';
+        const statusCount = counts[curStatus] ?? counts.all;
+        const showTagsBtn = tags.length > 0 || Boolean(curTagKey);
+
+        let bar = document.getElementById('history-bento-filters-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'history-bento-filters-bar';
+            bar.className = 'history-bento-filters-grid';
+            pillsRow.insertAdjacentElement('beforebegin', bar);
+        }
+
+        bar.classList.toggle('is-single-col', !showTagsBtn);
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const filterSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+        const chevSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+        const activeTagObj = curTagKey ? tags.find((t) => t.key === curTagKey) : null;
+        const tagBtnHtml = showTagsBtn
+            ? `
+                <button type="button" id="btn-history-bento-tag" class="history-bento-trigger${curTagKey ? ' is-active' : ''}" aria-haspopup="dialog">
+                    <span class="history-bento-trigger-left">
+                        <span class="history-bento-trigger-icon" style="font-size:0.8125rem; font-weight:800;">#</span>
+                        <span class="history-bento-trigger-copy">
+                            <small>ETIQUETA</small>
+                            <strong>${esc(curTagKey ? (activeTagObj ? activeTagObj.label : `#${curTagKey}`) : 'Todas')}</strong>
+                        </span>
+                    </span>
+                    <span class="history-bento-trigger-right">
+                        <span class="history-bento-count-pill">${curTagKey && activeTagObj ? activeTagObj.count : tags.length}</span>
+                        <span class="history-bento-chev">${chevSvg}</span>
+                    </span>
+                </button>`
+            : '';
+
+        bar.innerHTML = `
+            <button type="button" id="btn-history-bento-status" class="history-bento-trigger${curStatus !== 'all' ? ' is-active' : ''}" aria-haspopup="dialog">
+                <span class="history-bento-trigger-left">
+                    <span class="history-bento-trigger-icon">${filterSvg}</span>
+                    <span class="history-bento-trigger-copy">
+                        <small>ESTADO</small>
+                        <strong>${esc(statusText)}</strong>
+                    </span>
+                </span>
+                <span class="history-bento-trigger-right">
+                    <span class="history-bento-count-pill">${statusCount}</span>
+                    <span class="history-bento-chev">${chevSvg}</span>
+                </span>
+            </button>
+            ${tagBtnHtml}
+        `;
+
+        bar.querySelector('#btn-history-bento-status')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            openUnifiedHistoryFilterSheet('status');
+        });
+        bar.querySelector('#btn-history-bento-tag')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            openUnifiedHistoryFilterSheet('tags');
+        });
+    };
+
+    const enhanceTransactionHistoryDOM = () => {
+        syncClearSearchBtn();
+        syncUnifiedTagFilterPill();
+
+        const listEl = document.getElementById('transaction-list');
+        if (!listEl || typeof financeData === 'undefined') return;
+
+        listEl.querySelectorAll('.history-day-sep, .history-post-bal').forEach(el => el.remove());
+
+        const itemNodes = Array.from(listEl.querySelectorAll('li.history-item[data-action="edit-tx"][data-id]'));
+        const txMap = new Map();
+        (financeData.transactions || []).forEach(t => {
+            if (t && !t.isDeleted) txMap.set(String(t.id), t);
+        });
+
+        // Reconstruir saldo posterior exacto por movimiento cerrado (cuentas, tarjetas, deudas, CxC y bolsillos)
+        if (itemNodes.length > 0 && typeof getAccountObj === 'function' && typeof round2 === 'function') {
+            const isClosedFn = typeof isTxClosed === 'function' ? isTxClosed : ((t) => t.status !== 'pending');
+            const isLiabFn = typeof isLiabilityCategory === 'function'
+                ? isLiabilityCategory
+                : ((cat) => cat === 'credit_card' || cat === 'debt');
+            const getSortKey = (t, fallbackIdx) => {
+                const n = Number(t.id);
+                if (Number.isFinite(n) && n > 946684800000) return n;
+                if (typeof getTxEffectiveDateObj === 'function') {
+                    return getTxEffectiveDateObj(t, currentDate).getTime();
+                }
+                return fallbackIdx;
+            };
+
+            const closedChrono = (financeData.transactions || [])
+                .map((t, idx) => ({ t, idx }))
+                .filter(({ t }) => t && !t.isDeleted && isClosedFn(t) && !(t.isSharedTrip && t.paidBy === 'companion'))
+                .sort((a, b) => {
+                    const diff = getSortKey(a.t, a.idx) - getSortKey(b.t, b.idx);
+                    if (diff !== 0) return diff;
+                    const idDiff = (Number(a.t.id) || 0) - (Number(b.t.id) || 0);
+                    return idDiff !== 0 ? idDiff : (a.idx - b.idx);
+                });
+
+            const accBals = {};
+            (financeData.customAccounts || []).forEach(acc => {
+                if (acc && acc.id !== undefined) accBals[String(acc.id)] = 0;
+            });
+
+            const postBalByTxId = new Map();
+            closedChrono.forEach(({ t }) => {
+                const amt = round2(t.amount || 0);
+                const fromId = String(t.account || '');
+                const toId = t.toAccount ? String(t.toAccount) : '';
+                const fromObj = getAccountObj(fromId);
+                const toObj = toId ? getAccountObj(toId) : null;
+                const hasFrom = fromObj.category !== 'pocket' && Object.prototype.hasOwnProperty.call(accBals, fromId);
+                const hasTo = Boolean(toObj && toObj.category !== 'pocket' && Object.prototype.hasOwnProperty.call(accBals, toId));
+
+                if (t.type === 'income') {
+                    if (hasFrom) {
+                        accBals[fromId] = isLiabFn(fromObj.category)
+                            ? round2(accBals[fromId] - amt)
+                            : round2(accBals[fromId] + amt);
+                    }
+                } else if (t.type === 'expense') {
+                    if (hasFrom) {
+                        accBals[fromId] = isLiabFn(fromObj.category)
+                            ? round2(accBals[fromId] + amt)
+                            : round2(accBals[fromId] - amt);
+                    }
+                } else if (t.type === 'transfer') {
+                    if (hasFrom) {
+                        accBals[fromId] = isLiabFn(fromObj.category)
+                            ? round2(accBals[fromId] + amt)
+                            : round2(accBals[fromId] - amt);
+                    }
+                    if (hasTo) {
+                        accBals[toId] = isLiabFn(toObj.category)
+                            ? round2(accBals[toId] - amt)
+                            : round2(accBals[toId] + amt);
+                    }
+                }
+
+                const entry = {};
+                if (hasFrom) entry.from = { id: fromId, cat: fromObj.category, bal: accBals[fromId] };
+                if (hasTo) entry.to = { id: toId, cat: toObj.category, bal: accBals[toId] };
+                if (entry.from || entry.to) postBalByTxId.set(String(t.id), entry);
+            });
+
+            // Bolsillos: reconstruir hacia atrás desde el saldo vigente (idéntico a core.js)
+            if (Array.isArray(financeData.pockets) && financeData.pockets.length > 0) {
+                const pocketBals = {};
+                financeData.pockets.forEach(p => {
+                    if (p && p.id !== undefined) {
+                        pocketBals[String(p.id)] = round2((p.principal || 0) + (p.yields || 0));
+                    }
+                });
+
+                for (let i = closedChrono.length - 1; i >= 0; i--) {
+                    const { t } = closedChrono[i];
+                    const amt = round2(t.amount || 0);
+                    const fromId = String(t.account || '');
+                    const toId = t.toAccount ? String(t.toAccount) : '';
+                    const fromIsPck = Object.prototype.hasOwnProperty.call(pocketBals, fromId);
+                    const toIsPck = Boolean(toId && Object.prototype.hasOwnProperty.call(pocketBals, toId));
+                    if (!fromIsPck && !toIsPck) continue;
+
+                    const prevEntry = postBalByTxId.get(String(t.id)) || {};
+                    if (fromIsPck) prevEntry.from = { id: fromId, cat: 'pocket', bal: Math.max(0, round2(pocketBals[fromId])) };
+                    if (toIsPck) prevEntry.to = { id: toId, cat: 'pocket', bal: Math.max(0, round2(pocketBals[toId])) };
+                    postBalByTxId.set(String(t.id), prevEntry);
+
+                    if (t.type === 'transfer') {
+                        if (fromIsPck) pocketBals[fromId] = round2(pocketBals[fromId] + amt);
+                        if (toIsPck) pocketBals[toId] = round2(pocketBals[toId] - amt);
+                    } else if (fromIsPck) {
+                        if (t.type === 'income') pocketBals[fromId] = round2(pocketBals[fromId] - amt);
+                        else if (t.type === 'expense') pocketBals[fromId] = round2(pocketBals[fromId] + amt);
+                    }
+                }
+            }
+
+            const escBal = window.escapeHtml || ((s) => String(s ?? ''));
+            const formatPostBalPart = (entryObj) => {
+                let lbl = 'Saldo';
+                let dispVal = round2(entryObj.bal || 0);
+                if (isLiabFn(entryObj.cat)) {
+                    if (dispVal < -0.005) {
+                        lbl = 'A favor';
+                        dispVal = Math.abs(dispVal);
+                    } else {
+                        lbl = 'Deuda';
+                        dispVal = Math.max(0, dispVal);
+                    }
+                } else if (String(entryObj.id).startsWith('CxC_')) {
+                    lbl = 'Por cobrar';
+                    dispVal = Math.max(0, dispVal);
+                }
+                return { lbl, txt: formatMoney(dispVal) };
+            };
+
+            itemNodes.forEach(li => {
+                const idStr = String(li.getAttribute('data-id') || '');
+                if (!idStr || idStr.startsWith('v_')) return;
+                const tx = txMap.get(idStr);
+                if (!tx || !isClosedFn(tx) || (tx.isSharedTrip && tx.paidBy === 'companion')) return;
+
+                const rec = postBalByTxId.get(idStr);
+                if (!rec) return;
+                const validFrom = (rec.from && rec.from.id !== 'CxC_Gastos_Acompanante') ? rec.from : null;
+                const validTo = (rec.to && rec.to.id !== 'CxC_Gastos_Acompanante') ? rec.to : null;
+                const isDualTransfer = Boolean(tx.type === 'transfer' && validFrom && validTo && validFrom.id !== validTo.id);
+                const primary = validFrom || validTo;
+                if (!primary) return;
+
+                const infoHost = li.querySelector('.history-info, .tx-row-copy');
+                if (!infoHost) return;
+                const balEl = document.createElement('div');
+                balEl.className = 'history-post-bal';
+
+                if (isDualTransfer) {
+                    const pFrom = formatPostBalPart(validFrom);
+                    const pTo = formatPostBalPart(validTo);
+                    balEl.innerHTML =
+                        `<span class="history-post-bal-part"><span>${escBal(pFrom.lbl)}</span><span class="privacy-sensitive">${escBal(pFrom.txt)}</span></span>` +
+                        `<span class="history-post-bal-part"><span class="history-post-bal-arrow" aria-hidden="true">→</span><span>${escBal(pTo.lbl)}</span><span class="privacy-sensitive">${escBal(pTo.txt)}</span></span>`;
+                } else {
+                    const pSingle = formatPostBalPart(primary);
+                    balEl.innerHTML =
+                        `<span class="history-post-bal-part"><span>${escBal(pSingle.lbl)}</span><span class="privacy-sensitive">${escBal(pSingle.txt)}</span></span>`;
+                }
+
+                const tagsRow = infoHost.querySelector('.tx-tags-row');
+                if (tagsRow) infoHost.insertBefore(balEl, tagsRow);
+                else infoHost.appendChild(balEl);
+            });
+        }
+
+        const isPrivacy = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+
+        const rowsMeta = itemNodes.map(li => {
+            const idStr = String(li.getAttribute('data-id') || '');
+            const isVirtual = idStr.startsWith('v_');
+            const tx = !isVirtual ? txMap.get(idStr) : null;
+            const isPending = Boolean(tx ? tx.status === 'pending' : li.classList.contains('pending-item'));
+
+            const type = tx ? tx.type : (li.getAttribute('data-tx-type') || 'expense');
+            const isAdj = Boolean(tx?.isAdjustment || tx?.isCxcWriteOff);
+            const isCompOnly = Boolean(tx?.isSharedTrip && tx?.paidBy === 'companion');
+            const isCxcSale = Boolean(tx && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(tx)) || (tx.type === 'income' && !tx.isAdjustment && String(tx.account || '').startsWith('CxC_'))));
+            const realizedCxcInc = (tx && !isPending && tx.type === 'transfer' && String(tx.account || '').startsWith('CxC_'))
+                ? round2(tx.realizedIncomeAmt || 0)
+                : 0;
+
+            let amt = 0;
+            if (tx) {
+                amt = isPending ? round2(tx.budgetedAmount || tx.amount || 0) : round2(tx.amount || 0);
+            } else {
+                const rawDataAmt = parseFloat(li.getAttribute('data-amount'));
+                amt = Number.isFinite(rawDataAmt)
+                    ? round2(Math.abs(rawDataAmt))
+                    : (isPrivacy ? 0 : Math.abs(parseMoneyInput(li.querySelector('.history-amount')?.textContent || '0')));
+            }
+
+            let dayIso = 'pending';
+            if (!isPending && tx) {
+                const effDt = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(tx, currentDate)
+                    : new Date(Number(tx.id) || Date.now());
+                dayIso = typeof toLocalIsoDateStr === 'function'
+                    ? toLocalIsoDateStr(effDt)
+                    : effDt.toLocaleDateString('en-CA');
+            }
+
+            return { li, idStr, tx, isVirtual, isPending, type, amt, isAdj, isCompOnly, isCxcSale, realizedCxcInc, dayIso };
+        });
+
+        let liveBar = document.getElementById('history-live-filter-bar');
+        if (!liveBar) {
+            liveBar = document.createElement('div');
+            liveBar.id = 'history-live-filter-bar';
+            liveBar.className = 'history-live-filter-bar hidden';
+            const clearModeBanner = document.getElementById('clear-mode-banner');
+            if (clearModeBanner) clearModeBanner.insertAdjacentElement('beforebegin', liveBar);
+            else listEl.insertAdjacentElement('beforebegin', liveBar);
+
+            liveBar.addEventListener('click', (ev) => {
+                if (!ev.target.closest('[data-reset-history-filters]')) return;
+                ev.preventDefault();
+                if (typeof historySearchQuery !== 'undefined') historySearchQuery = '';
+                if (searchInp) searchInp.value = '';
+                if (typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = null;
+                if (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter !== 'all') {
+                    activeHistoryFilter = 'all';
+                    document.querySelectorAll('.pill-btn[data-filter]').forEach(b => {
+                        b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+                    });
+                }
+                syncClearSearchBtn();
+                if (typeof updateDashboard === 'function') updateDashboard();
+            });
+        }
+
+        const qStr = (typeof historySearchQuery !== 'undefined' ? String(historySearchQuery || '') : '').trim();
+        const filterMode = typeof activeHistoryFilter !== 'undefined' ? activeHistoryFilter : 'all';
+        const calDay = (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) ? String(selectedCalendarDay) : '';
+        const tagSummaryEl = document.getElementById('history-tag-summary');
+        const isPureTagSummaryVisible = Boolean(
+            qStr.startsWith('#') &&
+            filterMode === 'all' &&
+            !calDay &&
+            tagSummaryEl &&
+            !tagSummaryEl.classList.contains('hidden')
+        );
+
+        if (isPureTagSummaryVisible && rowsMeta.length > 0) {
+            let tInc = 0, tExp = 0, tTrf = 0, tCxc = 0;
+            rowsMeta.forEach(r => {
+                if (r.isAdj) return;
+                if (r.isCxcSale) tCxc = round2(tCxc + r.amt);
+                else if (r.realizedCxcInc > 0) {
+                    tInc = round2(tInc + r.realizedCxcInc);
+                    const remL = Math.max(0, round2(r.amt - r.realizedCxcInc));
+                    if (remL > 0) tTrf = round2(tTrf + remL);
+                }
+                else if (r.type === 'income') tInc = round2(tInc + r.amt);
+                else if (r.type === 'expense') tExp = round2(tExp + r.amt);
+                else if (r.type === 'transfer') tTrf = round2(tTrf + r.amt);
+            });
+            const amtStrong = tagSummaryEl.querySelector('strong.negative, strong.positive');
+            if (amtStrong && tInc === 0 && tExp === 0 && (tCxc > 0 || tTrf > 0)) {
+                amtStrong.className = 'accent';
+                amtStrong.textContent = tCxc > 0 ? `${formatMoney(tCxc)} (por cobrar)` : `${formatMoney(tTrf)} (transf.)`;
+            }
+        }
+
+        const shouldShowLiveBar = !isPureTagSummaryVisible && Boolean(qStr || filterMode !== 'all' || calDay);
+        if (!shouldShowLiveBar) {
+            liveBar.classList.add('hidden');
+            liveBar.innerHTML = '';
+        } else {
+            let sumInc = 0, sumExp = 0, sumTrf = 0, sumCxcSale = 0;
+            rowsMeta.forEach(r => {
+                if (r.isCompOnly || r.isAdj) return;
+                if (filterMode === 'transfer') {
+                    if (r.type === 'transfer') sumTrf = round2(sumTrf + r.amt);
+                    return;
+                }
+                if (r.isCxcSale) sumCxcSale = round2(sumCxcSale + r.amt);
+                else if (r.realizedCxcInc > 0) {
+                    sumInc = round2(sumInc + r.realizedCxcInc);
+                    const remLoan = Math.max(0, round2(r.amt - r.realizedCxcInc));
+                    if (remLoan > 0) sumTrf = round2(sumTrf + remLoan);
+                }
+                else if (r.type === 'income') sumInc = round2(sumInc + r.amt);
+                else if (r.type === 'expense') sumExp = round2(sumExp + r.amt);
+                else if (r.type === 'transfer') sumTrf = round2(sumTrf + r.amt);
+            });
+
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+            const FILTER_NAMES = { pending: 'Pendientes', income: 'Ingresos', expense: 'Gastos', transfer: 'Transferencias' };
+            const ctxParts = [];
+            if (filterMode !== 'all' && FILTER_NAMES[filterMode]) ctxParts.push(FILTER_NAMES[filterMode]);
+            if (qStr) ctxParts.push(`"${esc(qStr.slice(0, 22))}${qStr.length > 22 ? '…' : ''}"`);
+            if (calDay) {
+                const [cy, cm, cd] = calDay.split('-').map(Number);
+                const cDt = new Date(cy, cm - 1, cd, 12, 0, 0);
+                ctxParts.push(`${cd} ${typeof getShortMonthLabel === 'function' ? getShortMonthLabel(cDt).toLowerCase() : ''}`.trim());
+            }
+
+            const countLbl = `${rowsMeta.length} mov${rowsMeta.length === 1 ? '' : 's'}`;
+            const leftLabel = ctxParts.length > 0 ? `${countLbl} · ${ctxParts.join(' · ')}` : countLbl;
+
+            let rightTotalHtml = `<strong class="privacy-sensitive">${formatMoney(0)}</strong>`;
+            if (rowsMeta.length > 0) {
+                if (filterMode === 'transfer' || (sumInc === 0 && sumExp === 0 && sumTrf > 0)) {
+                    rightTotalHtml = `<strong class="accent privacy-sensitive">${formatMoney(sumTrf)}</strong>`;
+                } else if (sumInc === 0 && sumExp === 0 && sumCxcSale > 0) {
+                    rightTotalHtml = `<strong class="accent privacy-sensitive">Por cobrar ${formatCompact(sumCxcSale)}</strong>`;
+                } else if (sumInc > 0 && sumExp > 0) {
+                    const net = round2(sumInc - sumExp);
+                    rightTotalHtml = `<strong class="${net >= 0 ? 'positive' : 'expense-tone'} privacy-sensitive">${net > 0 ? '+' : ''}${formatMoney(net)}</strong>`;
+                } else if (sumInc > 0) {
+                    rightTotalHtml = `<strong class="positive privacy-sensitive">+${formatMoney(sumInc)}</strong>`;
+                } else if (sumExp > 0) {
+                    rightTotalHtml = `<strong class="expense-tone privacy-sensitive">-${formatMoney(sumExp)}</strong>`;
+                }
+            }
+
+            liveBar.innerHTML = `
+                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${leftLabel}</span>
+                <div style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0;">
+                    ${rightTotalHtml}
+                    <button type="button" class="btn-icon-only" data-reset-history-filters="1" title="Quitar filtros" style="width:24px; height:24px; border-radius:50%; font-size:0.6875rem;">✕</button>
+                </div>
+            `;
+            liveBar.classList.remove('hidden');
+        }
+
+        if (rowsMeta.length === 0) return;
+
+        const nowReal = new Date();
+        const todayIso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(nowReal) : nowReal.toLocaleDateString('en-CA');
+        const yestObj = new Date(nowReal.getFullYear(), nowReal.getMonth(), nowReal.getDate() - 1, 12, 0, 0);
+        const yesterdayIso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(yestObj) : yestObj.toLocaleDateString('en-CA');
+        const currentYear = nowReal.getFullYear();
+
+        const groups = [];
+        rowsMeta.forEach(row => {
+            const key = row.isPending ? 'pending' : row.dayIso;
+            let grp = groups.length > 0 && groups[groups.length - 1].key === key ? groups[groups.length - 1] : null;
+            if (!grp) {
+                grp = { key, isPending: row.isPending, firstLi: row.li, count: 0, inc: 0, exp: 0, transf: 0, cxcSale: 0, adjCount: 0 };
+                groups.push(grp);
+            }
+            grp.count += 1;
+            if (row.isCompOnly) return;
+            if (row.isAdj) { grp.adjCount += 1; return; }
+            if (row.isCxcSale) grp.cxcSale = round2(grp.cxcSale + row.amt);
+            else if (row.realizedCxcInc > 0) {
+                grp.inc = round2(grp.inc + row.realizedCxcInc);
+                const remLoan = Math.max(0, round2(row.amt - row.realizedCxcInc));
+                if (remLoan > 0) grp.transf = round2(grp.transf + remLoan);
+            } else if (row.type === 'income') grp.inc = round2(grp.inc + row.amt);
+            else if (row.type === 'expense') grp.exp = round2(grp.exp + row.amt);
+            else if (row.type === 'transfer') grp.transf = round2(grp.transf + row.amt);
+        });
+
+        const escSep = window.escapeHtml || ((s) => String(s ?? ''));
+        groups.forEach((grp, idx) => {
+            const sepLi = document.createElement('li');
+            sepLi.className = `history-day-sep${grp.isPending ? ' is-pending-group' : ''}${idx === 0 ? ' is-first' : ''}`;
+            const headingTxt = grp.isPending
+                ? `Por confirmar (${grp.count})`
+                : formatDayGroupHeading(grp.key, todayIso, yesterdayIso, currentYear);
+            sepLi.innerHTML = `<span class="history-day-label">${escSep(headingTxt)}</span>${buildSubtotalBadgeHtml(grp)}`;
+            listEl.insertBefore(sepLi, grp.firstLi);
+        });
+    };
+
+    window.addEventListener('lumen:vault-locked', () => {
+        const scrollEl = document.getElementById('history-bento-filter-scroll');
+        if (scrollEl) scrollEl.innerHTML = '';
+        document.getElementById('history-bento-filter-modal')?.classList.add('hidden');
+        document.getElementById('history-bento-filters-bar')?.remove();
+        document.getElementById('btn-bento-filter-tags')?.remove();
+    });
+
+    window._lumenEnhanceHistoryDOM = enhanceTransactionHistoryDOM;
+    enhanceTransactionHistoryDOM();
+})();
+
+// ============================================================================
+// AUTO-SCROLL A MOVIMIENTOS AL PULSAR "FILTRAR" EN ALERTAS INTELIGENTES
+// ============================================================================
+document.addEventListener('click', (e) => {
+    const alertBtn = e.target.closest('#ios-alerts-container button, .ios-alerts-container button');
+    if (!alertBtn) return;
+
+    const btnText = (alertBtn.textContent || '').trim().toLowerCase();
+    if (!btnText.includes('filtrar')) return;
+
+    setTimeout(() => {
+        const pendingPill = document.querySelector('.filter-pills-row .pill-btn[data-filter="pending"]');
+        if (pendingPill && !pendingPill.classList.contains('active')) {
+            pendingPill.click();
+        }
+
+        requestAnimationFrame(() => {
+            const targetEl = document.getElementById('history-section-title')
+                || document.querySelector('[data-widget-id="history-list"]');
+            if (!targetEl) return;
+
+            const headerH = document.querySelector('header')?.offsetHeight || 95;
+
+            // Detectar si el scroll está en un contenedor interno o en el documento
+            let scrollParent = targetEl.parentElement;
+            while (scrollParent && scrollParent !== document.body && scrollParent !== document.documentElement) {
+                const style = window.getComputedStyle(scrollParent);
+                if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && scrollParent.scrollHeight > scrollParent.clientHeight) {
+                    break;
+                }
+                scrollParent = scrollParent.parentElement;
+            }
+
+            if (scrollParent && scrollParent !== document.body && scrollParent !== document.documentElement) {
+                const parentRect = scrollParent.getBoundingClientRect();
+                const targetRect = targetEl.getBoundingClientRect();
+                const offsetTop = scrollParent.scrollTop + (targetRect.top - parentRect.top) - 16;
+                scrollParent.scrollTo({ top: Math.max(0, offsetTop), behavior: 'smooth' });
+            } else {
+                const y = targetEl.getBoundingClientRect().top + window.pageYOffset - headerH - 12;
+                window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+                document.documentElement.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+                document.body.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+            }
+        });
+    }, 140);
+}, true);
+
+// ==========================================
+// 12. HISTORIAL CON BUSCADOR INSTANTÁNEO Y CONFIRMACIÓN
+// ==========================================
+window.confirmPendingTx = (id, event) => {
+    if (event) event.stopPropagation();
+    const tx = financeData.transactions.find(t => String(t.id) === String(id));
+    if (!tx) return;
+
+    const defaultAmt = tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0);
+    const refAmt = tx.budgetedAmount || defaultAmt;
+
+    openQuickActionModal({
+        title: 'Confirmar Movimiento',
+        subtitle: tx.description,
+        infoLabel: 'Valor Presupuestado:',
+        infoValue: formatMoney(refAmt),
+        showAccountSelect: false,
+        amountLabel: 'Valor REAL Pagado / Recibido ($)',
+        defaultAmount: defaultAmt,
+        submitLabel: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>Confirmar Movimiento</span>`,
+        onConfirm: (realAmt) => {
+            if (realAmt < 0) { alert('Ingresa un monto válido.'); return false; }
+            if (!tx.budgetedAmount) tx.budgetedAmount = defaultAmt;
+            tx.amount = realAmt;
+            tx.status = 'closed';
+            if (tx.pendingLibranzas) {
+                const appliedLib = applyPayrollLibranzas(tx.monthId, tx.payrollPeriod || 'M', new Date(tx.id), !!tx.isBiweeklyPayroll);
+                if (appliedLib.length > 0) {
+                    tx.linkedLibranzas = appliedLib.map(l => ({
+                        txId: l.txId, intTxId: l.intTxId, debtId: l.debtId,
+                        targetTxId: l.targetTxId, pocketId: l.pocketId,
+                        pocketAmt: l.pocketAmt, quoteStep: l.quoteStep
+                    }));
+                }
+                delete tx.pendingLibranzas;
+            }
+
+            const txAccObj = getAccountObj(tx.account);
+            if (tx.type === 'transfer') {
+                const toObj = getAccountObj(tx.toAccount);
+                if (txAccObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(txAccObj.id, -realAmt);
+                if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, realAmt);
+                if ((txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) && typeof calculateAmortization === 'function') {
+                const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly');
+                tx.monthlyQuota = amort.payment;
+                tx.totalWithInterest = amort.totalWithInterest;
+            }
+            if (typeof window.applyTransferAllocatedItems === 'function') {
+                window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
+            }
+        } else if (txAccObj.category === 'pocket') {
+                if (tx.type === 'income') {
+                    const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
+                    if (p) p.yields = round2((p.yields || 0) + realAmt);
+                } else if (tx.type === 'expense' && typeof adjustPocketBalance === 'function') {
+                    adjustPocketBalance(tx.account, -realAmt);
+                }
+            } else if (tx.type === 'expense' && (txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && typeof calculateAmortization === 'function') {
+                const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly');
+                tx.monthlyQuota = amort.payment;
+                tx.totalWithInterest = amort.totalWithInterest;
+            }
+
+            if ((tx.type === 'expense' || tx.type === 'transfer') && typeof window.ensureGmfTaxForClosedTx === 'function') {
+                const effDateObj = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(tx, new Date())
+                    : new Date(Number(tx.id) || Date.now());
+                window.ensureGmfTaxForClosedTx(tx, { dateObj: effDateObj, dateLabel: tx.date });
+            }
+
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            updateDashboard();
+            return true;
+        }
+    });
+};
+
+window.renderTransactionHistory = (monthId, snap, projectionData) => {
+    const listEl = document.getElementById('transaction-list');
+    const titleEl = document.getElementById('history-section-title');
+    const countBadge = document.getElementById('history-count-badge');
+    const projBox = document.getElementById('projection-summary-box');
+    if (!listEl) return;
+
+    // 1. Alimentar la franja superior de 3 columnas (Entradas · Salidas · Neto)
+    const movIncEl = document.getElementById('mov-summary-inc');
+    const movExpEl = document.getElementById('mov-summary-exp');
+    const movNetEl = document.getElementById('mov-summary-net');
+    if (movIncEl || movExpEl || movNetEl) {
+        const baseFlow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : { inc: 0, exp: 0, net: 0 };
+        let mInc = baseFlow.inc;
+        let mExp = baseFlow.exp;
+        if (projectionData) {
+            const sched = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, true) : { inc: 0, exp: 0 };
+            mInc = (sched.inc > 0 || sched.exp > 0) ? sched.inc : round2(projectionData.avgIncome || 0);
+            mExp = (sched.inc > 0 || sched.exp > 0) ? sched.exp : round2(projectionData.avgExpense || 0);
+        }
+        const mNet = round2(mInc - mExp);
+        if (movIncEl) movIncEl.innerHTML = mInc > 0 ? `+${formatMoneyHtml(mInc)}` : formatMoneyHtml(0);
+        if (movExpEl) movExpEl.innerHTML = mExp > 0 ? `-${formatMoneyHtml(mExp)}` : formatMoneyHtml(0);
+        if (movNetEl) {
+            movNetEl.innerHTML = `${mNet > 0 ? '+' : ''}${formatMoneyHtml(mNet)}`;
+            movNetEl.style.color = mNet < 0 ? 'var(--sem-danger)' : 'var(--text-main)';
+        }
+    }
+
+    if (titleEl) {
+        if (historySearchQuery) titleEl.textContent = 'Resultados de búsqueda';
+        else if (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) {
+            const dObj = new Date(selectedCalendarDay + 'T12:00:00');
+            titleEl.textContent = `Movimientos del ${dObj.getDate()} ${getShortMonthLabel(dObj).toLowerCase()}`;
+        } else {
+            titleEl.textContent = 'Historial del periodo';
+        }
+    }
+
+    let filteredTxs = financeData.transactions.filter(t => !t.isDeleted && getTxMonthId(t) === monthId);
+
+    if (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) {
+        filteredTxs = filteredTxs.filter(t => {
+            const effD = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, currentDate) : new Date(t.id);
+            const iso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(effD) : effD.toLocaleDateString('en-CA');
+            return iso === selectedCalendarDay;
+        });
+    }
+
+    if (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter !== 'all') {
+        if (activeHistoryFilter === 'pending') {
+            filteredTxs = filteredTxs.filter(t => t.status === 'pending');
+            const currentMonthId = getMonthId(currentDate);
+            if (monthId >= currentMonthId && financeData.preferences?.showProjections !== false) {
+                financeData.subscriptions.forEach(sub => {
+                    if (sub.status === 'active' && !sub.isPatrimonialOnly && sub.nextBillingDate) {
+                        const subMonthId = sub.nextBillingDate.slice(0, 7);
+                        const cyc = String(sub.cycle || 'monthly').toLowerCase();
+                        let matchesCycle = false;
+                        if (subMonthId === monthId) {
+                            matchesCycle = true;
+                        } else if (subMonthId < monthId) {
+                            const [sy, sm] = subMonthId.split('-').map(Number);
+                            const [ty, tm] = monthId.split('-').map(Number);
+                            const monthsDiff = (ty - sy) * 12 + (tm - sm);
+                            if (cyc === 'monthly' || cyc === 'weekly') matchesCycle = true;
+                            else if (cyc === 'bimonthly' && monthsDiff % 2 === 0) matchesCycle = true;
+                            else if (cyc === 'quarterly' && monthsDiff % 3 === 0) matchesCycle = true;
+                            else if (cyc === 'semiannual' && monthsDiff % 6 === 0) matchesCycle = true;
+                            else if (cyc === 'annual' && monthsDiff % 12 === 0) matchesCycle = true;
+                        }
+                        const rawDueDay = parseInt(sub.nextBillingDate.split('-')[2], 10) || 1;
+                        const [mYr, mMo] = monthId.split('-').map(Number);
+                        const clampedDay = String(Math.min(rawDueDay, new Date(mYr, mMo, 0).getDate())).padStart(2, '0');
+                        const projDateIso = `${monthId}-${clampedDay}`;
+                        const isExpired = typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, projDateIso);
+
+                        if (matchesCycle && !isExpired && !(cyc !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, monthId))) {
+                            const isSubInc = sub.type === 'income';
+                            const baseSubCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                            const cleanCat = String(sub.category || (isSubInc ? 'Otros Ingresos' : 'Otros Gastos')).split('::')[0];
+                            filteredTxs.push({
+                                id: `v_sub_${sub.id}`, isVirtual: true, status: 'pending', type: isSubInc ? 'income' : 'expense',
+                                account: sub.accountId || getDefaultAccountId(isSubInc),
+                                category: cleanCat,
+                                subcategory: sub.subcategory || 'General',
+                                description: `${isSubInc ? (sub.isPayrollAuto ? '' : 'Ingreso rec.: ') : 'Recurrente: '}${sub.name}`,
+                                amount: cyc === 'weekly' ? round2(baseSubCop * 4) : baseSubCop,
+                                date: `${isSubInc ? 'Programado' : 'Vence'}: ${projDateIso}`
+                            });
+                        }
+                    }
+                });
+
+                const [vY, vM] = monthId.split('-').map(Number);
+                const vDaysInM = new Date(vY, vM, 0).getDate();
+
+                financeData.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
+                    const bal = round2(snap.bals[d.id] || 0);
+                    if (bal <= 0) return;
+                    if (d.paymentDay && typeof getLiabilityDueCycleState === 'function') {
+                        const dueDt = new Date(vY, vM - 1, Math.min(d.paymentDay, vDaysInM), 12, 0, 0);
+                        const st = getLiabilityDueCycleState(d, bal, dueDt, currentDate);
+                        if (!st.isPaid && st.remainingQuota > 0) {
+                            filteredTxs.push({
+                                id: `v_debt_${d.id}`, isVirtual: true, status: 'pending', type: 'expense',
+                                account: getDefaultAccountId(true), category: 'Cuotas / Intereses',
+                                description: `Préstamo: ${stripLeadingEmoji(d.name)}`,
+                                amount: st.remainingQuota,
+                                date: `${d.cutoffDay ? `Corte: Día ${d.cutoffDay} • ` : ''}Pago: Día ${d.paymentDay}`
+                            });
+                        }
+                    } else {
+                        const paidThisMonth = (typeof isLiabilityCycleMarkedSettled === 'function' && isLiabilityCycleMarkedSettled(d, viewDate)) || financeData.transactions.some(t => !t.isDeleted && getTxMonthId(t) === monthId && t.toAccount === d.id && t.type === 'transfer' && t.paymentMode !== 'extraordinary' && isTxClosed(t));
+                        if (!paidThisMonth) {
+                            const qInfo = getDebtMonthlyQuotaBreakdown(d, bal);
+                            if (qInfo.totalQuota > 0) {
+                                filteredTxs.push({
+                                    id: `v_debt_${d.id}`, isVirtual: true, status: 'pending', type: 'expense',
+                                    account: getDefaultAccountId(true), category: 'Cuotas / Intereses',
+                                    description: `Préstamo: ${stripLeadingEmoji(d.name)}`,
+                                    amount: qInfo.totalQuota, date: 'Cuota del mes'
+                                });
+                            }
+                        }
+                    }
+                });
+
+                financeData.customAccounts.filter(a => a.category === 'credit_card').forEach(c => {
+                    const bal = round2(snap.bals[c.id] || 0);
+                    if (bal <= 0) return;
+                    const pDay = Math.max(1, Math.min(31, parseInt(c.paymentDay, 10) || 30));
+                    const dueDt = new Date(vY, vM - 1, Math.min(pDay, vDaysInM), 12, 0, 0);
+                    const st = typeof getLiabilityDueCycleState === 'function'
+                        ? getLiabilityDueCycleState(c, bal, dueDt, currentDate)
+                        : { isPaid: false, remainingQuota: calculateCardMinPaymentEstimate(c, bal).totalMinPayment };
+                    if (!st.isPaid && st.remainingQuota > 0) {
+                        filteredTxs.push({
+                            id: `v_card_${c.id}`, isVirtual: true, status: 'pending', type: 'expense',
+                            account: getDefaultAccountId(true), category: 'Cuotas / Intereses',
+                            description: `Tarjeta: ${stripLeadingEmoji(c.name)}`,
+                            amount: st.remainingQuota,
+                            date: `Corte: Día ${c.cutoffDay || '-'} • Pago: Día ${pDay}`
+                        });
+                    }
+                });
+
+                if (typeof evaluateAccountMgmtFeeCycle === 'function') {
+                    financeData.customAccounts.filter(a => isAccountMgmtFeeEligible(a) && a.hasMgmtFee).forEach(acc => {
+                        const st = evaluateAccountMgmtFeeCycle(acc, monthId, snap, currentDate);
+                        if (st.enabled && st.status === 'pending' && st.amount > 0) {
+                            filteredTxs.push({
+                                id: `v_accmgmt_${acc.id}`, isVirtual: true, status: 'pending', type: 'expense',
+                                account: acc.id, category: 'Cuotas / Intereses',
+                                description: `Cuota de manejo: ${stripLeadingEmoji(acc.name)}`,
+                                amount: st.amount,
+                                date: `Cobro: Día ${st.day}${st.autoCharge ? ' • Auto' : ''}`
+                            });
+                        }
+                    });
+                }
+
+                const mIdx = viewDate.getMonth();
+                const vYear = viewDate.getFullYear();
+                const calcNetFixedScopeRem = (catObj, subObj) => {
+                    const hasActiveSubs = Array.isArray(catObj.subcategories) && catObj.subcategories.some(s => !s.isArchived);
+                    const st = getCategoryBudgetStatus(catObj, subObj, mIdx, vYear);
+                    const scopeLimit = (!subObj && hasActiveSubs) ? st.ownCurrentLimit : st.currentLimit;
+                    if (scopeLimit <= 0) return 0;
+                    let rawSpent = 0, refOff = 0;
+                    financeData.transactions.forEach(t => {
+                        if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || getTxMonthId(t) !== monthId || t.isAdjustment || !isTxClosed(t)) return;
+                        if (t.type === 'expense' && t.category === catObj.name) {
+                            const matchSub = subObj ? (t.subcategory === subObj.name) : (!hasActiveSubs || !t.subcategory || t.subcategory === 'General');
+                            if (matchSub) rawSpent = round2(rawSpent + round2(t.amount));
+                        } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name) {
+                            const matchRef = subObj ? (t.refundSubcategory === subObj.name) : (!hasActiveSubs || !t.refundSubcategory || t.refundSubcategory === 'General');
+                            if (matchRef) refOff = round2(refOff + round2(t.amount));
+                        }
+                    });
+                    return Math.max(0, round2(scopeLimit - Math.max(0, round2(rawSpent - refOff))));
+                };
+
+                financeData.categories.expense.forEach(cat => {
+                    if (cat.isArchived) return;
+                    if (cat.isFixed) {
+                        const remaining = calcNetFixedScopeRem(cat, null);
+                        if (remaining > 0) {
+                            filteredTxs.push({
+                                id: `v_budget_${cat.name}`, isVirtual: true, status: 'pending', type: 'expense',
+                                account: getDefaultAccountId(false), category: cat.name,
+                                description: `Presupuesto Fijo: ${cat.name}`,
+                                amount: remaining, date: 'Falta por gastar'
+                            });
+                        }
+                    }
+                    if (cat.subcategories) {
+                        cat.subcategories.forEach(sub => {
+                            if (!sub.isArchived && sub.isFixed) {
+                                const remaining = calcNetFixedScopeRem(cat, sub);
+                                if (remaining > 0) {
+                                    filteredTxs.push({
+                                        id: `v_budget_${cat.name}::${sub.name}`, isVirtual: true, status: 'pending', type: 'expense',
+                                        account: getDefaultAccountId(false), category: cat.name, subcategory: sub.name,
+                                        description: `Fijo: ${sub.name}`,
+                                        amount: remaining, date: 'Falta por gastar'
+                                    });
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        }
+        else if (activeHistoryFilter === 'income') {
+            filteredTxs = filteredTxs.filter(t => t.type === 'income' || (t.type === 'transfer' && round2(t.realizedIncomeAmt || 0) > 0));
+        }
+        else {
+            filteredTxs = filteredTxs.filter(t => t.type === activeHistoryFilter);
+        }
+    }
+
+    if (historySearchQuery) {
+        const q = historySearchQuery.toLowerCase();
+        const cleanTagQuery = q.startsWith('#') ? q.slice(1) : q;
+        filteredTxs = filteredTxs.filter(t => {
+            const acc = getAccountObj(t.account).name.toLowerCase();
+            const toAcc = t.toAccount ? getAccountObj(t.toAccount).name.toLowerCase() : '';
+            const cat = (t.category || t.realizedCategory || '').toLowerCase();
+            const desc = (t.description || '').toLowerCase();
+            const tagsArr = Array.isArray(t.tags) ? t.tags.map(tg => tg.toLowerCase()) : [];
+            const matchesTag = q.startsWith('#')
+                ? tagsArr.some(tg => tg === cleanTagQuery || tg.includes(cleanTagQuery))
+                : tagsArr.some(tg => tg.includes(cleanTagQuery));
+            return desc.includes(q) || cat.includes(q) || acc.includes(q) || toAcc.includes(q) || matchesTag;
+        });
+    }
+
+    if (typeof renderHistoryTagsUI === 'function') {
+        renderHistoryTagsUI(monthId, filteredTxs);
+    }
+
+    filteredTxs.sort((a, b) => {
+        if ((a.status === 'pending') !== (b.status === 'pending')) return a.status === 'pending' ? -1 : 1;
+        const aNum = Number(a.id), bNum = Number(b.id);
+        if (Number.isFinite(aNum) && Number.isFinite(bNum)) return bNum - aNum;
+        if (Number.isFinite(aNum) !== Number.isFinite(bNum)) return Number.isFinite(bNum) ? 1 : -1;
+        return String(b.id).localeCompare(String(a.id));
+    });
+
+    if (countBadge) {
+        countBadge.textContent = String(filteredTxs.length);
+    }
+
+    listEl.innerHTML = '';
+
+    if (projBox) {
+        const pendingTxs = financeData.transactions.filter(t => !t.isDeleted && getTxMonthId(t) === monthId && t.status === 'pending');
+        if (projectionData) {
+            projBox.classList.remove('hidden');
+            const deltaLiq = round2(projectionData.projectedLiquidity - projectionData.currentLiquidity);
+            projBox.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong style="color:var(--accent); font-size:0.8438rem; display:inline-flex; align-items:center; gap:6px;">${renderIcon('trending-up', 15)} Proyección Realista Híbrida</strong>
+                    <span class="widget-badge">+${projectionData.monthsDiff}m</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted); margin-bottom:4px;">
+                    <span>Flujo neto estimado:</span>
+                    <b class="privacy-sensitive" style="color:${projectionData.avgCashFlow < 0 ? 'var(--sem-danger)' : 'var(--sem-income)'};">${projectionData.avgCashFlow > 0 ? '+' : ''}${formatMoney(projectionData.avgCashFlow)}/mes</b>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8125rem; padding-top:6px; border-top:1px solid var(--border-color);">
+                    <span style="color:var(--text-main); font-weight:700;">Liquidez proyectada:</span>
+                    <strong class="privacy-sensitive" style="color:${projectionData.projectedLiquidity < 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">${formatMoney(projectionData.projectedLiquidity)}</strong>
+                </div>
+                <details class="changelog-accordion" style="margin-top:10px; margin-bottom:0;">
+                    <summary><span style="display:inline-flex; align-items:center; gap:6px; font-size:0.7188rem; color:var(--accent);">${renderIcon('calculator', 14)} Ver desglose proyectado</span><span>▾</span></summary>
+                    <div style="margin-top:8px; font-size:0.6875rem; color:var(--text-muted); display:flex; flex-direction:column; gap:4px;">
+                        <div style="display:flex; justify-content:space-between;"><span>Prom. ingresos:</span><b class="positive privacy-sensitive">${formatMoney(projectionData.avgIncome)}</b></div>
+                        <div style="display:flex; justify-content:space-between;"><span>Prom. salidas:</span><b class="expense-tone privacy-sensitive">-${formatMoney(projectionData.avgExpense)}</b></div>
+                        <div style="display:flex; justify-content:space-between;"><span>Acumulado (${projectionData.monthsDiff}m):</span><b class="privacy-sensitive">${deltaLiq > 0 ? '+' : ''}${formatMoney(deltaLiq)}</b></div>
+                    </div>
+                </details>
+            `;
+        } else if (pendingTxs.length > 0 && !historySearchQuery && (typeof activeHistoryFilter === 'undefined' || activeHistoryFilter === 'all' || activeHistoryFilter === 'pending')) {
+            const flow = getMonthlyFlow(monthId, false);
+            const projFlow = getMonthlyFlow(monthId, true);
+            projBox.classList.remove('hidden');
+            projBox.innerHTML = `
+                <div style="display:flex; justify-content:space-between; font-size:0.75rem;"><span>Balance realizado:</span><b class="privacy-sensitive ${flow.net >= 0 ? 'positive' : 'negative'}">${formatMoney(flow.net)}</b></div>
+                <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-top:4px;"><span>Si confirmas pendientes:</span><b class="privacy-sensitive ${projFlow.net >= 0 ? 'positive' : 'negative'}">${formatMoney(projFlow.net)}</b></div>
+            `;
+        } else {
+            projBox.classList.add('hidden');
+        }
+    }
+
+    if (filteredTxs.length === 0) {
+        listEl.innerHTML = `<li class="card extra-widget-empty" style="list-style:none;">${historySearchQuery ? 'No se encontraron coincidencias.' : 'No hay movimientos registrados en este periodo.'}</li>`;
+        ensureBatchSelectToggleBtn();
+        syncBatchActionsToolbar();
+        return;
+    }
+
+    const escTx = window.escapeHtml || ((s) => String(s ?? ''));
+    const escTxAttr = window.escapeAttr || escTx;
+    let listHtml = '';
+
+    const defaultAccStarHtml = '<span class="history-default-star" title="Cuenta predeterminada" aria-label="Cuenta predeterminada"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>';
+    const manageChevronSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+    filteredTxs.forEach(t => {
+        const isPending = t.status === 'pending';
+        const accObj = getAccountObj(t.account);
+        const destAccObj = t.toAccount ? getAccountObj(t.toAccount) : null;
+        const cleanOriginName = escTx(stripLeadingEmoji(accObj.name)) + (accObj.isDefault && t.type !== 'transfer' ? defaultAccStarHtml : '');
+        const cleanDestName = destAccObj ? escTx(stripLeadingEmoji(destAccObj.name)) : '';
+
+        const isCreditSale = typeof isCreditSaleTx === 'function'
+            ? isCreditSaleTx(t)
+            : (t.type === 'income' && !t.isAdjustment && String(t.account || '').startsWith('CxC_'));
+        const isCxcOriginTransfer = t.type === 'transfer' && String(t.account || '').startsWith('CxC_');
+        const realizedInc = isCxcOriginTransfer ? round2(t.realizedIncomeAmt || 0) : 0;
+        const isWriteOff = Boolean(t.isCxcWriteOff);
+
+        let sign = '';
+        let amountClass = '';
+        let accInfo = cleanOriginName;
+
+        if (isCreditSale) {
+            amountClass = 'accent';
+        } else if (isWriteOff) {
+            amountClass = '';
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            sign = '+';
+            amountClass = 'positive';
+            accInfo = `${escTx(stripLeadingEmoji(accObj.name))} → ${cleanDestName}`;
+        } else if (t.type === 'income') {
+            sign = '+';
+            amountClass = 'positive';
+        } else if (t.type === 'expense') {
+            sign = '-';
+            amountClass = 'expense-tone';
+        } else {
+            amountClass = 'accent';
+            accInfo = `${escTx(stripLeadingEmoji(accObj.name))} → ${cleanDestName}`;
+        }
+
+        let categoryRoute = '';
+        if (isWriteOff) {
+            categoryRoute = 'Condonación';
+        } else if (t.type !== 'transfer') {
+            categoryRoute = t.subcategory && t.subcategory !== 'General'
+                ? `${escTx(cleanCatName(t.category))} › ${escTx(cleanCatName(t.subcategory))}`
+                : escTx(cleanCatName(t.category || 'General'));
+        } else if (isCxcOriginTransfer && destAccObj && isLiabilityCategory(destAccObj.category)) {
+            categoryRoute = 'Pago directo de tercero';
+        } else if (t.type === 'transfer' && typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
+            categoryRoute = 'Cupo prestado';
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            const realCatLbl = escTx(cleanCatName(t.realizedCategory || 'Otros Ingresos'));
+            categoryRoute = `Cobro · ${realCatLbl}`;
+        } else if (isCxcOriginTransfer) {
+            categoryRoute = 'Cobro a favor';
+        } else {
+            categoryRoute = 'Transferencia';
+        }
+
+        // Resolver icono vectorial + color mate personalizable de categoría o cuenta
+        let iconKey = 'receipt';
+        let entityRef = null;
+        let fallbackKey = categoryRoute;
+        if (t.type === 'transfer') {
+            iconKey = 'transfer';
+            entityRef = destAccObj || accObj;
+            fallbackKey = stripLeadingEmoji((destAccObj || accObj)?.name || 'Transferencia');
+        } else {
+            const catList = financeData.categories?.[t.type] || [];
+            const catObj = catList.find(c => c && c.name === t.category) || null;
+            entityRef = catObj;
+            iconKey = catObj?.icon || (typeof inferCategoryIcon === 'function' ? inferCategoryIcon(t.category || '', t.type) : (t.type === 'income' ? 'trending-up' : 'shopping-bag'));
+            fallbackKey = cleanCatName(t.category || '') || 'General';
+        }
+
+        const metaChips = [];
+        if (isPending) {
+            const pendDateSuffix = t.date ? ` · ${escTx(t.date)}` : '';
+            metaChips.push(`<span class="history-meta-chip is-pending">${renderIcon('clock', 12)}<span>Pendiente${pendDateSuffix}</span></span>`);
+        }
+        if (typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
+            const bInst = Math.max(1, parseInt(t.installments, 10) || 1);
+            const bPaid = Math.min(bInst, Math.max(0, parseInt(t.paidInstallments, 10) || 0));
+            const qBadge = t.installments !== undefined ? `Cuotas: ${bPaid}/${bInst} · ` : '';
+            const mBadge = (t.cxcRepaymentMode || 'direct_to_lender') === 'direct_to_lender' ? 'Paga directo' : 'Me transfiere';
+            const wBadge = t.cxcWaiveInterest ? ' · Solo capital' : '';
+            metaChips.push(`<span class="history-meta-chip is-positive">${renderIcon('card', 12)}<span>${qBadge}${mBadge}${wBadge}</span></span>`);
+        } else if (isCreditSale) {
+            metaChips.push(`<span class="history-meta-chip is-accent">${renderIcon('users', 12)}<span>Venta por cobrar</span></span>`);
+        } else if (isCxcOriginTransfer && destAccObj && isLiabilityCategory(destAccObj.category)) {
+            const intPaid = round2(t.thirdPartyInterestAssumed || 0);
+            metaChips.push(`<span class="history-meta-chip is-positive">${renderIcon('check', 12)}<span>$ 0 salida de tus bancos${intPaid > 0 ? ` · +${formatMoney(intPaid)} interés cubierto` : ''}</span></span>`);
+        } else if (isCxcOriginTransfer && realizedInc > 0) {
+            metaChips.push(`<span class="history-meta-chip is-positive">${renderIcon('check', 12)}<span>Ingreso realizado: ${formatMoney(realizedInc)}</span></span>`);
+        } else if (isWriteOff) {
+            metaChips.push(`<span class="history-meta-chip">${renderIcon('archive', 12)}<span>Saldo condonado</span></span>`);
+        }
+
+        if (t.budgetedAmount && t.budgetedAmount > 0 && t.type !== 'transfer') {
+            const variance = calculateBudgetVariance(t.type, t.amount, t.budgetedAmount);
+            if (variance.hasBudget) {
+                const signDiff = variance.diff > 0 ? '+' : '';
+                const signPct = variance.pct > 0 ? '+' : '';
+                const toneVar = variance.isFavorable ? 'is-positive' : 'is-negative';
+                metaChips.push(`<span class="history-meta-chip ${toneVar} privacy-sensitive">Ptto: ${formatMoney(t.budgetedAmount)} · Dif: ${signDiff}${formatMoney(variance.diff)} (${signPct}${String(variance.pct).replace('.', ',')}%)</span>`);
+            }
+        }
+
+        const instCount = parseInt(t.installments, 10) || 1;
+        if (instCount > 1 && (t.type === 'expense' || t.isCardAdvance) && !t.isBridgeCredit) {
+            const extraTag = t.wasClosedByExtra
+                ? ` · <span class="positive">Saldada</span>`
+                : (t.extraPrincipalPaid > 0 ? ` · <span class="accent privacy-sensitive">Abono extra: ${formatCompact(t.extraPrincipalPaid)}</span>` : '');
+            metaChips.push(`<span class="history-meta-chip">${renderIcon('card', 12)}<span>Cuotas: ${t.paidInstallments || 0}/${instCount}${extraTag}</span></span>`);
+        }
+
+        const metaStripHtml = metaChips.length > 0
+            ? `<div class="history-meta-strip">${metaChips.join('')}</div>`
+            : '';
+
+        const tagsHtml = (Array.isArray(t.tags) && t.tags.length > 0)
+            ? `<div class="tx-tags-row">${t.tags.map(tg => `<span class="tx-tag-pill" data-filter-tag="${escTxAttr(tg)}">#${escTx(tg)}</span>`).join('')}</div>`
+            : '';
+
+        const escBatchId = escTxAttr(t.id);
+        const baseAmt = isPending ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+        const confirmBtnContent = t.isVirtual
+            ? `<span>Gestionar</span>${manageChevronSvg}`
+            : `${renderIcon('check', 12)}<span>Confirmar</span>`;
+        const footerHtml = isPending
+            ? `<div class="history-pending-footer">${tagsHtml}<button type="button" class="mini-action-btn btn-confirm-pending" data-action="confirm-tx" data-id="${escBatchId}">${confirmBtnContent}</button></div>`
+            : tagsHtml;
+
+        const isSelectedInBatch = isBatchSelectMode && selectedBatchIds.has(String(t.id));
+        let itemHighlightStyle = '';
+        if (t.isCleared) {
+            itemHighlightStyle = 'background-color:var(--sem-income-soft); border-color:var(--sem-income);';
+        } else if (isSelectedInBatch) {
+            itemHighlightStyle = 'background-color:var(--accent-soft); border-color:var(--accent);';
+        }
+
+        const showBatchBox = isBatchSelectMode && !isClearModeActive;
+        const checkboxHtml = showBatchBox
+            ? `<input type="checkbox" class="tx-batch-check" value="${escBatchId}" ${isSelectedInBatch ? 'checked' : ''} style="width:18px; height:18px; accent-color:var(--accent); cursor:pointer; flex-shrink:0;">`
+            : '';
+
+        const mateIconHtml = window.LumenUI?.buildEntityIconBoxHtml
+            ? window.LumenUI.buildEntityIconBoxHtml({ iconName: iconKey, entity: entityRef, fallbackKey, iconSize: 18 })
+            : `<span class="entity-icon-box">${t.type === 'transfer' ? renderIcon('transfer', 16) : getCategoryIcon(t.category, t.type)}</span>`;
+
+        const baseTitleTxt = stripLeadingEmoji(t.description || cleanCatName(t.category || '') || 'Movimiento');
+        const rawTitle = escTx(typeof window.maskInlineCurrency === 'function' ? window.maskInlineCurrency(baseTitleTxt) : baseTitleTxt);
+
+        listHtml += `
+        <li class="history-item ${isPending ? 'pending-item' : ''}" data-action="edit-tx" data-id="${escBatchId}" data-amount="${baseAmt}" data-tx-type="${escTxAttr(t.type || 'expense')}" style="${itemHighlightStyle}">
+            ${checkboxHtml}
+            ${mateIconHtml}
+            <div class="history-info">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                    <strong>${rawTitle}</strong>
+                    <span class="history-amount ${amountClass} privacy-sensitive">${sign}${formatMoneyHtml(baseAmt)}</span>
+                </div>
+                <small>${categoryRoute ? `${categoryRoute} · ` : ''}${accInfo}</small>
+                ${metaStripHtml}
+                ${footerHtml}
+            </div>
+        </li>`;
+    });
+
+    listEl.innerHTML = listHtml;
+
+    const clearBanner = document.getElementById('clear-mode-banner');
+    if (clearBanner && typeof isClearModeActive !== 'undefined' && isClearModeActive) {
+        const clearedCount = filteredTxs.filter(t => t.isCleared).length;
+        document.getElementById('clear-mode-count').textContent = `${clearedCount} / ${filteredTxs.length}`;
+    }
+
+    ensureBatchSelectToggleBtn();
+    syncBatchActionsToolbar();
+};
+
+let isBatchSelectMode = false;
+const selectedBatchIds = new Set();
+
+const setBatchSelectMode = (active, initialId = null) => {
+    isBatchSelectMode = !!active;
+    if (!isBatchSelectMode) {
+        selectedBatchIds.clear();
+    } else {
+        if (isClearModeActive) {
+            isClearModeActive = false;
+            document.getElementById('btn-toggle-clear-mode')?.classList.remove('active');
+            document.getElementById('clear-mode-banner')?.classList.add('hidden');
+        }
+        if (initialId) selectedBatchIds.add(String(initialId));
+    }
+    updateDashboard();
+};
+
+const ensureBatchSelectToggleBtn = () => {
+    const countBadge = document.getElementById('history-count-badge');
+    if (!countBadge || !countBadge.parentElement) return;
+
+    let btn = document.getElementById('btn-toggle-batch-select');
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btn-toggle-batch-select';
+        btn.className = 'mini-action-btn';
+        btn.style.cssText = 'font-size:0.6875rem; padding:4px 9px; margin-right:6px;';
+        countBadge.parentElement.insertBefore(btn, countBadge);
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setBatchSelectMode(!isBatchSelectMode);
+        });
+    }
+
+    btn.innerText = isBatchSelectMode ? 'Cancelar' : 'Seleccionar';
+    btn.classList.toggle('active', isBatchSelectMode);
+};
+
+const resolveBatchConfirmables = (rawIds = []) => {
+    const items = [];
+    const mIdx = viewDate.getMonth();
+    const vYear = viewDate.getFullYear();
+    const vMonthId = getMonthId(viewDate);
+    const snap = computeBalancesUpTo(vMonthId);
+
+    rawIds.forEach(rawId => {
+        const idStr = String(rawId);
+        if (idStr.startsWith('v_sub_')) {
+            const subId = idStr.replace('v_sub_', '');
+            const sub = (financeData.subscriptions || []).find(s => String(s.id) === subId && s.status === 'active');
+            if (sub) {
+                const amt = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                if (amt > 0) items.push({ kind: 'v_sub', subId: sub.id, amount: amt });
+            }
+            return;
+        }
+        if (idStr.startsWith('v_card_')) {
+            const cardId = idStr.replace('v_card_', '');
+            const card = (financeData.customAccounts || []).find(a => a.category === 'credit_card' && String(a.id) === cardId);
+            if (card) {
+                const bal = round2(snap.bals[card.id] || 0);
+                if (bal > 0) {
+                    const [vy, vm] = vMonthId.split('-').map(Number);
+                    const maxD = new Date(vy, vm, 0).getDate();
+                    const pDay = Math.max(1, Math.min(31, parseInt(card.paymentDay, 10) || 30));
+                    const dueDt = new Date(vy, vm - 1, Math.min(pDay, maxD), 12, 0, 0);
+                    const st = typeof getLiabilityDueCycleState === 'function'
+                        ? getLiabilityDueCycleState(card, bal, dueDt, currentDate)
+                        : { isPaid: false, remainingQuota: calculateCardMinPaymentEstimate(card, bal).totalMinPayment };
+                    if (!st.isPaid && st.remainingQuota > 0) {
+                        items.push({ kind: 'v_card', card, amount: round2(st.remainingQuota), monthId: vMonthId });
+                    }
+                }
+            }
+            return;
+        }
+        if (idStr.startsWith('v_debt_')) {
+            const debtId = idStr.replace('v_debt_', '');
+            const debt = (financeData.customAccounts || []).find(a => a.category === 'debt' && String(a.id) === debtId);
+            if (debt) {
+                const bal = round2(snap.bals[debt.id] || 0);
+                if (bal > 0) {
+                    const [vy, vm] = vMonthId.split('-').map(Number);
+                    const maxD = new Date(vy, vm, 0).getDate();
+                    if (debt.paymentDay && typeof getLiabilityDueCycleState === 'function') {
+                        const dueDt = new Date(vy, vm - 1, Math.min(debt.paymentDay, maxD), 12, 0, 0);
+                        const st = getLiabilityDueCycleState(debt, bal, dueDt, currentDate);
+                        if (!st.isPaid && st.remainingQuota > 0) {
+                            items.push({ kind: 'v_debt', debt, amount: round2(st.remainingQuota), monthId: vMonthId });
+                        }
+                    } else {
+                        const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
+                        if (qInfo.totalQuota > 0) items.push({ kind: 'v_debt', debt, amount: round2(qInfo.totalQuota), monthId: vMonthId });
+                    }
+                }
+            }
+            return;
+        }
+        if (idStr.startsWith('v_accmgmt_')) {
+            const accId = idStr.replace('v_accmgmt_', '');
+            const acc = (financeData.customAccounts || []).find(a => String(a.id) === accId && a.hasMgmtFee);
+            if (acc && typeof evaluateAccountMgmtFeeCycle === 'function') {
+                const st = evaluateAccountMgmtFeeCycle(acc, vMonthId, snap, currentDate);
+                if (st.enabled && st.status === 'pending' && st.amount > 0) {
+                    items.push({ kind: 'v_accmgmt', accId: acc.id, amount: st.amount, monthId: vMonthId });
+                }
+            }
+            return;
+        }
+        if (idStr.startsWith('v_budget_')) {
+            const rawKey = idStr.replace('v_budget_', '');
+            const [catPart, subPart = ''] = rawKey.includes('::')
+                ? rawKey.split('::')
+                : (() => {
+                    const idx = rawKey.indexOf('_');
+                    return idx !== -1 ? [rawKey.slice(0, idx), rawKey.slice(idx + 1)] : [rawKey, ''];
+                })();
+            const catObj = (financeData.categories?.expense || []).find(c => c.name === catPart);
+            if (catObj) {
+                const subObj = subPart ? (catObj.subcategories || []).find(s => s.name === subPart) : null;
+                const hasActiveSubs = Array.isArray(catObj.subcategories) && catObj.subcategories.some(s => !s.isArchived);
+                const st = getCategoryBudgetStatus(catObj, subObj, mIdx, vYear);
+                const lim = (!subObj && hasActiveSubs) ? st.ownCurrentLimit : st.currentLimit;
+                const spent = (financeData.transactions || [])
+                    .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === vMonthId && t.type === 'expense' && t.category === catObj.name && (subObj ? (t.subcategory === subObj.name) : (!hasActiveSubs || !t.subcategory || t.subcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                    .reduce((s, t) => round2(s + round2(t.amount)), 0);
+                const refOff = (financeData.transactions || [])
+                    .filter(t => !t.isDeleted && !t.isTripIsolated && getTxMonthId(t) === vMonthId && t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name && (subObj ? (t.refundSubcategory === subObj.name) : (!hasActiveSubs || !t.refundSubcategory || t.refundSubcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                    .reduce((s, t) => round2(s + round2(t.amount)), 0);
+                const rem = Math.max(0, round2(lim - Math.max(0, round2(spent - refOff))));
+                if (rem > 0) {
+                    items.push({ kind: 'v_budget', catObj, subObj, catName: catObj.name, subName: subPart || 'General', amount: rem, monthId: vMonthId, mIdx, vYear });
+                }
+            }
+            return;
+        }
+        const tx = (financeData.transactions || []).find(t => !t.isDeleted && String(t.id) === idStr && t.status === 'pending');
+        if (tx) {
+            const amt = round2(tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0));
+            items.push({ kind: 'real_tx', tx, amount: amt });
+        }
+    });
+
+    // Ordenar para que suscripciones y movimientos reales se asienten antes que v_budget (evita doble cobro si están vinculados)
+    const orderWeight = { real_tx: 1, v_sub: 2, v_card: 3, v_debt: 4, v_budget: 5 };
+    items.sort((a, b) => (orderWeight[a.kind] || 9) - (orderWeight[b.kind] || 9));
+    return items;
+};
+
+const confirmPendingTransactionsBatch = (rawIds = []) => {
+    const resolved = resolveBatchConfirmables(rawIds);
+    if (resolved.length === 0) return 0;
+
+    let doneCount = 0;
+    const now = new Date();
+    const usedIds = new Set((financeData.transactions || []).map(t => t.id));
+    const nextSafeId = () => {
+        let candidate = Date.now() + Math.floor(Math.random() * 500);
+        while (usedIds.has(candidate)) candidate += 1;
+        usedIds.add(candidate);
+        return candidate;
+    };
+
+    const intCatObj = (financeData.categories?.expense || []).find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
+    const intCatName = intCatObj ? intCatObj.name : 'Cuotas / Intereses';
+    const settleBatchGmf = (txObj, dtObj, dtLbl) => {
+        if (!txObj || typeof window.ensureGmfTaxForClosedTx !== 'function') return;
+        const gmfTx = window.ensureGmfTaxForClosedTx(txObj, { dateObj: dtObj, dateLabel: dtLbl || txObj.date });
+        if (gmfTx && gmfTx.id !== undefined) usedIds.add(gmfTx.id);
+    };
+
+    resolved.forEach(entry => {
+        if (entry.kind === 'v_sub' && typeof processSubscriptionPayment === 'function') {
+            processSubscriptionPayment(entry.subId);
+            doneCount++;
+            return;
+        }
+
+        if (entry.kind === 'v_card') {
+            const card = entry.card;
+            const liveSnap = computeBalancesUpTo(entry.monthId);
+            const bal = round2(liveSnap.bals[card.id] || 0);
+            if (bal <= 0) return;
+
+            const isCurrMonth = entry.monthId === getMonthId(now);
+            const [vy, vm] = entry.monthId.split('-').map(Number);
+            const maxDaysVm = new Date(vy, vm, 0).getDate();
+            const refDate = isCurrMonth ? now : new Date(vy, vm - 1, Math.min(card.paymentDay || 28, maxDaysVm), 12, 0, 0);
+            const est = calculateCardMinPaymentEstimate(card, bal, refDate);
+            if (est.totalMinPayment <= 0) return;
+
+            const extraFees = round2((est.mgmtFeeAmt || 0) + (est.insuranceAmt || 0));
+            const netDebtPay = Math.max(0, round2(est.totalMinPayment - extraFees));
+            const sourceAcc = getDefaultAccountId(true);
+            const dateLabel = `${refDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${refDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+            const cleanCard = stripLeadingEmoji(card.name);
+            const duePurchases = getPendingCardPurchases(card.id, refDate).filter(p => p.isDueInActiveCycle !== false);
+
+            const transferId = nextSafeId();
+            const transferTx = {
+                id: transferId,
+                monthId: entry.monthId,
+                type: 'transfer',
+                status: 'closed',
+                account: sourceAcc,
+                toAccount: card.id,
+                description: `Pago tarjeta ${cleanCard}`,
+                amount: netDebtPay,
+                ...(extraFees > 0 ? { extraCharges: extraFees } : {}),
+                date: dateLabel,
+                isAdjustment: false,
+                paymentMode: 'installments',
+                allocatedItems: duePurchases.map(p => ({
+                    kind: 'cc_tx',
+                    txId: p.tx.id,
+                    mode: 'installments',
+                    amountApplied: p.nextQuota
+                }))
+            };
+
+            if (netDebtPay > 0) {
+                financeData.transactions.push(transferTx);
+                if (typeof window.applyTransferAllocatedItems === 'function') {
+                    window.applyTransferAllocatedItems(transferTx, refDate);
+                }
+                settleBatchGmf(transferTx, refDate, dateLabel);
+            }
+            if (extraFees > 0) {
+                const extraFeeTx = {
+                    id: nextSafeId(),
+                    monthId: entry.monthId,
+                    type: 'expense',
+                    status: 'closed',
+                    account: sourceAcc,
+                    category: intCatName,
+                    subcategory: 'General',
+                    description: `Cargos / Manejo / Seguro (${cleanCard})`,
+                    amount: extraFees,
+                    date: dateLabel,
+                    isAdjustment: false,
+                    ...(netDebtPay > 0 ? { linkedToTransfer: transferId } : {})
+                };
+                financeData.transactions.push(extraFeeTx);
+                settleBatchGmf(extraFeeTx, refDate, dateLabel);
+            }
+            doneCount++;
+            return;
+        }
+
+        if (entry.kind === 'v_debt') {
+            const debt = entry.debt;
+            const liveSnap = computeBalancesUpTo(entry.monthId);
+            const bal = round2(liveSnap.bals[debt.id] || 0);
+            if (bal <= 0) return;
+
+            const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
+            const principalAmt = round2(qInfo.totalPrincipal || 0);
+            const interestAmt = round2(qInfo.totalInterest || 0);
+            if (principalAmt <= 0 && interestAmt <= 0) return;
+
+            const isCurrMonth = entry.monthId === getMonthId(now);
+            const [vy, vm] = entry.monthId.split('-').map(Number);
+            const refDate = isCurrMonth ? now : new Date(vy, vm - 1, Math.min(28, debt.paymentDay || 15), 12, 0, 0);
+            const dateLabel = `${refDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${refDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+            const sourceAcc = getDefaultAccountId(true);
+            const cleanDebt = stripLeadingEmoji(debt.name);
+
+            const allocatedItems = [];
+            if (debt.debtType !== 'revolving' && qInfo.basePrincipal > 0) {
+                allocatedItems.push({ kind: 'debt_quota', debtId: debt.id, mode: 'installments', amountApplied: Math.min(principalAmt, qInfo.basePrincipal) });
+                debt.debtPaidQuotes = (debt.debtPaidQuotes || 0) + 1;
+            }
+            let remPrincipal = round2(principalAmt - (debt.debtType !== 'revolving' ? Math.min(principalAmt, qInfo.basePrincipal) : 0));
+            qInfo.subPurchases.forEach(p => {
+                if (remPrincipal > 0.01) {
+                    const quotaCap = p.nextPrincipal > 0 ? p.nextPrincipal : p.remCapital;
+                    const applied = Math.min(remPrincipal, quotaCap);
+                    if (applied > 0) {
+                        allocatedItems.push({ kind: 'cc_tx', txId: p.tx.id, mode: 'installments', amountApplied: applied });
+                        p.tx.paidInstallments = (p.tx.paidInstallments || 0) + 1;
+                        remPrincipal = round2(remPrincipal - applied);
+                    }
+                }
+            });
+
+            const payTransferId = principalAmt > 0 ? nextSafeId() : null;
+            if (principalAmt > 0) {
+                const payTransferTx = {
+                    id: payTransferId,
+                    monthId: entry.monthId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: sourceAcc,
+                    toAccount: debt.id,
+                    description: `Pago Capital (${cleanDebt})`,
+                    amount: principalAmt,
+                    date: dateLabel,
+                    isAdjustment: false,
+                    paymentMode: 'installments',
+                    allocatedItems
+                };
+                financeData.transactions.push(payTransferTx);
+                settleBatchGmf(payTransferTx, refDate, dateLabel);
+            }
+            if (interestAmt > 0) {
+                const interestTx = {
+                    id: nextSafeId(),
+                    monthId: entry.monthId,
+                    type: 'expense',
+                    status: 'closed',
+                    account: sourceAcc,
+                    category: intCatName,
+                    subcategory: 'General',
+                    description: `Intereses Préstamo (${cleanDebt})`,
+                    amount: interestAmt,
+                    date: dateLabel,
+                    isAdjustment: false,
+                    isInterestCharge: true,
+                    ...(payTransferId ? { linkedToTransfer: payTransferId } : {})
+                };
+                financeData.transactions.push(interestTx);
+                settleBatchGmf(interestTx, refDate, dateLabel);
+            }
+            doneCount++;
+            return;
+        }
+
+        if (entry.kind === 'v_accmgmt' && typeof chargeAccountMgmtFee === 'function') {
+            const res = chargeAccountMgmtFee(entry.accId, entry.monthId, { allowManualOverride: true });
+            if (res.ok) doneCount++;
+            return;
+        }
+
+        if (entry.kind === 'v_budget') {
+            // Recalcular en vivo respetando ownCurrentLimit para no duplicar contra subcategorías fijas
+            const hasActiveSubs = Array.isArray(entry.catObj.subcategories) && entry.catObj.subcategories.some(s => !s.isArchived);
+            const stNow = getCategoryBudgetStatus(entry.catObj, entry.subObj, entry.mIdx, entry.vYear);
+            const lim = (!entry.subObj && hasActiveSubs) ? stNow.ownCurrentLimit : stNow.currentLimit;
+            const spentNow = (financeData.transactions || [])
+                .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === entry.monthId && t.type === 'expense' && t.category === entry.catName && (entry.subObj ? (t.subcategory === entry.subObj.name) : (!hasActiveSubs || !t.subcategory || t.subcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                .reduce((s, t) => round2(s + round2(t.amount)), 0);
+            const refNow = (financeData.transactions || [])
+                .filter(t => !t.isDeleted && !t.isTripIsolated && getTxMonthId(t) === entry.monthId && t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === entry.catName && (entry.subObj ? (t.refundSubcategory === entry.subObj.name) : (!hasActiveSubs || !t.refundSubcategory || t.refundSubcategory === 'General')) && !t.isAdjustment && isTxClosed(t))
+                .reduce((s, t) => round2(s + round2(t.amount)), 0);
+            const remNow = Math.max(0, round2(lim - Math.max(0, round2(spentNow - refNow))));
+            if (remNow <= 0) return;
+
+            const isCurrMonth = entry.monthId === getMonthId(now);
+            const [vy, vm] = entry.monthId.split('-').map(Number);
+            const txDate = isCurrMonth ? now : new Date(vy, vm - 1, 15, 12, 0, 0);
+            const budgetTx = {
+                id: nextSafeId(),
+                monthId: entry.monthId,
+                type: 'expense',
+                status: 'closed',
+                account: getDefaultAccountId(false),
+                category: entry.catName,
+                subcategory: entry.subName,
+                description: entry.subName !== 'General' ? entry.subName : entry.catName,
+                amount: remNow,
+                budgetedAmount: remNow,
+                date: `${txDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
+                isAdjustment: false
+            };
+            financeData.transactions.push(budgetTx);
+            settleBatchGmf(budgetTx, txDate, budgetTx.date);
+            doneCount++;
+            return;
+        }
+
+        if (entry.kind === 'real_tx') {
+            const tx = entry.tx;
+            const defaultAmt = entry.amount;
+            if (!tx.budgetedAmount) tx.budgetedAmount = defaultAmt;
+            tx.amount = defaultAmt;
+            tx.status = 'closed';
+
+            if (tx.pendingLibranzas && typeof applyPayrollLibranzas === 'function') {
+                const appliedLib = applyPayrollLibranzas(tx.monthId || getTxMonthId(tx), tx.payrollPeriod || 'M', new Date(Number(tx.id) || Date.now()), !!tx.isBiweeklyPayroll);
+                if (appliedLib.length > 0) {
+                    tx.linkedLibranzas = appliedLib.map(l => ({
+                        txId: l.txId, intTxId: l.intTxId, debtId: l.debtId,
+                        targetTxId: l.targetTxId, pocketId: l.pocketId,
+                        pocketAmt: l.pocketAmt, quoteStep: l.quoteStep
+                    }));
+                }
+                delete tx.pendingLibranzas;
+            }
+
+            if (tx.type === 'transfer') {
+                const fromObj = getAccountObj(tx.account);
+                const toObj = getAccountObj(tx.toAccount);
+                if (fromObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(fromObj.id, -defaultAmt);
+                if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, defaultAmt);
+                if ((fromObj.category === 'credit_card' || fromObj.debtType === 'revolving') && (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) && typeof calculateAmortization === 'function') {
+                    const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                    const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                    const amort = calculateAmortization(defaultAmt, inst, rate, tx.rateType || 'monthly');
+                    tx.monthlyQuota = amort.payment;
+                    tx.totalWithInterest = amort.totalWithInterest;
+                }
+                if (typeof window.applyTransferAllocatedItems === 'function') {
+                    window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
+                }
+            } else {
+                const txAccObj = getAccountObj(tx.account);
+                if (txAccObj.category === 'pocket') {
+                    if (tx.type === 'income') {
+                        const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
+                        if (p) p.yields = round2((p.yields || 0) + defaultAmt);
+                    } else if (tx.type === 'expense' && typeof adjustPocketBalance === 'function') {
+                        adjustPocketBalance(tx.account, -defaultAmt);
+                    }
+                } else if (tx.type === 'expense' && (txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && typeof calculateAmortization === 'function') {
+                    const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                    const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                    const amort = calculateAmortization(defaultAmt, inst, rate, tx.rateType || 'monthly');
+                    tx.monthlyQuota = amort.payment;
+                    tx.totalWithInterest = amort.totalWithInterest;
+                }
+            }
+
+            if (tx.type === 'expense' || tx.type === 'transfer') {
+                const effDate = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(tx, now)
+                    : new Date(Number(tx.id) || Date.now());
+                settleBatchGmf(tx, effDate, tx.date);
+            }
+            doneCount++;
+        }
+    });
+
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    return doneCount;
+};
+
+const syncBatchActionsToolbar = () => {
+    let toolbar = document.getElementById('batch-actions-toolbar');
+    if (toolbar && !toolbar.querySelector('#btn-batch-confirm-pending')) {
+        toolbar.remove();
+        toolbar = null;
+    }
+
+    if (!toolbar) {
+        toolbar = document.createElement('div');
+        toolbar.id = 'batch-actions-toolbar';
+        toolbar.className = 'hidden';
+        toolbar.style.cssText = 'position:fixed; bottom:calc(88px + env(safe-area-inset-bottom, 0px)); left:50%; transform:translateX(-50%); z-index:1500; background:var(--surface-card); border:1.5px solid var(--accent-border); border-radius:18px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:calc(100% - 28px); max-width:420px;';
+
+        toolbar.innerHTML = `
+            <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                <button type="button" id="btn-batch-close" style="background:none; border:none; color:var(--text-muted); font-size:max(16px, 1rem); font-weight:800; cursor:pointer; padding:4px 6px;" aria-label="Cerrar selección">✕</button>
+                <div style="display:flex; flex-direction:column; line-height:1.2; min-width:0;">
+                    <strong id="batch-count-label" style="font-size:0.8125rem; font-weight:800; color:var(--text-main); white-space:nowrap;">0 selec.</strong>
+                    <button type="button" id="btn-batch-select-all" style="background:none; border:none; padding:0; text-align:left; font-size:0.6562rem; color:var(--accent); font-weight:700; cursor:pointer; white-space:nowrap;">Marcar todos</button>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <button type="button" id="btn-batch-confirm-pending" class="btn hidden" style="background:var(--sem-income-soft); color:var(--sem-income); border:1px solid transparent; font-size:0.75rem; font-weight:800; padding:8px 11px; border-radius:12px; display:inline-flex; align-items:center; gap:5px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span id="btn-batch-confirm-label">Confirmar</span>
+                </button>
+                <button type="button" id="btn-batch-delete" class="btn" style="background:var(--sem-danger-soft); color:var(--sem-danger); border:1px solid transparent; font-size:0.75rem; font-weight:800; padding:8px 11px; border-radius:12px; display:inline-flex; align-items:center; gap:5px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    <span>Borrar</span>
+                </button>
+            </div>
+        `;
+        document.body.appendChild(toolbar);
+
+        toolbar.querySelector('#btn-batch-close').addEventListener('click', () => {
+            setBatchSelectMode(false);
+        });
+
+        toolbar.querySelector('#btn-batch-select-all').addEventListener('click', () => {
+            const visibleChecks = Array.from(document.querySelectorAll('#transaction-list .tx-batch-check'));
+            const allSelected = visibleChecks.length > 0 && visibleChecks.every(c => selectedBatchIds.has(String(c.value)));
+            if (allSelected) {
+                selectedBatchIds.clear();
+            } else {
+                visibleChecks.forEach(c => selectedBatchIds.add(String(c.value)));
+            }
+            updateDashboard();
+        });
+
+        toolbar.querySelector('#btn-batch-confirm-pending').addEventListener('click', () => {
+            const confirmables = resolveBatchConfirmables(Array.from(selectedBatchIds));
+            if (confirmables.length === 0) return;
+
+            const sumPending = round2(confirmables.reduce((s, it) => round2(s + it.amount), 0));
+            const runBatchConfirm = () => {
+                const doneCount = confirmPendingTransactionsBatch(Array.from(selectedBatchIds));
+                setBatchSelectMode(false);
+                if (doneCount > 0) {
+                    const toast = document.createElement('div');
+                    toast.className = 'sw-toast';
+                    toast.style.gap = '7px';
+                    toast.innerHTML = `${renderIcon('check', 15)}<span>${doneCount} compromiso${doneCount !== 1 ? 's' : ''} confirmado${doneCount !== 1 ? 's' : ''}</span>`;
+                    document.body.appendChild(toast);
+                    setTimeout(() => toast.remove(), 2400);
+                }
+            };
+
+            if (typeof window.openBentoConfirmModal === 'function') {
+                window.openBentoConfirmModal({
+                    title: `Confirmar ${confirmables.length} pendiente${confirmables.length !== 1 ? 's' : ''}`,
+                    subtitle: 'Cierre rápido en lote',
+                    message: `Se registrarán como pagados/recibidos <b>${confirmables.length} compromiso${confirmables.length !== 1 ? 's' : ''}</b> por un total de <b>${formatMoney(sumPending)}</b>.`,
+                    confirmText: 'Confirmar ahora',
+                    cancelText: 'Cancelar',
+                    danger: false,
+                    onConfirm: runBatchConfirm
+                });
+            } else if (confirm(`¿Confirmar ${confirmables.length} pendiente(s)?`)) {
+                runBatchConfirm();
+            }
+        });
+
+        toolbar.querySelector('#btn-batch-delete').addEventListener('click', () => {
+            const deletableIds = Array.from(selectedBatchIds).filter(id => !String(id).startsWith('v_'));
+            if (deletableIds.length === 0) return;
+            
+            if (typeof openSafeDeleteModal === 'function') {
+                openSafeDeleteModal(
+                    `${deletableIds.length} Movimiento${deletableIds.length !== 1 ? 's' : ''}`,
+                    [
+                        `Se enviarán a la Papelera de Reciclaje.`,
+                        `Se ajustarán los saldos y presupuestos.`,
+                        `Los intereses y cuotas asociadas también se borrarán.`
+                    ],
+                    () => {
+                        deletableIds.forEach(id => moveTxToTrash(id));
+                        setBatchSelectMode(false);
+                    }
+                );
+            } else {
+                if (confirm(`¿Mover ${deletableIds.length} movimiento(s) a la papelera?`)) {
+                    deletableIds.forEach(id => moveTxToTrash(id));
+                    setBatchSelectMode(false);
+                }
+            }
+        });
+    }
+
+    if (isBatchSelectMode && selectedBatchIds.size > 0 && activeMainTab === 'movements' && !isAnyModalOpen()) {
+        toolbar.classList.remove('hidden');
+        toolbar.style.display = 'flex';
+        const count = selectedBatchIds.size;
+        document.getElementById('batch-count-label').innerText = `${count} selec.`;
+
+        const confirmables = resolveBatchConfirmables(Array.from(selectedBatchIds));
+        const deletablesCount = Array.from(selectedBatchIds).filter(id => !String(id).startsWith('v_')).length;
+
+        const confirmBatchBtn = document.getElementById('btn-batch-confirm-pending');
+        const confirmBatchLbl = document.getElementById('btn-batch-confirm-label');
+        const deleteBatchBtn = document.getElementById('btn-batch-delete');
+
+        if (confirmBatchBtn) {
+            confirmBatchBtn.classList.toggle('hidden', confirmables.length === 0);
+            confirmBatchBtn.style.display = confirmables.length > 0 ? 'inline-flex' : 'none';
+        }
+        if (confirmBatchLbl && confirmables.length > 0) {
+            confirmBatchLbl.innerText = `Confirmar (${confirmables.length})`;
+        }
+        if (deleteBatchBtn) {
+            deleteBatchBtn.classList.toggle('hidden', deletablesCount === 0);
+            deleteBatchBtn.style.display = deletablesCount > 0 ? 'inline-flex' : 'none';
+        }
+
+        const visibleChecks = document.querySelectorAll('#transaction-list .tx-batch-check');
+        const allSelected = visibleChecks.length > 0 && visibleChecks.length === count;
+        const selAllBtn = document.getElementById('btn-batch-select-all');
+        if (selAllBtn) selAllBtn.innerText = allSelected ? 'Desmarcar todos' : 'Marcar todos';
+    } else {
+        toolbar.classList.add('hidden');
+        toolbar.style.display = 'none';
+    }
+};
+
+// --- SISTEMA DE PAPELERA DE RECICLAJE Y BORRADO EN CASCADA ---
+window.moveTxToTrash = (txId) => {
+    const tx = financeData.transactions.find(t => String(t.id) === String(txId));
+    if (!tx || tx.isDeleted) return;;
+
+    const linkedLibIds = new Set(
+        Array.isArray(tx.linkedLibranzas)
+            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId].filter(Boolean).map(String))
+            : []
+    );
+
+    // Detectar registros hijos y nietos vinculados en cascada (intereses, GMF 4x1000, libranzas, cobros compartidos, splits)
+    const rootIdStr = String(tx.id);
+    const cascadeIds = new Set([rootIdStr]);
+    const seenChildIds = new Set();
+    const children = [];
+    let addedInPass = true;
+    while (addedInPass) {
+        addedInPass = false;
+        (financeData.transactions || []).forEach(t => {
+            if (!t || t.isDeleted) return;
+            const tid = String(t.id);
+            if (tid === rootIdStr || seenChildIds.has(tid)) return;
+            const isLinked =
+                linkedLibIds.has(tid) ||
+                (t.linkedToTransfer && cascadeIds.has(String(t.linkedToTransfer))) ||
+                (t.parentId && cascadeIds.has(String(t.parentId))) ||
+                (t.linkedLibranza && cascadeIds.has(String(t.linkedLibranza)));
+            if (isLinked) {
+                seenChildIds.add(tid);
+                cascadeIds.add(tid);
+                children.push(t);
+                addedInPass = true;
+            }
+        });
+    }
+
+    if (Array.isArray(tx.linkedLibranzas)) {
+        tx.linkedLibranzas.forEach(l => {
+            if (l.pocketId && l.pocketAmt > 0 && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(l.pocketId, -l.pocketAmt);
+            } else if (l.targetTxId && l.quoteStep > 0) {
+                const targetTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
+                if (targetTx) targetTx.paidInstallments = Math.max(0, (targetTx.paidInstallments || 0) - l.quoteStep);
+            } else if (l.debtId && l.quoteStep > 0) {
+                const debtAcc = financeData.customAccounts.find(a => a.id === l.debtId);
+                if (debtAcc) debtAcc.debtPaidQuotes = Math.max(0, (debtAcc.debtPaidQuotes || 0) - l.quoteStep);
+            }
+        });
+    }
+
+    const allToTrash = [tx, ...children].filter((item, idx, arr) => arr.findIndex(x => String(x.id) === String(item.id)) === idx);
+
+    if (tx.linkedToTransfer && tx.type === 'expense' && !tx.isInterestCharge) {
+        const parentInBatch = allToTrash.some(item => String(item.id) === String(tx.linkedToTransfer));
+        if (!parentInBatch) {
+            const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(tx.linkedToTransfer) && p.type === 'transfer');
+            if (parentTransfer && round2(parentTransfer.extraCharges || 0) > 0) {
+                const childAmt = round2(tx.amount || 0);
+                const nextExtra = Math.max(0, round2((parentTransfer.extraCharges || 0) - childAmt));
+                if (nextExtra > 0) parentTransfer.extraCharges = nextExtra;
+                else delete parentTransfer.extraCharges;
+                tx._syncedParentExtra = childAmt;
+            }
+        }
+    }
+
+    const deleteTimestamp = Date.now();
+    allToTrash.forEach(targetTx => {
+        if (typeof revertTransferAllocation === 'function' && targetTx.type === 'transfer') {
+            try {
+                revertTransferAllocation(targetTx);
+            } catch (err) {
+                console.warn('No se pudo revertir asignación de transferencia:', err);
+            }
+        }
+        if (isTxClosed(targetTx) && getAccountObj(targetTx.account).category === 'pocket' && !linkedLibIds.has(String(targetTx.id))) {
+            if (targetTx.type === 'income') {
+                const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
+                if (p) p.yields = Math.max(0, round2((p.yields || 0) - round2(targetTx.amount)));
+            } else if (targetTx.type === 'expense' && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(targetTx.account, round2(targetTx.amount));
+            }
+        }
+        targetTx.isDeleted = true;
+        targetTx.deletedAt = deleteTimestamp;
+        if (targetTx.id !== tx.id) {
+            targetTx.deletedWithParent = tx.id;
+        }
+    });
+
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    hasUnsavedChanges = false;
+
+    const returnAcc = window.returnToAccountDetail;
+    const returnExpCat = window.returnToExpenseCategoryDetail;
+    window.returnToAccountDetail = null;
+    window.returnToExpenseCategoryDetail = null;
+
+    forceCloseAllModals();
+    updateDashboard();
+    if (typeof updateTrashBadge === 'function') updateTrashBadge();
+
+    if (returnAcc && returnAcc.accountId && typeof openAccountDetail === 'function') {
+        openAccountDetail(returnAcc.accountId, returnAcc.originType || 'home');
+    } else if (returnExpCat) {
+        document.getElementById('expenses-modal')?.classList.remove('hidden');
+        if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        if (typeof window.openExpenseCategoryDetail === 'function') {
+            window.openExpenseCategoryDetail(returnExpCat.catKey, returnExpCat.monthId, returnExpCat.accentColor);
+        }
+    }
+};
+
+window.restoreTxFromTrash = (txId) => {
+    const tx = financeData.transactions.find(t => String(t.id) === String(txId));
+    if (!tx || !tx.isDeleted) return;
+
+    const linkedLibIds = new Set(
+        Array.isArray(tx.linkedLibranzas)
+            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId].filter(Boolean).map(String))
+            : []
+    );
+
+    if (Array.isArray(tx.linkedLibranzas)) {
+        tx.linkedLibranzas.forEach(l => {
+            if (l.pocketId && l.pocketAmt > 0 && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(l.pocketId, l.pocketAmt);
+            } else if (l.targetTxId && l.quoteStep > 0) {
+                const targetTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
+                if (targetTx) targetTx.paidInstallments = (targetTx.paidInstallments || 0) + l.quoteStep;
+            } else if (l.debtId && l.quoteStep > 0) {
+                const debtAcc = financeData.customAccounts.find(a => a.id === l.debtId);
+                if (debtAcc) debtAcc.debtPaidQuotes = (debtAcc.debtPaidQuotes || 0) + l.quoteStep;
+            }
+        });
+    }
+
+    // Restaurar también los hijos que fueron borrados junto a este padre
+    const toRestore = financeData.transactions.filter(t => 
+        String(t.id) === String(txId) || String(t.deletedWithParent) === String(txId)
+    );
+
+    toRestore.forEach(targetTx => {
+        if (isTxClosed(targetTx)) {
+            const amt = round2(targetTx.amount);
+            if (targetTx.type === 'transfer') {
+                const fromObj = getAccountObj(targetTx.account);
+                const toObj = getAccountObj(targetTx.toAccount);
+                if (fromObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(fromObj.id, -amt);
+                if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, amt);
+
+                if (Array.isArray(targetTx.allocatedItems)) {
+                    targetTx.allocatedItems.forEach(item => {
+                        if (item.kind === 'cc_tx') {
+                            const refTx = financeData.transactions.find(t => String(t.id) === String(item.txId));
+                            if (refTx) {
+                                if (item.mode === 'extraordinary') {
+                                    const inst = Math.max(1, parseInt(refTx.installments, 10) || 1);
+                                    const paid = Math.max(0, parseInt(refTx.paidInstallments, 10) || 0);
+                                    const rate = inst === 1 ? 0 : (parseFloat(refTx.rate) || 0);
+                                    const rateType = refTx.rateType || 'monthly';
+                                    const amort = calculateAmortization(round2(refTx.amount), inst, rate, rateType);
+                                    refTx.extraPrincipalPaid = round2((refTx.extraPrincipalPaid || 0) + (item.amountApplied || 0));
+                                    const rawRem = round2(amort.schedule.slice(paid).reduce((s, r) => s + r.principal, 0));
+                                    const newRem = Math.max(0, round2(rawRem - refTx.extraPrincipalPaid));
+                                    if (newRem <= 0.01) {
+                                        item.prevPaidInstallments = paid;
+                                        refTx.paidInstallments = inst;
+                                        refTx.wasClosedByExtra = true;
+                                    } else if ((item.strategy || targetTx.extraStrategy) === 'reduce_quota') {
+                                        item.prevMonthlyQuota = refTx.monthlyQuota;
+                                        refTx.monthlyQuota = calculateAmortization(newRem, Math.max(1, inst - paid), rate, rateType).payment;
+                                    }
+                                } else {
+                                    refTx.paidInstallments = (refTx.paidInstallments || 0) + 1;
+                                }
+                            }
+                        } else if (item.kind === 'debt_quota') {
+                            if (item.mode === 'extraordinary' && typeof window.applyTransferAllocatedItems === 'function') {
+                                window.applyTransferAllocatedItems({ ...targetTx, allocatedItems: [item] }, new Date(Number(targetTx.id) || Date.now()));
+                            } else {
+                                const debtAcc = financeData.customAccounts.find(a => a.id === item.debtId);
+                                if (debtAcc) debtAcc.debtPaidQuotes = (debtAcc.debtPaidQuotes || 0) + 1;
+                            }
+                        }
+                    });
+                }
+            } else if (getAccountObj(targetTx.account).category === 'pocket' && !linkedLibIds.has(String(targetTx.id))) {
+                if (targetTx.type === 'income') {
+                    const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
+                    if (p) p.yields = round2((p.yields || 0) + amt);
+                } else if (targetTx.type === 'expense' && typeof adjustPocketBalance === 'function') {
+                    adjustPocketBalance(targetTx.account, -amt);
+                }
+            }
+        }
+        if (targetTx._syncedParentExtra > 0 && targetTx.linkedToTransfer) {
+            const parentInRestore = toRestore.some(item => String(item.id) === String(targetTx.linkedToTransfer));
+            if (!parentInRestore) {
+                const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(targetTx.linkedToTransfer) && p.type === 'transfer');
+                if (parentTransfer) {
+                    parentTransfer.extraCharges = round2((parentTransfer.extraCharges || 0) + round2(targetTx._syncedParentExtra));
+                }
+            }
+            delete targetTx._syncedParentExtra;
+        }
+        delete targetTx.isDeleted;
+        delete targetTx.deletedAt;
+        delete targetTx.deletedWithParent;
+    });
+
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    if (typeof renderTrashModal === 'function') renderTrashModal();
+    updateDashboard();
+    if (typeof updateTrashBadge === 'function') updateTrashBadge();
+};
+
+window.permanentlyDeleteTx = (txId) => {
+    if (typeof window.openBentoConfirmModal === 'function') {
+        window.openBentoConfirmModal({
+            title: 'Eliminar Movimiento',
+            subtitle: 'Acción irreversible',
+            message: '¿Eliminar este movimiento <b>definitivamente</b>? Esta acción no se puede deshacer.',
+            confirmText: 'Sí, eliminar',
+            cancelText: 'Cancelar',
+            danger: true,
+            onConfirm: () => {
+                // Eliminar definitivamente el padre y sus hijos en cascada
+                financeData.transactions = financeData.transactions.filter(t => 
+                    String(t.id) !== String(txId) && String(t.deletedWithParent) !== String(txId)
+                );
+
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+                if (typeof renderTrashModal === 'function') renderTrashModal();
+                if (typeof updateTrashBadge === 'function') updateTrashBadge();
+            }
+        });
+    } else {
+        // Fallback de seguridad
+        if (!confirm('¿Eliminar este movimiento definitivamente? Esta acción no se puede deshacer.')) return;
+        financeData.transactions = financeData.transactions.filter(t => 
+            String(t.id) !== String(txId) && String(t.deletedWithParent) !== String(txId)
+        );
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        if (typeof renderTrashModal === 'function') renderTrashModal();
+        if (typeof updateTrashBadge === 'function') updateTrashBadge();
+    }
+};
+
+window.updateTrashBadge = () => {
+    const count = financeData.transactions.filter(t => t.isDeleted).length;
+    const badge = document.getElementById('drawer-trash-badge');
+    if (badge) {
+        badge.innerText = count;
+        badge.classList.toggle('hidden', count === 0);
+    }
+};
+
+document.getElementById('drawer-trash')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    const trashModal = document.getElementById('trash-modal');
+    if (trashModal) {
+        document.body.appendChild(trashModal);
+        trashModal.classList.remove('hidden');
+        if (typeof renderTrashModal === 'function') renderTrashModal();
+    }
+}, true);
+
+window.renderTrashModal = () => {
+    const container = document.getElementById('trash-list-container');
+    const countLabel = document.getElementById('trash-count-label');
+    const emptyBtn = document.getElementById('btn-empty-trash');
+    if (!container) return;
+
+    const deletedTxs = financeData.transactions
+        .filter(t => t.isDeleted)
+        .sort((a, b) => (b.deletedAt || b.id) - (a.deletedAt || a.id));
+
+    if (countLabel) countLabel.innerText = `${deletedTxs.length} elemento${deletedTxs.length !== 1 ? 's' : ''}`;
+    if (emptyBtn) emptyBtn.classList.toggle('hidden', deletedTxs.length === 0);
+
+    if (deletedTxs.length === 0) {
+        container.innerHTML = `<div class="extra-widget-empty" style="padding:32px 12px;">La papelera está vacía.</div>`;
+        return;
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+
+    container.innerHTML = deletedTxs.map(t => {
+        const sign = t.type === 'income' ? '+' : (t.type === 'expense' ? '-' : '');
+        const colorCls = t.type === 'income' ? 'positive' : (t.type === 'expense' ? 'negative' : 'accent');
+        const safeDesc = esc(stripLeadingEmoji(t.description));
+        const safeAcc = esc(stripLeadingEmoji(getAccountObj(t.account).name));
+        const safeDate = esc(t.date || '');
+        const safeId = escA(t.id);
+        return `
+            <article class="trash-mate-row" style="margin-bottom:0;">
+                <div class="trash-mate-copy">
+                    <strong style="display:block; font-size:0.8438rem; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${safeDesc}</strong>
+                    <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">${safeAcc}${safeDate ? ` · ${safeDate}` : ''}</small>
+                    <strong class="${colorCls} privacy-sensitive" style="font-size:0.8125rem; font-weight:800; margin-top:2px;">${sign}${formatMoneyHtml(t.amount)}</strong>
+                </div>
+                <div class="trash-mate-actions">
+                    <button type="button" data-trash-restore="${safeId}" class="trash-restore-btn">Restaurar</button>
+                    <button type="button" data-trash-perm-del="${safeId}" class="btn-icon-only" style="width:34px; height:34px; color:var(--sem-danger); border-color:transparent; background:var(--sem-danger-soft); font-size:0.75rem; font-weight:800;" title="Eliminar definitivamente" aria-label="Eliminar definitivamente">✕</button>
+                </div>
+            </article>
+        `;
+    }).join('');
+};
+
+document.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('#delete-btn');
+    if (delBtn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const editId = document.getElementById('edit-id')?.value;
+        if (!editId) return;
+
+        if (typeof window.openBentoConfirmModal === 'function') {
+            window.openBentoConfirmModal({
+                title: 'Mover a la Papelera',
+                subtitle: 'Borrado seguro',
+                message: '¿Deseas mover este movimiento a la papelera de reciclaje? Podrás restaurarlo después si lo necesitas.',
+                confirmText: 'Mover a papelera',
+                cancelText: 'Cancelar',
+                danger: true,
+                onConfirm: () => {
+                    moveTxToTrash(editId);
+                }
+            });
+        } else {
+            moveTxToTrash(editId);
+        }
+    }
+}, true);
+
+document.getElementById('btn-empty-trash')?.addEventListener('click', () => {
+    const count = financeData.transactions.filter(t => t.isDeleted).length;
+    if (count === 0) return;
+
+    const executeEmptyTrash = () => {
+        financeData.transactions = financeData.transactions.filter(t => !t.isDeleted);
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        renderTrashModal();
+        updateTrashBadge();
+    };
+
+    if (typeof window.openBentoConfirmModal === 'function') {
+        window.openBentoConfirmModal({
+            title: 'Vaciar Papelera',
+            subtitle: 'Acción irreversible',
+            message: `¿Vaciar la papelera y eliminar definitivamente <b>${count} movimiento${count !== 1 ? 's' : ''}</b>? Esta acción no se puede deshacer.`,
+            confirmText: 'Sí, vaciar',
+            cancelText: 'Cancelar',
+            danger: true,
+            onConfirm: executeEmptyTrash
+        });
+    } else if (confirm(`¿Vaciar la papelera y eliminar definitivamente ${count} movimiento(s)?`)) {
+        executeEmptyTrash();
+    }
+});
+
+// --- SISTEMA DE ETIQUETAS #TAGS Y CLONACIÓN DE MOVIMIENTOS ---
+window.filterByTxTag = (tag, event) => {
+    if (event) event.stopPropagation();
+    const targetQuery = `#${String(tag).toLowerCase()}`;
+    const searchInput = document.getElementById('history-search-input');
+
+    if (historySearchQuery.toLowerCase() !== targetQuery) {
+        historySearchQuery = targetQuery;
+        if (searchInput) searchInput.value = targetQuery;
+    } else if (event) {
+        historySearchQuery = '';
+        if (searchInput) searchInput.value = '';
+    }
+    
+    forceCloseAllModals();
+    window.switchMainTab?.('movements', { preserveScroll: true });
+    updateDashboard();
+
+    const topMovEl = document.getElementById('movements-page-view') || document.getElementById('transaction-list');
+    if (topMovEl) topMovEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const renderHistoryTagsUI = (monthId, filteredTxs) => {
+    const stripEl = document.getElementById('history-tags-strip');
+    const summaryEl = document.getElementById('history-tag-summary');
+
+    if (stripEl) {
+        const monthTagCounts = {};
+        financeData.transactions.forEach(t => {
+            if (!t.isDeleted && getTxMonthId(t) === monthId && Array.isArray(t.tags)) {
+                t.tags.forEach(tg => {
+                    monthTagCounts[tg] = (monthTagCounts[tg] || 0) + 1;
+                });
+            }
+        });
+        const monthTags = Object.keys(monthTagCounts).sort((a, b) => monthTagCounts[b] - monthTagCounts[a]);
+
+        if (monthTags.length === 0) {
+            stripEl.classList.add('hidden');
+            stripEl.innerHTML = '';
+        } else {
+            stripEl.classList.remove('hidden');
+            const activeClean = historySearchQuery.startsWith('#') ? historySearchQuery.slice(1).toLowerCase() : '';
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        stripEl.innerHTML = monthTags.map(tg => {
+            const isActive = activeClean === tg.toLowerCase();
+            return `<button type="button" class="pill-btn ${isActive ? 'active' : ''}" style="font-size:0.6562rem; padding:4px 9px;" data-filter-tag="${escA(tg)}">#${esc(tg)} (${monthTagCounts[tg]})</button>`;
+        }).join('');
+    }
+}
+
+    if (summaryEl) {
+        if (historySearchQuery.startsWith('#') && historySearchQuery.length > 1) {
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+            const escA = window.escapeAttr || esc;
+            const tagLabel = historySearchQuery;
+            let tagInc = 0, tagExp = 0;
+            filteredTxs.forEach(t => {
+                const amt = round2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount);
+                if (t.type === 'income') tagInc = round2(tagInc + amt);
+                else if (t.type === 'expense') tagExp = round2(tagExp + amt);
+            });
+            const displayTotal = tagInc > 0 && tagExp > 0
+                ? `<span class="positive">+${formatCompact(tagInc)}</span> / <span class="negative">-${formatCompact(tagExp)}</span>`
+                : (tagInc > 0
+                    ? `<strong class="positive">+${formatMoney(tagInc)}</strong>`
+                    : `<strong class="negative">-${formatMoney(tagExp)}</strong>`);
+
+            summaryEl.classList.remove('hidden');
+            summaryEl.innerHTML = `
+                <div style="min-width:0;">
+                    <strong style="color:var(--accent); display:block;">Resumen ${esc(tagLabel)} (${filteredTxs.length})</strong>
+                    <div style="margin-top:2px;">Total acumulado: ${displayTotal}</div>
+                </div>
+                <button type="button" class="mini-action-btn" data-filter-tag="${escA(tagLabel.slice(1))}">✕ Limpiar</button>
+            `;
+        } else {
+            summaryEl.classList.add('hidden');
+            summaryEl.innerHTML = '';
+        }
+    }
+};
+
+const renderTxModalTagSuggestions = () => {
+    const box = document.getElementById('trans-tags-suggestions');
+    const input = document.getElementById('trans-tags');
+    if (!box || !input) return;
+
+    const topTags = getAllUsedTags().slice(0, 8);
+    if (topTags.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+    }
+
+    const currentSelected = new Set(extractTransactionTags(input.value, ''));
+    box.classList.remove('hidden');
+    const escTag = window.escapeHtml || ((s) => String(s ?? ''));
+    const escTagAttr = window.escapeAttr || escTag;
+    box.innerHTML = topTags.map(({ tag }) => {
+        const isSel = currentSelected.has(tag);
+        return `<button type="button" class="tag-suggestion-chip ${isSel ? 'selected' : ''}" data-suggest-tag="${escTagAttr(tag)}">#${escTag(tag)}</button>`;
+    }).join('');
+};
+
+document.getElementById('trans-tags')?.addEventListener('input', renderTxModalTagSuggestions);
+
+document.getElementById('trans-tags-suggestions')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-suggest-tag]');
+    const input = document.getElementById('trans-tags');
+    if (!chip || !input) return;
+
+    const clickedTag = chip.getAttribute('data-suggest-tag');
+    const current = new Set(extractTransactionTags(input.value, ''));
+    if (current.has(clickedTag)) current.delete(clickedTag);
+    else current.add(clickedTag);
+
+    input.value = Array.from(current).map(tg => `#${tg}`).join(' ');
+    renderTxModalTagSuggestions();
+});
+
+
+
+(() => {
+    let pendingViewMode = 'grouped'; // 'grouped' | 'real_only'
+    let pendingAccordionOpen = false;
+
+    window.addEventListener('lumen:vault-locked', () => {
+        pendingViewMode = 'grouped';
+        pendingAccordionOpen = false;
+        document.getElementById('history-pending-mode-bar')?.remove();
+    });
+
+    const syncPendingModeFilterBar = (listEl, totalPendingInView, activeFilter) => {
+        const host = listEl?.parentElement;
+        if (!host) return;
+
+        let bar = document.getElementById('history-pending-mode-bar');
+        const showBar = totalPendingInView > 0 || activeFilter === 'pending' || pendingViewMode === 'real_only';
+
+        if (!showBar) {
+            bar?.classList.add('hidden');
+            return;
+        }
+
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'history-pending-mode-bar';
+            bar.className = 'history-pending-mode-bar';
+            listEl.insertAdjacentElement('beforebegin', bar);
+
+            bar.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-pend-mode]');
+                if (!btn) return;
+                ev.preventDefault();
+                const mode = btn.getAttribute('data-pend-mode');
+
+                if (mode === 'only_pending') {
+                    pendingViewMode = 'grouped';
+                    const nativePendBtn = document.querySelector('.filter-pills-row .pill-btn[data-filter="pending"]');
+                    if (nativePendBtn && !nativePendBtn.classList.contains('active')) {
+                        nativePendBtn.click();
+                        return;
+                    }
+                    if (typeof activeHistoryFilter !== 'undefined') activeHistoryFilter = 'pending';
+                } else {
+                    pendingViewMode = mode === 'real_only' ? 'real_only' : 'grouped';
+                    if (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter === 'pending') {
+                        const nativeAllBtn = document.querySelector('.filter-pills-row .pill-btn[data-filter="all"]');
+                        if (nativeAllBtn) {
+                            nativeAllBtn.click();
+                            return;
+                        }
+                        activeHistoryFilter = 'all';
+                    }
+                }
+                if (typeof updateDashboard === 'function') updateDashboard();
+            });
+        }
+
+        bar.classList.remove('hidden');
+        const isOnlyPending = activeFilter === 'pending';
+        const isRealOnly = !isOnlyPending && pendingViewMode === 'real_only';
+        const isGrouped = !isOnlyPending && !isRealOnly;
+        const countSuffix = totalPendingInView > 0 ? ` (${totalPendingInView})` : '';
+
+        bar.innerHTML = `
+            <button type="button" class="pill-btn ${isGrouped ? 'active' : ''}" data-pend-mode="grouped" style="font-size:0.6875rem; padding:5px 11px;">Pendientes plegados${countSuffix}</button>
+            <button type="button" class="pill-btn ${isRealOnly ? 'active' : ''}" data-pend-mode="real_only" style="font-size:0.6875rem; padding:5px 11px;">Solo reales</button>
+            <button type="button" class="pill-btn ${isOnlyPending ? 'active' : ''}" data-pend-mode="only_pending" style="font-size:0.6875rem; padding:5px 11px;">Solo pendientes${countSuffix}</button>
+        `;
+    };
+
+    const buildPendingAccordionNode = (pendingNodes) => {
+        let incCount = 0;
+        let expCount = 0;
+        let incSum = 0;
+        let expSum = 0;
+
+        pendingNodes.forEach((li) => {
+            const idStr = String(li.getAttribute('data-id') || '');
+            const tx = (financeData?.transactions || []).find((t) => !t.isDeleted && String(t.id) === idStr);
+            if (tx) {
+                const amt = round2(tx.budgetedAmount || tx.amount || 0);
+                if (tx.type === 'income') { incCount += 1; incSum = round2(incSum + amt); }
+                else if (tx.type === 'expense') { expCount += 1; expSum = round2(expSum + amt); }
+            } else {
+                expCount += 1;
+            }
+        });
+
+        const parts = [];
+        if (incCount > 0) parts.push(`${incCount} ${incCount === 1 ? 'entrada' : 'entradas'}${incSum > 0 ? ` (+${formatCompact(incSum)})` : ''}`);
+        if (expCount > 0) parts.push(`${expCount} ${expCount === 1 ? 'salida' : 'salidas'}${expSum > 0 ? ` (-${formatCompact(expSum)})` : ''}`);
+        const subText = parts.length > 0 ? parts.join(' · ') : 'Toca para desplegar o confirmar';
+
+        const wrapLi = document.createElement('li');
+        wrapLi.className = 'history-pending-group-li';
+
+        const details = document.createElement('details');
+        details.className = 'pending-tx-accordion';
+        if (pendingAccordionOpen) details.open = true;
+        details.addEventListener('toggle', () => {
+            pendingAccordionOpen = details.open;
+        });
+
+        const clockSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+        const chevSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+        const summary = document.createElement('summary');
+        summary.className = 'pending-tx-summary';
+        summary.innerHTML = `
+            <span class="pending-tx-sum-left">
+                <span class="pending-tx-icon-box">${clockSvg}</span>
+                <span class="pending-tx-copy">
+                    <strong>Programados y pendientes</strong>
+                    <small class="privacy-sensitive">${subText}</small>
+                </span>
+            </span>
+            <span class="pending-tx-sum-right">
+                <span class="pending-tx-pill">${pendingNodes.length} ${pendingNodes.length === 1 ? 'pendiente' : 'pendientes'}</span>
+                <span class="pending-tx-chev">${chevSvg}</span>
+            </span>
+        `;
+
+        const body = document.createElement('div');
+        body.className = 'pending-tx-body';
+        const subUl = document.createElement('ul');
+        subUl.className = 'history-list pending-tx-sublist';
+        pendingNodes.forEach((node) => subUl.appendChild(node));
+        body.appendChild(subUl);
+
+        details.appendChild(summary);
+        details.appendChild(body);
+        wrapLi.appendChild(details);
+        return wrapLi;
+    };
+
+    if (typeof window.renderTransactionHistory === 'function' && !window.renderTransactionHistory._packCPatched) {
+        const _baseRenderHistory = window.renderTransactionHistory;
+        const wrappedHistoryWithPendingCollapse = function (...args) {
+            const res = _baseRenderHistory.apply(this, args);
+            const listEl = document.getElementById('transaction-list');
+            if (!listEl) return res;
+
+            const activeFilter = typeof activeHistoryFilter !== 'undefined' ? activeHistoryFilter : 'all';
+            const searchQ = String(
+                (typeof historySearchQuery !== 'undefined' && historySearchQuery) ||
+                document.getElementById('history-search-input')?.value ||
+                ''
+            ).trim();
+
+            const pendingNodes = Array.from(listEl.children).filter((el) => el.classList?.contains('pending-item'));
+            syncPendingModeFilterBar(listEl, pendingNodes.length, activeFilter);
+
+            const shouldInterceptPending = activeFilter !== 'pending' && !searchQ && !isBatchSelectMode && pendingNodes.length > 0;
+
+            if (shouldInterceptPending) {
+                pendingNodes.forEach((el) => el.remove());
+            }
+
+            if (typeof window._lumenEnhanceHistoryDOM === 'function') {
+                window._lumenEnhanceHistoryDOM();
+            }
+
+            if (shouldInterceptPending) {
+                const hasRealItems = Boolean(listEl.querySelector('li.history-item'));
+                if (pendingViewMode === 'real_only') {
+                    if (!hasRealItems) {
+                        const emptyLi = document.createElement('li');
+                        emptyLi.className = 'history-empty-real-note';
+                        emptyLi.textContent = 'Aún no hay movimientos reales confirmados en este periodo.';
+                        listEl.appendChild(emptyLi);
+                    }
+                } else {
+                    const accNode = buildPendingAccordionNode(pendingNodes);
+                    listEl.insertBefore(accNode, listEl.firstChild);
+                    if (!hasRealItems) {
+                        const noteLi = document.createElement('li');
+                        noteLi.className = 'history-empty-real-note';
+                        noteLi.textContent = 'Debajo aparecerán tus movimientos reales del mes apenas los registres o confirmes.';
+                        listEl.appendChild(noteLi);
+                    }
+                }
+            }
+
+            return res;
+        };
+
+        wrappedHistoryWithPendingCollapse._packCPatched = true;
+        window.renderTransactionHistory = wrappedHistoryWithPendingCollapse;
+    }
+})();
+
+globalThis.LumenAppHistory = Object.freeze({
+    moveTxToTrash: window.moveTxToTrash,
+    restoreTxFromTrash: window.restoreTxFromTrash,
+    permanentlyDeleteTx: window.permanentlyDeleteTx,
+    updateTrashBadge: window.updateTrashBadge,
+    renderTrashModal: window.renderTrashModal,
+    filterByTxTag: window.filterByTxTag,
+    renderHistoryTagsUI,
+    renderTxModalTagSuggestions,
+    confirmPendingTx: window.confirmPendingTx,
+    renderTransactionHistory: window.renderTransactionHistory,
+    setBatchSelectMode,
+    getBatchState: () => ({ isBatchSelectMode, selectedBatchIds })
+});

@@ -1,0 +1,2296 @@
+/* ==========================================================================
+   BLOQUE E1: PATRIMONIO BASE (#accounts-modal, #cards-modal, #debts-modal)
+   ========================================================================== */
+#accounts-modal .pe-e1-view-pane:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+}
+
+#account-detail-view .pe-e1-detail-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+#account-detail-view .pe-e1-detail-actions .mini-action-btn {
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+}
+
+/* Eliminar bordes punteados y normalizar guías / sub-cajas heredadas en E2 */
+#receivables-modal [style*="dashed"],
+#assets-modal [style*="dashed"],
+#asset-detail-modal [style*="dashed"],
+#cdt-modal [style*="dashed"] {
+    border-style: solid !important;
+}
+
+#accounts-modal .glass-sub-box,
+#cards-modal .glass-sub-box,
+#debts-modal .glass-sub-box {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    box-shadow: none !important;
+}
+
+#accounts-modal #default-account-lock-notice {
+    background-color: var(--sem-alert-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--sem-alert) !important;
+    border-radius: 4px 12px 12px 4px;
+    padding: 10px 12px;
+}
+
+/* Guías de ayuda dentro de Nueva tarjeta y Nuevo préstamo -> tono editorial mate */
+#cards-modal .changelog-accordion,
+#debts-modal .changelog-accordion {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 11px 12px !important;
+    box-shadow: none !important;
+}
+
+#cards-modal .changelog-accordion > summary,
+#debts-modal .changelog-accordion > summary {
+    color: var(--text-main) !important;
+}
+
+/* Resumen superior de Tarjetas de Crédito con división limpia */
+#cards-modal .tc-summary-banner {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding: 12px 14px;
+    border-radius: 15px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    margin-bottom: 10px;
+}
+
+#cards-modal .tc-summary-banner > div:first-child {
+    padding-right: 10px;
+}
+
+#cards-modal .tc-summary-banner > div:last-child {
+    padding-left: 10px;
+    border-left: 1px solid var(--border-color);
+}
+/* ==========================================================================
+   BLOQUE E2: OTROS ACTIVOS (#receivables-modal, #assets-modal, #asset-detail-modal, #cdt-modal)
+   ========================================================================== */
+/* Cabecera sticky limpia para modales cuyo .modal-content es el contenedor de scroll */
+#assets-modal > .modal-content,
+#cdt-modal > .modal-content {
+    padding: 0 18px 22px 18px !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+#assets-modal > .modal-content > .sim-sheet-head,
+#cdt-modal > .modal-content > .sim-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -18px 14px -18px;
+    background-color: var(--modal-bg);
+}
+
+#asset-detail-modal .pe-e2-detail-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+#asset-detail-modal #edit-asset-settings-btn {
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+}
+
+/* Eliminar bordes punteados y normalizar guías / sub-cajas heredadas en E2 */
+#receivables-modal [style*="dashed"],
+#assets-modal [style*="dashed"],
+#asset-detail-modal [style*="dashed"],
+#cdt-modal [style*="dashed"] {
+    border-style: solid !important;
+}
+
+#receivables-modal .glass-sub-box,
+#assets-modal .glass-sub-box,
+#asset-detail-modal .glass-sub-box,
+#cdt-modal .glass-sub-box {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    box-shadow: none !important;
+}
+
+#receivables-modal .changelog-accordion,
+#cdt-modal details.pe-cdt-guide {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 11px 13px !important;
+    margin-bottom: 14px;
+    box-shadow: none !important;
+}
+
+#receivables-modal .changelog-accordion > summary,
+#cdt-modal details.pe-cdt-guide > summary {
+    color: var(--text-main) !important;
+    font-size: 0.7812rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+#cdt-modal details.pe-cdt-guide > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* ==========================================================================
+   BLOQUE F: REGISTRO (+) Y ACCIONES RÁPIDAS
+   (#transaction-modal, #split-tx-modal, #quick-income-modal, #quick-action-modal)
+   ========================================================================== */
+#transaction-modal .tx-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 16px 11px 16px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+}
+
+#transaction-modal .tx-modal-header h2 {
+    margin: 0;
+    font-size: 1.0312rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+}
+
+/* Cabecera flush limpia para quick-income y quick-action sin tocar su cierre de form */
+#quick-income-modal > .modal-content,
+#quick-action-modal > .modal-content {
+    padding: 0 18px 20px 18px !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+#quick-income-modal > .modal-content > .sim-sheet-head,
+#quick-action-modal > .modal-content > .sim-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -18px 14px -18px;
+    background-color: var(--modal-bg);
+}
+
+/* Compacto centrado para #split-tx-modal */
+#split-tx-modal > .modal-content.sim-modal-shell {
+    max-width: 430px !important;
+    height: auto !important;
+    max-height: min(86dvh, 660px) !important;
+    margin: auto !important;
+    border-radius: 24px !important;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#split-tx-modal #btn-add-split-item {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.7812rem;
+    font-weight: 800;
+}
+
+#transaction-modal .glass-sub-box,
+#quick-income-modal .glass-sub-box,
+#quick-action-modal .glass-sub-box {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    box-shadow: none !important;
+}
+/* ==========================================================================
+   BLOQUE G: CONTROL Y UTILIDADES (12 MODALES EDITORIALES)
+   ========================================================================== */
+#expenses-modal > .modal-content,
+#pocket-edit-modal > .modal-content,
+#trash-modal > .modal-content,
+#cash-projection-modal > .modal-content.cash-proj-modal-box {
+    padding: 0 18px 20px 18px !important;
+}
+
+#expenses-modal > .modal-content > .sim-sheet-head,
+#pocket-edit-modal > .modal-content > .sim-sheet-head,
+#trash-modal > .modal-content > .sim-sheet-head,
+#cash-projection-modal > .modal-content > .sim-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -18px 12px -18px;
+    background-color: var(--modal-bg);
+}
+
+#annual-control-modal .pe-g-annual-top {
+    padding: 0;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    flex-shrink: 0;
+}
+
+#annual-control-modal .pe-g-annual-top > .sim-sheet-head {
+    border-bottom: none;
+    padding-bottom: 8px;
+}
+
+#annual-control-modal .pe-g-annual-pills-wrap {
+    padding: 0 18px 11px 18px;
+}
+
+#annual-control-modal .pe-g-year-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    justify-content: center;
+}
+
+#health-modal .glass-sub-box,
+#cat-months-modal .glass-sub-box,
+#pocket-history-modal .glass-sub-box {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    box-shadow: none !important;
+}
+/* Fix capas y alto de #split-tx-modal sobre #transaction-modal */
+#split-tx-modal {
+    z-index: 2850 !important;
+    top: 0 !important;
+    inset: 0 !important;
+    height: 100dvh !important;
+    padding: calc(18px + var(--safe-top)) 16px calc(18px + var(--safe-bottom)) 16px !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#split-tx-modal > .modal-content.sim-modal-shell {
+    width: 100% !important;
+    max-width: 430px !important;
+    height: auto !important;
+    max-height: min(86dvh, 660px) !important;
+    margin: auto !important;
+    border-radius: 24px !important;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#split-tx-modal .sim-sheet-body {
+    flex: 0 1 auto !important;
+}
+/* ==========================================================================
+   COHERENCIA EDITORIAL: #split-tx-modal (NIVEL 1) Y #transaction-modal (+)
+   ========================================================================== */
+/* 1. Dividir Transacción: misma hoja Nivel 1 que el resto de ventanas (cero recorte) */
+#split-tx-modal {
+    z-index: 2850 !important;
+    top: 0 !important;
+    inset: 0 !important;
+    height: 100dvh !important;
+    padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 6px) 0 0 0 !important;
+    background-color: var(--modal-backdrop) !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+}
+
+@media (min-width: 640px) {
+    #split-tx-modal {
+        padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 10px) 20px 16px 20px !important;
+    }
+}
+
+#split-tx-modal > .modal-content.sim-modal-shell {
+    width: 100% !important;
+    max-width: 540px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    border-radius: 24px 24px 0 0 !important;
+    border-bottom: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+@media (min-width: 640px) {
+    #split-tx-modal > .modal-content.sim-modal-shell {
+        border-radius: 24px !important;
+        border-bottom: 1px solid var(--border-color);
+    }
+}
+
+/* Franja fija de totales sin sub-caja gris */
+#split-tx-modal .split-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    flex-shrink: 0;
+}
+
+#split-tx-modal .split-summary-strip .dash-strip-item {
+    padding: 0 8px;
+}
+
+#split-tx-modal .split-summary-strip .dash-strip-item:first-child {
+    padding-left: 0;
+}
+
+#split-tx-modal .split-summary-strip .dash-strip-item:last-child {
+    padding-right: 0;
+}
+
+/* Un solo scroll continuo para las partes y el puente de gasto compartido */
+#split-tx-modal .sim-sheet-body {
+    flex: 1 1 auto !important;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 18px 18px 18px;
+    gap: 12px;
+}
+
+#split-tx-modal #split-items-container {
+    max-height: none !important;
+    overflow: visible !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0 !important;
+    padding: 0 !important;
+    border-top: 1px solid var(--border-color);
+}
+
+#split-tx-modal #split-items-container > .glass-sub-box {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 0 !important;
+    margin: 0 !important;
+}
+
+#split-tx-modal #split-shared-expense-bridge {
+    background-color: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 0 4px 0 !important;
+    margin: 2px 0 0 0 !important;
+}
+
+#split-tx-modal .split-sticky-footer {
+    flex-shrink: 0;
+    padding: 10px 18px calc(14px + var(--safe-bottom)) 18px;
+    background-color: var(--modal-bg);
+    border-top: 1px solid var(--border-color);
+}
+
+/* 2. Nuevo Gasto (+): cabecera sólida sin velo + botón Guardar 100% mate */
+#transaction-modal .tx-modal-header {
+    background: var(--modal-bg) !important;
+    background-image: none !important;
+}
+
+#transaction-modal #transaction-form button[type="submit"] {
+    background-image: none !important;
+}
+
+/* 3. Opciones adicionales: cero cavidad gris, cero tarjetas anidadas ni cajas pastel */
+#transaction-modal #tx-advanced-disclosure {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px;
+}
+
+#transaction-modal #tx-advanced-disclosure .tx-adv-icon-box {
+    background-color: var(--surface-subtle) !important;
+    color: var(--text-muted) !important;
+}
+
+#transaction-modal #tx-advanced-disclosure.is-open .tx-adv-icon-box {
+    background-color: var(--accent-soft) !important;
+    color: var(--accent-text, var(--accent)) !important;
+}
+
+#transaction-modal .tx-advanced-drawer-body {
+    background-color: var(--surface-card) !important;
+    border-top: 1px solid var(--border-color) !important;
+    padding: 12px 14px 14px 14px !important;
+    gap: 14px;
+}
+
+#transaction-modal .tx-adv-group {
+    gap: 0;
+}
+
+#transaction-modal .tx-adv-group-title {
+    margin-bottom: 8px;
+}
+
+#transaction-modal .tx-adv-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+/* Aplanar Etiquetas y Reembolso sin cajas anidadas */
+#transaction-modal .tx-adv-slot > .form-group,
+#transaction-modal .tx-adv-slot > .glass-sub-box,
+#transaction-modal .tx-adv-slot > #tx-refund-income-box {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal .tx-adv-slot > :last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+}
+
+/* Mantener Dividir plano con ícono en color de acento */
+#transaction-modal #tx-adv-split-trigger.tx-adv-split-btn {
+    background-color: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 0 !important;
+    min-height: 40px;
+}
+
+#transaction-modal #tx-adv-split-trigger .tx-adv-split-btn-left svg {
+    color: var(--accent) !important;
+}
+
+/* Gasto Compartido y Redondeo: una sola franja semántica mate (cero doble caja) */
+#transaction-modal .tx-adv-slot > #shared-expense-wrapper {
+    background-color: var(--accent-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--accent) !important;
+    border-radius: 4px 12px 12px 4px !important;
+    padding: 10px 12px !important;
+    margin: 8px 0 0 0 !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal .tx-adv-slot > #coin-round-wrapper {
+    background-color: var(--sem-alert-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--sem-alert) !important;
+    border-radius: 4px 12px 12px 4px !important;
+    padding: 10px 12px !important;
+    margin: 8px 0 0 0 !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal #shared-expense-wrapper > *,
+#transaction-modal #coin-round-wrapper > *,
+#transaction-modal #tx-refund-income-box > * {
+    background-color: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal #shared-expense-wrapper svg {
+    color: var(--accent) !important;
+}
+
+#transaction-modal #coin-round-wrapper svg {
+    color: var(--sem-alert) !important;
+}
+
+/* ==========================================================================
+   BLOQUE I: UNIFICACIÓN FINAL DE MODALES DINÁMICOS JS (CERO DASHED / MATE)
+   ========================================================================== */
+/* Reemplazo direccional seguro de bordes punteados (cero bordes laterales fantasma) */
+.modal [style*="border-top"][style*="dashed"],
+#accounts-modal .detail-acc-adv-accordion {
+    border-top-style: solid !important;
+}
+
+.modal [style*="border-bottom"][style*="dashed"] {
+    border-bottom-style: solid !important;
+}
+
+.modal [style*="border-left"][style*="dashed"] {
+    border-left-style: solid !important;
+}
+
+.modal [style*="border-right"][style*="dashed"] {
+    border-right-style: solid !important;
+}
+
+.modal [style*="border:1px dashed"],
+.modal [style*="border: 1px dashed"],
+.modal [style*="border-style:dashed"],
+.modal [style*="border-style: dashed"] {
+    border-style: solid !important;
+}
+
+#expense-category-detail-modal .glass-sub-box,
+#gmf-welcome-modal .glass-sub-box,
+#monthly-recap-modal .glass-sub-box {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    box-shadow: none !important;
+}
+
+#gmf-welcome-modal .changelog-accordion,
+#pockets-tab-sim-view .form-group:has(#sav-sim-tax) {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 13px !important;
+    box-shadow: none !important;
+}
+
+#gmf-welcome-modal .changelog-accordion > summary {
+    color: var(--text-main) !important;
+}
+/* ==========================================================================
+   BLOQUE J: REDISEÑO EDITORIAL DEL MENÚ LATERAL (#side-drawer)
+   ========================================================================== */
+#side-drawer {
+    border-right: none !important;
+    background-color: var(--modal-bg);
+    background-image: linear-gradient(to bottom, var(--hero-bg) 0, var(--hero-bg) 52px, var(--modal-bg) 52px, var(--modal-bg) 100%);
+    background-clip: padding-box;
+    box-shadow: 12px 0 36px rgba(11, 15, 25, 0.16);
+}
+
+#side-drawer .drawer-header {
+    background-color: var(--hero-bg) !important;
+    background-image: var(--hero-surface, none) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    padding: calc(16px + var(--safe-top)) 16px 16px 18px;
+    border-top-right-radius: 24px;
+    border-bottom: none !important;
+    box-shadow: none !important;
+}
+
+#side-drawer .drawer-header .drawer-brand {
+    gap: 9px;
+}
+
+#side-drawer .drawer-header .drawer-brand h2 {
+    color: var(--hero-ink, #FFFFFF) !important;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    text-shadow: none !important;
+}
+
+#side-drawer .drawer-header .drawer-brand svg path {
+    stroke: var(--hero-ink, #FFFFFF) !important;
+}
+
+#side-drawer .drawer-header #drawer-version-btn {
+    padding: 3px 9px;
+    border-radius: 999px !important;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.18)) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.24)) !important;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+}
+
+#side-drawer .drawer-header #close-drawer-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.18)) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.24)) !important;
+    transition: transform 120ms ease, background-color 140ms ease;
+}
+
+#side-drawer .drawer-header #close-drawer-btn:active {
+    transform: scale(0.92);
+}
+
+#side-drawer .drawer-scroll {
+    background-color: var(--modal-bg);
+    border-right: 1px solid var(--border-color);
+    border-bottom-right-radius: 24px;
+    padding: 16px 14px calc(24px + var(--safe-bottom)) 14px;
+    gap: 18px;
+}
+
+/* Secciones editoriales idénticas a Perfil y Configuración */
+#side-drawer .drawer-sec-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#side-drawer .drawer-group-label {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.65px;
+    color: var(--text-muted);
+    padding: 0 4px 4px 4px;
+    margin: 0 !important;
+}
+
+#side-drawer .drawer-sec-items {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Filas de menú editorial con divisor fino alineado al texto */
+#side-drawer .drawer-sec-items > .drawer-item,
+#side-drawer .drawer-sec-items > .drawer-accordion-group {
+    position: relative;
+}
+
+#side-drawer .drawer-sec-items > .drawer-item::after,
+#side-drawer .drawer-sec-items > .drawer-accordion-group::after {
+    content: "";
+    position: absolute;
+    left: 50px;
+    right: 4px;
+    bottom: 0;
+    height: 1px;
+    background-color: var(--border-color);
+    pointer-events: none;
+}
+
+#side-drawer .drawer-sec-items > :last-child::after {
+    display: none;
+}
+
+#side-drawer .drawer-item {
+    position: relative;
+    min-height: 50px;
+    padding: 9px 6px;
+    border-radius: 12px;
+    gap: 10px;
+    font-size: 0.8438rem;
+    font-weight: 700;
+    letter-spacing: -0.15px;
+    color: var(--text-main);
+    transition: background-color 140ms ease;
+}
+
+#side-drawer .drawer-item:active {
+    background-color: var(--hover-bg);
+}
+
+@media (hover: hover) {
+    #side-drawer .drawer-item:hover {
+        background-color: var(--hover-bg);
+    }
+}
+
+#side-drawer .drawer-item-left {
+    flex: 1;
+    min-width: 0;
+    gap: 12px;
+}
+
+#side-drawer .drawer-item-left > span:last-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#side-drawer .drawer-icon-box {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+#side-drawer .drawer-item-arrow {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0.68;
+    line-height: 1;
+    padding-right: 2px;
+    flex-shrink: 0;
+}
+
+#side-drawer .drawer-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    color: var(--text-muted);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease, background-color 150ms ease;
+    flex-shrink: 0;
+}
+
+#side-drawer .drawer-accordion-group.open > .drawer-accordion-trigger .drawer-chevron {
+    color: var(--accent);
+    background-color: var(--accent-soft);
+}
+
+/* Submenú editorial encapsulado al expandir un acordeón */
+#side-drawer .drawer-accordion-content {
+    padding: 5px !important;
+    margin: 2px 2px 10px 8px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+#side-drawer .drawer-accordion-content.hidden {
+    display: none !important;
+}
+
+#side-drawer .drawer-sub-item {
+    position: relative;
+    min-height: 42px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    gap: 10px;
+    color: var(--text-main);
+    font-size: 0.7812rem;
+    font-weight: 700;
+    letter-spacing: -0.1px;
+    transition: background-color 130ms ease;
+}
+
+#side-drawer .drawer-sub-item:active {
+    background-color: var(--surface-card);
+}
+
+@media (hover: hover) {
+    #side-drawer .drawer-sub-item:hover {
+        background-color: var(--surface-card);
+    }
+}
+
+#side-drawer .drawer-sub-item .drawer-icon-box {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+}
+
+#side-drawer .drawer-sub-item > span:not(.drawer-icon-box):not(.drawer-sub-arrow) {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#side-drawer .drawer-sub-arrow {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0.6;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* Cascada editorial ligera al abrir el menú */
+#side-drawer:not(.closed) .drawer-sec-group {
+    animation: lumenCardCascadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#side-drawer:not(.closed) .drawer-sec-group:nth-child(2) { animation-delay: 40ms; }
+#side-drawer:not(.closed) .drawer-sec-group:nth-child(3) { animation-delay: 80ms; }
+
+body.no-animations #side-drawer:not(.closed) .drawer-sec-group,
+body.no-animations #side-drawer .drawer-chevron {
+    animation: none !important;
+    transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    #side-drawer:not(.closed) .drawer-sec-group,
+    #side-drawer .drawer-chevron {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ==========================================================================
+   PULIDO EDITORIAL DE 5 VENTANAS (DEUDAS, DETALLE CUENTA, GANANCIAS, CDT, ACTIVOS)
+   ========================================================================== */
+
+/* 0. Blindaje definitivo contra bordes negros fantasma en divisores top/bottom */
+#cdt-modal [style*="border-top"],
+#asset-detail-modal [style*="border-top"],
+#debt-planner-modal [style*="border-top"],
+#accounts-modal [style*="border-top"] {
+    border-right-style: none !important;
+    border-bottom-style: none !important;
+    border-left-style: none !important;
+    border-top-style: solid !important;
+}
+
+#cdt-modal [style*="border-bottom"],
+#asset-detail-modal [style*="border-bottom"],
+#debt-planner-modal [style*="border-bottom"],
+#accounts-modal [style*="border-bottom"] {
+    border-top-style: none !important;
+    border-right-style: none !important;
+    border-left-style: none !important;
+    border-bottom-style: solid !important;
+}
+
+/* Balance tipográfico en inputs sin bajar de 16px en móvil (evita zoom iOS) */
+#debt-planner-modal input,
+#accounts-modal #reconcile-real-amount,
+#cdt-modal input {
+    font-weight: 600;
+}
+
+#debt-planner-modal input::placeholder,
+#accounts-modal #reconcile-real-amount::placeholder,
+#cdt-modal input::placeholder {
+    font-weight: 500;
+    opacity: 0.65;
+}
+
+#debt-planner-modal label,
+#cdt-modal label {
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.1px;
+}
+
+/* 1. PLAN DE SALIDA DE DEUDAS (#debt-planner-modal) */
+/* Guía superior y avisos en lenguaje editorial mate (cero cajas pastel) */
+#debt-planner-modal details.changelog-accordion,
+#debt-planner-modal details[style*="f59e0b"],
+#debt-planner-modal details[style*="245, 158, 11"] {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+}
+
+#debt-planner-modal details > summary {
+    color: var(--text-main) !important;
+}
+
+#debt-planner-modal .planner-smart-rec-card {
+    background-color: var(--accent-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--accent) !important;
+    border-radius: 4px 12px 12px 4px !important;
+    padding: 11px 13px !important;
+}
+
+/* Aplanar contenedor verde de Primas Legales */
+#debt-planner-modal .form-group:has(#planner-prima-mode),
+#debt-planner-modal div:has(> #planner-prima-mode),
+#debt-planner-modal div:has(> #bento-trigger-planner-prima-mode) {
+    background-color: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 12px 0 !important;
+    margin: 4px 0 !important;
+}
+
+/* Arreglar apilado vertical en Solo Pagos Mínimos vs. Plan Acelerado */
+#debt-planner-modal .planner-compare-grid {
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+#debt-planner-modal .planner-compare-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 12px 13px;
+    margin-bottom: 0;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+}
+
+#debt-planner-modal .planner-compare-card small {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.25;
+}
+
+#debt-planner-modal .planner-compare-card strong,
+#debt-planner-modal #planner-base-months,
+#debt-planner-modal #planner-accel-months {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+}
+
+#debt-planner-modal #planner-base-interest,
+#debt-planner-modal #planner-accel-interest {
+    display: block;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Hero con degradado tonal monocromático unificado + cifra principal en --hero-ink */
+.planner-highlight-box,
+.sav-sim-hero,
+.qs-finish-hero-card,
+.cash-proj-hero {
+    background-color: var(--hero-bg) !important;
+    background-image: var(--hero-surface, none) !important;
+    color: var(--hero-ink) !important;
+    border: 1px solid var(--hero-border) !important;
+}
+
+#debt-planner-modal .planner-highlight-box {
+    padding: 15px 16px;
+    border-radius: 18px;
+}
+
+#debt-planner-modal .planner-highlight-box small,
+#debt-planner-modal .planner-highlight-box span {
+    color: var(--hero-muted) !important;
+}
+
+#debt-planner-modal .planner-highlight-box strong,
+#debt-planner-modal #planner-freedom-date,
+#debt-planner-modal #planner-interest-saved {
+    color: var(--hero-ink) !important;
+    font-weight: 800;
+}
+
+#debt-planner-modal #planner-interest-saved {
+    font-size: 1.1875rem;
+    letter-spacing: -0.4px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Cifra protagonista blanca (--hero-ink) en Ganancias y Rendimientos CDT */
+#pockets-earnings-modal #earnings-hero-total,
+#cdt-modal #cdt-yields-detail-total {
+    color: var(--hero-ink) !important;
+}
+
+/* Aviso Plan Incompleto -> franja lateral semántica de 3px */
+#debt-planner-modal #planner-zero-rate-warning {
+    background-color: var(--sem-alert-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--sem-alert) !important;
+    border-radius: 4px 12px 12px 4px !important;
+    padding: 10px 12px !important;
+}
+
+/* Matriz de estrategias en 3 filas limpias y legibles */
+.pe-strat-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    background-color: var(--surface-card);
+    overflow: hidden;
+}
+
+.pe-strat-row {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 11px 13px;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid transparent;
+    background: transparent;
+    color: var(--text-main);
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pe-strat-row:last-child {
+    border-bottom: none;
+}
+
+.pe-strat-row.is-active {
+    background-color: var(--accent-soft);
+    border-left-color: var(--accent);
+}
+
+.pe-strat-left {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pe-strat-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.pe-strat-row.is-active .pe-strat-title {
+    color: var(--accent-text, var(--accent));
+}
+
+.pe-strat-sub {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.pe-strat-right {
+    text-align: right;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pe-strat-save {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--sem-income);
+    white-space: nowrap;
+}
+
+.pe-strat-cost {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pe-strat-verdict {
+    margin-top: 8px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    font-size: 0.7188rem;
+    line-height: 1.42;
+    color: var(--text-muted);
+}
+
+/* Bloqueo de scroll en el fondo mientras haya un modal abierto */
+body:has(.modal:not(.hidden)) {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+.sim-sheet-body {
+    overscroll-behavior: contain;
+}
+
+#account-detail-view .sim-sheet-body > * {
+    flex-shrink: 0;
+}
+
+/* 2. DETALLE DE CUENTA (#account-detail-view) — Cero triple anidación */
+#account-detail-view .reconcile-box {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px;
+    padding: 14px 15px;
+}
+
+#account-detail-view .reconcile-box .glass-sub-box,
+#account-detail-view .reconcile-box > div[style*="rgba(16, 185, 129"],
+#account-detail-view .reconcile-box #detail-gmf-status-box {
+    background-color: var(--sem-income-soft) !important;
+    border: none !important;
+    border-left: 3px solid var(--sem-income) !important;
+    border-radius: 4px 12px 12px 4px !important;
+    padding: 10px 12px !important;
+}
+
+#account-detail-view .reconcile-box .glass-sub-box [style*="rgba(16, 185, 129"],
+#account-detail-view .reconcile-box #detail-gmf-status-box > div {
+    background-color: transparent !important;
+    border-left: none !important;
+    border-radius: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+#account-detail-view .reconcile-box .switch-row {
+    background-color: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 10px 0 !important;
+    margin: 6px 0 0 0 !important;
+}
+
+/* Historial de cuenta como lista editorial única sin bloquear el scroll del modal */
+#account-detail-view #detail-account-history {
+    flex-shrink: 0;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 0 14px;
+    gap: 0;
+    overflow: visible;
+}
+
+#account-detail-view #detail-account-history > li.history-item {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 11px 0 !important;
+    margin: 0 !important;
+}
+
+#account-detail-view #detail-account-history > li.history-item:last-child {
+    border-bottom: none !important;
+}
+
+/* 3. CÓMO VAN TUS GANANCIAS (#pockets-earnings-modal) */
+#pockets-earnings-modal .glass-sub-box {
+    background-color: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin-bottom: 12px;
+}
+
+#pockets-earnings-modal #earnings-selected-callout > * {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 2px 0 !important;
+}
+
+#pockets-earnings-modal .glass-sub-box:last-of-type {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--border-color) !important;
+    padding-top: 12px !important;
+    margin-top: 4px;
+    margin-bottom: 0;
+}
+
+#pockets-earnings-modal .glass-sub-box:last-of-type > div:last-child {
+    border-left: 1px solid var(--border-color);
+    padding-left: 12px;
+}
+
+/* 4. CDT Y CDAT (#cdt-modal) — Sin doble caja en simulador */
+#cdt-modal #cdt-form {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px;
+    padding: 14px;
+}
+
+#cdt-modal #cdt-form input,
+#cdt-modal #cdt-form .bento-select-trigger {
+    background-color: var(--surface-subtle);
+}
+
+#cdt-modal #cdt-form .glass-sub-box,
+#cdt-modal #cdt-form div:has(> #prev-cdt-total),
+#cdt-modal #cdt-form div:has(#prev-cdt-bruto) {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 13px;
+}
+
+/* 5. DETALLE DEL ACTIVO (#asset-detail-modal) — Cero triple anidación */
+#asset-detail-modal .card {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+#asset-detail-modal #asset-obligations-section,
+#asset-detail-modal .glass-sub-box:has(.asset-ob-row) {
+    background-color: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
+    padding: 14px 0 0 0 !important;
+}
+
+#asset-detail-modal .asset-ob-row {
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 15px;
+    padding: 12px 13px;
+}
+/* ==========================================================================
+   FIX DEFINITIVO DE ALTURA Y RECORTE INFERIOR EN MODALES NIVEL 1
+   ========================================================================== */
+#accounts-modal > .modal-content,
+#accounts-modal > .modal-content:has(#account-detail-view:not(.hidden)),
+#accounts-list-view,
+#account-detail-view,
+#cards-modal > .modal-content,
+#debts-modal > .modal-content,
+#receivables-modal > .modal-content,
+#pockets-modal > .modal-content,
+#subscriptions-modal > .modal-content,
+#assets-modal > .modal-content,
+#asset-detail-modal > .modal-content,
+#cdt-modal > .modal-content,
+#analytics-modal > .modal-content,
+#annual-control-modal > .modal-content,
+#health-modal > .modal-content,
+#expenses-modal > .modal-content,
+#debt-planner-modal > .modal-content,
+#profile-modal > .modal-content,
+#full-calendar-modal > .modal-content,
+#cash-projection-modal > .modal-content,
+#transaction-modal > .modal-content.tx-modal-shell {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+}
+
+#account-detail-view .sim-sheet-body,
+#accounts-list-view .sim-sheet-body {
+    padding-bottom: calc(32px + var(--safe-bottom)) !important;
+}
+
+#account-detail-view #detail-account-history {
+    margin-bottom: 4px;
+}
+/* ==========================================================================
+   CIERRE DE AUDITORÍA INTEGRAL (0 HALLAZGOS EN 31 VENTANAS)
+   ========================================================================== */
+#btn-save-tx-template.tx-template-save-btn,
+.tx-template-save-btn {
+    border-style: solid !important;
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+}
+
+.subs-inc-row.is-patrimonial,
+.add-subcat-details {
+    border-top-style: solid !important;
+}
+
+.bento-picker-new-cat-btn {
+    border-style: solid !important;
+}
+
+/* ==========================================================================
+   FIX CONTRASTE BOTÓN HERO (PRÉSTAMOS) + UNIFICACIÓN DE GUÍAS (?) EDITORIALES
+   ========================================================================== */
+.lumen-hero-card .hero-header-row {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 10px;
+}
+
+.lumen-hero-card .hero-action-btn,
+.lumen-hero-card .hero-action-btn.is-accent {
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.18)) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.28)) !important;
+    box-shadow: none !important;
+}
+
+.lumen-hero-card .hero-action-btn svg,
+.lumen-hero-card .hero-action-btn span {
+    color: var(--hero-ink, #FFFFFF) !important;
+}
+
+/* Unificación visual de todos los desplegables de ayuda (?) */
+details.pe-ia-guide,
+#cards-modal details.changelog-accordion,
+#debts-modal details.changelog-accordion,
+#receivables-modal details.changelog-accordion,
+#cdt-modal details.pe-cdt-guide,
+#gmf-welcome-modal details.changelog-accordion,
+#debt-planner-modal details.pe-ia-guide,
+#debt-planner-modal details.changelog-accordion,
+#card-statement-charge-modal details.pe-ia-guide {
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    padding: 11px 13px !important;
+    box-shadow: none !important;
+}
+
+details.pe-ia-guide > summary,
+#cards-modal details.changelog-accordion > summary,
+#debts-modal details.changelog-accordion > summary,
+#receivables-modal details.changelog-accordion > summary,
+#cdt-modal details.pe-cdt-guide > summary,
+#gmf-welcome-modal details.changelog-accordion > summary,
+#debt-planner-modal details > summary,
+#card-statement-charge-modal details > summary {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    font-size: 0.7812rem !important;
+    font-weight: 800 !important;
+    color: var(--text-main) !important;
+    list-style: none !important;
+    cursor: pointer;
+}
+
+details.pe-ia-guide > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Insignia cuadrada redondeada uniforme (24x24) para el ícono (?) */
+details.pe-ia-guide > summary > span:first-child {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0;
+}
+
+details.pe-ia-guide > summary > span:first-child > svg:first-child {
+    width: 24px !important;
+    height: 24px !important;
+    padding: 4px !important;
+    border-radius: 8px !important;
+    background-color: color-mix(in srgb, var(--sem-alert) 16%, var(--surface-card)) !important;
+    color: var(--text-main) !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0;
+}
+
+#cards-modal details.changelog-accordion > summary span[style*="245, 158, 11"],
+#debts-modal details.changelog-accordion > summary span[style*="245, 158, 11"],
+#receivables-modal details.changelog-accordion > summary span[style*="245, 158, 11"],
+#cdt-modal details.pe-cdt-guide > summary span[style*="245, 158, 11"] {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 8px !important;
+    background-color: color-mix(in srgb, var(--sem-alert) 16%, var(--surface-card)) !important;
+    color: var(--text-main) !important;
+}
+
+details.pe-ia-guide > summary > span:last-child {
+    color: var(--text-muted) !important;
+    font-size: 0.875rem !important;
+    line-height: 1;
+    transition: transform 180ms ease;
+    flex-shrink: 0;
+}
+
+details.pe-ia-guide[open] > summary > span:last-child {
+    transform: rotate(180deg);
+}
+
+/* ==========================================================================
+   HERO EN TARJETAS DE CRÉDITO + ESTILO TINTADA (is-soft) + COLOR LIBRE
+   ========================================================================== */
+#cards-modal .cards-hero-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#cards-modal .cards-hero-avail-pill {
+    padding: 7px 11px;
+    border-radius: 13px;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16));
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.22));
+    text-align: right;
+    flex-shrink: 0;
+}
+
+#cards-modal .cards-hero-avail-pill small {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--hero-muted, rgba(255, 255, 255, 0.8));
+    margin-bottom: 1px;
+}
+
+#cards-modal .cards-hero-avail-pill strong {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--hero-ink, #FFFFFF);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+}
+
+#cards-combined-bar {
+    display: flex;
+    width: 100%;
+    height: 100%;
+}
+
+/* Estilo intermedio: Tintada suave (.is-soft) para Cuentas, Tarjetas y Préstamos */
+.acc-mate-row.is-soft,
+.debt-mate-card.is-soft,
+.mate-credit-card.is-soft {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 14%, var(--surface-card)) !important;
+    background-image: none !important;
+    color: var(--text-main) !important;
+    border: 1px solid color-mix(in srgb, var(--entity-solid, var(--accent)) 32%, var(--border-color)) !important;
+}
+
+.acc-mate-row.is-soft .acc-mate-title span:first-child,
+.acc-mate-row.is-soft .acc-mate-bal:not(.is-neg):not(.is-zero),
+.debt-mate-card.is-soft .acc-mate-title > span:first-child,
+.debt-mate-card.is-soft .acc-mate-bal:not(.is-zero),
+.mate-credit-card.is-soft .mate-card-title,
+.mate-credit-card.is-soft .mate-card-title svg,
+.mate-credit-card.is-soft .mate-card-debt,
+.mate-credit-card.is-soft .mate-card-min {
+    color: var(--entity-fg, var(--entity-solid)) !important;
+}
+
+.mate-credit-card.is-soft .mate-card-kicker,
+.mate-credit-card.is-soft .mate-card-limit,
+.mate-credit-card.is-soft .mate-card-meta,
+.mate-credit-card.is-soft .mate-card-avail {
+    color: var(--text-muted) !important;
+    opacity: 1 !important;
+}
+
+.mate-credit-card.is-soft .mate-card-avail b {
+    color: var(--text-main) !important;
+}
+
+.mate-credit-card.is-soft .mate-card-status:not(.is-warn),
+.mate-credit-card.is-soft .mate-card-pct,
+.mate-credit-card.is-soft .card-palette-btn,
+.acc-mate-row.is-soft .btn-icon-only:not([data-lumen-cmd="deleteAccount"]),
+.debt-mate-card.is-soft .btn-icon-only:not([data-lumen-cmd="deleteAccount"]) {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 16%, var(--surface-card)) !important;
+    border-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 28%, transparent) !important;
+    color: var(--entity-fg, var(--entity-solid)) !important;
+}
+
+.mate-credit-card.is-soft .mate-card-bar-track {
+    background-color: color-mix(in srgb, var(--entity-solid, var(--accent)) 16%, var(--surface-card)) !important;
+}
+
+.mate-credit-card.is-soft .mate-card-bar-fill {
+    background-color: var(--entity-solid, var(--accent)) !important;
+}
+
+/* Barra de Color personalizado + Restablecer en el selector de entidad */
+.entity-palette-18 {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 11px 6px !important;
+}
+
+@media (max-width: 390px) {
+    .entity-palette-18 {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+}
+
+.entity-custom-color-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 10px 0;
+}
+
+.entity-custom-color-trigger {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.entity-custom-color-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(15, 23, 42, 0.14);
+    flex-shrink: 0;
+}
+
+.entity-custom-color-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.entity-custom-color-copy strong {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.entity-custom-color-trigger,
+.harmony-custom-color-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    text-align: left;
+}
+
+.entity-custom-color-copy small {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.entity-custom-color-native {
+    display: none !important;
+}
+
+/* Hoja Bento propia de Color Personalizado (#lumen-custom-color-modal) */
+#lumen-custom-color-modal {
+    z-index: 2945 !important;
+}
+
+.lcc-top-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.lcc-preview-box {
+    width: 54px;
+    height: 44px;
+    border-radius: 13px;
+    border: 1.5px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.lcc-hex-wrap {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px 0 12px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.lcc-hex-wrap:focus-within {
+    border-color: var(--accent);
+    background-color: var(--surface-card);
+}
+
+.lcc-hex-hash {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    user-select: none;
+}
+
+.lcc-hex-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    border: none !important;
+    background: transparent !important;
+    color: var(--text-main);
+    font-size: max(16px, 1rem) !important;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    outline: none !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+}
+
+.lcc-hex-clear {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.lcc-sv-wrap {
+    position: relative;
+    width: 100%;
+    height: 138px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    margin-bottom: 12px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: crosshair;
+}
+
+.lcc-sv-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.lcc-sv-cursor {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 0 0 1.5px rgba(11, 15, 25, 0.65);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.lcc-hue-wrap {
+    position: relative;
+    width: 100%;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.lcc-hue-canvas {
+    width: 100%;
+    height: 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    display: block;
+    pointer-events: none;
+}
+
+.lcc-hue-range {
+    -webkit-appearance: none;
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    outline: none;
+    cursor: pointer;
+}
+
+.lcc-hue-range::-webkit-slider-runnable-track {
+    height: 13px;
+    background: transparent;
+    border: none;
+}
+
+.lcc-hue-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    border: 2.5px solid #0B0F19;
+}
+
+.lcc-rgb-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    margin-bottom: 14px;
+}
+
+.lcc-rgb-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.lcc-rgb-lbl {
+    width: 42px;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.lcc-rgb-range {
+    flex: 1;
+    min-width: 0;
+    height: 6px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.lcc-rgb-val {
+    width: 30px;
+    text-align: right;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.lcc-actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 8px;
+}
+
+/* ==========================================================================
+   CONTRASTE Y SEPARACIÓN EN BARRAS DE DISTRIBUCIÓN DENTRO DE TARJETAS HERO
+   ========================================================================== */
+.lumen-hero-card .accounts-hero-bar-track {
+    height: 9px;
+    padding: 1.5px;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16));
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.22));
+    box-sizing: border-box;
+}
+
+.lumen-hero-card #combined-bar,
+.lumen-hero-card #cards-combined-bar,
+.lumen-hero-card #debts-combined-bar,
+.lumen-hero-card #expenses-combined-bar {
+    gap: 2px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.lumen-hero-card #combined-bar > div,
+.lumen-hero-card #cards-combined-bar > div,
+.lumen-hero-card #debts-combined-bar > div,
+.lumen-hero-card #expenses-combined-bar > div {
+    border-radius: 999px;
+    min-width: 4px;
+}
+
+.lumen-hero-card .accounts-legend-dot {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--hero-ink, #FFFFFF) 35%, transparent);
+}
+
+/* ==========================================================================
+   HOJA DE BALANCE HERO + TAGS DESPLEGABLES + TARJETAS DE AMORTIZACIÓN
+   ========================================================================== */
+.bs-hero-box {
+    background-color: var(--hero-bg) !important;
+    background-image: var(--hero-surface, none) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-border, transparent) !important;
+}
+
+.bs-hero-box .bs-hero-amount {
+    color: var(--hero-ink, #FFFFFF) !important;
+}
+
+.bs-hero-box .bs-hero-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: 3px;
+    column-gap: 10px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--hero-muted, rgba(255, 255, 255, 0.8));
+}
+
+.bs-hero-box .bs-hero-meta-row b {
+    color: var(--hero-ink, #FFFFFF) !important;
+    font-weight: 800;
+}
+
+.bs-hero-box .bs-delta-pill {
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16)) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-divider, rgba(255, 255, 255, 0.24)) !important;
+    border-left: 3px solid var(--hero-accent, #00C49F) !important;
+}
+
+.bs-hero-box .bs-delta-pill.bad {
+    border-left-color: var(--sem-danger) !important;
+}
+
+.bs-hero-box .bs-ratio-track {
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16)) !important;
+}
+
+/* Desplegable de etiquetas adicionales en Análisis Financiero */
+.analytics-tags-more {
+    margin-top: 8px;
+    border-top: 1px solid var(--border-color);
+    padding-top: 6px;
+}
+
+.analytics-tags-more-sum {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+}
+
+.analytics-tags-more-sum::-webkit-details-marker {
+    display: none;
+}
+
+.analytics-tags-more-chev {
+    color: var(--text-muted);
+    transition: transform 180ms ease;
+}
+
+.analytics-tags-more[open] .analytics-tags-more-chev {
+    transform: rotate(180deg);
+}
+
+.analytics-tags-more-body {
+    margin-top: 4px;
+}
+
+/* Tarjetas verticales de Plan de Amortización (Detalle Préstamo + Simulador) */
+.lumen-amort-legacy-hidden {
+    display: none !important;
+}
+
+/* Evitar que Flexbox comprima a 0px secciones del cuerpo en cualquier modal editorial */
+.sim-sheet-body > * {
+    flex-shrink: 0;
+}
+
+/* Restaurar el Cronograma Mensual Proyectado en Plan de Salida de Deudas (1 solo scroll) */
+#debt-planner-modal #planner-schedule-body {
+    display: flex !important;
+    flex-direction: column;
+    gap: 8px;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    flex-shrink: 0 !important;
+}
+
+/* Lista de amortización sin scroll interno duplicado (Detalle Préstamo y Simulador) */
+.lumen-amort-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: none;
+    overflow: visible;
+    margin-top: 10px;
+    padding-right: 0;
+}
+
+.lumen-amort-card {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.lumen-amort-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.lumen-amort-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.lumen-amort-pill {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.625rem;
+    font-weight: 800;
+    padding: 3px 8px 3px 7px;
+    border-radius: 4px 7px 7px 4px;
+    border-left: 2.5px solid var(--accent);
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lumen-amort-title {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lumen-amort-pay {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.lumen-amort-pay small {
+    display: block;
+    font-size: 0.5938rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.lumen-amort-pay strong {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.lumen-amort-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border-color);
+}
+
+.lumen-amort-cell {
+    min-width: 0;
+}
+
+.lumen-amort-cell.is-center {
+    text-align: center;
+}
+
+.lumen-amort-cell.is-right {
+    text-align: right;
+}
+
+.lumen-amort-cell small {
+    display: block;
+    font-size: 0.5938rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 1px;
+}
+
+.lumen-amort-cell strong {
+    display: block;
+    font-size: clamp(0.625rem, 2.8vw, 0.7188rem);
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.lumen-amort-cell strong.is-accent {
+    color: var(--accent);
+}
+
+/* ==========================================================================
+   ACCESO A MOVIMIENTOS POR CATEGORÍA Y SUBCATEGORÍA DESDE PRESUPUESTO
+   ========================================================================== */
+.budget-cat-txs-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 11px;
+    margin: 0 0 10px 0;
+    border-radius: 11px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.budget-cat-txs-btn:active {
+    background-color: var(--hover-bg);
+}
+
+@media (hover: hover) {
+    .budget-cat-txs-btn:hover {
+        background-color: var(--hover-bg);
+    }
+}
+
+.budget-cat-txs-btn.has-txs {
+    border-color: color-mix(in srgb, var(--cat-tx-fg, var(--accent)) 28%, var(--border-color));
+}
+
+.budget-cat-txs-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: var(--text-main);
+}
+
+.budget-cat-txs-left svg {
+    color: var(--cat-tx-fg, var(--accent));
+    flex-shrink: 0;
+}
+
+.budget-cat-txs-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.budget-cat-txs-count {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.budget-cat-txs-btn.has-txs .budget-cat-txs-count {
+    background-color: var(--cat-tx-soft, var(--accent-soft));
+    color: var(--cat-tx-fg, var(--accent));
+}
+
+.budget-subcat-info.is-clickable-subcat {
+    cursor: pointer;
+    border-radius: 10px;
+    padding: 4px 6px;
+    margin: -4px -6px;
+    transition: background-color 140ms ease;
+}
+
+.budget-subcat-info.is-clickable-subcat:active {
+    background-color: var(--hover-bg);
+}
+
+@media (hover: hover) {
+    .budget-subcat-info.is-clickable-subcat:hover {
+        background-color: var(--hover-bg);
+    }
+}
+
+.budget-subcat-info.is-clickable-subcat:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Píldoras de subcategoría y filas dentro de #expense-category-detail-modal */
+.exp-cat-subfilter-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0 4px 0;
+    margin: 0 0 8px 0;
+}
+
+.exp-cat-subfilter-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.exp-cat-subfilter-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.exp-cat-subfilter-pill.is-active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+
+.exp-cat-subfilter-num {
+    font-size: 0.625rem;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+}
+
+.exp-cat-tx-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+}
+
+.exp-cat-tx-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 13px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    margin-bottom: 7px;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.exp-cat-tx-row:active {
+    background-color: var(--hover-bg);
+}
+
+.exp-cat-tx-row.is-pending {
+    border-left: 3px solid var(--sem-alert);
+    background-color: var(--surface-subtle);
+}
+
+.exp-cat-tx-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.5938rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.exp-cat-tx-badge.is-pending {
+    background-color: var(--sem-alert-soft);
+    color: var(--sem-alert);
+}
+
+.exp-cat-tx-badge.is-refund {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.exp-cat-empty-box {
+    padding: 16px 14px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}

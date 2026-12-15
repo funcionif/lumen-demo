@@ -1,5 +1,5 @@
 // ============================================================
-// security.js (v2.2.7) - NUCLEO INTEGRAL DE SEGURIDAD LUMEN
+// security.js (v2.3.0) - NUCLEO INTEGRAL DE SEGURIDAD LUMEN
 // Cifrado AES-256-GCM + PBKDF2 (210.000 iteraciones), Boveda RAM,
 // Escudo Anti-XSS compatible con CSP estricto, Rate-Limit,
 // Sanitizacion Anti-Prototype-Pollution y Cortafuegos Local-First.
@@ -111,6 +111,7 @@
         'openNotificationsCenter',
         'openCashProjectionFlow',
         'openQuickTxFlow',
+        'openQuickGmfTxFlow',
         'openCardsOverviewFlow',
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
@@ -129,7 +130,15 @@
         'openLumiPulseTopic',
         'dismissDailyPulseSignal',
         'selectTxAccountFromTip',
-        'retryDashboardWidget'
+        'retryDashboardWidget',
+        'setThemeColorMode',
+        'setHeroPaletteBase',
+        'setHarmonyAccent',
+        'setCanvasPreset',
+        'setSemanticColor',
+        'setEntityMateColor',
+        'openEntityColorSheet',
+        'resetHarmonyStudio'
     ]);
 
     const SAFE_ONCLICK_REGEX = /^((?:event\.stopPropagation\(\);\s*)?)((?:forceCloseAllModals\(\);\s*)?)(?:window\.)?([a-zA-Z0-9_]+)\s*\(([^;{}()]*)\)\s*;?\s*$/;
@@ -251,9 +260,44 @@
     };
 
     const ALLOWED_LOCAL_SCRIPTS = new Set([
+        'demo-data.js',
+        'demo-showcase.js',
         'security.js',
+        'theme.js',
         'core.js',
+        'calculations.js',
+        'db.js',
+        'view-transactions.js',
+        'view-onboarding.js',
+        'view-bento-ui.js',
+        'view-viajes.js',
+        'view-nomina.js',
+        'view-ahorro.js',
+        'view-recurrentes.js',
+        'view-presupuesto.js',
+        'view-cuentas.js',
+        'view-simuladores.js',
+        'view-activos.js',
+        'view-analitica.js',
+        'app-auth-modals.js',
+        'app-dashboard.js',
+        'app-native-fx.js',
+        'app-cdt-lumi.js',
+        'app-tx-packs.js',
+        'app-history.js',
+        'app-omnimodal.js',
+        'nomina-co.js',
+        'creditos.js',
+        'rotativos.js',
+        'estadisticas.js',
+        'proyecciones.js',
+        'recurrentes.js',
+        'cxc.js',
+        'viajes.js',
+        'banca-co.js',
+        'onboarding.js',
         'info.js',
+        'ui.js',
         'app.js',
         'modules.js',
         'assistant.js'
@@ -673,7 +717,7 @@
 
     const extractSafeScriptOrigin = (rawSourceOrStack) => {
         const str = String(rawSourceOrStack || '');
-        const re = /\b(security|core|info|app|modules|assistant)\.js(?:\?[^:\s)]*)?:(\d{1,6})(?::(\d{1,5}))?/i;
+        const re = /\b(security|theme|core|info|ui|app|modules|assistant)\.js(?:\?[^:\s)]*)?:(\d{1,6})(?::(\d{1,5}))?/i;
         const m = re.exec(str);
         if (!m) return 'runtime:0';
         return `${m[1].toLowerCase()}.js:${m[2]}`;
@@ -750,6 +794,58 @@
     // --- 6. MOTOR CRIPTOGRAFICO (PBKDF2-SHA256 210.000 ITERACIONES + AES-256-GCM) ---
     const PBKDF2_ITERATIONS = 210000;
     const VAULT_STORAGE_KEY = 'lumen_vault_v1';
+    const VAULT_IDB_SENTINEL = '__LUMEN_IDB_ONLY__';
+    let cachedVaultCipherStr = null;
+
+    const isQuotaStorageError = (err) => Boolean(
+        err && (
+            err.name === 'QuotaExceededError' ||
+            err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+            err.code === 22 ||
+            err.code === 1014
+        )
+    );
+
+    const hasVaultOnDisk = () => {
+        if (rawGet(VAULT_STORAGE_KEY)) return true;
+        if (cachedVaultCipherStr) return true;
+        return Boolean(globalThis.LumenDB?.getVaultCipherSync?.());
+    };
+
+    const readVaultStrSync = () => {
+        const fromDb = globalThis.LumenDB?.getVaultCipherSync?.();
+        if (fromDb && fromDb !== VAULT_IDB_SENTINEL) {
+            cachedVaultCipherStr = fromDb;
+            return fromDb;
+        }
+        const raw = rawGet(VAULT_STORAGE_KEY);
+        if (raw && raw !== VAULT_IDB_SENTINEL) {
+            cachedVaultCipherStr = raw;
+            return raw;
+        }
+        return cachedVaultCipherStr;
+    };
+
+    const readVaultStrAsync = async () => {
+        const syncVal = readVaultStrSync();
+        if (syncVal) return syncVal;
+        if (globalThis.LumenDB) {
+            try { await globalThis.LumenDB.ready; } catch {}
+            const afterReady = globalThis.LumenDB.getVaultCipherSync?.()
+                || (await globalThis.LumenDB.get?.(VAULT_STORAGE_KEY));
+            if (afterReady && afterReady !== VAULT_IDB_SENTINEL) {
+                cachedVaultCipherStr = afterReady;
+                return afterReady;
+            }
+        }
+        return null;
+    };
+
+    const removeVaultFromDisk = () => {
+        cachedVaultCipherStr = null;
+        rawRemove(VAULT_STORAGE_KEY);
+        try { globalThis.LumenDB?.clearVaultCipher?.(); } catch {}
+    };
     const BIO_IDB_NAME = 'LumenBioKeyStore';
     const BIO_STORE_NAME = 'hw_keys';
     const ARCHIVE_IDB_NAME = 'MisFinanzasDB';
@@ -863,7 +959,7 @@
         });
     };
 
-    // Hash heredado v2.2.7 SOLO para migrar de forma transparente a usuarios actuales
+    // Hash heredado v2.2.8 SOLO para migrar de forma transparente a usuarios actuales
     const legacyHashV1 = (str) => {
         let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
         for (let i = 0, ch; i < str.length; i++) {
@@ -893,7 +989,7 @@
     // Autorrepara perfiles que hayan quedado con pinEnabled=true sin boveda ni hash por fallo previo en HTTP
     const repairBrokenAuthIfNeeded = () => {
         const a = getStoredAuth();
-        if (a && a.pinEnabled && !rawGet(VAULT_STORAGE_KEY) && !a.pinHash) {
+        if (a && a.pinEnabled && !hasVaultOnDisk() && !a.pinHash) {
             a.pinEnabled = false;
             a.vaultVersion = 0;
             a.pinLength = null;
@@ -906,10 +1002,10 @@
 
     const isPinConfigured = () => {
         const a = getStoredAuth();
-        return !!(a && a.pinEnabled && (rawGet(VAULT_STORAGE_KEY) || a.pinHash));
+        return !!(a && a.pinEnabled && (hasVaultOnDisk() || a.pinHash));
     };
 
-    const isEncryptedVaultActive = () => isPinConfigured() && Boolean(rawGet(VAULT_STORAGE_KEY));
+    const isEncryptedVaultActive = () => isPinConfigured() && hasVaultOnDisk();
 
     let vaultUnlocked = !isPinConfigured();
 
@@ -1014,8 +1110,25 @@
     let lastSelfVaultSerialized = null;
 
     const writeVaultToDisk = (serialized) => {
-        lastSelfVaultSerialized = serialized;
-        rawSet(VAULT_STORAGE_KEY, serialized);
+        const str = String(serialized ?? '');
+        cachedVaultCipherStr = str;
+        if (globalThis.LumenDB?.persistVaultCipher) {
+            globalThis.LumenDB.persistVaultCipher(str);
+            lastSelfVaultSerialized = rawGet(VAULT_STORAGE_KEY) || str;
+            return;
+        }
+        try {
+            lastSelfVaultSerialized = str;
+            rawSet(VAULT_STORAGE_KEY, str);
+        } catch (err) {
+            if (isQuotaStorageError(err) && globalThis.LumenDB?.set) {
+                lastSelfVaultSerialized = VAULT_IDB_SENTINEL;
+                try { rawSet(VAULT_STORAGE_KEY, VAULT_IDB_SENTINEL); } catch {}
+                globalThis.LumenDB.set(VAULT_STORAGE_KEY, str).catch(() => {});
+                return;
+            }
+            throw err;
+        }
     };
 
     const commitSnapshotToQueue = () => {
@@ -1028,7 +1141,7 @@
 
         persistQueue = persistQueue.then(async () => {
             if (capturedEpoch !== vaultEpoch || !capturedDek) return;
-            const rawVaultStr = rawGet(VAULT_STORAGE_KEY);
+            const rawVaultStr = await readVaultStrAsync();
             if (!rawVaultStr) return;
             const currentVault = JSON.parse(rawVaultStr);
             const encoded = new TextEncoder().encode(JSON.stringify(snapshotObj));
@@ -1202,7 +1315,7 @@
         );
 
         let existingVault = {};
-        try { existingVault = JSON.parse(rawGet(VAULT_STORAGE_KEY) || '{}') || {}; } catch { existingVault = {}; }
+        try { existingVault = JSON.parse(readVaultStrSync() || '{}') || {}; } catch { existingVault = {}; }
 
         const vaultRecord = {
             version: 2,
@@ -1243,7 +1356,7 @@
 
     const bindBiometricWrapper = async () => {
         if (!activeRawDekBytes) return false;
-        const vault = JSON.parse(rawGet(VAULT_STORAGE_KEY) || 'null');
+        const vault = JSON.parse((await readVaultStrAsync()) || 'null');
         if (!vault) return false;
 
         if (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor?.Plugins?.NativeBiometric?.setCredentials) {
@@ -1273,7 +1386,7 @@
         if (isPinConfigured() && !vaultUnlocked) {
             throw new Error('Debes desbloquear la boveda antes de desvincular la biometria.');
         }
-        const vault = JSON.parse(rawGet(VAULT_STORAGE_KEY) || 'null');
+        const vault = JSON.parse(readVaultStrSync() || 'null');
         if (vault && vault.bioWrap) {
             vault.bioWrap = null;
             writeVaultToDisk(JSON.stringify(vault));
@@ -1367,7 +1480,7 @@
         const storedAuth = getStoredAuth();
         if (!storedAuth || !storedAuth.pinEnabled) return { ok: true };
 
-        const vaultStr = rawGet(VAULT_STORAGE_KEY);
+        const vaultStr = await readVaultStrAsync();
         if (vaultStr) {
             if (!hasWebCryptoSubtle()) {
                 return {
@@ -1430,7 +1543,7 @@
     });
 
     const disableVaultEncryption = async () => {
-        if (!rawGet(VAULT_STORAGE_KEY) && memoryStore.size === 0) {
+        if (!hasVaultOnDisk() && memoryStore.size === 0) {
             await clearBioKeyStore();
             return;
         }
@@ -1441,18 +1554,18 @@
         await persistQueue.catch(() => {});
         await migrateArchiveToPlaintext();
 
-        const vaultBackupStr = rawGet(VAULT_STORAGE_KEY);
+        const vaultBackupStr = await readVaultStrAsync();
         const entries = Array.from(memoryStore.entries());
         try {
             entries.forEach(([key, val]) => rawSet(key, val));
-            rawRemove(VAULT_STORAGE_KEY);
+            removeVaultFromDisk();
         } catch (err) {
-            if ((err?.name === 'QuotaExceededError' || err?.code === 22) && vaultBackupStr) {
-                rawRemove(VAULT_STORAGE_KEY);
+            if (isQuotaStorageError(err) && vaultBackupStr) {
+                removeVaultFromDisk();
                 try {
                     entries.forEach(([key, val]) => rawSet(key, val));
                 } catch (retryErr) {
-                    try { rawSet(VAULT_STORAGE_KEY, vaultBackupStr); } catch {}
+                    try { writeVaultToDisk(vaultBackupStr); } catch {}
                     notifyStorageQuotaError();
                     throw retryErr;
                 }
@@ -1473,7 +1586,7 @@
         const lock = checkAuthLockout();
         if (lock.locked) return { ok: false, locked: true, remainingSec: lock.remainingSec };
 
-        const vaultStr = rawGet(VAULT_STORAGE_KEY);
+        const vaultStr = await readVaultStrAsync();
         if (vaultStr) {
             try {
                 const vault = JSON.parse(vaultStr);
@@ -1520,7 +1633,7 @@
         const lock = checkAuthLockout();
         if (lock.locked) return { ok: false, locked: true, remainingSec: lock.remainingSec };
 
-        const vault = JSON.parse(rawGet(VAULT_STORAGE_KEY) || 'null');
+        const vault = JSON.parse((await readVaultStrAsync()) || 'null');
         if (!vault || !vault.bioWrap) return { ok: false };
         try {
             if (vault.bioWrap.mode === 'capacitor_keystore') {
@@ -1611,6 +1724,7 @@
                 'lumen-assistant-response',
                 'lumen-assistant-thread',
                 'lumen-daily-pulse',
+                'tx-gmf-impact-box',
                 'tx-live-tips-container',
                 'lumi-quincena-tip-tx',
                 'tx-unusual-expense-alert',
@@ -1662,6 +1776,7 @@
                 document.getElementById(id)?.classList.add('hidden');
             });
             document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+            document.getElementById('tx-gmf-impact-box')?.classList.add('hidden');
             document.getElementById('budget-calibrator-modal')?.classList.add('hidden');
             document.getElementById('budget-agile-faq-modal')?.classList.add('hidden');
             document.getElementById('history-bento-filter-modal')?.classList.add('hidden');
@@ -1741,7 +1856,7 @@
         const bundle = {
             exportDate: new Date().toISOString(),
             app: 'Lumen',
-            version: '2.2.7',
+            version: '2.3.0',
             ...(storedProfileName ? { auth: { name: storedProfileName } } : {}),
             finances: safeParseOrFallback(rawStorage.getItem('myFinances'), {}),
             salary: safeParseOrFallback(rawStorage.getItem('myFinancesSalary'), null),
@@ -1759,7 +1874,7 @@
         const enc = await aesGcmEncryptBytes(key, plainBytes);
         return JSON.stringify({
             lumenEncryptedBackup: true,
-            version: '2.2.7',
+            version: '2.3.0',
             kdf: 'PBKDF2-SHA256',
             iterations: PBKDF2_ITERATIONS,
             salt: toB64(salt),
@@ -1884,6 +1999,9 @@
         activeDekCryptoKey = null;
         try {
             globalThis.LumiEngine?.purgeForLock?.();
+        } catch (_) {}
+        try {
+            globalThis.AndroidNativeBridge?.setScreenshotsAllowed?.(false);
         } catch (_) {}
 
         try { rawStorage.clear(); } catch {}
@@ -2068,18 +2186,18 @@
         isVaultLocked: () => isPinConfigured() && !vaultUnlocked,
         getConfiguredPinLength: () => {
             try {
-                const v = JSON.parse(rawGet(VAULT_STORAGE_KEY) || 'null');
+                const v = JSON.parse(readVaultStrSync() || 'null');
                 return v?.pinLength || getStoredAuth()?.pinLength || null;
             } catch {
-                return null;
+                return getStoredAuth()?.pinLength || null;
             }
         },
         getConfiguredSecretMode: () => {
             try {
-                const v = JSON.parse(rawGet(VAULT_STORAGE_KEY) || 'null');
+                const v = JSON.parse(readVaultStrSync() || 'null');
                 return v?.secretMode || getStoredAuth()?.secretMode || 'pin';
             } catch {
-                return 'pin';
+                return getStoredAuth()?.secretMode || 'pin';
             }
         },
         enableVaultEncryption,
