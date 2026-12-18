@@ -140,6 +140,7 @@ const evaluateDailyPulse = (options = {}) => {
     // 1. P1 — Cobertura líquida inmediata (72h) y proyección de bache en 15 días (Peso 100)
     const urgentCashItems72h = upcoming7d.items.filter(it => {
         if (it.diffDays > 3) return false;
+        if (it.affectsLiquidity === false) return false;
         if (it.kind === 'subscription') {
             const subObj = (financeData.subscriptions || []).find(s => String(s.id) === String(it.refId));
             if (subObj && getAccountObj(subObj.accountId)?.category === 'credit_card') return false;
@@ -706,7 +707,7 @@ const evaluateDailyPulse = (options = {}) => {
     const effectiveList = (pulseMovedToBell || calmMovedToBell || calmRead)
         ? homeActionableSignals
         : (homeActionableSignals.length > 0 ? homeActionableSignals : (calmSignal ? [calmSignal] : []));
-    const primarySignal = effectiveList[0];
+    const primarySignal = effectiveList[0] || null;
     const secondarySignals = homeActionableSignals.length > 1 ? homeActionableSignals.slice(1) : [];
     const secondaryCount = secondarySignals.length;
     const secondaryChipLabel = secondaryCount === 0

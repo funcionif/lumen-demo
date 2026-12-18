@@ -4219,10 +4219,13 @@ const setDashboardWidgetEnabled = (widgetId, shouldEnable) => {
         }
     }
 
-    persistEnabledDashboardWidgets(next);
-    applyWidgetOrder();
-    if (typeof updateDashboard === 'function') updateDashboard();
-    if (isDashboardEditMode) toggleDashboardEditMode(true);
+    const dashContainer = document.getElementById('dashboard-widgets-container');
+    runPreservingWidgetViewport(dashContainer, null, () => {
+        persistEnabledDashboardWidgets(next);
+        applyWidgetOrder();
+        if (typeof updateDashboard === 'function') updateDashboard();
+        if (isDashboardEditMode) toggleDashboardEditMode(true);
+    });
 };
 
 const resetDashboardWidgetsToDefault = () => {
@@ -4248,11 +4251,77 @@ const isWidgetEffectivelyVisible = (el) => Boolean(
     el && !el.classList.contains('hidden') && !el.classList.contains('widget-user-hidden')
 );
 
+const findWidgetScrollContainer = (el) => {
+    let cur = el?.parentElement || null;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+        const cs = window.getComputedStyle(cur);
+        if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 2) {
+            return cur;
+        }
+        cur = cur.parentElement;
+    }
+    return null;
+};
+
+const getWidgetScrollTop = (scroller) => (
+    scroller
+        ? scroller.scrollTop
+        : (window.scrollY || document.documentElement?.scrollTop || document.body?.scrollTop || 0)
+);
+
+const setWidgetScrollTop = (scroller, top) => {
+    const safeTop = Math.max(0, Math.round(Number(top) || 0));
+    if (scroller) {
+        scroller.scrollTop = safeTop;
+    } else {
+        window.scrollTo({ top: safeTop, behavior: 'auto' });
+        if (document.documentElement) document.documentElement.scrollTop = safeTop;
+        if (document.body) document.body.scrollTop = safeTop;
+    }
+};
+
+const reorderDomChildrenMinimally = (container, orderedNodes) => {
+    if (!container || !Array.isArray(orderedNodes)) return;
+    let cursor = container.firstElementChild;
+    orderedNodes.forEach((node) => {
+        if (!node) return;
+        if (node === cursor) {
+            cursor = cursor.nextElementSibling;
+            return;
+        }
+        container.insertBefore(node, cursor || null);
+    });
+};
+
+const runPreservingWidgetViewport = (container, anchorEl, mutatorFn) => {
+    const scroller = findWidgetScrollContainer(container);
+    const beforeScroll = getWidgetScrollTop(scroller);
+    const beforeTop = anchorEl ? anchorEl.getBoundingClientRect().top : null;
+
+    if (document.activeElement && container?.contains(document.activeElement)) {
+        try { document.activeElement.blur(); } catch (_) {}
+    }
+
+    mutatorFn();
+
+    const syncTargetScroll = () => {
+        let targetScroll = beforeScroll;
+        if (anchorEl && anchorEl.isConnected && beforeTop !== null) {
+            const afterTop = anchorEl.getBoundingClientRect().top;
+            targetScroll = Math.max(0, Math.round(getWidgetScrollTop(scroller) + (afterTop - beforeTop)));
+        }
+        setWidgetScrollTop(scroller, targetScroll);
+    };
+
+    syncTargetScroll();
+    requestAnimationFrame(syncTargetScroll);
+};
+
 const applyWidgetOrder = () => {
     ensureCustomDashboardWidgetShells();
     syncDashboardWidgetsVisibility();
 
-    // 1. Dashboard Principal
+    // 1. Dashboard Principal (mutación mínima: solo mueve el nodo cuyo orden cambió)
     const container = document.getElementById('dashboard-widgets-container');
     if (container) {
         let saved = null;
@@ -4260,15 +4329,16 @@ const applyWidgetOrder = () => {
         widgetOrder = Array.isArray(saved) && saved.length > 0 ? expandLegacySummaryRings(saved) : [...DEFAULT_WIDGET_ORDER];
         DEFAULT_WIDGET_ORDER.forEach(id => { if (!widgetOrder.includes(id)) widgetOrder.push(id); });
 
-        widgetOrder.forEach(id => {
-            const el = container.querySelector(`[data-widget-id="${id}"]`);
-            if (el) container.appendChild(el);
-        });
-
+        const orderedNodes = [];
         const pickerPanel = document.getElementById('dashboard-widgets-picker-panel');
         if (pickerPanel && pickerPanel.parentElement === container) {
-            container.prepend(pickerPanel);
+            orderedNodes.push(pickerPanel);
         }
+        widgetOrder.forEach(id => {
+            const el = container.querySelector(`[data-widget-id="${id}"]`);
+            if (el) orderedNodes.push(el);
+        });
+        reorderDomChildrenMinimally(container, orderedNodes);
     }
 
     // 2. Modal de Análisis Financiero
@@ -4279,10 +4349,12 @@ const applyWidgetOrder = () => {
         analyticsOrder = Array.isArray(savedAnalytics) && savedAnalytics.length > 0 ? savedAnalytics : [...DEFAULT_ANALYTICS_ORDER];
         DEFAULT_ANALYTICS_ORDER.forEach(id => { if (!analyticsOrder.includes(id)) analyticsOrder.push(id); });
 
+        const orderedAnalyticsNodes = [];
         analyticsOrder.forEach(id => {
             const el = analyticsContainer.querySelector(`[data-analytics-id="${id}"]`);
-            if (el) analyticsContainer.appendChild(el);
+            if (el) orderedAnalyticsNodes.push(el);
         });
+        reorderDomChildrenMinimally(analyticsContainer, orderedAnalyticsNodes);
     }
 
     syncDashboardBentoLayout();
@@ -4325,19 +4397,26 @@ const moveWidgetByOffset = (widgetId, delta, isAnalytics = false) => {
     const toIdx = targetArr.indexOf(targetId);
     if (fromIdx === -1 || toIdx === -1) return;
 
-    const temp = targetArr[fromIdx];
-    targetArr[fromIdx] = targetArr[toIdx];
-    targetArr[toIdx] = temp;
+    const movedEl = container.querySelector(`[${attrName}="${widgetId}"]`);
 
-    localStorage.setItem(storageKey, JSON.stringify(targetArr));
-    applyWidgetOrder();
-    refreshEditControlsLimits(containerId, attrName);
-    const resetBtn = document.getElementById('btn-reset-default-widgets');
-    if (resetBtn) resetBtn.disabled = isDashboardLayoutAtDefault();
+    runPreservingWidgetViewport(container, movedEl, () => {
+        const temp = targetArr[fromIdx];
+        targetArr[fromIdx] = targetArr[toIdx];
+        targetArr[toIdx] = temp;
+
+        localStorage.setItem(storageKey, JSON.stringify(targetArr));
+        applyWidgetOrder();
+        refreshEditControlsLimits(containerId, attrName);
+        const resetBtn = document.getElementById('btn-reset-default-widgets');
+        if (resetBtn) resetBtn.disabled = isDashboardLayoutAtDefault();
+    });
 };
 
 const reorderWidgetToTarget = (fromId, toId, insertBefore = true, isAnalytics = false) => {
     if (!fromId || !toId || fromId === toId) return;
+    const containerId = isAnalytics ? 'analytics-widgets-container' : 'dashboard-widgets-container';
+    const attrName = isAnalytics ? 'data-analytics-id' : 'data-widget-id';
+    const container = document.getElementById(containerId);
     const targetArr = isAnalytics ? analyticsOrder : widgetOrder;
     const defaultArr = isAnalytics ? DEFAULT_ANALYTICS_ORDER : DEFAULT_WIDGET_ORDER;
     const storageKey = isAnalytics ? 'myFinancesAnalyticsOrder' : 'myFinancesWidgetOrder';
@@ -4351,24 +4430,29 @@ const reorderWidgetToTarget = (fromId, toId, insertBefore = true, isAnalytics = 
 
     const fromIdx = arr.indexOf(fromId);
     if (fromIdx === -1) return;
-    arr.splice(fromIdx, 1);
 
-    let toIdx = arr.indexOf(toId);
-    if (toIdx === -1) {
-        arr.push(fromId);
-    } else {
-        if (!insertBefore) toIdx += 1;
-        arr.splice(toIdx, 0, fromId);
-    }
+    const movedEl = container?.querySelector(`[${attrName}="${fromId}"]`) || null;
 
-    localStorage.setItem(storageKey, JSON.stringify(arr));
-    applyWidgetOrder();
-    if (isDashboardEditMode) {
-        refreshEditControlsLimits('dashboard-widgets-container', 'data-widget-id');
-        refreshEditControlsLimits('analytics-widgets-container', 'data-analytics-id');
-        const resetBtn = document.getElementById('btn-reset-default-widgets');
-        if (resetBtn) resetBtn.disabled = isDashboardLayoutAtDefault();
-    }
+    runPreservingWidgetViewport(container, movedEl, () => {
+        arr.splice(fromIdx, 1);
+
+        let toIdx = arr.indexOf(toId);
+        if (toIdx === -1) {
+            arr.push(fromId);
+        } else {
+            if (!insertBefore) toIdx += 1;
+            arr.splice(toIdx, 0, fromId);
+        }
+
+        localStorage.setItem(storageKey, JSON.stringify(arr));
+        applyWidgetOrder();
+        if (isDashboardEditMode) {
+            refreshEditControlsLimits('dashboard-widgets-container', 'data-widget-id');
+            refreshEditControlsLimits('analytics-widgets-container', 'data-analytics-id');
+            const resetBtn = document.getElementById('btn-reset-default-widgets');
+            if (resetBtn) resetBtn.disabled = isDashboardLayoutAtDefault();
+        }
+    });
 };
 
 const bindPointerWidgetDrag = (container, { itemSelector, idAttr, handleSelector = '.lw-drag-handle', isAnalytics = false, canDrag = null }) => {

@@ -549,10 +549,8 @@
             if (!info || !info.applies || !info.isExempt || info.monthlyCapCop <= 0) return null;
 
             const refDate = (typeof currentDate !== 'undefined' && currentDate) ? currentDate : new Date();
-            const mId = typeof window.getMonthId === 'function'
-                ? window.getMonthId(refDate)
-                : `${refDate.getFullYear()}-${String(refDate.getMonth() + 1).padStart(2, '0')}`;
-            const used = window.getMonthlyGmfUsedOutflows(exemptAcc.id, mId);
+            const calMId = `${refDate.getFullYear()}-${String(refDate.getMonth() + 1).padStart(2, '0')}`;
+            const used = window.getMonthlyGmfUsedOutflows(exemptAcc.id, calMId);
             const remaining = Math.max(0, round2(info.monthlyCapCop - used));
             const cleanName = typeof window.stripLeadingEmoji === 'function'
                 ? window.stripLeadingEmoji(exemptAcc.name || 'Cuenta exenta')
@@ -620,8 +618,8 @@
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                             <div style="min-width:0; flex:1;">
                                 <span id="gmf-hero-kicker" class="hero-kicker">Total real a debitar</span>
-                                <strong id="gmf-hero-main-val" class="hero-amount" style="display:block; margin-top:2px;">$ 1.004.000</strong>
-                                <span id="gmf-hero-sub-renta" class="hero-safe-sub">50 % deducible en Renta: $ 2.000 (Art. 115 E.T.)</span>
+                                <strong id="gmf-hero-main-val" class="hero-amount privacy-sensitive" style="display:block; margin-top:2px;">$ 1.004.000</strong>
+                                <span id="gmf-hero-sub-renta" class="hero-safe-sub privacy-sensitive">50 % deducible en Renta: $ 2.000 (Art. 115 E.T.)</span>
                             </div>
                             <button type="button" id="gmf-sim-copy-btn" title="Copiar resultado" style="appearance:none; -webkit-appearance:none; border:1px solid rgba(255,255,255,0.22); background:rgba(255,255,255,0.12); color:#ffffff; border-radius:999px; padding:5px 10px; font-size:0.6875rem; font-weight:700; cursor:pointer; flex-shrink:0;">
                                 Copiar
@@ -637,7 +635,7 @@
                                 </span>
                                 <div class="hero-flow-copy">
                                     <small id="gmf-hero-base-lbl">Valor base</small>
-                                    <strong id="gmf-hero-base-val">$ 1.000.000</strong>
+                                    <strong id="gmf-hero-base-val" class="privacy-sensitive">$ 1.000.000</strong>
                                 </div>
                             </div>
                             <div class="hero-flow-item">
@@ -646,12 +644,12 @@
                                 </span>
                                 <div class="hero-flow-copy">
                                     <small id="gmf-hero-tax-lbl">Impuesto 4×1000</small>
-                                    <strong id="gmf-hero-tax-val">+$ 4.000</strong>
+                                    <strong id="gmf-hero-tax-val" class="privacy-sensitive">+$ 4.000</strong>
                                 </div>
                             </div>
                         </div>
 
-                        <div id="gmf-hero-account-foot" style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.14); display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.6875rem;"></div>
+                        <div id="gmf-hero-account-foot" class="privacy-sensitive" style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.14); display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.6875rem;"></div>
                     </section>
 
                     <!-- 2. BLOQUE DE MONTO PROTAGONISTA NATIVO (.tx-hero-amount-card) -->
@@ -846,11 +844,14 @@
             if (taxValEl) taxValEl.textContent = `${st.mode === 'deduct' ? '−' : '+'}${formatCop(res.tax, dec)}`;
 
             if (footEl) {
+                const escFoot = window.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+                const isPriv = localStorage.getItem('myFinancesPrivacyMode') === 'true';
                 const exemptInfo = getUserExemptQuotaSnapshot();
                 if (exemptInfo) {
+                    const remTxt = isPriv ? '$ ****' : escFoot(formatCop(exemptInfo.remaining, 0));
                     footEl.innerHTML = `
-                        <span style="opacity:0.82;">Libre en ${exemptInfo.accountName}: <strong style="color:#ffffff;">${formatCop(exemptInfo.remaining, 0)}</strong></span>
-                        <span style="color:var(--accent); font-weight:700;">${exemptInfo.capUvt} UVT/mes</span>
+                        <span style="opacity:0.82;">Libre en ${escFoot(exemptInfo.accountName)}: <strong style="color:#ffffff;">${remTxt}</strong></span>
+                        <span style="color:var(--accent); font-weight:700;">${Number(exemptInfo.capUvt) || 0} UVT/mes</span>
                     `;
                 } else {
                     footEl.innerHTML = `
@@ -930,13 +931,18 @@
     window.addEventListener('lumen:vault-locked', () => {
         const modalEl = document.getElementById('gmf-calculator-modal');
         if (modalEl) {
+            modalEl._lastCopySummary = '';
             const inp = modalEl.querySelector('#gmf-sim-amount');
             if (inp) inp.value = '';
+            ['#gmf-hero-main-val', '#gmf-hero-sub-renta', '#gmf-hero-base-val', '#gmf-hero-tax-val', '#gmf-hero-account-foot', '#gmf-sim-compare-box'].forEach((sel) => {
+                const n = modalEl.querySelector(sel);
+                if (n) n.innerHTML = '';
+            });
             modalEl.classList.add('hidden');
         }
     });
 
-    window.LumenCalc = {
+    window.LumenCalc = Object.freeze({
         DEFAULT_CALC_OPTIONS,
         getCalcOptions,
         saveCalcOptions,
@@ -954,7 +960,7 @@
         openCalcOptionsModal: openCalcOptionsView,
         openGmfCalculatorModal,
         closeGmfCalculatorModal
-    };
+    });
 
     const init = () => {
         bindCalcOptionsViewOnce();

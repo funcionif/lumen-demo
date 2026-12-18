@@ -141,47 +141,90 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
     ];
 
     const applySelectiveRestore = async (selectedIds) => {
-        const mergedFin = { ...currentFin };
+        if (window.LumenSecurity?.isVaultLocked?.()) {
+            showBackupToast('Desbloquea la bóveda antes de restaurar un respaldo.', true);
+            return;
+        }
 
+        // 1. Instantánea previa para rollback transaccional si ocurre cualquier error
+        const rollbackKeys = [
+            'myFinances', 'lumen_cdts_v1', 'myFinancesSalary', 'myFinancesTaxParams',
+            'myFinancesAuth', 'myFinancesTheme', 'myFinancesHarmonyV1', 'myFinancesColorMode',
+            'myFinancesNavConfig', 'myFinancesWidgetOrder', 'myFinancesAnalyticsOrder'
+        ];
+        const snapshotBefore = new Map();
+        rollbackKeys.forEach((k) => snapshotBefore.set(k, localStorage.getItem(k)));
+
+        // 2. Preparar y validar estructura completa en memoria antes de escribir en almacenamiento
+        const rawMergedFin = { ...currentFin };
         if (selectedIds.includes('accounts')) {
-            if (Array.isArray(impFin.customAccounts)) mergedFin.customAccounts = impFin.customAccounts;
-            if (impFin.hideZeroAccounts !== undefined) mergedFin.hideZeroAccounts = impFin.hideZeroAccounts;
+            if (Array.isArray(impFin.customAccounts)) rawMergedFin.customAccounts = impFin.customAccounts;
+            if (impFin.hideZeroAccounts !== undefined) rawMergedFin.hideZeroAccounts = impFin.hideZeroAccounts;
         }
         if (selectedIds.includes('transactions')) {
-            if (Array.isArray(impFin.transactions)) mergedFin.transactions = impFin.transactions;
-            if (Array.isArray(impFin.templates)) mergedFin.templates = impFin.templates;
-            if (Array.isArray(impFin.dismissedAlerts)) mergedFin.dismissedAlerts = impFin.dismissedAlerts;
-            if (Array.isArray(importedData.archivedTransactions) && importedData.archivedTransactions.length > 0 && typeof saveToArchiveDB === 'function') {
-                await saveToArchiveDB(importedData.archivedTransactions).catch(() => {});
-            }
+            if (Array.isArray(impFin.transactions)) rawMergedFin.transactions = impFin.transactions;
+            if (Array.isArray(impFin.templates)) rawMergedFin.templates = impFin.templates;
+            if (Array.isArray(impFin.dismissedAlerts)) rawMergedFin.dismissedAlerts = impFin.dismissedAlerts;
         }
         if (selectedIds.includes('budgets')) {
-            if (impFin.categories !== undefined) mergedFin.categories = impFin.categories;
-            if (impFin.categoryBudgets !== undefined) mergedFin.categoryBudgets = impFin.categoryBudgets;
-            if (impFin.monthlyBudget !== undefined) mergedFin.monthlyBudget = impFin.monthlyBudget;
+            if (impFin.categories !== undefined) rawMergedFin.categories = impFin.categories;
+            if (impFin.categoryBudgets !== undefined) rawMergedFin.categoryBudgets = impFin.categoryBudgets;
+            if (impFin.monthlyBudget !== undefined) rawMergedFin.monthlyBudget = impFin.monthlyBudget;
         }
-        if (selectedIds.includes('pockets')) {
-            if (Array.isArray(impFin.pockets)) mergedFin.pockets = impFin.pockets;
+        if (selectedIds.includes('pockets') && Array.isArray(impFin.pockets)) {
+            rawMergedFin.pockets = impFin.pockets;
         }
-        if (selectedIds.includes('cdts')) {
-            if (Array.isArray(importedData.cdts)) localStorage.setItem('lumen_cdts_v1', JSON.stringify(importedData.cdts));
-        }
-        if (selectedIds.includes('subscriptions')) {
-            if (Array.isArray(impFin.subscriptions)) mergedFin.subscriptions = impFin.subscriptions;
+        if (selectedIds.includes('subscriptions') && Array.isArray(impFin.subscriptions)) {
+            rawMergedFin.subscriptions = impFin.subscriptions;
         }
         if (selectedIds.includes('assets')) {
-            if (Array.isArray(impFin.fixedAssets)) mergedFin.fixedAssets = impFin.fixedAssets;
-            if (impFin.healthGoals !== undefined) mergedFin.healthGoals = impFin.healthGoals;
-            if (impFin.plannerExtras !== undefined) mergedFin.plannerExtras = impFin.plannerExtras;
+            if (Array.isArray(impFin.fixedAssets)) rawMergedFin.fixedAssets = impFin.fixedAssets;
+            if (impFin.healthGoals !== undefined) rawMergedFin.healthGoals = impFin.healthGoals;
+            if (impFin.plannerExtras !== undefined) rawMergedFin.plannerExtras = impFin.plannerExtras;
         }
         if (selectedIds.includes('preferences')) {
-            if (impFin.preferences !== undefined) mergedFin.preferences = impFin.preferences;
-            if (impFin.tripMode !== undefined) mergedFin.tripMode = impFin.tripMode;
-            if (impFin.exchangeRates !== undefined) mergedFin.exchangeRates = impFin.exchangeRates;
-            if (impFin.useCompactNumbers !== undefined) mergedFin.useCompactNumbers = impFin.useCompactNumbers;
+            if (impFin.preferences !== undefined) rawMergedFin.preferences = impFin.preferences;
+            if (impFin.tripMode !== undefined) rawMergedFin.tripMode = impFin.tripMode;
+            if (impFin.exchangeRates !== undefined) rawMergedFin.exchangeRates = impFin.exchangeRates;
+            if (impFin.useCompactNumbers !== undefined) rawMergedFin.useCompactNumbers = impFin.useCompactNumbers;
+        }
 
-            if (importedData.auth && typeof importedData.auth === 'object') {
-                try {
+        let mergedFin = rawMergedFin;
+        let serializedMergedFin = '';
+        try {
+            mergedFin = window.LumenSecurity?.sanitizeFinancePayload
+                ? window.LumenSecurity.sanitizeFinancePayload(rawMergedFin)
+                : rawMergedFin;
+            serializedMergedFin = JSON.stringify(mergedFin);
+        } catch (valErr) {
+            showBackupToast(valErr?.message || 'El respaldo contiene estructuras inválidas.', true);
+            return;
+        }
+
+        // 3. Aplicación atómica con reversión garantizada ante fallos de cuota o base de datos
+        try {
+            if (selectedIds.includes('transactions') && Array.isArray(importedData.archivedTransactions) && importedData.archivedTransactions.length > 0 && typeof saveToArchiveDB === 'function') {
+                await saveToArchiveDB(importedData.archivedTransactions);
+            }
+
+            localStorage.setItem('myFinances', serializedMergedFin);
+            if (typeof financeData === 'object' && financeData) {
+                Object.keys(financeData).forEach((k) => delete financeData[k]);
+                Object.assign(financeData, mergedFin);
+                if (typeof syncCxcRealizedIncomes === 'function' && syncCxcRealizedIncomes()) {
+                    localStorage.setItem('myFinances', JSON.stringify(financeData));
+                }
+            }
+
+            if (selectedIds.includes('cdts') && Array.isArray(importedData.cdts)) {
+                localStorage.setItem('lumen_cdts_v1', JSON.stringify(importedData.cdts));
+            }
+            if (selectedIds.includes('payroll')) {
+                if (importedData.salary) localStorage.setItem('myFinancesSalary', JSON.stringify(importedData.salary));
+                if (importedData.taxParams) localStorage.setItem('myFinancesTaxParams', JSON.stringify(importedData.taxParams));
+            }
+            if (selectedIds.includes('preferences')) {
+                if (importedData.auth && typeof importedData.auth === 'object') {
                     const currentAuth = JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
                     if (currentAuth) {
                         if (typeof importedData.auth.name === 'string' && importedData.auth.name.trim()) {
@@ -192,48 +235,49 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
                         }
                         localStorage.setItem('myFinancesAuth', JSON.stringify(currentAuth));
                     }
+                }
+                if (mergedFin.preferences?.harmonyTheme && typeof mergedFin.preferences.harmonyTheme === 'object') {
+                    localStorage.setItem('myFinancesHarmonyV1', JSON.stringify(mergedFin.preferences.harmonyTheme));
+                }
+                if (typeof importedData.theme === 'string' && (/^#[0-9a-fA-F]{6}$/.test(importedData.theme) || /^[a-z0-9_-]{2,24}$/i.test(importedData.theme))) {
+                    localStorage.setItem('myFinancesTheme', importedData.theme);
+                }
+                if (['light', 'dark', 'black', 'auto'].includes(importedData.colorMode)) {
+                    localStorage.setItem('myFinancesColorMode', importedData.colorMode);
+                }
+                const selNavCfg = importedData.navConfig || impFin?.preferences?.navBar;
+                if (selNavCfg && typeof window.sanitizeNavBarConfig === 'function') {
+                    localStorage.setItem('myFinancesNavConfig', JSON.stringify(window.sanitizeNavBarConfig(selNavCfg)));
+                }
+                if (importedData.widgetOrder !== undefined) {
+                    if (importedData.widgetOrder === null) localStorage.removeItem('myFinancesWidgetOrder');
+                    else localStorage.setItem('myFinancesWidgetOrder', JSON.stringify(importedData.widgetOrder));
+                }
+                if (importedData.analyticsOrder !== undefined) {
+                    if (importedData.analyticsOrder === null) localStorage.removeItem('myFinancesAnalyticsOrder');
+                    else localStorage.setItem('myFinancesAnalyticsOrder', JSON.stringify(importedData.analyticsOrder));
+                }
+            }
+
+            await window.LumenSecurity?.flushVault?.();
+            await window.LumenDB?.flush?.();
+            if (typeof showBackupToast === 'function') {
+                showBackupToast(`Se restauraron ${selectedIds.length} módulo${selectedIds.length === 1 ? '' : 's'} correctamente`);
+            }
+            setTimeout(() => {
+                window.location.reload();
+            }, 450);
+        } catch (restoreErr) {
+            snapshotBefore.forEach((prevVal, key) => {
+                try {
+                    if (prevVal === null || prevVal === undefined) localStorage.removeItem(key);
+                    else localStorage.setItem(key, prevVal);
                 } catch (_) {}
-            }
-            if (typeof importedData.theme === 'string' && (/^#[0-9a-fA-F]{6}$/.test(importedData.theme) || /^[a-z0-9_-]{2,24}$/i.test(importedData.theme))) {
-                localStorage.setItem('myFinancesTheme', importedData.theme);
-            }
-            if (['light', 'dark', 'black', 'auto'].includes(importedData.colorMode)) {
-                localStorage.setItem('myFinancesColorMode', importedData.colorMode);
-            }
-            const selNavCfg = importedData.navConfig || impFin?.preferences?.navBar;
-            if (selNavCfg && typeof window.sanitizeNavBarConfig === 'function') {
-                localStorage.setItem('myFinancesNavConfig', JSON.stringify(window.sanitizeNavBarConfig(selNavCfg)));
-            }
-            if (importedData.widgetOrder !== undefined) {
-                if (importedData.widgetOrder === null) {
-                    localStorage.removeItem('myFinancesWidgetOrder');
-                } else {
-                    localStorage.setItem('myFinancesWidgetOrder', JSON.stringify(importedData.widgetOrder));
-                }
-            }
-            if (importedData.analyticsOrder !== undefined) {
-                if (importedData.analyticsOrder === null) {
-                    localStorage.removeItem('myFinancesAnalyticsOrder');
-                } else {
-                    localStorage.setItem('myFinancesAnalyticsOrder', JSON.stringify(importedData.analyticsOrder));
-                }
-            }
+            });
+            await window.LumenSecurity?.flushVault?.().catch(() => {});
+            await window.LumenDB?.flush?.().catch(() => {});
+            showBackupToast(restoreErr?.message || 'No se pudo completar la restauración. Tus datos previos están intactos.', true);
         }
-
-        localStorage.setItem('myFinances', JSON.stringify(mergedFin));
-
-        if (selectedIds.includes('payroll')) {
-            if (importedData.salary) localStorage.setItem('myFinancesSalary', JSON.stringify(importedData.salary));
-            if (importedData.taxParams) localStorage.setItem('myFinancesTaxParams', JSON.stringify(importedData.taxParams));
-        }
-
-        await window.LumenSecurity?.flushVault?.();
-        if (typeof showBackupToast === 'function') {
-            showBackupToast(`Se restauraron ${selectedIds.length} módulo${selectedIds.length === 1 ? '' : 's'} correctamente`);
-        }
-        setTimeout(() => {
-            window.location.reload();
-        }, 650);
     };
 
     let modalEl = document.getElementById('bento-selective-restore-modal');
@@ -367,7 +411,29 @@ document.getElementById('import-file-input')?.addEventListener('change', async (
     }
 });
 
-const parseCSVLine = (line, delimiter) => { const res = []; let cur = '', inQuotes = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (ch === '"') inQuotes = !inQuotes; else if (ch === delimiter && !inQuotes) { res.push(cur.trim()); cur = ''; } else cur += ch; } res.push(cur.trim()); return res; };
+const parseCSVLine = (line, delimiter) => {
+    const res = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+                cur += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === delimiter && !inQuotes) {
+            res.push(cur.trim());
+            cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    res.push(cur.trim());
+    return res;
+};
 const parseFlexibleDate = (rawStr) => {
     if (!rawStr) return null;
     const clean = String(rawStr).trim().split(' ')[0];
@@ -444,7 +510,10 @@ const closeImportCsvModal = () => {
 
 const applyCsvTransactions = (importedTxs, replaceAll) => {
     if (!importedTxs || importedTxs.length === 0) return;
-    const baseList = replaceAll ? [] : [...(financeData.transactions || [])];
+    const preservedOpeningBals = replaceAll
+        ? (financeData.transactions || []).filter(t => t && !t.isDeleted && t.isAdjustment && /^Saldo Inicial\b/i.test(stripLeadingEmoji(t.description || '')))
+        : [];
+    const baseList = replaceAll ? preservedOpeningBals : [...(financeData.transactions || [])];
     const usedIds = new Set(baseList.map(t => t.id));
     const candidateCategories = JSON.parse(JSON.stringify(financeData.categories || { income: [], expense: [] }));
 
@@ -501,14 +570,16 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
         event.target.value = '';
         return;
     }
-    const cleanCell = (val, maxLen = 140) => {
-        const s = window.LumenSecurity?.sanitizeCsvCell ? window.LumenSecurity.sanitizeCsvCell(val) : String(val || '').trim();
-        return s.slice(0, maxLen);
-    };
+    const cleanCell = (val, maxLen = 140) => String(val ?? '')
+        .replace(/[\x00-\x1f]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
-            const lines = e.target.result.split(/\r?\n/).filter(l => l.trim().length > 0).slice(0, 25001);
+            const rawCsvText = String(e.target.result || '').replace(/^\uFEFF/, '');
+            const lines = rawCsvText.split(/\r?\n/).filter(l => l.trim().length > 0).slice(0, 25001);
             if (lines.length < 2) { showCsvToast('El archivo CSV está vacío', true); event.target.value = ''; return; }
             const delimiter = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
             const headers = parseCSVLine(lines[0], delimiter).map(h => h.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
@@ -520,13 +591,21 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
                 if (!dateObj) continue;
                 const rawTipo = (cols[idxTipo] || '').toUpperCase().trim();
                 if (rawTipo !== 'INGRESO' && rawTipo !== 'EGRESO') continue;
-                const txType = rawTipo === 'INGRESO' ? 'income' : 'expense', rawCat = (idxCat !== -1 && cols[idxCat]) ? cleanCell(cols[idxCat], 60) : (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos'), rawSub = (idxSub !== -1 && cols[idxSub]) ? cleanCell(cols[idxSub], 60) : 'General', rawDesc = (idxConc !== -1 && cols[idxConc]) ? cleanCell(cols[idxConc], 160) : rawSub, pttoAmt = idxPtto !== -1 ? parseMoneyInput(cols[idxPtto]) : 0, realAmt = idxVal !== -1 ? parseMoneyInput(cols[idxVal]) : 0, rawEst = (idxEst !== -1 && cols[idxEst]) ? cols[idxEst].toUpperCase().trim() : 'CERRADO', isPending = rawEst === 'PENDIENTE' || rawEst === 'PARCIAL', finalAmt = isPending ? (realAmt > 0 ? realAmt : pttoAmt) : realAmt;
-                if (finalAmt === 0 && pttoAmt === 0) continue;
+                const txType = rawTipo === 'INGRESO' ? 'income' : 'expense';
+                const rawCat = (idxCat !== -1 && cols[idxCat]) ? cleanCell(cols[idxCat], 60) : (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos');
+                const rawSub = (idxSub !== -1 && cols[idxSub]) ? cleanCell(cols[idxSub], 60) : 'General';
+                const rawDesc = (idxConc !== -1 && cols[idxConc]) ? cleanCell(cols[idxConc], 160) : rawSub;
+                const pttoAmt = idxPtto !== -1 ? Math.abs(parseMoneyInput(cols[idxPtto])) : 0;
+                const realAmt = idxVal !== -1 ? Math.abs(parseMoneyInput(cols[idxVal])) : 0;
+                const rawEst = (idxEst !== -1 && cols[idxEst]) ? cols[idxEst].toUpperCase().trim() : 'CERRADO';
+                const isPending = rawEst === 'PENDIENTE' || rawEst === 'PARCIAL';
+                const finalAmt = isPending ? (realAmt > 0 ? realAmt : pttoAmt) : realAmt;
+                if (!(finalAmt > 0) && !(pttoAmt > 0)) continue;
                 const existingCat = (financeData.categories[txType] || []).find(
                     c => normalizeCategoryName(stripLeadingEmoji(c.name)) === normalizeCategoryName(stripLeadingEmoji(rawCat))
                 );
-                const resolvedCatName = existingCat ? existingCat.name : rawCat;
-                importedTxs.push({ id: dateObj.getTime() + i, monthId: getMonthId(dateObj), type: txType, status: isPending ? 'pending' : 'closed', account: defaultAcc, category: resolvedCatName, subcategory: rawSub || 'General', description: rawDesc || rawSub, amount: finalAmt, budgetedAmount: pttoAmt, date: `${dateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, 12:00`, isAdjustment: false });
+                const resolvedCatName = existingCat ? existingCat.name : (rawCat || (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos'));
+                importedTxs.push({ id: dateObj.getTime() + i, monthId: getMonthId(dateObj), type: txType, status: isPending ? 'pending' : 'closed', account: defaultAcc, category: resolvedCatName, subcategory: rawSub || 'General', description: rawDesc || rawSub || 'Movimiento CSV', amount: finalAmt, budgetedAmount: pttoAmt, date: `${dateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, 12:00`, isAdjustment: false });
             }
             if (importedTxs.length === 0) { showCsvToast('No hay registros válidos en el CSV', true); event.target.value = ''; return; }
 
@@ -534,11 +613,20 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
             const bodyEl = document.getElementById('import-csv-mode-body');
             if (modal && bodyEl) {
                 pendingCsvTransactions = importedTxs;
-                bodyEl.innerHTML = `Se encontraron <strong style="color: var(--text-main);">${importedTxs.length} registros</strong> válidos. ¿Deseas agregarlos a tus movimientos existentes o reemplazar todo el historial actual?`;
+                bodyEl.innerHTML = `Se encontraron <strong style="color: var(--text-main);">${importedTxs.length} registros</strong> válidos. ¿Deseas agregarlos a tus movimientos existentes o reemplazar el historial conservando tus saldos iniciales?`;
                 modal.classList.remove('hidden');
+            } else if (typeof window.openBentoConfirmModal === 'function') {
+                window.openBentoConfirmModal({
+                    title: 'Importar movimientos CSV',
+                    subtitle: `${importedTxs.length} registros válidos`,
+                    message: '¿Deseas agregar estos registros a tus movimientos actuales?',
+                    confirmText: 'Agregar a actuales',
+                    cancelText: 'Cancelar',
+                    danger: false,
+                    onConfirm: () => applyCsvTransactions(importedTxs, false)
+                });
             } else {
-                const replace = confirm(`Se encontraron ${importedTxs.length} registros.\n\n• ACEPTAR: Reemplazar actuales.\n• CANCELAR: Agregarlos a los que ya tienes.`);
-                applyCsvTransactions(importedTxs, replace);
+                applyCsvTransactions(importedTxs, false);
             }
         } catch (err) {
             showCsvToast('Error al procesar el archivo CSV', true);
@@ -749,12 +837,291 @@ document.getElementById('btn-reset-nav-style')?.addEventListener('click', () => 
     window.applyNavBarUI?.({ style: 'glass', glass: 'balanced', glassLevel: 50, elevated: false, customColor: '#0f172a' }, true);
 });
 
+const LUMEN_ANIM_SPEED_SCALES = Object.freeze({ fast: 0.55, normal: 1, slow: 1.45 });
+const LUMEN_WAVE_DURATION_OPTIONS = Object.freeze([0, 1000, 1850, 3500]);
+
+window.getLumenAnimScale = () => {
+    const reduced = Boolean(
+        document.body?.classList.contains('no-animations') ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    );
+    if (reduced) return 0;
+    const raw = financeData?.preferences?.animationSpeed || localStorage.getItem('myFinancesAnimSpeed') || 'normal';
+    return LUMEN_ANIM_SPEED_SCALES[raw] || 1;
+};
+
+window.getTxConfirmWaveDurationMs = () => {
+    const raw = financeData?.preferences?.txConfirmWaveMs;
+    const num = Number(raw);
+    if (Number.isFinite(num) && LUMEN_WAVE_DURATION_OPTIONS.includes(num)) return num;
+    return 1850;
+};
+
+const mountMotionControlsInProfile = () => {
+    const animSwitch = document.getElementById('profile-enable-animations');
+    const switchRow = animSwitch?.closest('.switch-row');
+    if (!switchRow || !switchRow.parentElement) return;
+    if (document.getElementById('profile-motion-prefs-wrap')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'profile-motion-prefs-wrap';
+    wrap.innerHTML = `
+        <div id="profile-anim-speed-block" class="lumen-motion-subblock">
+            <div class="lumen-motion-head">
+                <div>
+                    <strong>Velocidad de animaciones</strong>
+                    <small>Aplica al menú lateral, modales, calculadora y transiciones</small>
+                </div>
+                <button type="button" id="btn-test-anim-speed" class="mini-action-btn" style="padding:4px 10px; font-size:0.6875rem; flex-shrink:0;">Probar</button>
+            </div>
+            <div id="profile-anim-speed-segmented" class="segmented-control is-three" role="radiogroup" aria-label="Velocidad de animaciones">
+                <button type="button" class="segmented-btn" data-anim-speed="fast">Rápida</button>
+                <button type="button" class="segmented-btn active" data-anim-speed="normal">Normal</button>
+                <button type="button" class="segmented-btn" data-anim-speed="slow">Suave</button>
+            </div>
+        </div>
+
+        <div id="profile-wave-duration-block" class="lumen-motion-subblock">
+            <div class="lumen-motion-head">
+                <div>
+                    <strong>Pantalla al guardar movimiento</strong>
+                    <small>Cuánto dura el aviso de saldo en pantalla completa</small>
+                </div>
+                <button type="button" id="btn-test-tx-confirm-wave" class="mini-action-btn" style="padding:4px 10px; font-size:0.6875rem; flex-shrink:0;">Probar</button>
+            </div>
+            <div id="profile-wave-duration-segmented" class="segmented-control is-four" role="radiogroup" aria-label="Duración pantalla de confirmación">
+                <button type="button" class="segmented-btn" data-wave-ms="0">Desact.</button>
+                <button type="button" class="segmented-btn" data-wave-ms="1000">1 s</button>
+                <button type="button" class="segmented-btn active" data-wave-ms="1850">2 s</button>
+                <button type="button" class="segmented-btn" data-wave-ms="3500">3,5 s</button>
+            </div>
+        </div>
+    `;
+    switchRow.insertAdjacentElement('afterend', wrap);
+
+    const setLumenAnimationSpeed = (nextSpeed) => {
+        if (!Object.prototype.hasOwnProperty.call(LUMEN_ANIM_SPEED_SCALES, nextSpeed)) return false;
+        financeData.preferences = financeData.preferences || {};
+        financeData.preferences.animationSpeed = nextSpeed;
+        localStorage.setItem('myFinancesAnimSpeed', nextSpeed);
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        window.applyMotionPreferencesUI();
+        return true;
+    };
+
+    const openAnimSpeedPreviewModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList.contains('no-animations')) return;
+
+        const speedMeta = {
+            fast:   { label: 'Rápida (0,55×)', scale: 0.55 },
+            normal: { label: 'Normal (1×)',    scale: 1 },
+            slow:   { label: 'Suave (1,45×)',  scale: 1.45 }
+        };
+
+        let modalEl = document.getElementById('anim-speed-preview-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'anim-speed-preview-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.setAttribute('aria-label', 'Vista previa de velocidad de animaciones');
+            modalEl.innerHTML = `
+                <div class="bento-picker-sheet">
+                    <div class="bento-picker-handle"></div>
+                    <div class="bento-picker-header">
+                        <div>
+                            <strong style="display:block; font-size:0.9375rem; font-weight:800; color:var(--text-main);">Velocidad de animaciones</strong>
+                            <small id="anim-prev-readout" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px;"></small>
+                        </div>
+                        <button type="button" id="anim-prev-close-x" class="btn-close-modal">Cerrar</button>
+                    </div>
+                    <div class="bento-picker-scroll">
+                        <div id="anim-speed-preview-stage" class="anim-prev-grid">
+                            <div class="anim-prev-cell">
+                                <div class="anim-prev-phone" aria-hidden="true">
+                                    <div class="anim-prev-drawer">
+                                        <span class="anim-prev-drawer-head"></span>
+                                        <span class="anim-prev-line"></span>
+                                        <span class="anim-prev-line is-short"></span>
+                                        <span class="anim-prev-line"></span>
+                                    </div>
+                                </div>
+                                <small>Menú lateral</small>
+                            </div>
+                            <div class="anim-prev-cell">
+                                <div class="anim-prev-phone" aria-hidden="true">
+                                    <div class="anim-prev-sheet">
+                                        <span class="anim-prev-sheet-grip"></span>
+                                        <span class="anim-prev-line"></span>
+                                        <span class="anim-prev-line is-short"></span>
+                                    </div>
+                                </div>
+                                <small>Ventanas</small>
+                            </div>
+                        </div>
+
+                        <div id="anim-prev-speed-segmented" class="segmented-control is-three" role="radiogroup" aria-label="Probar velocidad">
+                            <button type="button" class="segmented-btn" data-prev-speed="fast">Rápida</button>
+                            <button type="button" class="segmented-btn" data-prev-speed="normal">Normal</button>
+                            <button type="button" class="segmented-btn" data-prev-speed="slow">Suave</button>
+                        </div>
+
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted); text-align:center; line-height:1.35;">Al abrir y cerrar esta misma ventana también ves la velocidad real.</small>
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <button type="button" id="anim-prev-replay-btn" class="btn btn-secondary">Repetir</button>
+                            <button type="button" id="anim-prev-done-btn" class="btn btn-primary">Listo</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+
+            const closePreview = () => modalEl.classList.add('hidden');
+            modalEl.addEventListener('click', (ev) => {
+                if (ev.target === modalEl) closePreview();
+            });
+            modalEl.querySelector('#anim-prev-close-x')?.addEventListener('click', closePreview);
+            modalEl.querySelector('#anim-prev-done-btn')?.addEventListener('click', closePreview);
+            modalEl.querySelector('#anim-prev-replay-btn')?.addEventListener('click', () => {
+                modalEl._replayAnimPreview?.();
+            });
+            modalEl.querySelector('#anim-prev-speed-segmented')?.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-prev-speed]');
+                if (!btn) return;
+                if (setLumenAnimationSpeed(btn.getAttribute('data-prev-speed'))) {
+                    modalEl._syncAnimPreviewUI?.();
+                    modalEl._replayAnimPreview?.();
+                }
+            });
+            window.addEventListener('lumen:vault-locked', closePreview);
+        }
+
+        modalEl._syncAnimPreviewUI = () => {
+            const key = document.documentElement?.getAttribute('data-anim-speed') || 'normal';
+            const meta = speedMeta[key] || speedMeta.normal;
+            const readout = modalEl.querySelector('#anim-prev-readout');
+            if (readout) {
+                readout.textContent = `${meta.label} · Menú ${Math.round(220 * meta.scale)} ms · Ventanas ${Math.round(240 * meta.scale)} ms`;
+            }
+            modalEl.querySelectorAll('#anim-prev-speed-segmented [data-prev-speed]').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-prev-speed') === key);
+            });
+        };
+
+        modalEl._replayAnimPreview = () => {
+            const st = modalEl.querySelector('#anim-speed-preview-stage');
+            if (!st) return;
+            st.classList.remove('is-playing');
+            void st.offsetWidth;
+            st.classList.add('is-playing');
+        };
+
+        modalEl._syncAnimPreviewUI();
+        modalEl.querySelector('#anim-speed-preview-stage')?.classList.remove('is-playing');
+        modalEl.classList.remove('hidden');
+        setTimeout(() => {
+            if (!modalEl.classList.contains('hidden')) modalEl._replayAnimPreview?.();
+        }, 70);
+    };
+
+    wrap.querySelector('#profile-anim-speed-segmented')?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-anim-speed]');
+        if (!btn) return;
+        setLumenAnimationSpeed(btn.getAttribute('data-anim-speed'));
+    });
+
+    wrap.querySelector('#btn-test-anim-speed')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openAnimSpeedPreviewModal();
+    });
+
+    wrap.querySelector('#profile-wave-duration-segmented')?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-wave-ms]');
+        if (!btn) return;
+        const ms = parseInt(btn.getAttribute('data-wave-ms'), 10);
+        if (!LUMEN_WAVE_DURATION_OPTIONS.includes(ms)) return;
+        financeData.preferences = financeData.preferences || {};
+        financeData.preferences.txConfirmWaveMs = ms;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        window.applyMotionPreferencesUI();
+    });
+
+    wrap.querySelector('#btn-test-tx-confirm-wave')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const ms = window.getTxConfirmWaveDurationMs();
+        if (ms === 0) {
+            window.showLumenToast?.('Pantalla completa desactivada · Se mostrará este aviso breve', 'info', 2200);
+            return;
+        }
+        window.triggerTxConfirmWave?.({
+            txType: 'expense',
+            amount: 16500,
+            subtitle: 'Vista previa de confirmación',
+            balanceText: `Duración activa · ${ms === 1000 ? '1 s' : (ms === 3500 ? '3,5 s' : '2 s')}`,
+            isPreview: true
+        });
+    });
+};
+
+window.applyMotionPreferencesUI = () => {
+    mountMotionControlsInProfile();
+    const prefs = financeData?.preferences || {};
+    const disabled = Boolean(prefs.disableAnimations);
+    const speedKey = Object.prototype.hasOwnProperty.call(LUMEN_ANIM_SPEED_SCALES, prefs.animationSpeed)
+        ? prefs.animationSpeed
+        : (Object.prototype.hasOwnProperty.call(LUMEN_ANIM_SPEED_SCALES, localStorage.getItem('myFinancesAnimSpeed'))
+            ? localStorage.getItem('myFinancesAnimSpeed')
+            : 'normal');
+    const waveMs = window.getTxConfirmWaveDurationMs();
+    const scaleVal = disabled ? 0 : LUMEN_ANIM_SPEED_SCALES[speedKey];
+
+    if (!disabled && document.body?.classList.contains('no-animations')) {
+        document.querySelectorAll('.modal:not(.hidden)').forEach((openModalEl) => {
+            openModalEl.setAttribute('data-no-reenter', '1');
+            if (!openModalEl._noReenterObs) {
+                const obs = new MutationObserver(() => {
+                    if (openModalEl.classList.contains('hidden')) {
+                        openModalEl.removeAttribute('data-no-reenter');
+                        obs.disconnect();
+                        delete openModalEl._noReenterObs;
+                    }
+                });
+                obs.observe(openModalEl, { attributes: true, attributeFilter: ['class'] });
+                openModalEl._noReenterObs = obs;
+            }
+        });
+    }
+
+    document.body?.classList.toggle('no-animations', disabled);
+    document.documentElement?.style.setProperty('--lumen-anim-scale', String(scaleVal));
+    document.documentElement?.setAttribute('data-anim-speed', disabled ? 'off' : speedKey);
+
+    const animSwitch = document.getElementById('profile-enable-animations');
+    if (animSwitch) animSwitch.checked = !disabled;
+
+    document.getElementById('profile-anim-speed-block')?.classList.toggle('is-disabled', disabled);
+    const testSpeedBtn = document.getElementById('btn-test-anim-speed');
+    if (testSpeedBtn) testSpeedBtn.disabled = disabled;
+
+    document.querySelectorAll('#profile-anim-speed-segmented [data-anim-speed]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-anim-speed') === speedKey);
+    });
+    document.querySelectorAll('#profile-wave-duration-segmented [data-wave-ms]').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.getAttribute('data-wave-ms')) === waveMs);
+    });
+};
+
 document.getElementById('profile-enable-animations')?.addEventListener('change', (e) => {
     const isEnabled = e.target.checked;
-    document.body.classList.toggle('no-animations', !isEnabled);
     financeData.preferences = financeData.preferences || {};
     financeData.preferences.disableAnimations = !isEnabled;
     localStorage.setItem('myFinances', JSON.stringify(financeData));
+    window.applyMotionPreferencesUI();
 });
 
 function syncCurrencyPrefs() {
@@ -1368,21 +1735,34 @@ if (canRegisterSw) {
     window.addEventListener('load', async () => {
         try {
             let refreshing = false;
-            const triggerSafeReload = () => {
+            let deferredWaitingWorker = null;
+
+            const isUserEditingOrModalOpen = () => Boolean(
+                (typeof hasUnsavedChanges !== 'undefined' && hasUnsavedChanges) ||
+                (typeof isAnyModalOpen === 'function' && isAnyModalOpen())
+            );
+
+            const triggerSafeReload = async () => {
                 if (refreshing) return;
                 refreshing = true;
+                try { await window.LumenSecurity?.flushVault?.(); } catch (_) {}
+                try { await window.LumenDB?.flush?.(); } catch (_) {}
                 try { sessionStorage.setItem('lumen_sw_reloaded_at', String(Date.now())); } catch (_) {}
                 window.location.reload();
             };
 
-            navigator.serviceWorker.addEventListener('controllerchange', triggerSafeReload);
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                triggerSafeReload();
+            });
 
             const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
 
-            const promptUpdate = (worker) => {
-                if (!worker) return;
+            const activateWaitingWorkerSafely = async (worker) => {
+                if (!worker || refreshing) return;
                 const toast = document.getElementById('sw-update-toast');
                 if (toast) toast.classList.remove('hidden');
+                try { await window.LumenSecurity?.flushVault?.(); } catch (_) {}
+                try { await window.LumenDB?.flush?.(); } catch (_) {}
                 worker.postMessage({ type: 'SKIP_WAITING' });
 
                 setTimeout(() => {
@@ -1396,6 +1776,24 @@ if (canRegisterSw) {
                     }
                 }, 1800);
             };
+
+            const promptUpdate = (worker) => {
+                if (!worker) return;
+                if (isUserEditingOrModalOpen()) {
+                    deferredWaitingWorker = worker;
+                    return;
+                }
+                deferredWaitingWorker = null;
+                activateWaitingWorkerSafely(worker);
+            };
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && deferredWaitingWorker && !(typeof hasUnsavedChanges !== 'undefined' && hasUnsavedChanges)) {
+                    const w = deferredWaitingWorker;
+                    deferredWaitingWorker = null;
+                    activateWaitingWorkerSafely(w);
+                }
+            });
 
             if (reg.waiting) promptUpdate(reg.waiting);
 
@@ -2053,11 +2451,7 @@ const setupProgressiveDisclosureForms = () => {
 };
 
 const bootApp = () => {
-    if (financeData.preferences?.disableAnimations) {
-        document.body.classList.add('no-animations');
-        const animSwitch = document.getElementById('profile-enable-animations');
-        if (animSwitch) animSwitch.checked = false;
-    }
+    window.applyMotionPreferencesUI?.();
 
     applyColorModeUI(localStorage.getItem('myFinancesColorMode') || 'auto');
     applyThemeUI(localStorage.getItem('myFinancesTheme') || 'lumen');

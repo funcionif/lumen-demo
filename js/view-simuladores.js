@@ -1276,7 +1276,7 @@ const ensureCashProjectionModal = () => {
                     <option value="30d">Próximos 30 días</option>
                     <option value="60d">Próximos 60 días</option>
                 </select>
-            </div>f
+            </div>
 
             <div class="cash-proj-hero">
                 <div>

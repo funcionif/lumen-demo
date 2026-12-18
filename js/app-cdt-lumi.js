@@ -7,176 +7,7 @@
 // ============================================================================
 // PLANIFICADOR INTELIGENTE POR QUINCENA (TIP DE LUMI 1Q VS 2Q EN MODALES)
 // ============================================================================
-(() => {
-    if (document.getElementById('lumi-quincena-tip-styles')) return;
-    const st = document.createElement('style');
-    st.id = 'lumi-quincena-tip-styles';
-    st.textContent = `
-        .lumi-quincena-tip {
-            background: color-mix(in srgb, var(--accent) 8%, var(--card-inner-bg));
-            border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-color));
-            border-left: 3.5px solid var(--accent);
-            border-radius: 14px;
-            padding: 10px 12px;
-            margin-bottom: 14px;
-            font-size: 0.7188rem;
-            line-height: 1.42;
-            color: var(--text-main);
-        }
-        .lumi-quincena-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            font-weight: 800;
-            font-size: 0.75rem;
-            color: var(--accent);
-            margin-bottom: 5px;
-        }
-        .lumi-quincena-badge {
-            font-size: 0.625rem;
-            font-weight: 800;
-            padding: 2px 8px;
-            border-radius: 99px;
-            background: color-mix(in srgb, var(--accent) 16%, transparent);
-            color: var(--accent);
-            white-space: nowrap;
-        }
-        .lumi-quincena-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 7px;
-            margin-top: 8px;
-        }
-        .lumi-q-pill {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 6px 9px;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-        .lumi-q-pill.recommended {
-            border-color: color-mix(in srgb, var(--accent) 45%, var(--border-color));
-            background: color-mix(in srgb, var(--accent) 5%, var(--card-bg));
-        }
-        .lumi-q-pill span {
-            font-size: 0.625rem;
-            font-weight: 700;
-            color: var(--text-muted);
-        }
-        .lumi-q-pill strong {
-            font-size: 0.75rem;
-            font-weight: 800;
-        }
-        .lumi-quincena-tip.is-good {
-            background: color-mix(in srgb, var(--positive) 8%, var(--card-inner-bg));
-            border-color: color-mix(in srgb, var(--positive) 30%, var(--border-color));
-            border-left-color: var(--positive);
-        }
-        .lumi-quincena-tip.is-good .lumi-quincena-header { color: var(--positive); }
-        .lumi-quincena-tip.is-good .lumi-quincena-badge {
-            background: color-mix(in srgb, var(--positive) 16%, transparent);
-            color: var(--positive);
-        }
-        .lumi-quincena-tip.is-warn {
-            background: color-mix(in srgb, #f59e0b 9%, var(--card-inner-bg));
-            border-color: rgba(245, 158, 11, 0.34);
-            border-left-color: #f59e0b;
-        }
-        .lumi-quincena-tip.is-warn .lumi-quincena-header { color: #d97706; }
-        .lumi-quincena-tip.is-warn .lumi-quincena-badge {
-            background: rgba(245, 158, 11, 0.16);
-            color: #d97706;
-        }
-        .lumi-quincena-tip.is-danger {
-            background: color-mix(in srgb, var(--negative) 9%, var(--card-inner-bg));
-            border-color: color-mix(in srgb, var(--negative) 34%, var(--border-color));
-            border-left-color: var(--negative);
-        }
-        .lumi-quincena-tip.is-danger .lumi-quincena-header { color: var(--negative); }
-        .lumi-quincena-tip.is-danger .lumi-quincena-badge {
-            background: color-mix(in srgb, var(--negative) 16%, transparent);
-            color: var(--negative);
-        }
-        .lumi-quincena-tip.is-compact {
-            padding: 8px 11px;
-            margin-bottom: 10px;
-        }
-        .lumi-quincena-tip.is-compact .lumi-quincena-header {
-            margin-bottom: 2px;
-            font-size: 0.6875rem;
-        }
-        .lumi-health-strip {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 8px;
-            padding-top: 7px;
-            border-top: 1px dashed color-mix(in srgb, var(--border-color) 90%, transparent);
-        }
-        .lumi-health-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 2px 7px;
-            border-radius: 99px;
-            font-size: 0.625rem;
-            font-weight: 700;
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            color: var(--text-muted);
-            white-space: nowrap;
-        }
-        .lumi-health-pill b { color: var(--text-main); font-weight: 800; }
-        .lumi-health-pill.good {
-            background: color-mix(in srgb, var(--positive) 10%, var(--card-bg));
-            border-color: color-mix(in srgb, var(--positive) 30%, transparent);
-            color: var(--positive);
-        }
-        .lumi-health-pill.good b { color: var(--positive); }
-        .lumi-health-pill.warn {
-            background: rgba(245, 158, 11, 0.11);
-            border-color: rgba(245, 158, 11, 0.34);
-            color: #d97706;
-        }
-        .lumi-health-pill.warn b { color: #d97706; }
-        .lumi-health-pill.danger {
-            background: color-mix(in srgb, var(--negative) 11%, var(--card-bg));
-            border-color: color-mix(in srgb, var(--negative) 34%, transparent);
-            color: var(--negative);
-        }
-        .lumi-health-pill.danger b { color: var(--negative); }
-        .lumi-action-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 8px;
-        }
-        .lumi-quick-switch-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 5px 10px;
-            border-radius: 99px;
-            border: 1px solid var(--accent-border);
-            background: var(--card-bg);
-            color: var(--accent);
-            font-size: 0.6562rem;
-            font-weight: 800;
-            font-family: inherit;
-            cursor: pointer;
-            transition: transform 0.12s ease, background-color 0.15s ease;
-        }
-        .lumi-quick-switch-btn:active {
-            transform: scale(0.96);
-            background: var(--accent-soft);
-        }
-    `;
-    document.head.appendChild(st);
-})();
-
+// (Estilos .lumi-quincena-tip servidos desde css/views.css — 0 <style> inyectados desde JS)
 window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuincenas = false, options = {}) => {
     let salCfg = {};
     try { salCfg = JSON.parse(localStorage.getItem('myFinancesSalary') || '{}'); } catch {}
@@ -276,7 +107,7 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
         if (sub.nextBillingDate && typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) {
             return;
         }
-        if (applyCurrentMonthContext && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currMonthId)) {
+        if (applyCurrentMonthContext && sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currMonthId)) {
             return;
         }
         const nextDate = String(sub.nextBillingDate || '');
@@ -383,7 +214,7 @@ window.buildLumiHealthPillsHTML = (pills = []) => {
     if (valid.length === 0) return '';
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     return `<div class="lumi-health-strip">${valid.slice(0, 4).map(p =>
-        `<span class="lumi-health-pill ${esc(p.tone || '')}">${esc(p.label)}: <b>${p.value}</b></span>`
+        `<span class="lumi-health-pill ${esc(p.tone || '')}">${esc(p.label)}: <b>${esc(p.value)}</b></span>`
     ).join('')}</div>`;
 };
 
@@ -528,7 +359,9 @@ window.renderLumiDebtPaymentTipTx = () => {
     const liveSnap = hCtx.snap;
     const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
     const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        ? (typeof window.resolveActiveTxCurrencyRate === 'function'
+            ? window.resolveActiveTxCurrencyRate(activeTxCurrency)
+            : ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420)))
         : 1;
     const amountCop = round2(rawAmt * fxRate);
 
@@ -626,10 +459,13 @@ window.renderLumiDebtPaymentTipTx = () => {
             const advFee = (applyFee && fromAcc.hasAdvanceFee && fromAcc.advanceFee > 0) ? round2(fromAcc.advanceFee) : 0;
             const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
             const isZero = !!document.getElementById('trans-zero-interest')?.checked;
-            const rateVal = isZero ? 0 : (parseFloat(String(document.getElementById('trans-rate')?.value || fromAcc.rate || '0').replace(',', '.')) || 0);
+            const rateVal = isZero ? 0 : (typeof parseRateInput === 'function'
+                ? parseRateInput(document.getElementById('trans-rate')?.value || fromAcc.rate || '0')
+                : (parseFloat(String(document.getElementById('trans-rate')?.value || fromAcc.rate || '0').replace(',', '.')) || 0));
             const rateType = document.getElementById('trans-rate-type')?.value || fromAcc.rateType || 'monthly';
+            const advAmortMethod = window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(fromAcc) : 'french';
             const amortAdv = (amountCop > 0 && typeof calculateAmortization === 'function')
-                ? calculateAmortization(amountCop, inst, rateVal, rateType)
+                ? calculateAmortization(amountCop, inst, rateVal, rateType, advAmortMethod)
                 : { payment: 0, totalInterest: 0 };
 
             const nextDebt = round2(curDebt + amountCop + advFee);
@@ -879,10 +715,12 @@ window.renderLumiDebtPaymentTipTx = () => {
 
         if (qInfo.totalPrincipal > 0) parts.push(`Capital: <b>${formatMoney(qInfo.totalPrincipal)}</b>`);
         if (qInfo.totalInterest > 0) parts.push(`Interés: <b>${formatMoney(qInfo.totalInterest)}</b>`);
+        if ((qInfo.baseFixedFees || 0) > 0) parts.push(`Seguro/cargos: <b>${formatMoney(qInfo.baseFixedFees)}</b>`);
 
-        // En préstamo fijo puro sin sub-compras, el interés del mes va a cargos extra para que el capital baje exacto
-        if (toAcc.debtType !== 'revolving' && allPendingTxIds.length === 0 && qInfo.baseInterest > 0 && qInfo.baseInterest < suggestedMin) {
-            minExtraCharges = round2(qInfo.baseInterest);
+        // En préstamo fijo puro sin sub-compras, interés + seguro fijo van a cargos extra para que el capital baje exacto
+        const fixedNonCap = round2((qInfo.baseInterest || 0) + (qInfo.baseFixedFees || 0));
+        if (toAcc.debtType !== 'revolving' && allPendingTxIds.length === 0 && fixedNonCap > 0 && fixedNonCap < suggestedMin) {
+            minExtraCharges = fixedNonCap;
         }
     }
 
@@ -1049,7 +887,9 @@ window.renderLumiIncomeTipTx = (box) => {
     const txMonthId = typeof getMonthId === 'function' ? getMonthId(refDate) : getMonthId(currentDate);
     const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
     const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        ? (typeof window.resolveActiveTxCurrencyRate === 'function'
+            ? window.resolveActiveTxCurrencyRate(activeTxCurrency)
+            : ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420)))
         : 1;
     const amountCop = round2(rawAmt * fxRate);
     const deltaAmount = editingClosedTx ? Math.max(0, round2(amountCop - round2(editingClosedTx.amount || 0))) : amountCop;
@@ -1259,7 +1099,9 @@ window.renderLumiQuincenaTipDebt = () => {
 
     if (quota <= 0 && principal > 0) {
         const quotes = Math.max(1, Number(document.getElementById('new-debt-total-quotes')?.value) || 12);
-        const rate = parseMoneyInput(document.getElementById('new-debt-rate')?.value || '0');
+        const rate = typeof parseRateInput === 'function'
+            ? parseRateInput(document.getElementById('new-debt-rate')?.value || '0')
+            : parseMoneyInput(document.getElementById('new-debt-rate')?.value || '0');
         const rType = document.getElementById('new-debt-rate-type')?.value || 'monthly';
         const mRate = rate > 0 ? (rType === 'annual' ? Math.pow(1 + rate / 100, 1 / 12) - 1 : rate / 100) : 0;
         quota = mRate > 0 ? round2((principal * mRate) / (1 - Math.pow(1 + mRate, -quotes))) : round2(principal / quotes);
@@ -2050,9 +1892,18 @@ document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) 
         if (!modal || modal.dataset.cdtBound === '1') return;
         modal.dataset.cdtBound = '1';
 
+        const syncDefaultCdtBaseSelect = () => {
+            const baseSel = document.getElementById('cdt-base');
+            const prefBase = window.LumenCalc?.getCalcOptions?.()?.cdtYearBase;
+            if (baseSel && (prefBase === 360 || prefBase === 365)) {
+                baseSel.value = String(prefBase);
+            }
+        };
+
         if (fechaInput && !fechaInput.value) {
             fechaInput.value = getLocalDateISO();
         }
+        syncDefaultCdtBaseSelect();
 
         openBtn?.addEventListener('click', () => {
             if (typeof closeSideDrawer === 'function') closeSideDrawer();
@@ -2060,6 +1911,9 @@ document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) 
             
             document.getElementById('cdt-yields-view')?.classList.add('hidden');
             document.getElementById('cdt-main-view')?.classList.remove('hidden');
+            if (!parseMoneyVal(document.getElementById('cdt-capital')?.value)) {
+                syncDefaultCdtBaseSelect();
+            }
             
             modal.classList.remove('hidden');
             renderCDTList();

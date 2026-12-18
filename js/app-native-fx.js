@@ -512,7 +512,7 @@ document.addEventListener('lumen:tx-modal-close', () => {
             if (!y || !m || !d) return;
             const dueDt = new Date(y, m - 1, d, 12, 0, 0);
             const dueMId = typeof getMonthId === 'function' ? getMonthId(dueDt) : `${y}-${String(m).padStart(2, '0')}`;
-            if (typeof isRecurringPaidInMonth === 'function' && (
+            if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (
                 isRecurringPaidInMonth(sub, dueMId) ||
                 (String(sub.nextBillingDate).startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId))
             )) return;
@@ -1692,52 +1692,115 @@ document.addEventListener('lumen:tx-modal-close', () => {
         scheduleSync(true);
     };
 
-    // 2. Cascada de tarjetas al abrir modales de patrimonio y Perfil
-    const initModalCardCascades = () => {
-        const modalIds = [
-            'accounts-modal',
-            'cards-modal',
-            'debts-modal',
-            'pockets-modal',
-            'receivables-modal',
-            'assets-modal',
-            'profile-modal'
-        ];
+    // 2. Cascada de tarjetas y reinicio de scroll al tope al abrir cualquier ventana
+const initModalCardCascades = () => {
+    const cascadeIds = new Set([
+        'accounts-modal',
+        'cards-modal',
+        'debts-modal',
+        'pockets-modal',
+        'receivables-modal',
+        'assets-modal',
+        'profile-modal'
+    ]);
 
-        modalIds.forEach((id) => {
-            const modalEl = document.getElementById(id);
-            if (!modalEl || modalEl.dataset.cascadeBound === '1') return;
-            modalEl.dataset.cascadeBound = '1';
+    const scrollSelector = [
+        '.modal-content',
+        '.sim-sheet-body',
+        '.bento-picker-scroll',
+        '.profile-menu-list',
+        '.profile-body',
+        '.tx-form-scroll',
+        '.full-cal-scroll',
+        '.budget-scroll-body',
+        '.trip-sett-body',
+        '.arr-items-scroll',
+        '.calibrator-list',
+        '.lumi-chat-scroll',
+        '#accounts-list-view',
+        '#account-detail-view'
+    ].join(', ');
 
-            let wasHidden = modalEl.classList.contains('hidden');
-            let clearTimer = null;
+    const resetModalScrollToTop = (modalEl) => {
+        if (!modalEl) return;
+        if (modalEl.id === 'lumen-assistant-modal') {
+            const threadEl = modalEl.querySelector('#lumen-assistant-thread');
+            if (threadEl && !threadEl.classList.contains('hidden') && threadEl.children.length > 0) {
+                return;
+            }
+        }
 
-            new MutationObserver(() => {
-                const nowHidden = modalEl.classList.contains('hidden');
-                if (nowHidden === wasHidden) return;
-                wasHidden = nowHidden;
+        const applyZero = () => {
+            if (modalEl.classList.contains('hidden')) return;
+            if (modalEl.scrollTop > 0) modalEl.scrollTop = 0;
+            modalEl.querySelectorAll(scrollSelector).forEach((el) => {
+                if (el.scrollTop > 0) el.scrollTop = 0;
+            });
+        };
 
-                if (clearTimer) {
-                    clearTimeout(clearTimer);
-                    clearTimer = null;
-                }
-
-                if (nowHidden || prefersReduced()) {
-                    modalEl.classList.remove('lumen-cascade-active');
-                    return;
-                }
-
-                modalEl.classList.remove('lumen-cascade-active');
-                void modalEl.offsetWidth;
-                modalEl.classList.add('lumen-cascade-active');
-
-                clearTimer = setTimeout(() => {
-                    modalEl.classList.remove('lumen-cascade-active');
-                    clearTimer = null;
-                }, 620);
-            }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+        applyZero();
+        requestAnimationFrame(() => {
+            applyZero();
+            requestAnimationFrame(applyZero);
         });
     };
+
+    const bindModalLifecycle = (modalEl) => {
+        if (!modalEl || modalEl.dataset.cascadeBound === '1') return;
+        modalEl.dataset.cascadeBound = '1';
+
+        const supportsCascade = cascadeIds.has(modalEl.id);
+        let wasHidden = modalEl.classList.contains('hidden');
+        let clearTimer = null;
+
+        new MutationObserver(() => {
+            const nowHidden = modalEl.classList.contains('hidden');
+            if (nowHidden === wasHidden) return;
+            wasHidden = nowHidden;
+
+            if (clearTimer) {
+                clearTimeout(clearTimer);
+                clearTimer = null;
+            }
+
+            if (nowHidden) {
+                if (supportsCascade) modalEl.classList.remove('lumen-cascade-active');
+                return;
+            }
+
+            resetModalScrollToTop(modalEl);
+
+            if (!supportsCascade || prefersReduced()) {
+                if (supportsCascade) modalEl.classList.remove('lumen-cascade-active');
+                return;
+            }
+
+            modalEl.classList.remove('lumen-cascade-active');
+            void modalEl.offsetWidth;
+            modalEl.classList.add('lumen-cascade-active');
+
+            clearTimer = setTimeout(() => {
+                modalEl.classList.remove('lumen-cascade-active');
+                clearTimer = null;
+            }, 620);
+        }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+    };
+
+    document.querySelectorAll('.modal').forEach(bindModalLifecycle);
+
+    if (document.body && document.body.dataset.modalLifecycleObs !== '1') {
+        document.body.dataset.modalLifecycleObs = '1';
+        new MutationObserver((muts) => {
+            muts.forEach((m) => {
+                m.addedNodes.forEach((n) => {
+                    if (n && n.nodeType === 1 && n.classList?.contains('modal')) {
+                        bindModalLifecycle(n);
+                    }
+                });
+            });
+        }).observe(document.body, { childList: true });
+    }
+};
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
@@ -2130,7 +2193,16 @@ window.openNotificationPrePromptModal = ({ onResult = null } = {}) => {
         renderMockBody();
     });
 
+    let preClosed = false;
+    const preObs = new MutationObserver(() => {
+        if (modal.classList.contains('hidden')) closePre(false);
+    });
+    preObs.observe(modal, { attributes: true, attributeFilter: ['class'] });
+
     const closePre = (granted = false) => {
+        if (preClosed) return;
+        preClosed = true;
+        preObs.disconnect();
         modal.remove();
         if (typeof onResult === 'function') onResult(granted);
     };
@@ -2339,7 +2411,9 @@ window.renderStarterChecklistCard = () => {
         if (!actBtn) return;
         ev.stopPropagation();
         const act = actBtn.getAttribute('data-starter-act');
-        if (act === 'accounts') {
+        if (act === 'quick_start') {
+            window.openQuickStartWizard?.({ autoFromWelcome: false });
+        } else if (act === 'accounts') {
             document.getElementById('drawer-accounts')?.click();
         } else if (act === 'new_tx') {
             window.openOmniModal?.({ type: 'expense' });
@@ -2357,13 +2431,6 @@ window.renderStarterChecklistCard = () => {
         }
     };
 };
-
-document.getElementById('btn-export-data')?.addEventListener('click', () => {
-    if (financeData?.preferences) {
-        financeData.preferences.hasExportedBackup = true;
-        localStorage.setItem('myFinances', JSON.stringify(financeData));
-    }
-});
 
 if (typeof window.updateDashboard === 'function' && !window.updateDashboard._starterWrapped) {
     const _prevUpdDashStarter = window.updateDashboard;
@@ -2384,13 +2451,14 @@ window.addEventListener('lumen:vault-locked', () => {
 
 window.syncNativeLocalNotifications = async (opts = {}) => {
     if (!window.Capacitor?.isNativePlatform?.()) return;
+    if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
     const LocalNotifications = window.Capacitor?.Plugins?.LocalNotifications;
     if (!LocalNotifications) return;
 
     try {
         const prefs = getNotificationPrefs();
 
-        // Limpiar notificaciones previas siempre; si el usuario apagó el switch maestro, salir en silencio
+        // Limpiar notificaciones previas solo con sesión activa; si el usuario apagó el switch maestro, salir en silencio
         const pendingList = await LocalNotifications.getPending().catch(() => ({ notifications: [] }));
         if (pendingList?.notifications?.length > 0) {
             await LocalNotifications.cancel({ notifications: pendingList.notifications });
@@ -2403,12 +2471,13 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
         }
         if (perm.display !== 'granted') return;
 
+        await LocalNotifications.deleteChannel?.({ id: 'lumen_alerts_v2' }).catch(() => {});
         await LocalNotifications.createChannel({
-            id: 'lumen_alerts_v2',
+            id: 'lumen_alerts_v3',
             name: 'Recordatorios Financieros',
-            description: 'Alertas de tarjetas, créditos, servicios y CDTs',
+            description: 'Alertas locales protegidas de tarjetas, créditos, servicios y CDTs',
             importance: 4,
-            visibility: 1,
+            visibility: 0,
             vibration: true,
             sound: 'lumen_notify.wav'
         }).catch(() => {});
@@ -2454,7 +2523,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     id: notifId++,
                     title,
                     body: `${whenPrefix} ${baseBody}`,
-                    channelId: 'lumen_alerts_v2',
+                    channelId: 'lumen_alerts_v3',
                     isExactNotification: false,
                     schedule: { at: fireDate },
                     smallIcon: 'ic_launcher'
@@ -2492,7 +2561,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
             const dueDt = new Date(y, m - 1, d);
             const dueMId = getMonthId(dueDt);
             const currMId = getMonthId(now);
-            if (typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMId) || (sub.nextBillingDate.startsWith(currMId) && isRecurringPaidInMonth(sub, currMId)))) return;
+            if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMId) || (sub.nextBillingDate.startsWith(currMId) && isRecurringPaidInMonth(sub, currMId)))) return;
             const offsets = resolveItemOffsets(sub.notifRule);
             if (offsets.length === 0 && !sub.autoPay) return;
             if (sub.notifRule === 'off') return;
@@ -2526,7 +2595,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                         id: notifId++,
                         title: autoTitle,
                         body: autoBody,
-                        channelId: 'lumen_alerts_v2',
+                        channelId: 'lumen_alerts_v3',
                         isExactNotification: false,
                         schedule: { at: dueFireDate },
                         smallIcon: 'ic_launcher'
@@ -2718,8 +2787,24 @@ document.addEventListener('click', (e) => {
 // --- PUENTE NATIVO ANDROID SANITIZADO (MOVIDO DESDE CORE.JS PARA CERO DOM EN CORE) ---
     const NATIVE_TEXT_EXT_RE = /\.(?:lumen|lumen-csv|json|csv|ics|txt|md|xml)$/i;
     const NATIVE_BG_AUTOLOCK_MS = 30000;
+    const NATIVE_FILE_PICKER_GRACE_MS = 180000;
     let nativeBgEnteredAt = 0;
     let nativeBgLockTimer = null;
+    let nativeFileGraceUntil = 0;
+
+    document.addEventListener('click', (ev) => {
+        const trg = ev.target;
+        const isFileInput = trg && trg.tagName === 'INPUT' && String(trg.type).toLowerCase() === 'file';
+        const isFileTrigger = Boolean(trg?.closest?.('#btn-import-trigger, #btn-import-csv-trigger, #btn-unlock-accountant-csv, #profile-modal-avatar, #btn-avatar-cam-trigger, #btn-change-profile-photo'));
+        if (isFileInput || isFileTrigger) {
+            nativeFileGraceUntil = Date.now() + NATIVE_FILE_PICKER_GRACE_MS;
+        }
+    }, true);
+    document.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.tagName === 'INPUT' && String(ev.target.type).toLowerCase() === 'file') {
+            setTimeout(() => { nativeFileGraceUntil = 0; }, 1500);
+        }
+    }, true);
 
     const arrayBufferToBase64 = (buffer) => {
         const bytes = new Uint8Array(buffer);
@@ -2797,8 +2882,14 @@ document.addEventListener('click', (e) => {
     };
 
     const handleNativeAppStateChange = (state = {}, opts = {}) => {
-        const autoLockMs = Number.isFinite(opts.autoLockMs) ? Math.max(0, opts.autoLockMs) : NATIVE_BG_AUTOLOCK_MS;
+        const baseLockMs = Number.isFinite(opts.autoLockMs) ? Math.max(0, opts.autoLockMs) : NATIVE_BG_AUTOLOCK_MS;
+        const autoLockMs = nativeFileGraceUntil > Date.now()
+            ? Math.max(baseLockMs, nativeFileGraceUntil - Date.now())
+            : baseLockMs;
         const isActive = Boolean(state && state.isActive);
+        if (isActive) {
+            setTimeout(() => { nativeFileGraceUntil = 0; }, 1500);
+        }
 
         if (!isActive) {
             document.body?.classList.add('app-bg-shield');
@@ -2878,11 +2969,17 @@ document.addEventListener('click', (e) => {
                         const openShareSheet = async () => {
                             if (!share) return;
                             const cacheRes = await fs.writeFile(buildWriteOptions('CACHE'));
-                            await share.share({
-                                title: safeDlName,
-                                url: cacheRes.uri,
-                                dialogTitle: 'Compartir archivo'
-                            });
+                            try {
+                                await share.share({
+                                    title: safeDlName,
+                                    url: cacheRes.uri,
+                                    dialogTitle: 'Compartir archivo'
+                                });
+                            } finally {
+                                setTimeout(() => {
+                                    fs.deleteFile({ path: safeDlName, directory: 'CACHE' }).catch(() => {});
+                                }, 60000);
+                            }
                         };
 
                     if (savedInDocuments) {

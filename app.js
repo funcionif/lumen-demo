@@ -674,7 +674,7 @@ document.addEventListener('click', async (e) => {
                     window.openBentoConfirmModal({
                         title: 'Compartir Lumen',
                         subtitle: 'Copiado manual',
-                        message: `<p style="margin:0 0 8px 0; font-size:0.75rem; color:var(--text-muted);">Mantén pulsado el recuadro para copiar el mensaje:</p><textarea readonly rows="5" style="width:100%; border-radius:12px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); padding:10px; font-size:0.75rem; resize:none;">${escP(shareText)}</textarea>`,
+                        message: `<p style="margin:0 0 8px 0; font-size:0.75rem; color:var(--text-muted);">Mantén pulsado el recuadro para copiar el mensaje:</p><textarea readonly rows="5" style="width:100%; border-radius:12px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); padding:10px; font-size:max(16px, 0.875rem); resize:none;">${escP(shareText)}</textarea>`,
                         confirmText: 'Listo',
                         cancelText: '',
                         danger: false
@@ -1497,7 +1497,7 @@ const renderSmartAlerts = (monthId, snap) => {
             const info = getGmfAccountInfo(acc);
             if (!info.applies || !info.isExempt || info.monthlyCapCop <= 0) return;
 
-            const used = getMonthlyGmfUsedOutflows(acc.id, currRealMonthId);
+            const used = getMonthlyGmfUsedOutflows(acc.id, currentDate);
             const pct = Math.round((used / info.monthlyCapCop) * 100);
             if (pct >= 80) {
                 const rem = Math.max(0, round2(info.monthlyCapCop - used));
@@ -1595,18 +1595,27 @@ const renderSmartAlerts = (monthId, snap) => {
     }
 
     let totalPlannedExp = 0, totalSpentExp = 0, totalRefundAlertExp = 0;
-    const mIdx = viewDate.getMonth();
-    const vYear = viewDate.getFullYear();
-    financeData.categories.expense.forEach(cat => { totalPlannedExp = round2(totalPlannedExp + getCategoryLimitForMonth(cat, mIdx, vYear)); });
-    financeData.transactions.forEach(t => {
-        if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== monthId || t.isAdjustment || !isTxClosed(t)) return;
-        if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
-            totalSpentExp = round2(totalSpentExp + round2(t.amount));
-        } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
-            totalRefundAlertExp = round2(totalRefundAlertExp + round2(t.amount));
-        }
-    });
-    totalSpentExp = Math.max(0, round2(totalSpentExp - totalRefundAlertExp));
+    const globalSummary = typeof computeGlobalExpenseBudgetSummary === 'function'
+        ? computeGlobalExpenseBudgetSummary(monthId)
+        : null;
+    if (globalSummary && globalSummary.status === 'ready' && (globalSummary.isGlobalMode || globalSummary.deductPending)) {
+        totalPlannedExp = globalSummary.effectiveLimit;
+        totalSpentExp = globalSummary.effectiveSpent;
+    } else {
+        const [mYrStr, mMoStr] = String(monthId || getMonthId(viewDate)).split('-');
+        const vYear = parseInt(mYrStr, 10) || viewDate.getFullYear();
+        const mIdx = Math.max(0, Math.min(11, (parseInt(mMoStr, 10) || (viewDate.getMonth() + 1)) - 1));
+        financeData.categories.expense.forEach(cat => { if (!cat.isArchived) totalPlannedExp = round2(totalPlannedExp + getCategoryLimitForMonth(cat, mIdx, vYear)); });
+        financeData.transactions.forEach(t => {
+            if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== monthId || t.isAdjustment || !isTxClosed(t)) return;
+            if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
+                totalSpentExp = round2(totalSpentExp + round2(t.amount));
+            } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
+                totalRefundAlertExp = round2(totalRefundAlertExp + round2(t.amount));
+            }
+        });
+        totalSpentExp = Math.max(0, round2(totalSpentExp - totalRefundAlertExp));
+    }
     
     if (totalPlannedExp > 0) {
         const pct = Math.round((totalSpentExp / totalPlannedExp) * 100);
@@ -1783,7 +1792,7 @@ if (urgentAlerts.length === 1) {
         <span class="urgent-strip-dot" aria-hidden="true"></span>
         <div class="urgent-strip-text">
             <strong>${escU(only.shortTitle || 'Vencimiento próximo')}</strong>
-            <small>${escU(dayTag)}${amtTxt}</small>
+            <small class="privacy-sensitive">${escU(dayTag)}${escU(amtTxt)}</small>
         </div>
         <div class="urgent-strip-actions">
             <button type="button" class="btn-download-ics" data-strip-act="run" style="display:inline-flex; align-items:center; gap:4px;">${only.actionLabel}</button>
@@ -1817,7 +1826,7 @@ if (urgentAlerts.length === 1) {
         <span class="urgent-strip-dot" aria-hidden="true"></span>
         <div class="urgent-strip-text">
             <strong>${urgentAlerts.length} vencimientos en ≤ 3 días</strong>
-            <small>${escU(subLine)}</small>
+            <small class="privacy-sensitive">${escU(subLine)}</small>
         </div>
         <div class="urgent-strip-actions">
             <button type="button" class="btn-download-ics" data-strip-act="open">Revisar ›</button>
@@ -2028,6 +2037,7 @@ document.getElementById('toggle-privacy-btn')?.addEventListener('click', () => {
 });
 
 if (isPrivacyMode) {
+    document.body?.classList.add('privacy-mode-active');
     document.querySelector('#toggle-privacy-btn .privacy-icon-open')?.classList.add('hidden');
     document.querySelector('#toggle-privacy-btn .privacy-icon-closed')?.classList.remove('hidden');
 }

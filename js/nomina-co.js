@@ -41,6 +41,11 @@ const getTaxParamsByYearMap = () => {
     return { ...((legacy && typeof legacy === 'object') ? legacy : {}), ...fromMain };
 };
 
+const HISTORICAL_OFFICIAL_TAX_PARAMS = Object.freeze({
+    2024: Object.freeze({ year: 2024, uvt: 47065, smmlv: 1300000, transportAid: 162000 }),
+    2025: Object.freeze({ year: 2025, uvt: 49799, smmlv: 1423500, transportAid: 200000 })
+});
+
 const getTaxParamsForYear = (targetYear) => {
     const current = getTaxParams();
     const yr = parseInt(targetYear, 10);
@@ -50,7 +55,21 @@ const getTaxParamsForYear = (targetYear) => {
         return { ...DEFAULT_TAX_PARAMS_2026, ...byYear[yr], year: yr };
     }
     if (Number(current.year) === yr) return current;
-    if (yr === 2026) return { ...DEFAULT_TAX_PARAMS_2026 };
+    if (yr === 2026) {
+        return {
+            ...DEFAULT_TAX_PARAMS_2026,
+            ...(current.retOrder ? { retOrder: current.retOrder } : {}),
+            ...(current.retCapEval ? { retCapEval: current.retCapEval } : {})
+        };
+    }
+    if (HISTORICAL_OFFICIAL_TAX_PARAMS[yr]) {
+        return {
+            ...DEFAULT_TAX_PARAMS_2026,
+            ...HISTORICAL_OFFICIAL_TAX_PARAMS[yr],
+            ...(current.retOrder ? { retOrder: current.retOrder } : {}),
+            ...(current.retCapEval ? { retCapEval: current.retCapEval } : {})
+        };
+    }
     return { ...current, year: yr };
 };
 
@@ -82,15 +101,29 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
 
     let patrimonio = 0, ingresos = 0, tarjetas = 0, compras = 0, consignaciones = 0;
 
-    // 1. Patrimonio Bruto (Activos + Bolsillos + Activos Fijos + CxC + CDTs activos) a corte de 31 Dic
-    const snap = computeBalancesUpTo(`${year}-12`);
+    const resolveFiscalCalendarYear = (tx) => {
+        const rawTs = Number(tx?.id);
+        if (Number.isFinite(rawTs) && rawTs > 946684800000) {
+            return new Date(rawTs).getFullYear();
+        }
+        if (typeof getTxEffectiveDateObj === 'function') {
+            return getTxEffectiveDateObj(tx, new Date(year, 5, 15)).getFullYear();
+        }
+        const mId = String(tx?.monthId || '');
+        return /^\d{4}-\d{2}$/.test(mId) ? parseInt(mId.slice(0, 4), 10) : new Date(tx?.id).getFullYear();
+    };
+
+    // 1. Patrimonio Bruto (Activos + Bolsillos + Activos Fijos + CxC + CDTs activos) a corte calendario de 31 Dic
+    const snap = typeof computeBalancesUpToDate === 'function'
+        ? computeBalancesUpToDate(`${year}-12-31`)
+        : computeBalancesUpTo(`${year}-12`);
     const cdtsForYear = safeJsonParse(localStorage.getItem('lumen_cdts_v1'), []);
     const cdtCapitalDec31 = (Array.isArray(cdtsForYear) ? cdtsForYear : [])
         .filter(c => c && c.estado !== 'liquidado' && (!c.fechaApertura || String(c.fechaApertura) <= `${year}-12-31`))
         .reduce((s, c) => round2(s + Math.max(0, round2(c.capital || 0))), 0);
     patrimonio = round2(snap.assetsTotal + snap.fixedAssetsTotal + snap.allPocketsTotal + snap.cxcTotal + cdtCapitalDec31);
 
-    // 2. Sumatoria de flujos durante el año (soporta lista combinada con IndexedDB si fue archivado)
+    // 2. Sumatoria de flujos durante el año calendario (1 Ene - 31 Dic, independiente de monthStartDay)
     const isPhysicalCashAccount = (acc) => Boolean(
         acc && (
             String(acc.id) === 'Efectivo' ||
@@ -102,10 +135,7 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
 
     sourceTxs.forEach(t => {
         if (!t || t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion')) return;
-        const mId = getTxMonthId(t);
-        const txYear = /^\d{4}-\d{2}$/.test(String(mId || ''))
-            ? parseInt(String(mId).slice(0, 4), 10)
-            : new Date(t.id).getFullYear();
+        const txYear = resolveFiscalCalendarYear(t);
         if (txYear === year && isTxClosed(t) && !t.isAdjustment) {
             const val = round2(t.amount);
             if (val <= 0) return;
@@ -157,10 +187,7 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
         const k = String(t.id);
         if (seenCesFundIds.has(k)) return;
         seenCesFundIds.add(k);
-        const mId = getTxMonthId(t);
-        const txYear = /^\d{4}-\d{2}$/.test(String(mId || ''))
-            ? parseInt(String(mId).slice(0, 4), 10)
-            : new Date(t.id).getFullYear();
+        const txYear = resolveFiscalCalendarYear(t);
         if (txYear === year) {
             const val = round2(t.amount || 0);
             if (val > 0) ingresos = round2(ingresos + val);
@@ -256,8 +283,12 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
         const beneficiosBrutosAnuales = round2(deduccionesArt387Anual + dedVoluntaryAnual + exempt25Anual);
         const tope40Anual = Math.min(round2(rentaLiquidaAnual * 0.40), round2((params.global40AnnualUvt || 1340) * uvt));
         const beneficiosLimitadosAnuales = Math.min(beneficiosBrutosAnuales, tope40Anual);
+        const depCountAnual = (sCfg.dedDependents && ingresosBrutosAnuales > 0)
+            ? Math.max(1, Math.min(4, parseInt(sCfg.dependentsCount, 10) || 1))
+            : 0;
+        const extraDepArt336Anual = depCountAnual > 0 ? round2(depCountAnual * 72 * uvt) : 0;
 
-        baseGravableAnual = Math.max(0, round2(rentaLiquidaAnual - beneficiosLimitadosAnuales));
+        baseGravableAnual = Math.max(0, round2(rentaLiquidaAnual - beneficiosLimitadosAnuales - extraDepArt336Anual));
         baseGravableUVT = uvt > 0 ? baseGravableAnual / uvt : 0;
 
         let impuestoUVT = 0;
@@ -638,8 +669,7 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
             return { avgBase: oldMonthlyBase, usedAverage: false, oldDays: totalDays, newDays: 0 };
         }
         const dayBeforeRaise = new Date(raiseStartObj.getFullYear(), raiseStartObj.getMonth(), raiseStartObj.getDate() - 1);
-        const isEndOfFeb = raiseStartObj.getDate() === 1 && raiseStartObj.getMonth() === 2;
-        const rawOldDays = calcCommercialDays(periodStart, dayBeforeRaise) + (isEndOfFeb ? (30 - dayBeforeRaise.getDate()) : 0);
+        const rawOldDays = calcCommercialDays(periodStart, dayBeforeRaise);
         const oldDays = Math.min(totalDays, rawOldDays);
         const newDays = Math.max(0, totalDays - oldDays);
         if (oldDays <= 0) {
@@ -1540,17 +1570,25 @@ const compareInterannualPayrollAndTax = ({
 const buildAccountantTaxPackageData = async (targetYear) => {
     const year = parseInt(targetYear, 10) || currentDate.getFullYear();
     const params = typeof getTaxParamsForYear === 'function' ? getTaxParamsForYear(year) : getTaxParams();
-    const snapDec31 = computeBalancesUpTo(`${year}-12`);
+    const snapDec31 = typeof computeBalancesUpToDate === 'function'
+        ? computeBalancesUpToDate(`${year}-12-31`)
+        : computeBalancesUpTo(`${year}-12`);
     const safeCatLabel = (raw) => (typeof cleanCatName === 'function' ? cleanCatName(raw) : stripLeadingEmoji(raw));
+    const resolveTxCalYear = (tx) => {
+        const rawTs = Number(tx?.id);
+        if (Number.isFinite(rawTs) && rawTs > 946684800000) return new Date(rawTs).getFullYear();
+        if (typeof getTxEffectiveDateObj === 'function') return getTxEffectiveDateObj(tx, new Date(year, 5, 15)).getFullYear();
+        const mId = String(tx?.monthId || '');
+        return /^\d{4}-\d{2}$/.test(mId) ? parseInt(mId.slice(0, 4), 10) : 0;
+    };
 
-    // Combinar transacciones activas + archivadas en IndexedDB (si el año fue cerrado) sin duplicar IDs
+    // Combinar transacciones activas + archivadas en IndexedDB (1 Ene - 31 Dic calendario) sin duplicar IDs
     const seenIds = new Set();
     const yearTxs = [];
     const addIfMatchesYear = (t) => {
         if (!t || t.isDeleted || !isTxClosed(t) || t.isAdjustment) return;
         if (t.isSharedTrip && t.paidBy === 'companion') return;
-        const mId = getTxMonthId(t);
-        if (!String(mId || '').startsWith(`${year}-`)) return;
+        if (resolveTxCalYear(t) !== year) return;
         const key = String(t.id);
         if (seenIds.has(key)) return;
         seenIds.add(key);
@@ -1561,7 +1599,7 @@ const buildAccountantTaxPackageData = async (targetYear) => {
     let includedArchivedCount = 0;
     if (typeof getArchivedTransactions === 'function') {
         try {
-            const archived = await getArchivedTransactions(year);
+            const archived = await getArchivedTransactions(null);
             archived.forEach(t => {
                 const before = yearTxs.length;
                 addIfMatchesYear(t);

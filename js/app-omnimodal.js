@@ -551,7 +551,7 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
             }
         });
 
-        // 3. Tarjetas de crédito con pago en el horizonte
+        // 3. Tarjetas de crédito con ciclo impago real en el horizonte
         const currSnap = computeBalancesUpTo(getMonthId(baseDate));
         const maxDaysBase = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0).getDate();
         const maxDaysNext = new Date(baseDate.getFullYear(), baseDate.getMonth() + 2, 0).getDate();
@@ -564,19 +564,21 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                     payDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, Math.min(c.paymentDay, maxDaysNext), 12, 0, 0);
                 }
                 if (payDate <= horizon) {
-                    const est = calculateCardMinPaymentEstimate(c, bal);
-                    const amt = round2(est.totalMinPayment || 0);
+                    const st = typeof getLiabilityDueCycleState === 'function'
+                        ? getLiabilityDueCycleState(c, bal, payDate, baseDate)
+                        : { isPaid: false, remainingQuota: calculateCardMinPaymentEstimate(c, bal).totalMinPayment };
+                    const amt = st.isPaid ? 0 : round2(st.remainingQuota || 0);
                     if (amt > 0) {
                         const cleanCard = stripLeadingEmoji(c.name);
-                    const cardTitle = /^(tc\b|tarjeta\b)/i.test(cleanCard) ? cleanCard : `TC ${cleanCard}`;
-                    items.push({ name: cardTitle, amount: amt, dateStr: formatShortDue(payDate), ts: payDate.getTime() });
+                        const cardTitle = /^(tc\b|tarjeta\b)/i.test(cleanCard) ? cleanCard : `TC ${cleanCard}`;
+                        items.push({ name: cardTitle, amount: amt, dateStr: formatShortDue(payDate), ts: payDate.getTime() });
                         totalDue = round2(totalDue + amt);
                     }
                 }
             }
         });
 
-        // 4. Préstamos activos (no libranza) con pago en el horizonte
+        // 4. Préstamos activos (no libranza) con cuota impaga real en el horizonte
         (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
             const bal = round2(currSnap.bals[d.id] || 0);
             if (bal > 0) {
@@ -586,10 +588,14 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                     payDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, Math.min(payDay, maxDaysNext), 12, 0, 0);
                 }
                 if (payDate <= horizon) {
+                    const st = (d.paymentDay && typeof getLiabilityDueCycleState === 'function')
+                        ? getLiabilityDueCycleState(d, bal, payDate, baseDate)
+                        : null;
+                    if (st && st.isPaid) return;
                     const qInfo = typeof getDebtMonthlyQuotaBreakdown === 'function'
                         ? getDebtMonthlyQuotaBreakdown(d, bal)
                         : { totalQuota: round2(d.debtMonthlyPayment || 0) };
-                    const amt = round2(qInfo.totalQuota || 0);
+                    const amt = st ? round2(st.remainingQuota || 0) : round2(qInfo.totalQuota || 0);
                     if (amt > 0) {
                         items.push({ name: stripLeadingEmoji(d.name), amount: amt, dateStr: formatShortDue(payDate), ts: payDate.getTime() });
                         totalDue = round2(totalDue + amt);
@@ -634,7 +640,7 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                 id: 8888,
                 title: `Nómina registrada • ${periodTitle}`,
                 body: bodyText,
-                channelId: 'lumen_alerts_v2',
+                channelId: 'lumen_alerts_v3',
                 isExactNotification: false,
                 schedule: { at: new Date(Date.now() + 2500) },
                 smallIcon: 'ic_launcher'
@@ -655,11 +661,12 @@ let pendingTxTagsPayload = null;
 const resolveActiveTxCurrencyRate = (currCode = activeTxCurrency) => {
     const code = String(currCode || 'COP').trim().toUpperCase() || 'COP';
     if (code === 'COP') return 1;
+    const roundFx = typeof round4 === 'function' ? round4 : round2;
 
     const forcedLegRate = Number(window._activeTxTripLegRate);
     const forcedLegCurr = String(window._activeTxTripLegCurrency || '').trim().toUpperCase();
     if (forcedLegCurr === code && Number.isFinite(forcedLegRate) && forcedLegRate > 0) {
-        return round2(forcedLegRate);
+        return roundFx(forcedLegRate);
     }
 
     if (typeof normalizeTripConfig === 'function' && financeData?.tripMode?.active) {
@@ -668,7 +675,7 @@ const resolveActiveTxCurrencyRate = (currCode = activeTxCurrency) => {
         const legMatch = cfg.legs.find((l) => l.id === legId && l.currency === code)
             || cfg.legs.find((l) => l.currency === code);
         if (legMatch && Number.isFinite(legMatch.rateToCop) && legMatch.rateToCop > 0) {
-            return round2(legMatch.rateToCop);
+            return roundFx(legMatch.rateToCop);
         }
     }
 
@@ -1077,6 +1084,7 @@ window.openEditModal = (id) => {
     userEditedBudgetField = !!tx.budgetedAmount;
     if (typeof autoFillBudgetedAmountForTransaction === 'function') autoFillBudgetedAmountForTransaction(false);
     
+const fmtRateVal = (r) => (r ? (typeof formatRateDisplay === 'function' ? formatRateDisplay(r) : formatNumberInput(r)) : '0');
 if (tx.type === 'expense') {
         if (tx.basePurchaseAmount > 0 && tx.fianzaAmount > 0) {
             document.getElementById('amount').value = formatNumberInput(tx.basePurchaseAmount);
@@ -1085,13 +1093,13 @@ if (tx.type === 'expense') {
         const instInput = document.getElementById('trans-installments');
         if (instInput) instInput.value = tx.installments || 1;
         const rateInput = document.getElementById('trans-rate');
-        if (rateInput) rateInput.value = tx.rate ? formatNumberInput(tx.rate) : '0';
+        if (rateInput) rateInput.value = fmtRateVal(tx.rate);
         const rateTypeInput = document.getElementById('trans-rate-type');
         if (rateTypeInput) rateTypeInput.value = tx.rateType || 'monthly';
         const zeroCheck = document.getElementById('trans-zero-interest');
         if (zeroCheck) zeroCheck.checked = !!tx.zeroInterest;
         const fianzaInput = document.getElementById('trans-fianza');
-        if (fianzaInput) fianzaInput.value = tx.fianzaRate ? formatNumberInput(tx.fianzaRate) : '';
+        if (fianzaInput) fianzaInput.value = tx.fianzaRate ? fmtRateVal(tx.fianzaRate) : '';
         const fianzaTypeSel = document.getElementById('trans-fianza-type');
         if (fianzaTypeSel) fianzaTypeSel.value = tx.fianzaType || 'pct';
         const fianzaIvaCheck = document.getElementById('trans-fianza-iva');
@@ -1102,7 +1110,7 @@ if (tx.type === 'expense') {
             const instInput = document.getElementById('trans-installments');
             if (instInput) instInput.value = tx.installments || 1;
             const rateInput = document.getElementById('trans-rate');
-            if (rateInput) rateInput.value = tx.rate ? formatNumberInput(tx.rate) : '0';
+            if (rateInput) rateInput.value = fmtRateVal(tx.rate);
             const rateTypeInput = document.getElementById('trans-rate-type');
             if (rateTypeInput) rateTypeInput.value = tx.rateType || 'monthly';
             const zeroCheck = document.getElementById('trans-zero-interest');
@@ -1119,8 +1127,9 @@ if (tx.type === 'expense') {
             stratSel.value = tx.extraStrategy;
             stratSel.dispatchEvent(new Event('change'));
         }
+        const isAdvanceFeeChild = (c) => Boolean(c.isAdvanceFeeCharge || /^Comisi[oó]n avance TC\b/i.test(stripLeadingEmoji(c.description || '')));
         const activeLinkedExtra = (financeData.transactions || [])
-            .filter(c => !c.isDeleted && String(c.linkedToTransfer) === String(tx.id) && c.type === 'expense' && !c.isInterestCharge)
+            .filter(c => !c.isDeleted && String(c.linkedToTransfer) === String(tx.id) && c.type === 'expense' && !c.isInterestCharge && !isAdvanceFeeChild(c))
             .reduce((s, c) => round2(s + round2(c.amount || 0)), 0);
         const effectiveExtraCharges = tx.status === 'pending'
             ? round2(tx.extraCharges || 0)
@@ -1164,7 +1173,7 @@ if (tx.type === 'expense') {
             const instInput = document.getElementById('trans-installments');
             if (instInput) instInput.value = tx.installments || 1;
             const rateInput = document.getElementById('trans-rate');
-            if (rateInput) rateInput.value = tx.rate ? formatNumberInput(tx.rate) : '0';
+            if (rateInput) rateInput.value = fmtRateVal(tx.rate);
             const rateTypeInput = document.getElementById('trans-rate-type');
             if (rateTypeInput) rateTypeInput.value = tx.rateType || 'monthly';
             const zeroCheck = document.getElementById('trans-zero-interest');
@@ -1419,7 +1428,7 @@ form?.addEventListener('submit', (e) => {
         }
 
         createdRoundUpTx = {
-            id: baseDateObj.getTime() + 998,
+            id: typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(baseDateObj.getTime() + 998) : (baseDateObj.getTime() + 998),
             monthId: (typeof getMonthId === 'function') ? getMonthId(baseDateObj) : '0000-00',
             type: 'transfer',
             status: status,
@@ -1494,7 +1503,9 @@ form?.addEventListener('submit', (e) => {
     for (let step = 0; step < recCount; step++) {
         const txDate = (typeof advanceDateByRecurrence === 'function') ? advanceDateByRecurrence(baseDateObj, recurrence, step) : baseDateObj;
         const instStatus = step === 0 ? status : 'pending';
-        let resolvedTxId = txDate.getTime() + step + Math.floor(Math.random() * 500);
+        let resolvedTxId = typeof window.allocUniqueTxId === 'function'
+            ? window.allocUniqueTxId(txDate.getTime() + step)
+            : (txDate.getTime() + step + Math.floor(Math.random() * 500));
         if (preservedEditMeta && step === 0) {
             const origDt = new Date(Number(preservedEditMeta.id));
             const sameDate = !Number.isNaN(origDt.getTime())
@@ -1588,13 +1599,22 @@ form?.addEventListener('submit', (e) => {
         
         const accObj = (typeof getAccountObj === 'function') ? getAccountObj(account) : { category: 'asset' };
         
+        const resolveAccAmortMethod = (accRef) => (
+            (accRef?.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
+                ? window.LumenCalc.resolveCardAmortMethod(accRef)
+                : 'french'
+        );
+        const parseRateSafe = (raw) => (typeof parseRateInput === 'function' ? parseRateInput(raw) : parseMoneyInput(raw));
+
         if (type === 'expense' && (accObj.category === 'credit_card' || accObj.debtType === 'revolving')) {
             const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
             const isZeroChecked = !!document.getElementById('trans-zero-interest')?.checked;
-            const rate = isZeroChecked ? 0 : parseMoneyInput(document.getElementById('trans-rate')?.value);
+            const rate = isZeroChecked ? 0 : parseRateSafe(document.getElementById('trans-rate')?.value);
             const rateType = document.getElementById('trans-rate-type')?.value || 'monthly';
-            const fianzaVal = parseMoneyInput(document.getElementById('trans-fianza')?.value);
             const fianzaType = document.getElementById('trans-fianza-type')?.value || 'pct';
+            const fianzaVal = fianzaType === 'pct'
+                ? parseRateSafe(document.getElementById('trans-fianza')?.value)
+                : parseMoneyInput(document.getElementById('trans-fianza')?.value);
             const fianzaIva = !!document.getElementById('trans-fianza-iva')?.checked;
             const fianzaAmt = typeof calculateFianzaAmount === 'function'
                 ? calculateFianzaAmount(finalAmount, fianzaVal, fianzaType, fianzaIva)
@@ -1614,7 +1634,7 @@ form?.addEventListener('submit', (e) => {
             }
 
             if (typeof calculateAmortization === 'function') {
-                const amort = calculateAmortization(financedPrincipal, inst, rate, rateType);
+                const amort = calculateAmortization(financedPrincipal, inst, rate, rateType, resolveAccAmortMethod(accObj));
                 const keptPaid = (preservedEditMeta && step === 0) ? Math.min(inst, Math.max(0, preservedEditMeta.paidInstallments || 0)) : 0;
                 const keptExtra = (preservedEditMeta && step === 0) ? Math.max(0, round2(preservedEditMeta.extraPrincipalPaid || 0)) : 0;
                 txData.installments = inst; txData.rate = rate; txData.rateType = rateType;
@@ -1659,12 +1679,14 @@ form?.addEventListener('submit', (e) => {
             if ((accObj.category === 'credit_card' || accObj.debtType === 'revolving') && toAccount && String(toAccount) !== String(account)) {
                 const inst = Math.max(1, parseInt(document.getElementById('trans-installments')?.value, 10) || 1);
                 const isZeroChecked = !!document.getElementById('trans-zero-interest')?.checked;
-                const rate = isZeroChecked ? 0 : parseMoneyInput(document.getElementById('trans-rate')?.value);
+                const rate = isZeroChecked ? 0 : parseRateSafe(document.getElementById('trans-rate')?.value);
                 const rateType = document.getElementById('trans-rate-type')?.value || 'monthly';
 
                 if (isToCxcTarget) {
-                    const fianzaVal = parseMoneyInput(document.getElementById('trans-fianza')?.value);
                     const fianzaType = document.getElementById('trans-fianza-type')?.value || 'pct';
+                    const fianzaVal = fianzaType === 'pct'
+                        ? parseRateSafe(document.getElementById('trans-fianza')?.value)
+                        : parseMoneyInput(document.getElementById('trans-fianza')?.value);
                     const fianzaIva = !!document.getElementById('trans-fianza-iva')?.checked;
                     const fianzaAmt = typeof calculateFianzaAmount === 'function'
                         ? calculateFianzaAmount(txData.amount, fianzaVal, fianzaType, fianzaIva)
@@ -1689,7 +1711,7 @@ form?.addEventListener('submit', (e) => {
                 }
 
                 if (typeof calculateAmortization === 'function') {
-                    const amort = calculateAmortization(txData.amount, inst, rate, rateType);
+                    const amort = calculateAmortization(txData.amount, inst, rate, rateType, resolveAccAmortMethod(accObj));
                     const keptPaid = (preservedEditMeta && step === 0) ? Math.min(inst, Math.max(0, preservedEditMeta.paidInstallments || 0)) : 0;
                     const keptExtra = (preservedEditMeta && step === 0) ? Math.max(0, round2(preservedEditMeta.extraPrincipalPaid || 0)) : 0;
                     txData.installments = inst;
@@ -1786,7 +1808,7 @@ form?.addEventListener('submit', (e) => {
                     const catName = feeCat ? feeCat.name : 'Cuotas / Intereses';
                     const destLabel = toObj ? stripLeadingEmoji(toObj.name) : 'otra cuenta';
                     financeData.transactions.push({
-                        id: txData.id + 333,
+                        id: typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(txData.id + 333) : (txData.id + 333),
                         monthId: txData.monthId,
                         type: 'expense',
                         status: 'closed',
@@ -1797,6 +1819,7 @@ form?.addEventListener('submit', (e) => {
                         amount: tcAdvanceFeeAmt,
                         date: txData.date,
                         isAdjustment: false,
+                        isAdvanceFeeCharge: true,
                         installments: 1,
                         paidInstallments: 0,
                         zeroInterest: true,
@@ -1808,7 +1831,7 @@ form?.addEventListener('submit', (e) => {
                     const intCat = financeData.categories.expense.find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
                     const targetLabel = toObj ? stripLeadingEmoji(toObj.name) : 'Crédito';
                     financeData.transactions.push({
-                        id: baseDateObj.getTime() + 750 + Math.floor(Math.random() * 500),
+                        id: typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(baseDateObj.getTime() + 750) : (baseDateObj.getTime() + 750 + Math.floor(Math.random() * 500)),
                         monthId: txData.monthId,
                         type: 'expense',
                         status: 'closed',
@@ -1856,7 +1879,7 @@ form?.addEventListener('submit', (e) => {
                 }
                 if (accObj.category === 'credit_card' || accObj.debtType === 'revolving') {
                     const cAmort = typeof calculateAmortization === 'function'
-                        ? calculateAmortization(childTx.amount, cInst, cRate, cRateType)
+                        ? calculateAmortization(childTx.amount, cInst, cRate, cRateType, resolveAccAmortMethod(accObj))
                         : { payment: childTx.amount, totalWithInterest: childTx.amount };
                     childTx.isBridgeCredit = true;
                     childTx.cxcRepaymentMode = sharedRepayMode;
@@ -2446,8 +2469,10 @@ const dismissTxConfirmWave = (immediate = false) => {
         return;
     }
 
+    const animScale = typeof window.getLumenAnimScale === 'function' ? window.getLumenAnimScale() : 1;
+    const closeDelayMs = Math.max(80, Math.round(185 * (animScale || 1)));
     waveEl.classList.add('is-closing');
-    _txWaveCloseTimer = setTimeout(finalizeHide, 185);
+    _txWaveCloseTimer = setTimeout(finalizeHide, closeDelayMs);
 };
 window.dismissTxConfirmWave = dismissTxConfirmWave;
 
@@ -2530,6 +2555,16 @@ const triggerTxConfirmWave = (opts = {}) => {
     if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList.contains('app-locked')) return;
     clearPostSaveBalanceToast();
     clearTxWaveTimers();
+
+    const configuredDurationMs = typeof window.getTxConfirmWaveDurationMs === 'function'
+        ? window.getTxConfirmWaveDurationMs()
+        : 1850;
+    if (configuredDurationMs === 0 && !opts.isPreview) {
+        const subTxt = String(opts.subtitle || 'Movimiento guardado').trim();
+        const balTxt = String(opts.balanceText || '').trim();
+        window.showLumenToast?.(balTxt ? `${subTxt} · ${balTxt}` : subTxt, 'success', 2000);
+        return;
+    }
 
     // Evitar que el clon fantasma de cierre de iOS parpadee debajo de la onda
     document.getElementById('tx-morph-close-ghost')?.remove();
@@ -2621,6 +2656,9 @@ const triggerTxConfirmWave = (opts = {}) => {
         window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     );
 
+    const animScale = typeof window.getLumenAnimScale === 'function' ? window.getLumenAnimScale() : 1;
+    const settleDelayMs = Math.max(120, Math.min(Math.round(320 * (animScale || 1)), Math.max(220, configuredDurationMs - 250)));
+
     waveEl.classList.remove('hidden', 'is-active', 'is-settled', 'is-closing');
     if (reducedMotion) {
         waveEl.classList.add('is-settled', 'is-active');
@@ -2629,7 +2667,7 @@ const triggerTxConfirmWave = (opts = {}) => {
         waveEl.classList.add('is-active');
         _txWaveSettleTimer = setTimeout(() => {
             waveEl.classList.add('is-settled');
-        }, 320);
+        }, settleDelayMs);
     }
 
     try {
@@ -2642,7 +2680,7 @@ const triggerTxConfirmWave = (opts = {}) => {
 
     _txWaveAutoTimer = setTimeout(() => {
         dismissTxConfirmWave(false);
-    }, 1850);
+    }, configuredDurationMs);
 };
 window.triggerTxConfirmWave = triggerTxConfirmWave;
 
@@ -2669,8 +2707,9 @@ document.addEventListener('submit', (e) => {
         ? parseMoneyInput(document.getElementById('amount')?.value)
         : 0;
     const curCode = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
-    const fxRate = curCode !== 'COP'
-        ? ((financeData?.exchangeRates && financeData.exchangeRates[curCode]) || (curCode === 'USD' ? 4150 : 4420))
+    const alreadyConvertedToCop = Boolean(pendingTxTagsPayload && pendingTxTagsPayload.fxRollback);
+    const fxRate = (curCode !== 'COP' && !alreadyConvertedToCop)
+        ? resolveActiveTxCurrencyRate(curCode)
         : 1;
 
     const isPendingChecked = Boolean(document.getElementById('tx-status-pending-check')?.checked);
@@ -2918,7 +2957,9 @@ const autoFillBudgetedAmountForTransaction = (force = false) => {
     }
 
     const dateVal = document.getElementById('trans-date')?.value;
-    const targetMonthId = (dateVal && dateVal.length >= 7) ? dateVal.slice(0, 7) : getMonthId(viewDate);
+    const targetMonthId = (dateVal && /^\d{4}-\d{2}-\d{2}$/.test(dateVal))
+        ? getMonthId(new Date(`${dateVal}T12:00:00`))
+        : ((dateVal && dateVal.length >= 7) ? dateVal.slice(0, 7) : getMonthId(viewDate));
     const excludeTxId = document.getElementById('edit-id')?.value || null;
 
     const info = getRemainingBudgetForSelection(typeSelect.value, catName, subName || 'General', targetMonthId, excludeTxId);
@@ -3002,7 +3043,11 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
     const rateInput = document.getElementById('trans-rate'), rateTypeSelect = document.getElementById('trans-rate-type'), zeroCheck = document.getElementById('trans-zero-interest');
     const isRevDebt = acc.category === 'debt' && acc.debtType === 'revolving';
     const defRate = isRevDebt ? (parseFloat(acc.debtRate) || 0) : (parseFloat(acc.rate) || 0);
-    const cardZeroMax = isRevDebt ? 0 : Math.max(1, parseInt(acc.zeroInterestMax, 10) || 1);
+    const oneQuotaZero = (!isRevDebt && window.LumenCalc?.isOneInstallmentZeroInterest)
+        ? window.LumenCalc.isOneInstallmentZeroInterest(acc)
+        : !isRevDebt;
+    const rawZeroMax = parseInt(acc.zeroInterestMax, 10) || 0;
+    const cardZeroMax = isRevDebt ? 0 : (rawZeroMax > 0 ? rawZeroMax : (oneQuotaZero ? 1 : 0));
 
     if (syncMode) {
         rateTypeSelect.value = isRevDebt ? (acc.debtRateType || 'annual') : (acc.rateType || 'monthly');
@@ -3011,7 +3056,8 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
                 zeroCheck.checked = (isRevDebt || isCardAdvance) ? (defRate <= 0) : (installments <= cardZeroMax || defRate <= 0);
             }
         }
-        rateInput.value = zeroCheck?.checked ? '0' : (defRate > 0 ? formatNumberInput(defRate) : '0');
+        const fmtR = typeof formatRateDisplay === 'function' ? formatRateDisplay : formatNumberInput;
+        rateInput.value = zeroCheck?.checked ? '0' : (defRate > 0 ? fmtR(defRate) : '0');
     }
 
     const zeroHintEl = document.getElementById('zero-interest-hint');
@@ -3033,8 +3079,11 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
         }
     }
 
-    const fianzaVal = isCardAdvance ? 0 : parseMoneyInput(document.getElementById('trans-fianza')?.value);
+    const parseR = typeof parseRateInput === 'function' ? parseRateInput : parseMoneyInput;
     const fianzaType = document.getElementById('trans-fianza-type')?.value || 'pct';
+    const fianzaVal = isCardAdvance
+        ? 0
+        : (fianzaType === 'pct' ? parseR(document.getElementById('trans-fianza')?.value) : parseMoneyInput(document.getElementById('trans-fianza')?.value));
     const fianzaIva = !isCardAdvance && !!document.getElementById('trans-fianza-iva')?.checked;
     const fianzaAmt = (!isCardAdvance && typeof calculateFianzaAmount === 'function')
         ? calculateFianzaAmount(amount, fianzaVal, fianzaType, fianzaIva)
@@ -3046,8 +3095,11 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
         fianzaNoteEl.innerText = fianzaAmt > 0 ? `+${formatMoney(fianzaAmt)} (Cap: ${formatCompact(financedPrincipal)})` : '';
     }
 
-    const effectiveRate = zeroCheck?.checked ? 0 : parseMoneyInput(rateInput.value);
-    const amort = calculateAmortization(financedPrincipal, installments, effectiveRate, rateTypeSelect.value);
+    const effectiveRate = zeroCheck?.checked ? 0 : parseR(rateInput.value);
+    const previewAmortMethod = (!isRevDebt && window.LumenCalc?.resolveCardAmortMethod)
+        ? window.LumenCalc.resolveCardAmortMethod(acc)
+        : 'french';
+    const amort = calculateAmortization(financedPrincipal, installments, effectiveRate, rateTypeSelect.value, previewAmortMethod);
 
     const bridgeOptsBox = document.getElementById('tx-cxc-bridge-options');
     const waiveRowEl = document.getElementById('tx-cxc-waive-interest-row');
@@ -3101,7 +3153,8 @@ document.getElementById('toggle-tx-amort-btn')?.addEventListener('click', () => 
 document.getElementById('trans-installments')?.addEventListener('input', () => updateCCInstallmentsPreview('installments'));
 document.getElementById('trans-rate')?.addEventListener('input', (e) => {
     const zChk = document.getElementById('trans-zero-interest');
-    if (zChk && parseMoneyInput(e.target.value) > 0) zChk.checked = false;
+    const typedR = typeof parseRateInput === 'function' ? parseRateInput(e.target.value) : parseMoneyInput(e.target.value);
+    if (zChk && typedR > 0) zChk.checked = false;
     updateCCInstallmentsPreview(false);
 });
 document.getElementById('trans-rate-type')?.addEventListener('change', () => updateCCInstallmentsPreview(false));
@@ -3179,13 +3232,20 @@ window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
             const targetTx = financeData.transactions.find(t => String(t.id) === String(item.txId));
             if (!targetTx) return;
 
+            const targetAccObj = typeof getAccountObj === 'function' ? getAccountObj(targetTx.account) : null;
+            const targetAmortMethod = (targetAccObj?.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
+                ? window.LumenCalc.resolveCardAmortMethod(targetAccObj)
+                : 'french';
+            const oneZero = (targetAccObj?.category === 'credit_card' && window.LumenCalc?.isOneInstallmentZeroInterest)
+                ? window.LumenCalc.isOneInstallmentZeroInterest(targetAccObj)
+                : true;
             const inst = Math.max(1, parseInt(targetTx.installments, 10) || 1);
             const paid = Math.max(0, parseInt(targetTx.paidInstallments, 10) || 0);
-            const isZero = targetTx.zeroInterest !== undefined ? !!targetTx.zeroInterest : (inst === 1);
+            const isZero = targetTx.zeroInterest !== undefined ? !!targetTx.zeroInterest : (inst === 1 && oneZero);
             const rate = isZero ? 0 : (parseFloat(targetTx.rate) || 0);
             const rateType = targetTx.rateType || 'monthly';
             const amort = typeof calculateAmortization === 'function'
-                ? calculateAmortization(round2(targetTx.amount), inst, rate, rateType)
+                ? calculateAmortization(round2(targetTx.amount), inst, rate, rateType, targetAmortMethod)
                 : { schedule: [], monthlyRate: 0, payment: 0 };
 
             if (item.mode === 'extraordinary') {
@@ -3200,7 +3260,7 @@ window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
                 } else if ((item.strategy || strategy) === 'reduce_quota') {
                     const remInst = Math.max(1, inst - paid);
                     item.prevMonthlyQuota = targetTx.monthlyQuota;
-                    targetTx.monthlyQuota = calculateAmortization(newRemCap, remInst, rate, rateType).payment;
+                    targetTx.monthlyQuota = calculateAmortization(newRemCap, remInst, rate, rateType, targetAmortMethod).payment;
                 }
             } else {
                 const remSchedule = amort.schedule.slice(paid);
@@ -4626,7 +4686,9 @@ document.getElementById('btn-add-split-item')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-open-split-modal')?.addEventListener('click', () => {
-    const baseAmt = parseMoneyInput(document.getElementById('amount')?.value);
+    const baseAmt = typeof window.getActiveTxAmountCop === 'function'
+        ? window.getActiveTxAmountCop()
+        : parseMoneyInput(document.getElementById('amount')?.value);
     if (baseAmt <= 0) { alert('Ingresa primero el Monto Total en el formulario principal.'); return; }
     splitState.type = typeSelect.value;
     splitState.baseAmount = baseAmt;
@@ -4781,6 +4843,20 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
         const splitAccObj = getAccountObj(item.account);
         const isCreditSplit = splitState.type === 'expense' && (splitAccObj.category === 'credit_card' || splitAccObj.debtType === 'revolving');
 
+        const activeTripCfg = (splitState.type === 'expense' && financeData?.tripMode?.active && typeof normalizeTripConfig === 'function')
+            ? normalizeTripConfig(financeData.tripMode)
+            : null;
+        const rawSplitTags = document.getElementById('trans-tags')?.value || '';
+        const splitTags = typeof extractTransactionTags === 'function'
+            ? extractTransactionTags(rawSplitTags, `${commonDesc} ${item.description || ''}`)
+            : [];
+        if (activeTripCfg && activeTripCfg.active && activeTripCfg.tag && !splitTags.includes(activeTripCfg.tag)) {
+            splitTags.push(activeTripCfg.tag);
+        }
+        const activeSplitLegId = (activeTripCfg && activeTripCfg.active && activeTripCfg.hasMultiLegs)
+            ? (window._activeTxTripLegId || (activeTripCfg.activeLegId !== 'all' ? activeTripCfg.activeLegId : ''))
+            : '';
+
         const splitTx = {
             id: parentTxId,
             monthId: mIdSplit,
@@ -4796,7 +4872,14 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
             budgetedAmount: status === 'pending' ? partMyExpense : 0,
             date: dateFormatted,
             isAdjustment: false,
-            splitGroupId: splitGroupId
+            splitGroupId: splitGroupId,
+            ...(splitTags.length > 0 ? { tags: splitTags } : {}),
+            ...(activeTripCfg && activeTripCfg.active ? {
+                isTripIsolated: activeTripCfg.isolateBudget !== false,
+                tripName: activeTripCfg.name,
+                ...(activeTripCfg.tripId ? { tripId: activeTripCfg.tripId } : {}),
+                ...(activeSplitLegId ? { tripLegId: activeSplitLegId } : {})
+            } : {})
         };
 
         if (isCreditSplit) {
@@ -4943,7 +5026,7 @@ const updateCoinRoundingUI = () => {
     const acc = document.getElementById('account')?.value || '';
     const accObj = getAccountObj(acc);
     const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        ? resolveActiveTxCurrencyRate(activeTxCurrency)
         : 1;
     const amount = Math.round(parseMoneyInput(document.getElementById('amount')?.value) * fxRate);
     // Solo cuentas de activo/liquidez reales (nunca tarjetas de crédito, deudas ni CxC)
@@ -5558,7 +5641,7 @@ const renderTxTemplatesStrip = () => {
                 const desc = (document.getElementById('description')?.value || '').trim();
                 const rawAmt = parseMoneyInput(document.getElementById('amount')?.value);
                 const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-                    ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+                    ? resolveActiveTxCurrencyRate(activeTxCurrency)
                     : 1;
                 const amtCop = round2(rawAmt * fxRate);
                 const acc = document.getElementById('account')?.value || '';
@@ -5921,9 +6004,9 @@ const renderTransactionGmfPreview = () => {
     const rawAmt = parseMoneyInput(document.getElementById('amount')?.value);
     const isCopCurrency = typeof activeTxCurrency === 'undefined' || activeTxCurrency === 'COP';
 
-    // Convertir moneda si el usuario está registrando en USD/EUR
+    // Convertir moneda activa (soporta las 34 divisas configuradas)
     const rate = !isCopCurrency
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        ? resolveActiveTxCurrencyRate(activeTxCurrency)
         : 1;
     const amountCop = round2(rawAmt * rate);
 
@@ -6374,6 +6457,9 @@ document.addEventListener('submit', (e) => {
 
         const editId = document.getElementById('edit-id')?.value || '';
         const prevTx = editId ? (financeData.transactions || []).find((t) => String(t.id) === String(editId)) : null;
+        const existingGmfRef = editId
+            ? (financeData.transactions || []).find((t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(editId)) || null
+            : null;
         const wasPending = Boolean(prevTx && prevTx.status === 'pending');
         const isPendingChecked = Boolean(document.getElementById('tx-status-pending-check')?.checked);
         const status = isPendingChecked ? 'pending' : (document.getElementById('trans-status')?.value || 'closed');
@@ -6386,15 +6472,15 @@ document.addEventListener('submit', (e) => {
             Boolean(editId && prevTx?.isSameBankTransfer)
         );
 
-        if ((!editId || wasPending) && (type === 'expense' || type === 'transfer')) {
-            const accountId = document.getElementById('account')?.value || '';
-            const toAccountId = document.getElementById('to-account')?.value || '';
-            const amountCop = parseMoneyInput(document.getElementById('amount')?.value);
-            const dateVal = document.getElementById('trans-date')?.value;
-            const timeVal = document.getElementById('trans-time')?.value || '12:00';
-            const parsedDt = dateVal ? new Date(`${dateVal}T${timeVal}`) : new Date();
-            const dateObj = Number.isNaN(parsedDt.getTime()) ? new Date() : parsedDt;
+        const accountId = document.getElementById('account')?.value || '';
+        const toAccountId = document.getElementById('to-account')?.value || '';
+        const amountCop = parseMoneyInput(document.getElementById('amount')?.value);
+        const dateVal = document.getElementById('trans-date')?.value;
+        const timeVal = document.getElementById('trans-time')?.value || '12:00';
+        const parsedDt = dateVal ? new Date(`${dateVal}T${timeVal}`) : new Date();
+        const dateObj = Number.isNaN(parsedDt.getTime()) ? new Date() : parsedDt;
 
+        if ((!editId || wasPending) && (type === 'expense' || type === 'transfer')) {
             const gmf = (status === 'closed' && !userOptedOut && typeof calculateTransactionGmf === 'function')
                 ? calculateTransactionGmf({
                     accountId,
@@ -6411,6 +6497,8 @@ document.addEventListener('submit', (e) => {
                 pendingTxGmfPayload = {
                     editId,
                     wasPending,
+                    isClosedEdit: false,
+                    existingGmfRef,
                     status,
                     accountId,
                     type,
@@ -6420,10 +6508,29 @@ document.addEventListener('submit', (e) => {
                     gmfAmount: round2(gmf.gmfAmount || 0),
                     desc: stripLeadingEmoji(document.getElementById('description')?.value || 'Movimiento').trim(),
                     dateObj,
-                    beforeCount: financeData.transactions.length
+                    beforeCount: financeData.transactions.length,
+                    beforeIds: new Set((financeData.transactions || []).map((t) => String(t?.id)))
                 };
                 window._lumenGmfCommitQueued = true;
             }
+        } else if (editId && !wasPending && (existingGmfRef || type === 'expense' || type === 'transfer')) {
+            pendingTxGmfPayload = {
+                editId,
+                wasPending: false,
+                isClosedEdit: true,
+                existingGmfRef,
+                status,
+                accountId,
+                toAccountId,
+                type,
+                isSameBank,
+                userOptedOut,
+                amountCop,
+                desc: stripLeadingEmoji(document.getElementById('description')?.value || 'Movimiento').trim(),
+                dateObj,
+                beforeIds: new Set((financeData.transactions || []).filter((t) => String(t?.id) !== String(editId)).map((t) => String(t?.id)))
+            };
+            window._lumenGmfCommitQueued = true;
         }
     }
 }, true);
@@ -6462,7 +6569,8 @@ document.addEventListener('submit', (e) => {
                 if (createdGmf) mutated = true;
             }
         } else if (payload.editId && payload.wasPending) {
-            const editedTx = (financeData.transactions || []).find((t) => !t.isDeleted && String(t.id) === String(payload.editId));
+            const editedTx = (financeData.transactions || []).find((t) => !t.isDeleted && String(t.id) === String(payload.editId))
+                || (financeData.transactions || []).find((t) => t && !t.isDeleted && !t.isGmfTax && !t.linkedToTransfer && !payload.beforeIds?.has(String(t.id)));
             if (editedTx) {
                 if (payload.isSameBank && editedTx.type === 'transfer') {
                     editedTx.isSameBankTransfer = true;
@@ -6475,6 +6583,61 @@ document.addEventListener('submit', (e) => {
                         dateObj: payload.dateObj
                     });
                     if (createdGmf) mutated = true;
+                }
+            }
+        } else if (payload.editId && payload.isClosedEdit) {
+            const targetIdStr = payload.existingGmfRef?.parentId ? String(payload.existingGmfRef.parentId) : String(payload.editId);
+            const editedTx = (financeData.transactions || []).find((t) => t && !t.isDeleted && String(t.id) === targetIdStr)
+                || (financeData.transactions || []).find((t) => t && !t.isDeleted && !t.isGmfTax && !t.linkedToTransfer && !payload.beforeIds?.has(String(t.id)));
+            if (editedTx) {
+                const gmfIdx = (financeData.transactions || []).findIndex((t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(editedTx.id));
+                const shouldHaveGmf = editedTx.status !== 'pending'
+                    && !editedTx.isAdjustment
+                    && !editedTx.isGmfTax
+                    && !editedTx.gmfOptOut
+                    && !payload.userOptedOut
+                    && (editedTx.type === 'expense' || editedTx.type === 'transfer');
+
+                if (!shouldHaveGmf) {
+                    if (gmfIdx !== -1) {
+                        financeData.transactions.splice(gmfIdx, 1);
+                        mutated = true;
+                    }
+                } else if (typeof calculateTransactionGmf === 'function') {
+                    const extraLinked = editedTx.type === 'transfer' ? round2(editedTx.extraCharges || 0) : 0;
+                    const grossEvalAmt = round2(round2(editedTx.amount || 0) + extraLinked);
+                    const gmfEval = calculateTransactionGmf({
+                        accountId: editedTx.account,
+                        amount: grossEvalAmt,
+                        type: editedTx.type,
+                        toAccountId: editedTx.toAccount || '',
+                        isSameBank: Boolean(editedTx.isSameBankTransfer),
+                        dateObj: payload.dateObj,
+                        excludeTxId: editedTx.id
+                    });
+                    const nextGmfAmt = round2(gmfEval?.gmfAmount || 0);
+                    if (nextGmfAmt > 0) {
+                        if (gmfIdx !== -1) {
+                            const gmfChild = financeData.transactions[gmfIdx];
+                            gmfChild.amount = nextGmfAmt;
+                            gmfChild.account = editedTx.account;
+                            gmfChild.monthId = editedTx.monthId;
+                            gmfChild.date = editedTx.date;
+                            gmfChild.description = `4x1000 (GMF): ${stripLeadingEmoji(editedTx.description || 'Movimiento').trim() || 'Movimiento'}`;
+                            mutated = true;
+                        } else {
+                            const createdGmf = window.ensureGmfTaxForClosedTx(editedTx, {
+                                grossAmountOverride: grossEvalAmt,
+                                descOverride: editedTx.description,
+                                isSameBank: Boolean(editedTx.isSameBankTransfer),
+                                dateObj: payload.dateObj
+                            });
+                            if (createdGmf) mutated = true;
+                        }
+                    } else if (gmfIdx !== -1) {
+                        financeData.transactions.splice(gmfIdx, 1);
+                        mutated = true;
+                    }
                 }
             }
         }
@@ -6491,6 +6654,7 @@ document.addEventListener('submit', (e) => {
 // ==========================================
 window.openGmfWelcomeModal = () => {
     if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) return;
+    if (window.LUMEN_IS_WEB_DEMO === true || financeData?.isDemoMode) return;
     if (typeof hasAnyGmfConfiguredAccount === 'function' && hasAnyGmfConfiguredAccount()) return;
 
     const bankAssets = (financeData.customAccounts || []).filter(
@@ -6787,7 +6951,7 @@ function executeMasterRecalculation() {
                 const hasDest = Boolean(
                     tx.toAccount && (validAccountIds.has(String(tx.toAccount)) || isPreservedHistoricalPocket(tx.toAccount, tx._toAccLabel))
                 );
-                return hasOrigin || hasDest;
+                return hasOrigin && hasDest;
             }
             return hasOrigin;
         });
@@ -6806,7 +6970,9 @@ function executeMasterRecalculation() {
             }
         });
 
-        // 4. GUARDAR EN BÓVEDA Y REINICIAR DE FORMA TRANSACCIONAL
+        if (typeof syncCxcRealizedIncomes === 'function') syncCxcRealizedIncomes();
+
+        // 4. GUARDAR EN BÓVEDA + INDEXEDDB Y REINICIAR DE FORMA TRANSACCIONAL
         localStorage.setItem('myFinances', JSON.stringify(financeData));
         if (typeof window.openBentoAlertModal === 'function') {
             window.openBentoAlertModal(`¡Mantenimiento exitoso!\nSe revisó el historial y se ajustaron ${repairedCount} anomalías.`, { title: 'Sincronización Completa', buttonText: 'Entendido' });
@@ -6814,6 +6980,7 @@ function executeMasterRecalculation() {
         
         setTimeout(async () => {
             await window.LumenSecurity?.flushVault?.();
+            await window.LumenDB?.flush?.();
             window.location.reload();
         }, 2200);
 
@@ -6895,6 +7062,21 @@ window.openQuickTxFlow = (mode = 'income') => {
 
     const safeType = (mode === 'expense' || mode === 'transfer') ? mode : 'income';
     window.openOmniModal({ type: safeType });
+};
+
+window.openAccountsOverviewFlow = () => {
+    if (!prepareSafeFlowTransition()) return;
+    const accountsModal = document.getElementById('accounts-modal');
+    if (accountsModal) {
+        document.getElementById('account-detail-view')?.classList.add('hidden');
+        document.getElementById('accounts-list-view')?.classList.remove('hidden');
+        if (typeof renderAccountsBreakdown === 'function') {
+            renderAccountsBreakdown(currentBalances);
+        }
+        accountsModal.classList.remove('hidden');
+    } else {
+        document.getElementById('drawer-accounts')?.click();
+    }
 };
 
 window.openCardsOverviewFlow = () => {

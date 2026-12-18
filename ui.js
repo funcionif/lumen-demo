@@ -157,6 +157,8 @@
     const buildMateCreditCardHtml = ({
         id,
         name,
+        customColor = '',
+        cardStyle = 'solid',
         isDefault = false,
         statusLabel = 'Al día',
         isWarn = false,
@@ -166,7 +168,7 @@
         metaLine = ''
     }) => {
         const tokens = globalThis.LumenTheme?.resolveEntityTokens
-            ? globalThis.LumenTheme.resolveEntityTokens({ id, name, customColor: arguments[0]?.customColor }, id || name)
+            ? globalThis.LumenTheme.resolveEntityTokens({ id, name, customColor, cardStyle, category: 'credit_card' }, id || name)
             : { solid: '#1E293B', inkOnSolid: '#FFFFFF' };
         const clampedPct = Math.max(0, Math.min(100, Math.round(Number(usedPct) || 0)));
         const openDetailArgs = escAttr(JSON.stringify([String(id), 'cards']));
@@ -976,6 +978,48 @@
         if (!mount.dataset.heroCustomPickerBound) {
             mount.dataset.heroCustomPickerBound = '1';
             mount.addEventListener('click', (ev) => {
+                const helpBtn = ev.target?.closest?.('#harmony-entities-help-btn');
+                if (helpBtn) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const helpMsg = [
+                        'Desde aquí puedes cambiar el color propio de tus cuentas, tarjetas y categorías más usadas en un toque.',
+                        '',
+                        '• Toca cualquier botón para elegir entre 18 tonos mate o un color personalizado (con contraste legible automático).',
+                        '• En cuentas y tarjetas también puedes elegir si la tarjeta se ve Sólida, Tintada o con Borde.',
+                        '• Ese color se reflejará en Movimientos, Presupuesto, Cuentas y Tarjetas.',
+                        '• Para personalizar el resto de tus productos o categorías, toca el ícono de paleta dentro de cada sección.'
+                    ].join('\n');
+                    if (typeof globalThis.openBentoAlertModal === 'function') {
+                        globalThis.openBentoAlertModal(helpMsg, {
+                            title: 'Colores por cuenta y categoría',
+                            subtitle: 'Personalización individual',
+                            buttonText: 'Entendido'
+                        });
+                    } else {
+                        alert(helpMsg);
+                    }
+                    return;
+                }
+
+                const dockBtn = ev.target?.closest?.('[data-dock-contrast]');
+                if (dockBtn) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+                    globalThis.LumenTheme?.setDockContrast?.(dockBtn.getAttribute('data-dock-contrast'));
+                    return;
+                }
+
+                const autoSemBtn = ev.target?.closest?.('#harmony-sem-auto-btn');
+                if (autoSemBtn) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+                    globalThis.LumenTheme?.harmonizeSemantics?.();
+                    return;
+                }
+
                 const trg = ev.target?.closest?.('#harmony-hero-custom-trigger');
                 if (!trg) return;
                 ev.preventDefault();
@@ -1017,8 +1061,9 @@
         ];
 
         const entityPreviewItems = [];
-        if (globalThis.financeData) {
-            (globalThis.financeData.customAccounts || [])
+        const liveFd = getLiveFinanceDataUI();
+        if (liveFd) {
+            (liveFd.customAccounts || [])
                 .filter((a) => a && !String(a.id).startsWith('CxC_'))
                 .slice(0, 4)
                 .forEach((a) => {
@@ -1027,7 +1072,7 @@
                     entityPreviewItems.push({ type: 'account', id: a.id, label: cleanLbl, hex: tk.solid });
                 });
 
-            (globalThis.financeData.categories?.expense || [])
+            (liveFd.categories?.expense || [])
                 .filter((c) => c && !c.isArchived)
                 .slice(0, 4)
                 .forEach((c) => {
@@ -1063,6 +1108,17 @@
                     return `<button type="button" class="segmented-btn${isAct ? ' active' : ''}" data-canvas-id="${escAttr(cp.id)}" data-lumen-cmd="setCanvasPreset" data-lumen-args="${args}">${escHtml(cp.label)}</button>`;
                 }).join('')}
                </div>`;
+
+        const activeAccentObj = st.compatibleAccents.find((a) => a.hex.toUpperCase() === st.accentHex.toUpperCase());
+        const activeAccentLabel = activeAccentObj ? activeAccentObj.label : st.accentHex.toUpperCase();
+        const dockContrastLabels = {
+            subtle: 'Sutil',
+            medium: 'Medio',
+            high: 'Alto',
+            hero: 'Color principal'
+        };
+        const activeDockMode = st.dockContrast || 'medium';
+        const activeDockLabel = dockContrastLabels[activeDockMode] || 'Medio';
 
         const accentCirclesHtml = st.compatibleAccents.map((acc) => {
             const isSel = acc.hex.toUpperCase() === st.accentHex.toUpperCase();
@@ -1115,6 +1171,14 @@
 
             const accentHeadEl = mount.querySelector('#harmony-accent-heading');
             if (accentHeadEl) accentHeadEl.textContent = `2. Acentos compatibles con ${activeHeroLabel}`;
+            const accentLblEl = mount.querySelector('#harmony-accent-active-label');
+            if (accentLblEl) accentLblEl.textContent = activeAccentLabel;
+
+            const dockLblEl = mount.querySelector('#harmony-dock-active-label');
+            if (dockLblEl) dockLblEl.textContent = activeDockLabel;
+            mount.querySelectorAll('#harmony-dock-segmented [data-dock-contrast]').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-dock-contrast') === activeDockMode);
+            });
 
             const accBtns = existingAccentRow.querySelectorAll('.harmony-circle-btn');
             if (accBtns.length === st.compatibleAccents.length) {
@@ -1136,21 +1200,58 @@
                 existingAccentRow.innerHTML = accentCirclesHtml;
             }
 
+            const semSubEl = mount.querySelector('#harmony-sem-subtitle');
+            if (semSubEl) {
+                semSubEl.textContent = `6 tonos por rol armonizados con ${activeHeroLabel}`;
+            }
+
+            const semAutoBtn = mount.querySelector('#harmony-sem-auto-btn');
+            if (semAutoBtn) {
+                const isSync = Boolean(st.isSemanticsHarmonized);
+                semAutoBtn.classList.toggle('is-synced', isSync);
+                semAutoBtn.disabled = isSync;
+                semAutoBtn.innerHTML = isSync ? `${iconSvg('check', 12)} En armonía` : 'Armonizar';
+            }
+
             semRolesMeta.forEach((roleInfo) => {
                 const rowEl = mount.querySelector(`.harmony-sem-row[data-sem-role="${roleInfo.key}"]`);
                 if (!rowEl) return;
-                const opts = Theme.SEMANTIC_OPTIONS[roleInfo.key] || [];
+                const opts = st.semanticPalettes?.[roleInfo.key] || (Theme.SEMANTIC_OPTIONS[roleInfo.key] || []).slice(0, 6);
                 const activeRoleHex = String(st.semantics[roleInfo.key] || '').toUpperCase();
-                const activeOpt = opts.find((o) => o.hex.toUpperCase() === activeRoleHex);
+                const recHex = String(st.recommendedSemantics?.[roleInfo.key] || '').toUpperCase();
+                const activeOpt = opts.find((o) => String(o.canonicalHex || o.hex).toUpperCase() === activeRoleHex);
                 const roleLbl = rowEl.querySelector('.harmony-sem-active-label');
-                if (roleLbl) roleLbl.textContent = activeOpt ? activeOpt.label : activeRoleHex;
-                rowEl.querySelectorAll('.harmony-circle-btn[data-sem-hex]').forEach((btn) => {
-                    const sel = btn.getAttribute('data-sem-hex') === activeRoleHex;
-                    btn.classList.toggle('active', sel);
-                    const hasSvg = Boolean(btn.querySelector('svg'));
-                    if (sel && !hasSvg) btn.innerHTML = iconSvg('check', 14);
-                    else if (!sel && hasSvg) btn.innerHTML = '';
-                });
+                if (roleLbl) {
+                    roleLbl.textContent = activeOpt ? activeOpt.label : activeRoleHex;
+                    roleLbl.style.borderLeftColor = activeOpt ? activeOpt.hex : activeRoleHex;
+                }
+
+                const semBtns = rowEl.querySelectorAll('.harmony-circle-btn');
+                if (semBtns.length === opts.length) {
+                    opts.forEach((o, idx) => {
+                        const btn = semBtns[idx];
+                        const canonUp = String(o.canonicalHex || o.hex).toUpperCase();
+                        const dispHex = o.hex;
+                        const ink = Theme.getAccessibleInk(dispHex);
+                        const sel = canonUp === activeRoleHex;
+                        const isRec = canonUp === recHex;
+                        const tip = isRec ? `${o.label} · Sugerido para ${activeHeroLabel}` : o.label;
+
+                        btn.disabled = false;
+                        btn.classList.toggle('active', sel);
+                        btn.classList.toggle('is-recommended', isRec);
+                        btn.style.backgroundColor = dispHex;
+                        btn.style.color = ink;
+                        btn.setAttribute('data-sem-hex', canonUp);
+                        btn.setAttribute('data-lumen-args', JSON.stringify([roleInfo.key, canonUp]));
+                        btn.title = tip;
+                        btn.setAttribute('aria-label', `${roleInfo.label}: ${tip}`);
+
+                        const hasSvg = Boolean(btn.querySelector('svg'));
+                        if (sel && !hasSvg) btn.innerHTML = iconSvg('check', 14);
+                        else if (!sel && hasSvg) btn.innerHTML = '';
+                    });
+                }
             });
 
             const entCard = mount.querySelector('#harmony-entities-card');
@@ -1193,24 +1294,43 @@
         }).join('');
 
         // 3. Semantica financiera acotada por rol
+        const resolveSemUsageHint = (roleInfo) => {
+            const probe = `${roleInfo?.key || ''} ${roleInfo?.label || ''}`.toLowerCase();
+            if (probe.includes('income') || probe.includes('ingreso')) return 'Entradas (+$), rendimientos y estados al día';
+            if (probe.includes('expense') || probe.includes('gasto')) return 'Montos de gastos diarios (-$) en Movimientos';
+            if (probe.includes('saving') || probe.includes('ahorro')) return 'Barras de metas y presupuesto en ritmo sano';
+            if (probe.includes('alert') || probe.includes('warn')) return 'Pendientes por confirmar, vencimientos y topes +75%';
+            return '';
+        };
+
         const semanticsRowsHtml = semRolesMeta.map((roleInfo) => {
-            const opts = Theme.SEMANTIC_OPTIONS[roleInfo.key] || [];
+            const opts = st.semanticPalettes?.[roleInfo.key] || (Theme.SEMANTIC_OPTIONS[roleInfo.key] || []).slice(0, 6);
             const activeRoleHex = String(st.semantics[roleInfo.key] || '').toUpperCase();
-            const activeOpt = opts.find((o) => o.hex.toUpperCase() === activeRoleHex);
+            const recHex = String(st.recommendedSemantics?.[roleInfo.key] || '').toUpperCase();
+            const activeOpt = opts.find((o) => String(o.canonicalHex || o.hex).toUpperCase() === activeRoleHex);
             const activeName = activeOpt ? activeOpt.label : activeRoleHex;
+            const activeDisplayHex = activeOpt ? activeOpt.hex : activeRoleHex;
+            const usageHint = resolveSemUsageHint(roleInfo);
             return `
                 <div class="harmony-sem-row" data-sem-role="${escAttr(roleInfo.key)}">
                     <div class="harmony-sem-row-head">
-                        <span class="harmony-sem-role-label">${escHtml(roleInfo.label)}</span>
-                        <span class="harmony-sem-active-label">${escHtml(activeName)}</span>
+                        <div class="harmony-sem-role-copy">
+                            <span class="harmony-sem-role-label">${escHtml(roleInfo.label)}</span>
+                            ${usageHint ? `<small class="harmony-sem-role-sub">${escHtml(usageHint)}</small>` : ''}
+                        </div>
+                        <span class="harmony-sem-active-label" style="border-left-color:${escAttr(activeDisplayHex)};">${escHtml(activeName)}</span>
                     </div>
                     <div class="harmony-sem-swatches-row">
                         ${opts.map((o) => {
-                            const sel = o.hex.toUpperCase() === activeRoleHex;
-                            const ink = Theme.getAccessibleInk(o.hex);
-                            const args = escAttr(JSON.stringify([roleInfo.key, o.hex]));
+                            const canonUp = String(o.canonicalHex || o.hex).toUpperCase();
+                            const dispHex = o.hex;
+                            const sel = canonUp === activeRoleHex;
+                            const isRec = canonUp === recHex;
+                            const ink = Theme.getAccessibleInk(dispHex);
+                            const args = escAttr(JSON.stringify([roleInfo.key, canonUp]));
+                            const tip = isRec ? `${o.label} · Sugerido para ${activeHeroLabel}` : o.label;
                             return `
-                                <button type="button" class="harmony-circle-btn is-sem${sel ? ' active' : ''}" data-sem-hex="${escAttr(o.hex.toUpperCase())}" style="background-color:${escAttr(o.hex)}; color:${escAttr(ink)};" title="${escAttr(o.label)}" aria-label="${escAttr(`${roleInfo.label}: ${o.label}`)}" data-lumen-cmd="setSemanticColor" data-lumen-args="${args}">
+                                <button type="button" class="harmony-circle-btn is-sem${sel ? ' active' : ''}${isRec ? ' is-recommended' : ''}" data-sem-hex="${escAttr(canonUp)}" style="background-color:${escAttr(dispHex)}; color:${escAttr(ink)};" title="${escAttr(tip)}" aria-label="${escAttr(`${roleInfo.label}: ${tip}`)}" data-lumen-cmd="setSemanticColor" data-lumen-args="${args}">
                                     ${sel ? iconSvg('check', 14) : ''}
                                 </button>
                             `;
@@ -1266,8 +1386,23 @@
             </div>
 
             <div class="harmony-step-card">
-                <h4 id="harmony-accent-heading">2. Acentos compatibles con ${escHtml(activeHeroLabel)}</h4>
-                <p>Filtrados para mantener lectura nítida sobre tu color principal</p>
+                <div class="harmony-step-head-row">
+                    <h4 id="harmony-accent-heading">2. Acentos compatibles con ${escHtml(activeHeroLabel)}</h4>
+                    <span id="harmony-accent-active-label" class="harmony-sem-active-label" style="border-left-color:var(--accent);">${escHtml(activeAccentLabel)}</span>
+                </div>
+                <p style="margin-bottom:10px;">Filtrados para mantener lectura nítida sobre tu color principal</p>
+                <div class="harmony-sem-preview-box harmony-accent-preview-box" aria-label="Vista previa donde aplica el acento">
+                    <span class="harmony-sem-preview-kicker">Vista previa donde aplica</span>
+                    <div class="harmony-acc-prev-hero-strip">
+                        <span>En tarjeta principal</span>
+                        <strong>Libre seguro hoy</strong>
+                    </div>
+                    <div class="harmony-acc-prev-controls">
+                        <span class="harmony-acc-prev-chip">${iconSvg('check', 12)} Chip activo</span>
+                        <span class="harmony-acc-prev-sec">Abonar</span>
+                        <span class="harmony-acc-prev-cta">Guardar</span>
+                    </div>
+                </div>
                 <div id="harmony-accent-swatches" class="harmony-swatches-row">${accentCirclesHtml}</div>
                 <div style="display:flex; justify-content:flex-end;">
                     <span class="harmony-verified-pill">${iconSvg('check', 13)} Armonía verificada</span>
@@ -1275,14 +1410,95 @@
             </div>
 
             <div class="harmony-step-card">
-                <h4>Semántica financiera</h4>
-                <p style="margin-bottom:8px;">Tonos serenos acotados al significado de cada cifra</p>
+                <div class="harmony-step-head-row">
+                    <h4>Barra de navegación flotante</h4>
+                    <span id="harmony-dock-active-label" class="harmony-sem-active-label" style="border-left-color:var(--accent);">${escHtml(activeDockLabel)}</span>
+                </div>
+                <p style="margin-bottom:10px;">Cuánto se despega la barra inferior de las tarjetas del fondo</p>
+                <div class="harmony-dock-preview-stage" aria-label="Vista previa de barra flotante sobre tarjetas">
+                    <div class="harmony-dock-bg-card" aria-hidden="true">
+                        <div class="harmony-dock-bg-row">
+                            <span>Control mensual · Tarjeta de fondo</span>
+                            <strong>$ 240.000,00</strong>
+                        </div>
+                        <div class="harmony-dock-bg-row is-sub">
+                            <span>15 dic. · Queda $ 17.717.291</span>
+                            <span class="harmony-dock-bg-btn">Pagar</span>
+                        </div>
+                    </div>
+                    <div class="harmony-dock-mini-bar" aria-hidden="true">
+                        <div class="harmony-dock-mini-capsule">
+                            <span class="harmony-dock-mini-tab is-active">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                <span>Resumen</span>
+                            </span>
+                            <span class="harmony-dock-mini-tab">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                            </span>
+                            <span class="harmony-dock-mini-tab">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                            </span>
+                            <span class="harmony-dock-mini-tab">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                            </span>
+                        </div>
+                        <span class="harmony-dock-mini-fab">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </span>
+                    </div>
+                </div>
+                <div id="harmony-dock-segmented" class="segmented-control is-four" role="radiogroup" aria-label="Contraste de barra flotante">
+                    <button type="button" class="segmented-btn${activeDockMode === 'subtle' ? ' active' : ''}" data-dock-contrast="subtle">Sutil</button>
+                    <button type="button" class="segmented-btn${activeDockMode === 'medium' ? ' active' : ''}" data-dock-contrast="medium">Medio</button>
+                    <button type="button" class="segmented-btn${activeDockMode === 'high' ? ' active' : ''}" data-dock-contrast="high">Alto</button>
+                    <button type="button" class="segmented-btn${activeDockMode === 'hero' ? ' active' : ''}" data-dock-contrast="hero">Principal</button>
+                </div>
+            </div>
+
+            <div class="harmony-step-card">
+                <div class="harmony-step-head-row">
+                    <h4>Semántica financiera</h4>
+                    <button type="button" id="harmony-sem-auto-btn" class="harmony-sem-auto-btn${st.isSemanticsHarmonized ? ' is-synced' : ''}"${st.isSemanticsHarmonized ? ' disabled' : ''}>${st.isSemanticsHarmonized ? `${iconSvg('check', 12)} En armonía` : 'Armonizar'}</button>
+                </div>
+                <p id="harmony-sem-subtitle" style="margin-bottom:10px;">6 tonos por rol armonizados con ${escHtml(activeHeroLabel)}</p>
+                <div id="harmony-semantics-preview" class="harmony-sem-preview-box" aria-label="Vista previa de semántica financiera">
+                    <span class="harmony-sem-preview-kicker">Vista previa donde aplica</span>
+                    <div class="harmony-sem-prev-row">
+                        <span class="harmony-sem-prev-left">
+                            <span class="harmony-sem-prev-tag">Al día</span>
+                            <span class="harmony-sem-prev-txt">Ingreso en Movimientos</span>
+                        </span>
+                        <strong class="harmony-sem-prev-amt is-inc">+$ 1.250.000</strong>
+                    </div>
+                    <div class="harmony-sem-prev-row">
+                        <span class="harmony-sem-prev-left">
+                            <span class="harmony-sem-prev-txt">Gasto diario en Movimientos</span>
+                        </span>
+                        <strong class="harmony-sem-prev-amt is-exp">-$ 48.500</strong>
+                    </div>
+                    <div class="harmony-sem-prev-bar-wrap">
+                        <div class="harmony-sem-prev-row">
+                            <span class="harmony-sem-prev-left">
+                                <span class="harmony-sem-prev-txt">Meta y ritmo de presupuesto</span>
+                            </span>
+                            <strong class="harmony-sem-prev-amt is-sav">68%</strong>
+                        </div>
+                        <div class="harmony-sem-prev-track"><div class="harmony-sem-prev-fill"></div></div>
+                    </div>
+                    <div class="harmony-sem-prev-alert">
+                        <span>Pago pendiente · Tope 78%</span>
+                        <strong>Por confirmar</strong>
+                    </div>
+                </div>
                 <div>${semanticsRowsHtml}</div>
             </div>
 
             <div id="harmony-entities-card" class="harmony-step-card${entityPreviewItems.length ? '' : ' hidden'}">
-                <h4>3. Tarjetas y categorías en gama mate</h4>
-                <p>Todos comparten la misma suavidad visual</p>
+                <div class="harmony-step-head-row">
+                    <h4>3. Tarjetas y categorías en gama mate</h4>
+                    <button type="button" id="harmony-entities-help-btn" class="btn-icon-only" style="width:26px; height:26px; border-radius:999px; font-size:0.75rem; font-weight:800; flex-shrink:0;" title="¿Para qué sirve esto?" aria-label="¿Para qué sirve tarjetas y categorías en gama mate?">?</button>
+                </div>
+                <p>Toca cualquier cuenta o categoría para cambiar su color y estilo</p>
                 <div id="harmony-entities-grid" class="harmony-entity-grid" data-entities-sig="${escAttr(entitiesSig)}">${entitiesHtml}</div>
             </div>
         `;
@@ -1382,7 +1598,8 @@
             }
             const cardsModal = document.getElementById('cards-modal');
             if (cardsModal && !cardsModal.classList.contains('hidden') && typeof globalThis.renderCardsBreakdown === 'function') {
-                try { globalThis.renderCardsBreakdown(globalThis.currentBalances || {}); } catch (_) {}
+                const liveBals = (typeof currentBalances === 'object' && currentBalances) ? currentBalances : (globalThis.currentBalances || {});
+                try { globalThis.renderCardsBreakdown(liveBals); } catch (_) {}
             }
             if (typeof globalThis.renderBudgetView === 'function' && document.body?.classList.contains('budget-view-active')) {
                 try { globalThis.renderBudgetView(); } catch (_) {}

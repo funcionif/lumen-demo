@@ -311,13 +311,17 @@ function calculateCDTReturns({
  * @param {Date} [refDate=new Date()]
  */
 function evaluateCDTStatus(cdt, refDate = new Date()) {
-    const startParts = String(cdt.fechaApertura || '').split('-').map(Number);
-    const start = startParts.length === 3
+    const safeRef = (refDate instanceof Date && !Number.isNaN(refDate.getTime())) ? refDate : new Date();
+    const startParts = String(cdt?.fechaApertura || '').split('-').map(Number);
+    const candidateStart = (startParts.length === 3 && startParts.every(n => Number.isFinite(n) && n > 0))
         ? new Date(startParts[0], startParts[1] - 1, startParts[2])
-        : new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+        : null;
+    const start = (candidateStart && !Number.isNaN(candidateStart.getTime()))
+        ? candidateStart
+        : new Date(safeRef.getFullYear(), safeRef.getMonth(), safeRef.getDate());
 
-    const today = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
-    const plazoDias = Math.max(1, Math.round(Number(cdt.plazoDias) || 30));
+    const today = new Date(safeRef.getFullYear(), safeRef.getMonth(), safeRef.getDate());
+    const plazoDias = Math.max(1, Math.round(Number(cdt?.plazoDias) || 30));
 
     const maturity = new Date(start);
     maturity.setDate(maturity.getDate() + plazoDias);
@@ -328,10 +332,10 @@ function evaluateCDTStatus(cdt, refDate = new Date()) {
     const diasRestantes = Math.max(0, plazoDias - diasTranscurridos);
     const progresoPct = Math.min(100, Math.max(0, Math.round((diasTranscurridos / plazoDias) * 100)));
 
-    const proyeccionTotal = calculateCDTReturns(cdt);
+    const proyeccionTotal = calculateCDTReturns(cdt || {});
     let causadoNeto = 0;
     if (diasTranscurridos > 0) {
-        if (!cdt.periodicidad || cdt.periodicidad === 'vencimiento') {
+        if (!cdt?.periodicidad || cdt.periodicidad === 'vencimiento') {
             causadoNeto = calculateCDTReturns({ ...cdt, plazoDias: diasTranscurridos, periodicidad: 'vencimiento' }).rendimientoNeto;
         } else {
             causadoNeto = round2(proyeccionTotal.rendimientoNeto * (diasTranscurridos / plazoDias));
@@ -339,7 +343,7 @@ function evaluateCDTStatus(cdt, refDate = new Date()) {
     }
     const causadoHoy = { rendimientoNeto: causadoNeto };
 
-    const estaVencido = today >= maturity && cdt.estado !== 'liquidado';
+    const estaVencido = today >= maturity && cdt?.estado !== 'liquidado';
     const yyyy = maturity.getFullYear();
     const mm = String(maturity.getMonth() + 1).padStart(2, '0');
     const dd = String(maturity.getDate()).padStart(2, '0');
@@ -351,20 +355,26 @@ function evaluateCDTStatus(cdt, refDate = new Date()) {
         progresoPct,
         estaVencido,
         rendimientoCausadoNeto: causadoHoy.rendimientoNeto,
-        valorActualEstimado: Math.round((Number(cdt.capital || 0) + causadoHoy.rendimientoNeto) * 100) / 100,
+        valorActualEstimado: Math.round((Number(cdt?.capital || 0) + causadoHoy.rendimientoNeto) * 100) / 100,
         proyeccionTotal
     };
 }
 
 /**
- * Consolida el portafolio de CDT/CDAT y genera alertas inteligentes para Recaps y Lumi.
- * @param {Date} [refDate=new Date()]
+- Consolida el portafolio de CDT/CDAT y genera alertas inteligentes para Recaps y Lumi.
+- @param {Date} [refDate=new Date()]
  */
 function getCDTPortfolioInsights(refDate = new Date()) {
     let list = [];
     try { list = JSON.parse(localStorage.getItem('lumen_cdts_v1') || '[]'); } catch (e) { list = []; }
 
-    const activos = list.filter(item => item.estado !== 'liquidado');
+    const isPrivOn = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+    const fmtAlertCop = (val, withPlus = false) => {
+        if (isPrivOn) return '$ ****';
+        return `${withPlus ? '+' : ''}$${Math.round(Number(val) || 0).toLocaleString('es-CO')}`;
+    };
+
+    const activos = list.filter(item => item && item.estado !== 'liquidado');
     let capitalTotal = 0;
     let valorActualTotal = 0;
     let rendimientoCausadoTotal = 0;
@@ -385,8 +395,9 @@ function getCDTPortfolioInsights(refDate = new Date()) {
             alertas.push({
                 nivel: 'high',
                 tipo: 'vencido',
+                diasRestantes: 0,
                 titulo: `${item.tipo} en ${item.entidad} vencido`,
-                mensaje: `Cumplió su plazo el ${st.fechaVencimiento}. Decide si liquidas $${Math.round(st.proyeccionTotal.totalAcumulado).toLocaleString('es-CO')} a tu cuenta o lo renuevas.`
+                mensaje: `Cumplió su plazo el ${st.fechaVencimiento}. Decide si liquidas ${fmtAlertCop(st.proyeccionTotal.totalAcumulado)} a tu cuenta o lo renuevas.`
             });
         }
         // 2. Alerta: Próximo a vencer en los siguientes 10 días
@@ -394,8 +405,9 @@ function getCDTPortfolioInsights(refDate = new Date()) {
             alertas.push({
                 nivel: 'medium',
                 tipo: 'proximo_vencer',
+                diasRestantes: st.diasRestantes,
                 titulo: `${item.tipo} en ${item.entidad} vence en ${st.diasRestantes} día${st.diasRestantes === 1 ? '' : 's'}`,
-                mensaje: `El ${st.fechaVencimiento} recibirás $${Math.round(st.proyeccionTotal.totalAcumulado).toLocaleString('es-CO')} netos. Planifica si reinviertes o usas esa liquidez.`
+                mensaje: `El ${st.fechaVencimiento} recibirás ${fmtAlertCop(st.proyeccionTotal.totalAcumulado)} netos. Planifica si reinviertes o usas esa liquidez.`
             });
         }
 
@@ -407,7 +419,7 @@ function getCDTPortfolioInsights(refDate = new Date()) {
                     nivel: 'info',
                     tipo: 'corte_intereses',
                     titulo: `Corte de intereses (${item.tipo} ${item.entidad})`,
-                    mensaje: `Pago periódico estimado de +$${Math.round(st.proyeccionTotal.pagoPeriodicoNeto).toLocaleString('es-CO')} netos.`
+                    mensaje: `Pago periódico estimado de ${fmtAlertCop(st.proyeccionTotal.pagoPeriodicoNeto, true)} netos.`
                 });
             }
         }
@@ -421,7 +433,7 @@ function getCDTPortfolioInsights(refDate = new Date()) {
             nivel: 'positive',
             tipo: 'rendimiento_pasivo',
             titulo: 'Tu dinero trabajó por ti',
-            mensaje: `Tus títulos acumulan +$${Math.round(rendimientoCausadoTotal).toLocaleString('es-CO')} netos en rendimientos sin mover un dedo.`
+            mensaje: `Tus títulos acumulan ${fmtAlertCop(rendimientoCausadoTotal, true)} netos en rendimientos sin mover un dedo.`
         });
     }
 
@@ -486,13 +498,32 @@ const getGmfAccountInfo = (acc, customParams = null) => {
     };
 };
 
-const getMonthlyGmfUsedOutflows = (accountId, monthId, excludeTxId = null) => {
+const toGmfCalendarMonthId = (d = new Date()) => {
+    const dt = (d instanceof Date && !Number.isNaN(d.getTime())) ? d : new Date();
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const getTxGmfCalendarMonthId = (t) => {
+    const rawTs = Number(t?.id);
+    if (Number.isFinite(rawTs) && rawTs > 946684800000) {
+        return toGmfCalendarMonthId(new Date(rawTs));
+    }
+    if (typeof getTxEffectiveDateObj === 'function') {
+        return toGmfCalendarMonthId(getTxEffectiveDateObj(t, currentDate));
+    }
+    return String(t?.monthId || toGmfCalendarMonthId(currentDate));
+};
+
+const getMonthlyGmfUsedOutflows = (accountId, monthId = null, excludeTxId = null) => {
+    const targetCalMonth = (monthId instanceof Date)
+        ? toGmfCalendarMonthId(monthId)
+        : (/^\d{4}-\d{2}$/.test(String(monthId || '')) ? String(monthId) : toGmfCalendarMonthId(currentDate));
     let used = 0;
     (financeData.transactions || []).forEach(t => {
         if (t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee) return;
         if (t.isSharedTrip && t.paidBy === 'companion') return;
         if (excludeTxId && String(t.id) === String(excludeTxId)) return;
-        if (getTxMonthId(t) !== monthId || !isTxClosed(t)) return;
+        if (getTxGmfCalendarMonthId(t) !== targetCalMonth || !isTxClosed(t)) return;
 
         if (t.type === 'expense' && t.account === accountId) {
             used = round2(used + round2(t.amount));
@@ -519,8 +550,8 @@ const calculateTransactionGmf = ({ accountId, amount, type, toAccountId = '', is
         return { applies: false, gmfAmount: 0, taxableAmount: 0, remainingCapAfter: 0, monthlyCapCop: 0, usedThisMonth: 0, isExempt: true, needsSetup: false };
     }
 
-    const mId = getMonthId(dateObj);
-    const usedThisMonth = getMonthlyGmfUsedOutflows(accountId, mId, excludeTxId);
+    const calMId = toGmfCalendarMonthId(dateObj);
+    const usedThisMonth = getMonthlyGmfUsedOutflows(accountId, calMId, excludeTxId);
     const remainingCapBefore = Math.max(0, round2(info.monthlyCapCop - usedThisMonth));
     const taxableAmount = Math.max(0, round2(cleanAmt - remainingCapBefore));
     const rawGmf = taxableAmount * 0.004;
@@ -601,8 +632,8 @@ const calculateInverseGmfAmount = ({
     }
 
     const effDate = (dateObj instanceof Date && !isNaN(dateObj.getTime())) ? dateObj : new Date();
-    const mId = getMonthId(effDate);
-    const usedThisMonth = getMonthlyGmfUsedOutflows(accountId, mId, excludeTxId);
+    const calMId = toGmfCalendarMonthId(effDate);
+    const usedThisMonth = getMonthlyGmfUsedOutflows(accountId, calMId, excludeTxId);
     const remainingCapBefore = Math.max(0, round2(info.monthlyCapCop - usedThisMonth));
 
     // Si todo el débito deseado cabe dentro del tope exento restante (65 o 350 UVT), el 4x1000 es $0

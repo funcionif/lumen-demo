@@ -47,8 +47,14 @@ const simulateSmartPurchase = ({ amount = 0, installments = 1, paymentMethod = '
         const card = getAccountObj(cardId);
         methodLabel = stripLeadingEmoji(card.name || 'Tarjeta');
         const zeroIntMax = parseInt(card.zeroInterestMax, 10) || 0;
-        const effRate = (inst === 1 || (zeroIntMax > 0 && inst <= zeroIntMax)) ? 0 : (card.rate || 0);
-        const amort = calculateAmortization(amt, inst, effRate, card.rateType || 'monthly');
+        const oneQuotaZero = window.LumenCalc?.isOneInstallmentZeroInterest
+            ? window.LumenCalc.isOneInstallmentZeroInterest(card)
+            : true;
+        const amortMethod = window.LumenCalc?.resolveCardAmortMethod
+            ? window.LumenCalc.resolveCardAmortMethod(card)
+            : 'german';
+        const effRate = ((inst === 1 && oneQuotaZero) || (zeroIntMax > 0 && inst <= zeroIntMax)) ? 0 : (card.rate || 0);
+        const amort = calculateAmortization(amt, inst, effRate, card.rateType || 'monthly', amortMethod);
         totalCost = amort.totalWithInterest;
         totalInterest = amort.totalInterest;
         monthlyQuota = amort.payment;
@@ -218,7 +224,9 @@ const computeCashProjectionData = (horizon = 'eom') => {
     // 1. Movimientos pendientes programados
     financeData.transactions.forEach(t => {
         if (t.isDeleted || t.status !== 'pending') return;
-        const txDate = new Date(t.id);
+        const txDate = typeof getTxEffectiveDateObj === 'function'
+            ? getTxEffectiveDateObj(t, today)
+            : new Date(Number(t.id) || Date.now());
         const amt = round2(t.budgetedAmount || t.amount);
         if (t.type === 'income') {
             pushEvent(txDate, 'income', amt, t.description || 'Ingreso pendiente');
@@ -237,11 +245,18 @@ const computeCashProjectionData = (horizon = 'eom') => {
         }
     });
 
-    // 2. Nómina, tarjetas y préstamos mes a mes
+    // 2. Nómina, tarjetas y préstamos mes a mes (con saldo decreciente para evitar cobros duplicados a 30d/60d)
     const salCfg = safeJsonParse(localStorage.getItem('myFinancesSalary'), null);
+    const simCardDebt = {};
+    const simLoanDebt = {};
+    (financeData.customAccounts || []).forEach(a => {
+        if (a.category === 'credit_card') simCardDebt[a.id] = Math.max(0, round2(currSnap.bals[a.id] || 0));
+        else if (a.category === 'debt' && !a.payrollDeduction) simLoanDebt[a.id] = Math.max(0, round2(currSnap.bals[a.id] || 0));
+    });
 
     let iter = new Date(today.getFullYear(), today.getMonth(), 1);
     const endMonthStart = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    let monthStep = 0;
 
     while (iter <= endMonthStart) {
         const y = iter.getFullYear();
@@ -250,55 +265,85 @@ const computeCashProjectionData = (horizon = 'eom') => {
         const daysInM = new Date(y, m + 1, 0).getDate();
 
         if (salCfg && salCfg.basicSalary > 0) {
-            const pStatus = getPayrollMonthStatus(mId, salCfg);
-            const paySlots = pStatus.isBiweekly
-                ? [
-                    { day: pStatus.d1, amount: pStatus.remNet1Q, label: 'Nómina (1Q)' },
-                    { day: pStatus.d2, amount: pStatus.remNet2Q, label: 'Nómina (2Q)' }
-                ]
-                : [
-                    { day: pStatus.d1, amount: pStatus.remNetMonthly, label: pStatus.advancesTotal > 0 ? 'Pago Nómina (Restante)' : 'Pago Nómina' }
-                ];
+            const calPayDays = typeof getResolvedSalaryPayDays === 'function'
+                ? getResolvedSalaryPayDays(salCfg, y, m)
+                : (salCfg.frequency === 'biweekly' ? [Math.min(15, daysInM), Math.min(30, daysInM)] : [Math.min(parseInt(salCfg.payDay, 10) || 30, daysInM)]);
+            const isBi = salCfg.frequency === 'biweekly';
 
-            paySlots.forEach(slot => {
-                const hasPendingSameSlot = financeData.transactions.some(t =>
-                    !t.isDeleted && t.status === 'pending' && getTxMonthId(t) === mId && t.type === 'income' &&
-                    /salario|n[oó]mina|quincena/i.test(`${t.category || ''} ${t.description || ''}`) &&
-                    Math.abs(new Date(t.id).getDate() - slot.day) <= 5
-                );
-                if (!hasPendingSameSlot && slot.amount > 0) {
-                    pushEvent(new Date(y, m, slot.day), 'income', slot.amount, slot.label);
+            calPayDays.forEach((dayNum, slotIdx) => {
+                const slotDate = new Date(y, m, Math.min(dayNum, daysInM), 12, 0, 0);
+                const slotCycleId = getMonthId(slotDate);
+                const pStatus = getPayrollMonthStatus(slotCycleId, salCfg);
+                const slotAmount = isBi
+                    ? (slotIdx === 0 ? pStatus.remNet1Q : pStatus.remNet2Q)
+                    : pStatus.remNetMonthly;
+                const slotLabel = isBi
+                    ? (slotIdx === 0 ? 'Nómina (1Q)' : 'Nómina (2Q)')
+                    : (pStatus.advancesTotal > 0 ? 'Pago Nómina (Restante)' : 'Pago Nómina');
+
+                const hasPendingSameSlot = financeData.transactions.some(t => {
+                    if (t.isDeleted || t.status !== 'pending' || t.type !== 'income') return false;
+                    if (getTxMonthId(t) !== slotCycleId) return false;
+                    if (!/salario|n[oó]mina|quincena/i.test(`${t.category || ''} ${t.description || ''}`)) return false;
+                    const pDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, slotDate) : new Date(Number(t.id) || Date.now());
+                    return Math.abs(pDt.getDate() - dayNum) <= 5;
+                });
+                if (!hasPendingSameSlot && slotAmount > 0) {
+                    pushEvent(slotDate, 'income', slotAmount, slotLabel);
                 }
             });
         }
 
         financeData.customAccounts.filter(a => a.category === 'credit_card').forEach(c => {
-            const bal = round2(currSnap.bals[c.id] || 0);
+            const bal = round2(simCardDebt[c.id] || 0);
             if (bal <= 0 || !c.paymentDay) return;
             const dueDt = new Date(y, m, Math.min(c.paymentDay, daysInM), 12, 0, 0);
-            const st = getLiabilityDueCycleState(c, bal, dueDt, today);
-            const bridgeRelief = mId === currMonthId ? getDirectBridgeReliefForLiability(c.id, currSnap, today, { enforceSafeWindow: true }) : 0;
-            const netOut = Math.max(0, round2(st.remainingQuota - bridgeRelief));
-            if (!st.isPaid && netOut > 0) {
+            let isPaid = false;
+            let netOut = 0;
+            if (monthStep === 0) {
+                const st = getLiabilityDueCycleState(c, bal, dueDt, today);
+                const bridgeRelief = mId === currMonthId ? getDirectBridgeReliefForLiability(c.id, currSnap, today, { enforceSafeWindow: true }) : 0;
+                isPaid = st.isPaid;
+                netOut = Math.max(0, round2(st.remainingQuota - bridgeRelief));
+            } else {
+                const est = calculateCardMinPaymentEstimate(c, bal, dueDt);
+                netOut = Math.min(bal, round2(est.totalMinPayment || bal));
+            }
+            if (!isPaid && netOut > 0) {
                 const cleanName = stripLeadingEmoji(c.name);
                 pushEvent(dueDt, 'expense', netOut, /^(tc\b|tarjeta\b)/i.test(cleanName) ? cleanName : `TC ${cleanName}`);
+                if (dueDt >= today) {
+                    simCardDebt[c.id] = Math.max(0, round2(bal - netOut));
+                }
             }
         });
 
         financeData.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
-            const bal = round2(currSnap.bals[d.id] || 0);
-            if (bal <= 0) return;
+            const bal = round2(simLoanDebt[d.id] || 0);
+            if (bal <= 0.01) return;
             const dueDt = new Date(y, m, Math.min(d.paymentDay || 30, daysInM), 12, 0, 0);
-            const st = d.paymentDay
-                ? getLiabilityDueCycleState(d, bal, dueDt, today)
-                : {
-                    isPaid: financeData.transactions.some(t => !t.isDeleted && isTxClosed(t) && t.paymentMode !== 'extraordinary' && getTxMonthId(t) === mId && t.toAccount === d.id && t.type === 'transfer'),
-                    remainingQuota: getDebtMonthlyQuotaBreakdown(d, bal).totalQuota
-                };
-            const bridgeRelief = mId === currMonthId ? getDirectBridgeReliefForLiability(d.id, currSnap, today, { enforceSafeWindow: true }) : 0;
-            const netOut = Math.max(0, round2(st.remainingQuota - bridgeRelief));
-            if (!st.isPaid && netOut > 0) {
+            const qBreak = getDebtMonthlyQuotaBreakdown(d, bal);
+            let isPaid = false;
+            let netOut = 0;
+            if (monthStep === 0) {
+                const st = d.paymentDay
+                    ? getLiabilityDueCycleState(d, bal, dueDt, today)
+                    : {
+                        isPaid: financeData.transactions.some(t => !t.isDeleted && isTxClosed(t) && t.paymentMode !== 'extraordinary' && getTxMonthId(t) === mId && t.toAccount === d.id && t.type === 'transfer'),
+                        remainingQuota: qBreak.totalQuota
+                    };
+                const bridgeRelief = mId === currMonthId ? getDirectBridgeReliefForLiability(d.id, currSnap, today, { enforceSafeWindow: true }) : 0;
+                isPaid = st.isPaid;
+                netOut = Math.max(0, round2(st.remainingQuota - bridgeRelief));
+            } else {
+                netOut = Math.max(0, round2(Math.min(bal + round2(qBreak.totalInterest || 0) + round2(qBreak.totalFixedFees || 0), qBreak.totalQuota || 0)));
+            }
+            if (!isPaid && netOut > 0) {
                 pushEvent(dueDt, 'expense', netOut, `Cuota ${stripLeadingEmoji(d.name)}`);
+                if (dueDt >= today) {
+                    const principalStep = round2(qBreak.totalPrincipal > 0 ? qBreak.totalPrincipal : netOut);
+                    simLoanDebt[d.id] = Math.max(0, round2(bal - principalStep));
+                }
             }
         });
 
@@ -312,6 +357,7 @@ const computeCashProjectionData = (horizon = 'eom') => {
         }
 
         iter.setMonth(iter.getMonth() + 1);
+        monthStep++;
     }
 
     // 3. Pagos e ingresos recurrentes activos con impacto en liquidez (sin duplicar nómina ni sumar cesantías en fondo)
@@ -337,7 +383,7 @@ const computeCashProjectionData = (horizon = 'eom') => {
             const nextIso = nextD.toLocaleDateString('en-CA');
             if (isRecurringExpiredAtDate(sub, nextIso)) break;
             const nextPeriodId = getMonthId(nextD);
-            const alreadyDoneCurr = typeof isRecurringPaidInMonth === 'function' && (
+            const alreadyDoneCurr = sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (
                 isRecurringPaidInMonth(sub, nextPeriodId) ||
                 (nextIso.startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId))
             );
@@ -1010,7 +1056,7 @@ const computeCalendarMonthMatrix = (baseDate, options = {}) => {
                     break;
                 }
                 const nextPeriodId = getMonthId(nextD);
-                const alreadyPaidCurr = typeof isRecurringPaidInMonth === 'function' && (
+                const alreadyPaidCurr = sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (
                     isRecurringPaidInMonth(sub, nextPeriodId) ||
                     (nextIso.startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId))
                 );
@@ -1466,15 +1512,30 @@ const computeSafeToSpendToday = (monthId, currSnap) => {
     // En modo por categorías, si ya tienen límite > 0 vienen en budgetRemaining.
     // En modo Tope Global, quedan absorbidos dentro del techo global salvo que la suma comprometida lo supere.
     let rawUnbudgetedRecurringDue = 0;
-    (financeData.subscriptions || []).filter(s => s.status === 'active' && s.type !== 'income').forEach(sub => {
-        if (!isRecurringDueInMonth(sub, monthId) || isRecurringPaidInMonth(sub, monthId)) return;
+    (financeData.subscriptions || []).filter(s => s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly).forEach(sub => {
+        if (!isRecurringDueInMonth(sub, monthId)) return;
+        if (sub.cycle !== 'weekly' && isRecurringPaidInMonth(sub, monthId)) return;
         const acc = getAccountObj(sub.accountId);
         if (acc.category === 'credit_card') return;
         const sCat = String(sub.category || '').split('::')[0];
         const sSub = sub.subcategory || 'General';
         const linkedLimit = sCat ? getBudgetedAmountForSelection('expense', sCat, sSub, mIdx, mYear) : 0;
         if (!isGlobalCapActive && linkedLimit > 0) return;
-        rawUnbudgetedRecurringDue = round2(rawUnbudgetedRecurringDue + getRecurringAmountInCOP(sub));
+        const unitCop = getRecurringAmountInCOP(sub);
+        if (sub.cycle === 'weekly' && /^\d{4}-\d{2}-\d{2}$/.test(String(sub.nextBillingDate || ''))) {
+            const [wy, wm, wd] = String(sub.nextBillingDate).split('-').map(Number);
+            let wkProbe = new Date(wy, wm - 1, wd, 12, 0, 0);
+            let remWeeks = 0;
+            while (remWeeks < 6 && getMonthId(wkProbe) <= monthId) {
+                const wIso = wkProbe.toLocaleDateString('en-CA');
+                if (isRecurringExpiredAtDate(sub, wIso)) break;
+                if (getMonthId(wkProbe) === monthId) remWeeks++;
+                wkProbe.setDate(wkProbe.getDate() + 7);
+            }
+            rawUnbudgetedRecurringDue = round2(rawUnbudgetedRecurringDue + round2(unitCop * Math.max(1, remWeeks)));
+        } else {
+            rawUnbudgetedRecurringDue = round2(rawUnbudgetedRecurringDue + unitCop);
+        }
     });
 
     const unbudgetedRecurringDue = isGlobalCapActive
@@ -1627,16 +1688,16 @@ const computeDailyMarginUntilNextPayday = (monthId, currSnap, refDate = currentD
             const py = probe.getFullYear();
             const pm = probe.getMonth();
             const daysInPm = new Date(py, pm + 1, 0).getDate();
-            const pMonthId = `${py}-${String(pm + 1).padStart(2, '0')}`;
-            const pStatus = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(pMonthId, salCfg) : null;
             const resolvedDays = getResolvedSalaryPayDays(salCfg, py, pm);
 
             resolvedDays.forEach((dayNum, idx) => {
+                const dObj = new Date(py, pm, Math.min(dayNum, daysInPm));
+                const slotCycleId = getMonthId(new Date(py, pm, Math.min(dayNum, daysInPm), 12, 0, 0));
+                const pStatus = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(slotCycleId, salCfg) : null;
                 const isSlotPaid = pStatus && pStatus.hasSalary
                     ? (pStatus.isBiweekly ? (idx === 0 ? pStatus.paid1Q : pStatus.paid2Q) : pStatus.paidMonthly)
                     : false;
                 if (isSlotPaid) return;
-                const dObj = new Date(py, pm, Math.min(dayNum, daysInPm));
                 if (dObj >= new Date(y, m, 1)) candidates.push(dObj);
             });
             if (candidates.length > 0) break;
@@ -1688,7 +1749,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
         if (!y || !m || !d) return;
         const dueDate = new Date(y, m - 1, d, 12, 0, 0);
         const dueMonthId = getMonthId(dueDate);
-        if (typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMonthId) || (sub.nextBillingDate.startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId)))) {
+        if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMonthId) || (sub.nextBillingDate.startsWith(currMonthId) && isRecurringPaidInMonth(sub, currMonthId)))) {
             return;
         }
         const diff = calcDiffDays(dueDate);

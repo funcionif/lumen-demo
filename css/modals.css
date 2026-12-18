@@ -2,6 +2,21 @@
    10. MODALES, REGISTRO RÁPIDO (+), CALCULADORA Y BENTO PICKER
    ========================================== */
 /* Nivel 1: Ventanas y módulos principales a altura completa con el mismo velo plano del menú lateral */
+@keyframes lumenModalBackdropIn {
+    0% { background-color: rgba(0, 0, 0, 0); }
+    100% { background-color: var(--modal-backdrop); }
+}
+
+@keyframes lumenModalSheetUp {
+    0% { transform: translate3d(0, 64px, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes lumenModalDialogPop {
+    0% { opacity: 0; transform: translate3d(0, 14px, 0) scale3d(0.97, 0.97, 1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+}
+
 .modal {
     position: fixed;
     inset: 0;
@@ -14,6 +29,138 @@
     align-items: stretch !important;
     z-index: 1000;
 }
+
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) {
+    animation: lumenModalBackdropIn calc(160ms * var(--lumen-anim-scale, 1)) ease-out backwards;
+}
+
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) > .modal-content,
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) > .bento-picker-sheet {
+    animation: lumenModalSheetUp calc(240ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) {
+    opacity: 0;
+    pointer-events: none !important;
+    transition-property: opacity, display;
+    transition-duration: calc(165ms * var(--lumen-anim-scale, 1)), calc(195ms * var(--lumen-anim-scale, 1));
+    transition-timing-function: ease-in, step-end;
+    transition-behavior: allow-discrete;
+}
+
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) > .modal-content,
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) > .bento-picker-sheet {
+    transform: translate3d(0, 72px, 0);
+    opacity: 0;
+    transition: transform calc(195ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.4, 0, 1, 1),
+                opacity calc(120ms * var(--lumen-anim-scale, 1)) ease-in calc(60ms * var(--lumen-anim-scale, 1));
+}
+
+#bento-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-alert-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-backup-pass-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-copy-fallback-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#unsaved-changes-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#safe-delete-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#reset-app-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#recovery-success-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#archive-year-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#sync-rates-result-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#category-delete-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#import-csv-mode-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#import-backup-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#quick-action-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#edu-extra-fee-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#salary-raise-result-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#notif-preprompt-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#rate-lumen-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#lumen-day13-survey-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-shared-welcome-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-leftover-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-advance-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#widget-preview-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#profile-photo-crop-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content {
+    animation: lumenModalDialogPop calc(200ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#bento-confirm-modal.hidden > .modal-content,
+#bento-alert-modal.hidden > .modal-content,
+#bento-backup-pass-modal.hidden > .modal-content,
+#bento-copy-fallback-modal.hidden > .modal-content,
+#unsaved-changes-modal.hidden > .modal-content,
+#safe-delete-modal.hidden > .modal-content,
+#reset-app-confirm-modal.hidden > .modal-content,
+#recovery-success-modal.hidden > .modal-content,
+#archive-year-modal.hidden > .modal-content,
+#sync-rates-result-modal.hidden > .modal-content,
+#category-delete-modal.hidden > .modal-content,
+#import-csv-mode-modal.hidden > .modal-content,
+#import-backup-confirm-modal.hidden > .modal-content,
+#quick-action-modal.hidden > .modal-content,
+#edu-extra-fee-modal.hidden > .modal-content,
+#salary-raise-result-modal.hidden > .modal-content,
+#notif-preprompt-modal.hidden > .modal-content,
+#rate-lumen-modal.hidden > .modal-content,
+#lumen-day13-survey-modal.hidden > .modal-content,
+#trip-shared-welcome-modal.hidden > .modal-content,
+#trip-leftover-modal.hidden > .modal-content,
+#trip-advance-modal.hidden > .modal-content,
+#widget-preview-modal.hidden > .modal-content,
+#profile-photo-crop-modal.hidden > .modal-content {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale3d(0.96, 0.96, 1);
+    transition: transform calc(155ms * var(--lumen-anim-scale, 1)) ease-in,
+                opacity calc(140ms * var(--lumen-anim-scale, 1)) ease-in;
+}
+
+body.no-animations .modal,
+body.no-animations .modal > .modal-content,
+body.no-animations .modal > .bento-picker-sheet,
+body.app-locked .modal,
+body.app-locked .modal > .modal-content,
+body.app-locked .modal > .bento-picker-sheet,
+body.app-bg-shield .modal,
+body.app-bg-shield .modal > .modal-content,
+body.app-bg-shield .modal > .bento-picker-sheet {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal,
+    .modal > .modal-content,
+    .modal > .bento-picker-sheet {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+.lumen-motion-subblock { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; transition: opacity 150ms ease; }
+.lumen-motion-subblock.is-disabled { opacity: 0.48; pointer-events: none; }
+.lumen-motion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lumen-motion-head strong { display: block; font-size: 0.8125rem; font-weight: 800; color: var(--text-main); line-height: 1.25; }
+.lumen-motion-head small { display: block; font-size: 0.6875rem; color: var(--text-muted); margin-top: 2px; line-height: 1.3; }
+
+@keyframes lumenAnimPrevDrawer {
+    0% { transform: translate3d(-100%, 0, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes lumenAnimPrevSheet {
+    0% { transform: translate3d(0, 100%, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+.anim-prev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.anim-prev-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.anim-prev-cell > small { font-size: 0.6875rem; font-weight: 700; color: var(--text-muted); }
+.anim-prev-phone { position: relative; width: 100%; height: 84px; border-radius: 13px; border: 1px solid var(--border-color); background-color: var(--surface-subtle); overflow: hidden; }
+.anim-prev-drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 58%; background-color: var(--surface-card); border-right: 1px solid var(--border-color); border-radius: 0 10px 10px 0; display: flex; flex-direction: column; gap: 7px; padding-bottom: 8px; transform: translate3d(-100%, 0, 0); overflow: hidden; }
+.anim-prev-drawer-head { height: 18px; width: 100%; background-color: var(--hero-bg); }
+.anim-prev-sheet { position: absolute; left: 8px; right: 8px; bottom: 0; height: 74%; background-color: var(--surface-card); border: 1px solid var(--border-color); border-bottom: none; border-radius: 11px 11px 0 0; padding: 7px 9px 0 9px; display: flex; flex-direction: column; gap: 7px; transform: translate3d(0, 100%, 0); }
+.anim-prev-sheet-grip { width: 22px; height: 3px; border-radius: 99px; background-color: var(--border-color); margin: 0 auto 2px auto; }
+.anim-prev-line { display: block; height: 6px; border-radius: 99px; background-color: var(--border-color); margin: 0 8px; }
+.anim-prev-line.is-short { width: 58%; }
+.anim-prev-grid.is-playing .anim-prev-drawer { animation: lumenAnimPrevDrawer calc(220ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-prev-grid.is-playing .anim-prev-sheet { animation: lumenAnimPrevSheet calc(240ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 #universal-info-modal, #reset-app-confirm-modal, #recovery-success-modal { z-index: 2200; }
 #unsaved-changes-modal { z-index: 2850; }
@@ -1547,7 +1694,7 @@
 .qs-finish-main-metric small { font-size: 0.7188rem; font-weight: 600; color: rgba(255, 255, 255, 0.86); }
 .qs-finish-main-metric strong { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.6px; color: #FFFFFF !important; font-variant-numeric: tabular-nums; }
 .qs-finish-main-metric strong.positive { color: #FFFFFF !important; }
-.qs-finish-main-metric strong.negative { color: #FCA5A5 !important; }
+.qs-finish-main-metric strong.negative { color: var(--hero-danger, #FCA5A5) !important; }
 .qs-finish-main-metric span { font-size: 0.7188rem; color: rgba(255, 255, 255, 0.86); line-height: 1.35; }
 .qs-finish-ratio-track { width: 100%; height: 6px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.2); overflow: hidden; display: flex; gap: 2px; }
 .qs-finish-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1950,7 +2097,7 @@ html[data-color-mode="black"] .tx-type-btn[data-type="transfer"].active {
 
 .tx-confirm-wave.is-closing {
     opacity: 0;
-    transition: opacity 180ms ease-out;
+    transition: opacity calc(180ms * var(--lumen-anim-scale, 1)) ease-out;
     pointer-events: none;
 }
 
@@ -2255,12 +2402,12 @@ body.movements-view-active .post-save-balance-toast,
     left: 0;
     top: 0;
     border-radius: 999px;
-    background-color: var(--accent-soft);
+    background-color: var(--dock-pill-bg, var(--accent-soft));
     pointer-events: none;
     z-index: 0;
     opacity: 0;
     will-change: transform, width;
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+    transition: transform calc(280ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1), width calc(280ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1), opacity calc(160ms * var(--lumen-anim-scale, 1)) ease;
 }
 
 .nav-sliding-pill.is-ready {
@@ -2741,7 +2888,7 @@ body.no-animations .qs-prep-loop-path {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, visibility 0s linear 210ms;
+    transition: transform calc(210ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1), opacity calc(160ms * var(--lumen-anim-scale, 1)) ease, visibility 0s linear calc(210ms * var(--lumen-anim-scale, 1));
     will-change: transform, opacity;
     touch-action: manipulation;
     user-select: none;

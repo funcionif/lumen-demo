@@ -256,14 +256,19 @@ const computeDebtPlannerSimulation = ({ monthId, strategy = 'avalanche', extraMo
                 rate = interestBearingCap > 0
                     ? round2((weightedRateSum / bal) * 100) / 100
                     : (cardPurchases.length > 0 ? 0 : nominalCardRate);
+                a._simMarginalRate = interestBearingCap > 0
+                    ? round2((weightedRateSum / interestBearingCap) * 100) / 100
+                    : rate;
                 const realCardServiceQuota = round2((est.deferredQuota || 0) + (est.initialQuotaApplied || 0));
                 minPay = realCardServiceQuota > 0 ? realCardServiceQuota : round2(bal * 0.05);
             }
+            const marginalRate = a.category === 'credit_card' ? (a._simMarginalRate ?? rate) : rate;
+            delete a._simMarginalRate;
             const fixedFee = (a.category === 'debt' && a.debtType !== 'revolving')
-            ? round2(getDebtMonthlyQuotaBreakdown(a, bal).baseFixedFees || 0)
-            : 0;
-        return { id: a.id, name: stripLeadingEmoji(a.name), bal, rate, minPay, fixedFee };
-    });
+                ? round2(getDebtMonthlyQuotaBreakdown(a, bal).baseFixedFees || 0)
+                : 0;
+            return { id: a.id, name: stripLeadingEmoji(a.name), bal, rate, marginalRate, minPay, fixedFee };
+        });
 
     const activeDebts = allPositiveDebts.filter(d => d.rate > 0);
     const excludedZeroRateDebts = allPositiveDebts.filter(d => d.rate <= 0);
@@ -294,7 +299,7 @@ const computeDebtPlannerSimulation = ({ monthId, strategy = 'avalanche', extraMo
         const schedule = [];
         let isUnpayable = false;
 
-        const getEffRate = (d) => d.rate + (d.bal > 0 ? ((d.fixedFee || 0) / d.bal) * 100 : 0);
+        const getEffRate = (d) => (d.marginalRate ?? d.rate) + (d.bal > 0 ? ((d.fixedFee || 0) / d.bal) * 100 : 0);
 
         while (simDebts.length > 0 && monthsCount < 360) {
             monthsCount++;
@@ -414,8 +419,8 @@ const computeDebtPlannerSimulation = ({ monthId, strategy = 'avalanche', extraMo
                                 }
                             }
                         } else {
-                            focusDebtObj = quickTarget;
-                            focusDebtName = quickTarget.name;
+                            focusDebtObj = byRate[0];
+                            focusDebtName = focusDebtObj.name;
                         }
                     } else {
                         focusDebtObj = byRate[0];

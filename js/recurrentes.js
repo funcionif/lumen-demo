@@ -15,10 +15,17 @@ const advanceRecurringDatePure = (sub, fallbackDateStr = null) => {
     const [y, m, d] = String(baseStr).split('-').map(Number);
     if (!y || !m || !d) return baseStr;
 
+    const maxBaseMonthDay = new Date(y, m, 0).getDate();
+    const prevAnchor = parseInt(sub.anchorDay, 10) || 0;
+    const desiredDay = (d === maxBaseMonthDay && prevAnchor > d) ? Math.min(31, prevAnchor) : d;
+    if (d < maxBaseMonthDay || desiredDay >= 29) {
+        sub.anchorDay = desiredDay;
+    }
+
     const addClampedMonths = (monthsDelta) => {
         const probe = new Date(y, (m - 1) + monthsDelta, 1);
         const maxD = new Date(probe.getFullYear(), probe.getMonth() + 1, 0).getDate();
-        return new Date(probe.getFullYear(), probe.getMonth(), Math.min(d, maxD));
+        return new Date(probe.getFullYear(), probe.getMonth(), Math.min(desiredDay, maxD));
     };
 
     let nextD = new Date(y, m - 1, d);
@@ -670,10 +677,18 @@ const isRecurringPaidInMonth = (sub, monthId) => {
     if (!sub || !monthId) return false;
     const txs = financeData.transactions || [];
 
-    // 1. Vínculo directo por ID (respeta el ciclo cubierto si un pago vencido se registró días después en el mes siguiente)
-    const resolveCoveredMonth = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(t.prevSubscriptionBillingDate || ''))
-        ? String(t.prevSubscriptionBillingDate).slice(0, 7)
-        : getTxMonthId(t));
+    // 1. Vínculo directo por ID (respeta el ciclo cubierto incluso con monthStartDay > 1)
+    const resolveCoveredMonth = (t) => {
+        const prevIso = String(t.prevSubscriptionBillingDate || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(prevIso)) {
+            const [py, pm, pd] = prevIso.split('-').map(Number);
+            if (py && pm && pd && typeof getMonthId === 'function') {
+                return getMonthId(new Date(py, pm - 1, pd, 12, 0, 0));
+            }
+            return prevIso.slice(0, 7);
+        }
+        return getTxMonthId(t);
+    };
 
     const hasDirectLink = txs.some(t =>
         !t.isDeleted && isTxClosed(t) &&
@@ -758,10 +773,21 @@ const isRecurringDueInMonth = (sub, monthId) => {
     if (!sub || sub.status !== 'active' || !monthId) return false;
     const nextDate = String(sub.nextBillingDate || '');
     if (sub.endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(sub.endDate))) {
-        if (String(sub.endDate) < `${monthId}-01`) return false;
         if (nextDate && nextDate > String(sub.endDate)) return false;
+        const [ey, em, ed] = String(sub.endDate).split('-').map(Number);
+        if (ey && em && ed && typeof getMonthId === 'function') {
+            if (getMonthId(new Date(ey, em - 1, ed, 12, 0, 0)) < monthId) return false;
+        } else if (String(sub.endDate) < `${monthId}-01`) {
+            return false;
+        }
     }
     if (!nextDate) return true;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate) && typeof getMonthId === 'function') {
+        const [ny, nm, nd] = nextDate.split('-').map(Number);
+        if (ny && nm && nd) {
+            return getMonthId(new Date(ny, nm - 1, nd, 12, 0, 0)) <= monthId;
+        }
+    }
     if (nextDate.startsWith(monthId)) return true;
     if (nextDate < `${monthId}-01`) return true;
     return false;
@@ -772,10 +798,14 @@ const revertRecurringNextDate = (sub) => {
     const [y, m, d] = String(sub.nextBillingDate).split('-').map(Number);
     if (!y || !m || !d) return;
 
+    const maxBaseMonthDay = new Date(y, m, 0).getDate();
+    const prevAnchor = parseInt(sub.anchorDay, 10) || 0;
+    const desiredDay = (d === maxBaseMonthDay && prevAnchor > d) ? Math.min(31, prevAnchor) : d;
+
     const subClampedMonths = (monthsDelta) => {
         const probe = new Date(y, (m - 1) - monthsDelta, 1);
         const maxD = new Date(probe.getFullYear(), probe.getMonth() + 1, 0).getDate();
-        return new Date(probe.getFullYear(), probe.getMonth(), Math.min(d, maxD));
+        return new Date(probe.getFullYear(), probe.getMonth(), Math.min(desiredDay, maxD));
     };
 
     let prevD = new Date(y, m - 1, d);
@@ -861,6 +891,7 @@ const syncRecurringToBudgetSubcat = (sub, { createSubcatIfMissing = false } = {}
 
     if (reservedActive.length > 0) {
         subObj.isFixed = true;
+        subObj._syncedFromRecurring = true;
         if (usesBillingMonthMode) {
             subObj.isMonthly = true;
             subObj.months = perMonthReq;
@@ -872,9 +903,15 @@ const syncRecurringToBudgetSubcat = (sub, { createSubcatIfMissing = false } = {}
             subObj.limit = totalMonthlyRequired;
         }
     } else if (!sub.reserveInBudget) {
-        subObj.limit = 0;
-        subObj.isMonthly = false;
-        subObj.months = [];
+        const ownContribution = getRecurringCycleBudgetContribution(sub, null);
+        const wasSyncedLimit = Boolean(subObj._syncedFromRecurring)
+            || (ownContribution > 0 && Math.abs(round2(subObj.limit || 0) - ownContribution) < 1);
+        if (wasSyncedLimit) {
+            subObj.limit = round2(sub._savedSubcatLimit || 0);
+            subObj.isMonthly = false;
+            subObj.months = [];
+            delete subObj._syncedFromRecurring;
+        }
     }
 
     return {

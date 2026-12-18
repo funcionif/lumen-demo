@@ -637,8 +637,8 @@ const getCxcBridgeQuotaSnapshot = (accountId, ledgerInput = null, refDate = curr
     if (items.length === 0) return emptyBridge;
 
     items.sort((a, b) => {
-        const da = a.diffDaysToDue ?? a.diffDaysToPay ?? 9999;
-        const db = b.diffDaysToDue ?? b.diffDaysToPay ?? 9999;
+        const da = a.diffDaysToPay ?? 9999;
+        const db = b.diffDaysToPay ?? 9999;
         return da - db || b.remCapital - a.remCapital;
     });
 

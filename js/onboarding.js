@@ -481,7 +481,10 @@ const commitQuickStartWizard = (payload = {}) => {
 
                 const salCatObj = ensureParentCategory('income', 'Salario / Nómina', true);
                 if (estimatedMonthlyNetIncome > 0) {
-                    salCatObj.limit = estimatedMonthlyNetIncome;
+                    if (!financeData.categoryBudgets || typeof financeData.categoryBudgets !== 'object') {
+                        financeData.categoryBudgets = {};
+                    }
+                    financeData.categoryBudgets[salCatObj.name] = estimatedMonthlyNetIncome;
                 }
                 savedContractSalary = true;
             }

@@ -265,13 +265,23 @@
         document.getElementById('detail-debt-paid-ledger-box')?.classList.add('hidden');
     });
 
-    const baseOpenAccountDetail = window.openAccountDetail;
-    if (typeof baseOpenAccountDetail === 'function') {
-        window.openAccountDetail = function (accountId, originType = 'home') {
-            baseOpenAccountDetail(accountId, originType);
-            renderDebtPrePaidDetailButton(accountId);
-            renderDebtContributionsLedgerUI(accountId);
-        };
+    const bindDebtDetailEnhancers = () => {
+        const baseOpenAccountDetail = window.openAccountDetail;
+        if (typeof baseOpenAccountDetail === 'function' && !baseOpenAccountDetail._debtLedgerWrapped) {
+            const wrappedOpenAccountDetail = function (accountId, originType = 'home') {
+                const out = baseOpenAccountDetail.call(this, accountId, originType);
+                renderDebtPrePaidDetailButton(accountId);
+                renderDebtContributionsLedgerUI(accountId);
+                return out;
+            };
+            wrappedOpenAccountDetail._debtLedgerWrapped = true;
+            window.openAccountDetail = wrappedOpenAccountDetail;
+        }
+    };
+    if (typeof queueMicrotask === 'function') {
+        queueMicrotask(bindDebtDetailEnhancers);
+    } else {
+        Promise.resolve().then(bindDebtDetailEnhancers);
     }
 })();
 // ============================================================

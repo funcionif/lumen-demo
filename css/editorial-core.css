@@ -2455,3 +2455,317 @@ body.quick-cal-open {
     color: var(--text-main);
     font-variant-numeric: tabular-nums lining-nums;
 }
+
+/* Menú lateral (#side-drawer): entrada/salida recta de izquierda a derecha sin rebotes ni cascada */
+#side-drawer {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    will-change: transform;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s !important;
+}
+
+#side-drawer.closed {
+    transform: translate3d(-100%, 0, 0) !important;
+    opacity: 1 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 180ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 180ms !important;
+}
+
+#side-drawer,
+#side-drawer * {
+    animation: none !important;
+}
+
+body.no-animations #side-drawer,
+body.no-animations #side-drawer.closed {
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #side-drawer,
+    #side-drawer.closed {
+        transition: none !important;
+    }
+}
+
+/* ==========================================================================
+   CONTROL DE VELOCIDAD DE ANIMACIONES Y MENÚ LATERAL (OPCIÓN A)
+   ========================================================================== */
+:root {
+    --lumen-anim-scale: 1;
+}
+
+/* Menú lateral (#side-drawer): entrada/salida recta de izquierda a derecha */
+#side-drawer {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    will-change: transform;
+    transition: transform calc(220ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s !important;
+}
+
+#side-drawer.closed {
+    transform: translate3d(-100%, 0, 0) !important;
+    opacity: 1 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform calc(180ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.4, 0, 1, 1), visibility 0s linear calc(180ms * var(--lumen-anim-scale, 1)) !important;
+}
+
+#side-drawer,
+#side-drawer * {
+    animation: none !important;
+}
+
+/* Escalado sincronizado de animaciones principales de Lumen */
+.tx-confirm-wave.is-active .tx-wave-circle {
+    animation-duration: calc(340ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-active .tx-wave-watermark {
+    transition-duration: calc(220ms * var(--lumen-anim-scale, 1)) !important;
+    transition-delay: calc(90ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-active .tx-wave-top-brand {
+    animation-duration: calc(240ms * var(--lumen-anim-scale, 1)) !important;
+    animation-delay: calc(110ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-active .tx-wave-center {
+    animation-duration: calc(260ms * var(--lumen-anim-scale, 1)) !important;
+    animation-delay: calc(130ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-active .tx-wave-badge {
+    animation-duration: calc(260ms * var(--lumen-anim-scale, 1)) !important;
+    animation-delay: calc(140ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-active .tx-wave-dismiss-hint {
+    animation-duration: calc(240ms * var(--lumen-anim-scale, 1)) !important;
+    animation-delay: calc(180ms * var(--lumen-anim-scale, 1)) !important;
+}
+.tx-confirm-wave.is-closing {
+    transition-duration: calc(180ms * var(--lumen-anim-scale, 1)) !important;
+}
+#lumen-calc-sheet {
+    transition-duration: calc(210ms * var(--lumen-anim-scale, 1)), calc(160ms * var(--lumen-anim-scale, 1)), 0s !important;
+}
+#tx-calculator-panel:not(.hidden) {
+    animation-duration: calc(180ms * var(--lumen-anim-scale, 1)) !important;
+}
+#net-worth-header.is-hero-pulse,
+.lumen-bars-pulse rect {
+    animation-duration: calc(340ms * var(--lumen-anim-scale, 1)) !important;
+}
+.hero-flow-copy strong.is-flow-pulse,
+.mov-summary-col strong.is-flow-pulse {
+    animation-duration: calc(280ms * var(--lumen-anim-scale, 1)) !important;
+}
+.nav-sliding-pill {
+    transition-duration: calc(240ms * var(--lumen-anim-scale, 1)) !important;
+}
+.lumen-cascade-active > *,
+.lumen-cascade-active [id$="-list"] > *,
+.lumen-cascade-active [id$="-container"] > * {
+    animation-duration: calc(280ms * var(--lumen-anim-scale, 1)) !important;
+}
+
+/* Bloques de control en Mi Perfil > Personalización Visual */
+.lumen-motion-subblock {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: opacity 150ms ease;
+}
+.lumen-motion-subblock.is-disabled {
+    opacity: 0.48;
+    pointer-events: none;
+}
+.lumen-motion-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.lumen-motion-head strong {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+.lumen-motion-head small {
+    display: block;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.3;
+}
+
+body.no-animations #side-drawer,
+body.no-animations #side-drawer.closed,
+body.no-animations .tx-confirm-wave,
+body.no-animations .tx-confirm-wave * {
+    transition: none !important;
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #side-drawer,
+    #side-drawer.closed,
+    .tx-confirm-wave,
+    .tx-confirm-wave * {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+/* ==========================================================================
+   ANIMACIÓN GLOBAL DE ENTRADA Y SALIDA PARA VENTANAS Y MODALES (CON VELOCIDAD)
+   ========================================================================== */
+@keyframes lumenModalBackdropIn {
+    0% { background-color: rgba(0, 0, 0, 0); }
+    100% { background-color: var(--modal-backdrop); }
+}
+
+@keyframes lumenModalSheetUp {
+    0% {
+        transform: translate3d(0, 64px, 0);
+    }
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes lumenModalDialogPop {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale3d(0.97, 0.97, 1);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    }
+}
+
+/* --- 1. APERTURA (HOJA 100% SÓLIDA, SIN RE-DISPARO EN MODALES YA ABIERTOS) --- */
+.modal:not(.hidden) {
+    transition: none;
+}
+
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) {
+    animation: lumenModalBackdropIn calc(160ms * var(--lumen-anim-scale, 1)) ease-out backwards;
+}
+
+.modal:not(.hidden) > .modal-content,
+.modal:not(.hidden) > .bento-picker-sheet {
+    opacity: 1;
+    transition: none;
+}
+
+/* Nivel 1 y 2: hojas completas y selectores inferiores */
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) > .modal-content,
+.modal:not(.hidden):not(.tx-burst-reopen):not(.tx-morph-open):not([data-no-reenter="1"]) > .bento-picker-sheet {
+    animation: lumenModalSheetUp calc(240ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Nivel 3: diálogos cortos centrados */
+#bento-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-alert-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-backup-pass-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#bento-copy-fallback-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#unsaved-changes-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#safe-delete-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#reset-app-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#recovery-success-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#archive-year-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#sync-rates-result-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#category-delete-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#import-csv-mode-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#import-backup-confirm-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#quick-action-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#edu-extra-fee-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#salary-raise-result-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#notif-preprompt-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#rate-lumen-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#lumen-day13-survey-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-shared-welcome-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-leftover-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#trip-advance-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#widget-preview-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content,
+#profile-photo-crop-modal:not(.hidden):not([data-no-reenter="1"]) > .modal-content {
+    animation: lumenModalDialogPop calc(200ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* --- 2. CIERRE (BAJADA SUAVE SIN EFECTO FANTASMA) --- */
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) {
+    background-color: rgba(0, 0, 0, 0);
+    pointer-events: none !important;
+    transition-property: background-color, display;
+    transition-duration: calc(165ms * var(--lumen-anim-scale, 1)), calc(195ms * var(--lumen-anim-scale, 1));
+    transition-timing-function: ease-in, step-end;
+    transition-behavior: allow-discrete;
+}
+
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) > .modal-content,
+.modal.hidden:not(.tx-burst-reopen):not(.tx-morph-open) > .bento-picker-sheet {
+    transform: translate3d(0, 72px, 0);
+    opacity: 0;
+    transition: transform calc(195ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.4, 0, 1, 1),
+                opacity calc(120ms * var(--lumen-anim-scale, 1)) ease-in calc(60ms * var(--lumen-anim-scale, 1));
+}
+
+#bento-confirm-modal.hidden > .modal-content,
+#bento-alert-modal.hidden > .modal-content,
+#bento-backup-pass-modal.hidden > .modal-content,
+#bento-copy-fallback-modal.hidden > .modal-content,
+#unsaved-changes-modal.hidden > .modal-content,
+#safe-delete-modal.hidden > .modal-content,
+#reset-app-confirm-modal.hidden > .modal-content,
+#recovery-success-modal.hidden > .modal-content,
+#archive-year-modal.hidden > .modal-content,
+#sync-rates-result-modal.hidden > .modal-content,
+#category-delete-modal.hidden > .modal-content,
+#import-csv-mode-modal.hidden > .modal-content,
+#import-backup-confirm-modal.hidden > .modal-content,
+#quick-action-modal.hidden > .modal-content,
+#edu-extra-fee-modal.hidden > .modal-content,
+#salary-raise-result-modal.hidden > .modal-content,
+#notif-preprompt-modal.hidden > .modal-content,
+#rate-lumen-modal.hidden > .modal-content,
+#lumen-day13-survey-modal.hidden > .modal-content,
+#trip-shared-welcome-modal.hidden > .modal-content,
+#trip-leftover-modal.hidden > .modal-content,
+#trip-advance-modal.hidden > .modal-content,
+#widget-preview-modal.hidden > .modal-content,
+#profile-photo-crop-modal.hidden > .modal-content {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale3d(0.96, 0.96, 1);
+    transition: transform calc(155ms * var(--lumen-anim-scale, 1)) ease-in,
+                opacity calc(140ms * var(--lumen-anim-scale, 1)) ease-in;
+}
+
+/* --- 3. CORTE INMEDIATO (SEGURIDAD, MODO SIN ANIMACIONES Y SISTEMA) --- */
+body.no-animations .modal,
+body.no-animations .modal > .modal-content,
+body.no-animations .modal > .bento-picker-sheet,
+body.app-locked .modal,
+body.app-locked .modal > .modal-content,
+body.app-locked .modal > .bento-picker-sheet,
+body.app-bg-shield .modal,
+body.app-bg-shield .modal > .modal-content,
+body.app-bg-shield .modal > .bento-picker-sheet {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal,
+    .modal > .modal-content,
+    .modal > .bento-picker-sheet {
+        animation: none !important;
+        transition: none !important;
+    }
+}

@@ -494,14 +494,40 @@ if (!financeData.tripMode) financeData.tripMode = { active: false, name: '', tag
 if (!financeData.exchangeRates) financeData.exchangeRates = { USD: 4150, EUR: 4420 };
 
 window.reloadFinanceDataFromStorage = () => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.()) return false;
     const recovered = loadInitialFinanceData();
     if (!recovered || typeof recovered !== 'object') return false;
+    const fallbackCategories = financeData?.categories;
     financeData = recovered;
-    if (!financeData.preferences) financeData.preferences = {};
-    if (!financeData.preferences.calcOptions) {
+    if (!financeData.categories && fallbackCategories) financeData.categories = fallbackCategories;
+    if (!financeData.preferences || typeof financeData.preferences !== 'object') financeData.preferences = {};
+    if (!financeData.preferences.calcOptions || typeof financeData.preferences.calcOptions !== 'object') {
         financeData.preferences.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cdtYearBase: 360 };
     }
-    if (typeof window.updateDashboard === 'function') {
+    if (!Array.isArray(financeData.transactions)) financeData.transactions = [];
+    if (!Array.isArray(financeData.customAccounts) || financeData.customAccounts.length === 0) {
+        financeData.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
+    }
+    if (!Array.isArray(financeData.fixedAssets)) financeData.fixedAssets = [];
+    if (!Array.isArray(financeData.pockets)) financeData.pockets = [];
+    if (!Array.isArray(financeData.subscriptions)) financeData.subscriptions = [];
+    if (!Array.isArray(financeData.templates)) financeData.templates = [];
+    if (!Array.isArray(financeData.dismissedAlerts)) financeData.dismissedAlerts = [];
+    if (!Array.isArray(financeData.plannerExtras)) financeData.plannerExtras = [];
+    if (!financeData.categoryBudgets || typeof financeData.categoryBudgets !== 'object') financeData.categoryBudgets = {};
+    if (!financeData.healthGoals || typeof financeData.healthGoals !== 'object') {
+        financeData.healthGoals = { margin: 15, liquidity: 3, debt: 30, networth: 10 };
+    }
+    if (!financeData.tripMode || typeof financeData.tripMode !== 'object') {
+        financeData.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
+    }
+    if (!financeData.exchangeRates || typeof financeData.exchangeRates !== 'object') {
+        financeData.exchangeRates = { USD: 4150, EUR: 4420 };
+    }
+    if (typeof syncCxcRealizedIncomes === 'function') {
+        try { syncCxcRealizedIncomes(); } catch (_) {}
+    }
+    if (typeof window.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
         try { window.updateDashboard(); } catch (_) {}
     }
     return true;
@@ -2328,7 +2354,10 @@ const getAssetEmoji = (cat) => {
 
 const calcCommercialDays = (sD, eD) => {
     if (sD > eD) return 0;
-    return Math.max(0, (eD.getFullYear() - sD.getFullYear()) * 360 + (eD.getMonth() - sD.getMonth()) * 30 + (Math.min(30, eD.getDate()) - Math.min(30, sD.getDate())) + 1);
+    const isLastDayOfFeb = (dt) => dt.getMonth() === 1 && dt.getDate() === new Date(dt.getFullYear(), 2, 0).getDate();
+    const sDay = isLastDayOfFeb(sD) ? 30 : Math.min(30, sD.getDate());
+    const eDay = isLastDayOfFeb(eD) ? 30 : Math.min(30, eD.getDate());
+    return Math.max(0, (eD.getFullYear() - sD.getFullYear()) * 360 + (eD.getMonth() - sD.getMonth()) * 30 + (eDay - sDay) + 1);
 };
 
 const advanceDateByRecurrence = (base, rec, step) => {
@@ -2408,13 +2437,17 @@ const initArchiveDB = () => {
 
 const saveToArchiveDB = async (transactions) => {
     if (!Array.isArray(transactions) || transactions.length === 0) return true;
-    const shouldEncrypt = !!(
-        globalThis.LumenSecurity?.isPinConfigured?.() &&
-        !globalThis.LumenSecurity?.isVaultLocked?.() &&
-        typeof globalThis.LumenSecurity?.encryptRecordForArchive === 'function'
-    );
+    const pinConfigured = Boolean(globalThis.LumenSecurity?.isPinConfigured?.());
+    if (pinConfigured) {
+        if (
+            globalThis.LumenSecurity?.isVaultLocked?.() ||
+            typeof globalThis.LumenSecurity?.encryptRecordForArchive !== 'function'
+        ) {
+            throw new Error('Bóveda bloqueada o cifrado no disponible: archivado abortado para evitar guardar en texto plano.');
+        }
+    }
 
-    const preparedRecords = shouldEncrypt
+    const preparedRecords = pinConfigured
         ? await Promise.all(transactions.map((t) => globalThis.LumenSecurity.encryptRecordForArchive(t)))
         : transactions;
 

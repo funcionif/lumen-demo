@@ -923,7 +923,7 @@ window.confirmPendingTx = (id, event) => {
         defaultAmount: defaultAmt,
         submitLabel: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>Confirmar Movimiento</span>`,
         onConfirm: (realAmt) => {
-            if (realAmt < 0) { alert('Ingresa un monto válido.'); return false; }
+            if (realAmt <= 0) { alert('Ingresa un monto mayor a $0.'); return false; }
             if (!tx.budgetedAmount) tx.budgetedAmount = defaultAmt;
             tx.amount = realAmt;
             tx.status = 'closed';
@@ -940,21 +940,24 @@ window.confirmPendingTx = (id, event) => {
             }
 
             const txAccObj = getAccountObj(tx.account);
+            const accAmortMethod = (txAccObj.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
+                ? window.LumenCalc.resolveCardAmortMethod(txAccObj)
+                : 'french';
             if (tx.type === 'transfer') {
                 const toObj = getAccountObj(tx.toAccount);
                 if (txAccObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(txAccObj.id, -realAmt);
                 if (toObj.category === 'pocket' && typeof adjustPocketBalance === 'function') adjustPocketBalance(toObj.id, realAmt);
                 if ((txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && (tx.isCardAdvance || (parseInt(tx.installments, 10) || 1) > 1) && typeof calculateAmortization === 'function') {
-                const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
-                const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
-                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly');
-                tx.monthlyQuota = amort.payment;
-                tx.totalWithInterest = amort.totalWithInterest;
-            }
-            if (typeof window.applyTransferAllocatedItems === 'function') {
-                window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
-            }
-        } else if (txAccObj.category === 'pocket') {
+                    const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
+                    const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
+                    const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly', accAmortMethod);
+                    tx.monthlyQuota = amort.payment;
+                    tx.totalWithInterest = amort.totalWithInterest;
+                }
+                if (typeof window.applyTransferAllocatedItems === 'function') {
+                    window.applyTransferAllocatedItems(tx, new Date(Number(tx.id) || Date.now()));
+                }
+            } else if (txAccObj.category === 'pocket') {
                 if (tx.type === 'income') {
                     const p = (financeData.pockets || []).find(x => String(x.id) === String(tx.account));
                     if (p) p.yields = round2((p.yields || 0) + realAmt);
@@ -964,7 +967,7 @@ window.confirmPendingTx = (id, event) => {
             } else if (tx.type === 'expense' && (txAccObj.category === 'credit_card' || txAccObj.debtType === 'revolving') && typeof calculateAmortization === 'function') {
                 const inst = Math.max(1, parseInt(tx.installments, 10) || 1);
                 const rate = tx.zeroInterest ? 0 : (parseFloat(tx.rate) || 0);
-                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly');
+                const amort = calculateAmortization(realAmt, inst, rate, tx.rateType || 'monthly', accAmortMethod);
                 tx.monthlyQuota = amort.payment;
                 tx.totalWithInterest = amort.totalWithInterest;
             }
@@ -1039,7 +1042,9 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             if (monthId >= currentMonthId && financeData.preferences?.showProjections !== false) {
                 financeData.subscriptions.forEach(sub => {
                     if (sub.status === 'active' && !sub.isPatrimonialOnly && sub.nextBillingDate) {
-                        const subMonthId = sub.nextBillingDate.slice(0, 7);
+                        const subMonthId = (/^\d{4}-\d{2}-\d{2}$/.test(String(sub.nextBillingDate)) && typeof getMonthId === 'function')
+                            ? getMonthId(new Date(`${sub.nextBillingDate}T12:00:00`))
+                            : sub.nextBillingDate.slice(0, 7);
                         const cyc = String(sub.cycle || 'monthly').toLowerCase();
                         let matchesCycle = false;
                         if (subMonthId === monthId) {
@@ -1733,7 +1738,8 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
             const qInfo = getDebtMonthlyQuotaBreakdown(debt, bal);
             const principalAmt = round2(qInfo.totalPrincipal || 0);
             const interestAmt = round2(qInfo.totalInterest || 0);
-            if (principalAmt <= 0 && interestAmt <= 0) return;
+            const fixedFeesAmt = round2(qInfo.totalFixedFees || 0);
+            if (principalAmt <= 0 && interestAmt <= 0 && fixedFeesAmt <= 0) return;
 
             const isCurrMonth = entry.monthId === getMonthId(now);
             const [vy, vm] = entry.monthId.split('-').map(Number);
@@ -1760,6 +1766,7 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
                 }
             });
 
+            const totalExtraCost = round2(interestAmt + fixedFeesAmt);
             const payTransferId = principalAmt > 0 ? nextSafeId() : null;
             if (principalAmt > 0) {
                 const payTransferTx = {
@@ -1771,6 +1778,7 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
                     toAccount: debt.id,
                     description: `Pago Capital (${cleanDebt})`,
                     amount: principalAmt,
+                    ...(totalExtraCost > 0 ? { extraCharges: totalExtraCost } : {}),
                     date: dateLabel,
                     isAdjustment: false,
                     paymentMode: 'installments',
@@ -1797,6 +1805,24 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
                 };
                 financeData.transactions.push(interestTx);
                 settleBatchGmf(interestTx, refDate, dateLabel);
+            }
+            if (fixedFeesAmt > 0) {
+                const fixedFeeTx = {
+                    id: nextSafeId(),
+                    monthId: entry.monthId,
+                    type: 'expense',
+                    status: 'closed',
+                    account: sourceAcc,
+                    category: intCatName,
+                    subcategory: 'General',
+                    description: `Seguro / Cargos (${cleanDebt})`,
+                    amount: fixedFeesAmt,
+                    date: dateLabel,
+                    isAdjustment: false,
+                    ...(payTransferId ? { linkedToTransfer: payTransferId } : {})
+                };
+                financeData.transactions.push(fixedFeeTx);
+                settleBatchGmf(fixedFeeTx, refDate, dateLabel);
             }
             doneCount++;
             return;
@@ -2160,10 +2186,14 @@ window.moveTxToTrash = (txId) => {
     if (returnAcc && returnAcc.accountId && typeof openAccountDetail === 'function') {
         openAccountDetail(returnAcc.accountId, returnAcc.originType || 'home');
     } else if (returnExpCat) {
-        document.getElementById('expenses-modal')?.classList.remove('hidden');
-        if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        if (returnExpCat.origin === 'budget') {
+            if (typeof renderBudgetView === 'function') renderBudgetView();
+        } else {
+            document.getElementById('expenses-modal')?.classList.remove('hidden');
+            if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(getMonthId(viewDate));
+        }
         if (typeof window.openExpenseCategoryDetail === 'function') {
-            window.openExpenseCategoryDetail(returnExpCat.catKey, returnExpCat.monthId, returnExpCat.accentColor);
+            window.openExpenseCategoryDetail(returnExpCat.catKey, returnExpCat.monthId, returnExpCat.accentColor, returnExpCat.options || {});
         }
     }
 };
@@ -2212,11 +2242,19 @@ window.restoreTxFromTrash = (txId) => {
                             const refTx = financeData.transactions.find(t => String(t.id) === String(item.txId));
                             if (refTx) {
                                 if (item.mode === 'extraordinary') {
+                                    const refAccObj = getAccountObj(refTx.account);
+                                    const refAmortMethod = (refAccObj?.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
+                                        ? window.LumenCalc.resolveCardAmortMethod(refAccObj)
+                                        : 'french';
+                                    const oneZero = (refAccObj?.category === 'credit_card' && window.LumenCalc?.isOneInstallmentZeroInterest)
+                                        ? window.LumenCalc.isOneInstallmentZeroInterest(refAccObj)
+                                        : true;
                                     const inst = Math.max(1, parseInt(refTx.installments, 10) || 1);
                                     const paid = Math.max(0, parseInt(refTx.paidInstallments, 10) || 0);
-                                    const rate = inst === 1 ? 0 : (parseFloat(refTx.rate) || 0);
+                                    const isZero = refTx.zeroInterest !== undefined ? !!refTx.zeroInterest : (inst === 1 && oneZero);
+                                    const rate = isZero ? 0 : (parseFloat(refTx.rate) || 0);
                                     const rateType = refTx.rateType || 'monthly';
-                                    const amort = calculateAmortization(round2(refTx.amount), inst, rate, rateType);
+                                    const amort = calculateAmortization(round2(refTx.amount), inst, rate, rateType, refAmortMethod);
                                     refTx.extraPrincipalPaid = round2((refTx.extraPrincipalPaid || 0) + (item.amountApplied || 0));
                                     const rawRem = round2(amort.schedule.slice(paid).reduce((s, r) => s + r.principal, 0));
                                     const newRem = Math.max(0, round2(rawRem - refTx.extraPrincipalPaid));
@@ -2226,7 +2264,7 @@ window.restoreTxFromTrash = (txId) => {
                                         refTx.wasClosedByExtra = true;
                                     } else if ((item.strategy || targetTx.extraStrategy) === 'reduce_quota') {
                                         item.prevMonthlyQuota = refTx.monthlyQuota;
-                                        refTx.monthlyQuota = calculateAmortization(newRem, Math.max(1, inst - paid), rate, rateType).payment;
+                                        refTx.monthlyQuota = calculateAmortization(newRem, Math.max(1, inst - paid), rate, rateType, refAmortMethod).payment;
                                     }
                                 } else {
                                     refTx.paidInstallments = (refTx.paidInstallments || 0) + 1;

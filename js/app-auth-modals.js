@@ -947,8 +947,13 @@ window.applyColorModeUI = (mode) => {
 
 window.applyThemeUI = (themeValue = null) => {
     if (window.LumenTheme) {
-        if (typeof themeValue === 'string' && themeValue.trim()) {
-            const cleanVal = themeValue.trim();
+        const storedLegacy = String(localStorage.getItem('myFinancesTheme') || '').trim();
+        const cleanVal = typeof themeValue === 'string' ? themeValue.trim() : '';
+        const isBootOrUnlockSync = !cleanVal || cleanVal === 'lumen' || (storedLegacy && cleanVal.toUpperCase() === storedLegacy.toUpperCase());
+
+        if (!window.LumenSecurity?.isVaultLocked?.() && isBootOrUnlockSync && financeData?.preferences?.harmonyTheme) {
+            window.LumenTheme.hydrateFromVault();
+        } else if (cleanVal) {
             if (Object.prototype.hasOwnProperty.call(window.LumenTheme.HERO_BASES, cleanVal)) {
                 window.LumenTheme.setHeroBase(cleanVal);
             } else if (/^#[0-9a-fA-F]{6}$/.test(cleanVal)) {
@@ -1241,9 +1246,11 @@ const openProfilePhotoCropModal = (file) => new Promise((resolve, reject) => {
             drawPreview();
         });
 
+        let cropClassObs = null;
         const finish = (resultDataUrl) => {
             if (settled) return;
             settled = true;
+            if (cropClassObs) { cropClassObs.disconnect(); cropClassObs = null; }
             document.removeEventListener('keydown', onKeyDown, true);
             window.removeEventListener('lumen:vault-locked', onVaultLock);
             modal.remove();
@@ -1260,6 +1267,10 @@ const openProfilePhotoCropModal = (file) => new Promise((resolve, reject) => {
         const onVaultLock = () => finish(null);
         document.addEventListener('keydown', onKeyDown, true);
         window.addEventListener('lumen:vault-locked', onVaultLock);
+        cropClassObs = new MutationObserver(() => {
+            if (modal.classList.contains('hidden')) finish(null);
+        });
+        cropClassObs.observe(modal, { attributes: true, attributeFilter: ['class'] });
 
         let backdropDown = false;
         modal.addEventListener('pointerdown', (ev) => { backdropDown = (ev.target === modal); });
@@ -1647,7 +1658,8 @@ const unlockAppSuccess = (migratedRecoveryCode = null) => {
     const pinInp = document.getElementById('login-pin');
     if (pinInp) pinInp.value = '';
 
-    if (financeData?.preferences?.disableAnimations) document.body.classList.add('no-animations');
+    if (typeof window.applyMotionPreferencesUI === 'function') window.applyMotionPreferencesUI();
+    else if (financeData?.preferences?.disableAnimations) document.body.classList.add('no-animations');
     if (typeof applyThemeUI === 'function') applyThemeUI(localStorage.getItem('myFinancesTheme') || 'lumen');
     if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
     if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
@@ -1764,9 +1776,9 @@ const initAuthUI = async (forceLock = false) => {
         if (authData && (authData.pinEnabled || forceLock)) {
             document.getElementById('login-pin')?.focus();
         }
-    } else if (authData && (authData.pinEnabled || forceLock) && authData.biometricEnabled) {
+    } else if (!forceLock && document.visibilityState === 'visible' && authData && authData.pinEnabled && authData.biometricEnabled) {
         triggerBiometricUnlock();
-    } else if (authData && (authData.pinEnabled || forceLock)) {
+    } else if (authData && (authData.pinEnabled || forceLock) && document.visibilityState === 'visible') {
         document.getElementById('login-pin')?.focus();
     }
 };
@@ -2744,7 +2756,7 @@ window.openCxcCollectAction = (accountId, returnOrigin = 'receivable') => {
                         ${presetsTopHtml}
                         <div class="form-group" style="margin-bottom:0;">
                             <label style="font-size:0.625rem; margin-bottom:3px;">Intereses o cargos incluidos en este pago ($ · Opc.)</label>
-                            <input type="text" id="qa-cxc-interest-input" class="money-input" inputmode="decimal" value="${interestCovered > 0 ? formatNumberInput(interestCovered) : ''}" placeholder="0,00" style="min-height:38px; font-size:0.7812rem;">
+                            <input type="text" id="qa-cxc-interest-input" class="money-input" inputmode="decimal" value="${interestCovered > 0 ? formatNumberInput(interestCovered) : ''}" placeholder="0,00" style="min-height:38px; font-size:max(16px, 0.875rem);">
                         </div>
                         <label id="qa-cxc-autopay-wrap" class="${collectRoute === 'via_me' ? '' : 'hidden'}" style="display:flex; align-items:center; gap:7px; font-size:0.6875rem; font-weight:700; color:var(--text-main); cursor:pointer; padding:4px 2px;">
                             <input type="checkbox" id="qa-cxc-autopay-check" checked style="width:15px; height:15px; accent-color:var(--accent);">
@@ -3330,19 +3342,25 @@ window.runLumenEncryptedExport = async () => {
             await window.paintBeforeHeavyCrypto();
         }
 
-        const fData = JSON.parse(dbData);
-        fData.lastBackupDate = Date.now();
-        financeData.lastBackupDate = fData.lastBackupDate;
-        localStorage.setItem('myFinances', JSON.stringify(fData));
-
         const encryptedPayload = await window.LumenSecurity.exportEncryptedBackup(password);
         const rawName = `Lumen_Respaldo_${new Date().toLocaleDateString('en-CA')}.lumen`;
-        await window.downloadLumenFile({
+        const dlRes = await window.downloadLumenFile({
             content: encryptedPayload,
             fileName: rawName,
             mimeType: 'application/octet-stream',
             fallbackName: 'Lumen_Respaldo.lumen'
         });
+        if (dlRes?.method !== 'ios-share-cancelled') {
+            const fData = JSON.parse(dbData);
+            const nowBackupTs = Date.now();
+            fData.lastBackupDate = nowBackupTs;
+            if (!fData.preferences || typeof fData.preferences !== 'object') fData.preferences = {};
+            fData.preferences.hasExportedBackup = true;
+            financeData.lastBackupDate = nowBackupTs;
+            if (!financeData.preferences || typeof financeData.preferences !== 'object') financeData.preferences = {};
+            financeData.preferences.hasExportedBackup = true;
+            localStorage.setItem('myFinances', JSON.stringify(fData));
+        }
         if (typeof updateDashboard === 'function') updateDashboard();
     } catch (err) {
         alert(err?.message || 'Error al generar el respaldo cifrado.');
@@ -3573,6 +3591,7 @@ const clearDemoDataAndStart = () => {
     localStorage.removeItem('myFinancesSalary');
     localStorage.removeItem('lumen_cdts_v1');
     localStorage.removeItem('lumenPayrollQuincenaAlert');
+    try { window.syncAndroidHomeWidgets?.(); } catch (_) {}
     applyWidgetOrder();
 };
 

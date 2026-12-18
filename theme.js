@@ -9,7 +9,9 @@
 
     const STORAGE_HARMONY_KEY = 'myFinancesHarmonyV1';
     const STORAGE_MODE_KEY = 'myFinancesColorMode';
+    const STORAGE_DOCK_KEY = 'myFinancesDockContrast';
     const STORAGE_LEGACY_THEME_KEY = 'myFinancesTheme';
+    const DOCK_CONTRAST_MODES = Object.freeze(['subtle', 'medium', 'high', 'hero']);
     const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
     // --- 1. MATRIZ NIVEL 1: 12 COLORES SÓLIDOS (MARCA LUMEN + GAMA PRODUCCIÓN · 0 DEGRADADOS) ---
@@ -252,19 +254,25 @@
     const SEMANTIC_OPTIONS = Object.freeze({
         income: [
             { id: 'emerald', label: 'Esmeralda Lumen', hex: '#00C49F' },
-            { id: 'jade', label: 'Verde Jade', hex: '#10B981' },
-            { id: 'turquoise', label: 'Turquesa', hex: '#14B8A6' },
+            { id: 'forest', label: 'Verde Bosque', hex: '#16A34A' },
+            { id: 'olive', label: 'Verde Lima', hex: '#65A30D' },
             { id: 'cyan', label: 'Cian Claridad', hex: '#06B6D4' },
-            { id: 'forest', label: 'Esmeralda Oscuro', hex: '#059669' },
-            { id: 'petrol', label: 'Petróleo', hex: '#0F766E' }
+            { id: 'ocean', label: 'Azul Océano', hex: '#0284C7' },
+            { id: 'royal', label: 'Zafiro Vivo', hex: '#2563EB' },
+            { id: 'sage', label: 'Verde Salvia', hex: '#3D8B1C' },
+            { id: 'indigo', label: 'Índigo', hex: '#4F46E5' },
+            { id: 'amethyst', label: 'Amatista', hex: '#7C3AED' }
         ],
         expense: [
-            { id: 'slate', label: 'Gris Pizarra', hex: '#475569' },
+            { id: 'slate', label: 'Gris Pizarra', hex: '#475569', neutral: true },
             { id: 'coral', label: 'Coral Lumen', hex: '#F43F5E' },
-            { id: 'graphite', label: 'Grafito', hex: '#334155' },
+            { id: 'graphite', label: 'Grafito', hex: '#334155', neutral: true },
             { id: 'raspberry', label: 'Frambuesa', hex: '#E11D48' },
             { id: 'indigo_slate', label: 'Índigo Pizarra', hex: '#6366F1' },
-            { id: 'night_slate', label: 'Noche Suave', hex: '#1E293B' }
+            { id: 'night_slate', label: 'Noche Suave', hex: '#1E293B', neutral: true },
+            { id: 'terracotta', label: 'Terracota Suave', hex: '#C2410C' },
+            { id: 'plum', label: 'Ciruela Mate', hex: '#7E22CE' },
+            { id: 'petrol_slate', label: 'Petróleo Mate', hex: '#0F766E' }
         ],
         savings: [
             { id: 'violet', label: 'Violeta Tranquilidad', hex: '#8B5CF6' },
@@ -272,7 +280,10 @@
             { id: 'emerald', label: 'Esmeralda Lumen', hex: '#00C49F' },
             { id: 'cyan', label: 'Cian Claridad', hex: '#06B6D4' },
             { id: 'indigo', label: 'Índigo', hex: '#4F46E5' },
-            { id: 'royal', label: 'Zafiro Vivo', hex: '#2563EB' }
+            { id: 'royal', label: 'Zafiro Vivo', hex: '#2563EB' },
+            { id: 'orchid', label: 'Orquídea Real', hex: '#C026D3' },
+            { id: 'forest_goal', label: 'Bosque Meta', hex: '#15803D' },
+            { id: 'gold_goal', label: 'Dorado Meta', hex: '#CA8A04' }
         ],
         alert: [
             { id: 'amber', label: 'Ámbar Alerta', hex: '#F59E0B' },
@@ -280,7 +291,10 @@
             { id: 'amber_deep', label: 'Ámbar Profundo', hex: '#D97706' },
             { id: 'violet', label: 'Violeta Tranquilidad', hex: '#8B5CF6' },
             { id: 'cyan_info', label: 'Cian Informativo', hex: '#0284C7' },
-            { id: 'crimson', label: 'Carmín Mate', hex: '#DC2626' }
+            { id: 'crimson', label: 'Carmín Mate', hex: '#DC2626' },
+            { id: 'copper', label: 'Cobre Vivo', hex: '#EA580C' },
+            { id: 'orchid_alert', label: 'Magenta Aviso', hex: '#C026D3' },
+            { id: 'teal_info', label: 'Turquesa Aviso', hex: '#0891B2' }
         ]
     });
 
@@ -553,10 +567,174 @@
         }
     };
 
+    const getStoredDockContrast = () => {
+        try {
+            const d = globalThis.localStorage?.getItem(STORAGE_DOCK_KEY) || 'medium';
+            return DOCK_CONTRAST_MODES.includes(d) ? d : 'medium';
+        } catch (_) {
+            return 'medium';
+        }
+    };
+
     const getEffectiveScreenMode = () => {
         const rawMode = getStoredColorMode();
         if (rawMode !== 'auto') return rawMode;
         return globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
+    };
+
+    const resolveLiveFinanceRef = () => {
+        try {
+            if (typeof financeData === 'object' && financeData) return financeData;
+        } catch (_) {}
+        return (typeof globalThis.financeData === 'object' && globalThis.financeData)
+            ? globalThis.financeData
+            : null;
+    };
+
+    const resolveHeroSemanticAA = (pastelHex, deepHex, bgHex, minRatio = 4.5) => {
+        const cleanBg = normalizeHex(bgHex, '#0033AA');
+        if (contrastRatio(pastelHex, cleanBg) >= minRatio) return pastelHex;
+
+        if (contrastRatio('#FFFFFF', cleanBg) >= minRatio) {
+            for (let step = 1; step <= 20; step++) {
+                const cand = mixHex(pastelHex, '#FFFFFF', Math.max(0, 1 - step * 0.05));
+                if (contrastRatio(cand, cleanBg) >= minRatio) return cand;
+            }
+            return '#FFFFFF';
+        }
+
+        if (contrastRatio(deepHex, cleanBg) >= minRatio) return deepHex;
+        for (let step = 1; step <= 20; step++) {
+            const cand = mixHex(deepHex, '#080C14', Math.max(0, 1 - step * 0.05));
+            if (contrastRatio(cand, cleanBg) >= minRatio) return cand;
+        }
+        return contrastRatio('#080C14', cleanBg) >= minRatio ? '#080C14' : '#000000';
+    };
+
+    const applyHeroSemanticTokens = (styleTarget, bgHex, isLightHeroSurface) => {
+        if (!styleTarget) return;
+        const cleanBg = normalizeHex(bgHex, '#0033AA');
+        const heroPos = resolveHeroSemanticAA('#6EE7B7', '#065F46', cleanBg, 4.5);
+        const heroDan = resolveHeroSemanticAA('#FCA5A5', '#9F1239', cleanBg, 4.5);
+        const heroWarn = resolveHeroSemanticAA('#FDE68A', '#78350F', cleanBg, 4.5);
+        const useLightAlpha = isLightHeroSurface || contrastRatio('#FFFFFF', cleanBg) < 4.5;
+
+        styleTarget.setProperty('--hero-positive', heroPos);
+        styleTarget.setProperty('--hero-positive-soft', rgbaString(heroPos, useLightAlpha ? 0.13 : 0.18));
+        styleTarget.setProperty('--hero-danger', heroDan);
+        styleTarget.setProperty('--hero-danger-soft', rgbaString(heroDan, useLightAlpha ? 0.13 : 0.18));
+        styleTarget.setProperty('--hero-warning', heroWarn);
+        styleTarget.setProperty('--hero-warning-soft', rgbaString(heroWarn, useLightAlpha ? 0.14 : 0.18));
+    };
+
+    const applyDockContrastTokens = (styleTarget, ctx) => {
+        if (!styleTarget || !ctx) return;
+        const dockMode = getStoredDockContrast();
+        const {
+            effMode,
+            surfaceSpec,
+            heroBg,
+            heroSurface,
+            isLightHero,
+            heroAccent,
+            rawAccent,
+            uiAccentFill,
+            uiAccentText,
+            uiAccentInk,
+            softAlpha
+        } = ctx;
+
+        let dockBg = surfaceSpec.card;
+        let dockSurface = 'none';
+        let dockBorderW = '1px';
+        let dockBorder = surfaceSpec.border;
+        let dockShadow = effMode === 'light' ? '0 6px 20px rgba(15, 23, 42, 0.08)' : 'none';
+        let dockMuted = surfaceSpec.muted;
+        let dockPillBg = rgbaString(uiAccentFill, softAlpha);
+        let dockActiveFg = uiAccentText;
+        let dockFabBorder = `1px solid ${rgbaString(uiAccentInk, 0.14)}`;
+        let dockFabShadow = effMode === 'light' ? '0 6px 18px rgba(15, 23, 42, 0.14)' : 'none';
+
+        if (dockMode === 'medium') {
+            dockBorderW = '1.5px';
+            if (effMode === 'light') {
+                dockBg = mixHex(surfaceSpec.inner, '#0F172A', 0.94);
+                dockBorder = 'rgba(15, 23, 42, 0.18)';
+                dockShadow = '0 12px 28px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08)';
+                dockMuted = ensureReadableTextTone(mixHex(surfaceSpec.muted, surfaceSpec.text, 0.55), dockBg, 4.5);
+                dockPillBg = mixHex('#FFFFFF', uiAccentFill, 0.84);
+                dockActiveFg = ensureReadableTextTone(uiAccentFill, dockPillBg, 4.5);
+                dockFabBorder = '1.5px solid rgba(255, 255, 255, 0.86)';
+                dockFabShadow = '0 10px 24px rgba(15, 23, 42, 0.22)';
+            } else {
+                dockBg = mixHex(surfaceSpec.inner, '#FFFFFF', 0.90);
+                dockBorder = 'rgba(255, 255, 255, 0.22)';
+                dockShadow = '0 12px 28px rgba(0, 0, 0, 0.56)';
+                dockMuted = ensureReadableTextTone(surfaceSpec.muted, dockBg, 4.5);
+                dockPillBg = mixHex(dockBg, uiAccentFill, 0.78);
+                dockActiveFg = ensureReadableTextTone(uiAccentFill, dockPillBg, 4.5);
+                dockFabBorder = '1.5px solid rgba(255, 255, 255, 0.24)';
+                dockFabShadow = '0 10px 26px rgba(0, 0, 0, 0.56)';
+            }
+        } else if (dockMode === 'high') {
+            dockBorderW = '1.5px';
+            if (effMode === 'light') {
+                dockBg = '#0F172A';
+                dockSurface = 'linear-gradient(160deg, #1E293B 0%, #0F172A 100%)';
+                dockBorder = 'rgba(255, 255, 255, 0.16)';
+                dockShadow = '0 14px 32px rgba(15, 23, 42, 0.28), 0 3px 8px rgba(15, 23, 42, 0.14)';
+                dockMuted = 'rgba(248, 250, 252, 0.76)';
+                const pillSeed = relativeLuminance(rawAccent) < 0.06 ? '#F8FAFC' : rawAccent;
+                dockPillBg = mixHex('#0F172A', pillSeed, 0.78);
+                dockActiveFg = ensureReadableTextTone(pillSeed, dockPillBg, 4.5);
+                dockFabBorder = '1.5px solid rgba(255, 255, 255, 0.88)';
+                dockFabShadow = '0 12px 28px rgba(15, 23, 42, 0.28)';
+            } else {
+                dockBg = '#E2E8F0';
+                dockSurface = 'linear-gradient(160deg, #F1F5F9 0%, #DCE4EE 100%)';
+                dockBorder = 'rgba(255, 255, 255, 0.45)';
+                dockShadow = '0 14px 34px rgba(0, 0, 0, 0.70)';
+                dockMuted = '#334155';
+                const lightSeed = relativeLuminance(rawAccent) > 0.72
+                    ? (heroBg.toUpperCase() !== '#FFFFFF' ? heroBg : '#0F172A')
+                    : uiAccentFill;
+                dockPillBg = mixHex('#FFFFFF', lightSeed, 0.82);
+                dockActiveFg = ensureReadableTextTone(lightSeed, dockPillBg, 4.5);
+                dockFabBorder = '1.5px solid rgba(255, 255, 255, 0.34)';
+                dockFabShadow = '0 12px 28px rgba(0, 0, 0, 0.65)';
+            }
+        } else if (dockMode === 'hero') {
+            dockBorderW = '1.5px';
+            dockBg = heroBg;
+            dockSurface = heroSurface || 'none';
+            dockBorder = isLightHero ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.22)';
+            dockShadow = effMode === 'light'
+                ? '0 14px 32px rgba(15, 23, 42, 0.26), 0 3px 8px rgba(15, 23, 42, 0.12)'
+                : '0 14px 34px rgba(0, 0, 0, 0.66)';
+            dockMuted = isLightHero ? 'rgba(8, 12, 20, 0.70)' : 'rgba(248, 250, 252, 0.78)';
+            const pillApproxBg = isLightHero
+                ? mixHex(heroBg, '#080C14', 0.90)
+                : mixHex(heroBg, '#FFFFFF', 0.82);
+            dockPillBg = isLightHero ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.18)';
+            dockActiveFg = ensureReadableTextTone(heroAccent, pillApproxBg, 4.5);
+            dockFabBorder = isLightHero
+                ? '1.5px solid rgba(15, 23, 42, 0.16)'
+                : '1.5px solid rgba(255, 255, 255, 0.86)';
+            dockFabShadow = effMode === 'light'
+                ? '0 12px 28px rgba(15, 23, 42, 0.25)'
+                : '0 12px 28px rgba(0, 0, 0, 0.64)';
+        }
+
+        styleTarget.setProperty('--dock-bg', dockBg);
+        styleTarget.setProperty('--dock-surface', dockSurface);
+        styleTarget.setProperty('--dock-border-w', dockBorderW);
+        styleTarget.setProperty('--dock-border', dockBorder);
+        styleTarget.setProperty('--dock-shadow', dockShadow);
+        styleTarget.setProperty('--dock-muted', dockMuted);
+        styleTarget.setProperty('--dock-pill-bg', dockPillBg);
+        styleTarget.setProperty('--dock-active-fg', dockActiveFg);
+        styleTarget.setProperty('--dock-fab-border', dockFabBorder);
+        styleTarget.setProperty('--dock-fab-shadow', dockFabShadow);
     };
 
     const persistHarmonyState = (syncVault = true) => {
@@ -565,18 +743,23 @@
             globalThis.localStorage?.setItem(STORAGE_LEGACY_THEME_KEY, currentState.accentHex);
         } catch (_) {}
 
+        const fd = resolveLiveFinanceRef();
         if (
             syncVault &&
             !globalThis.LumenSecurity?.isVaultLocked?.() &&
-            typeof globalThis.financeData === 'object' &&
-            globalThis.financeData !== null
+            fd &&
+            typeof fd === 'object'
         ) {
             try {
-                if (!globalThis.financeData.preferences || typeof globalThis.financeData.preferences !== 'object') {
-                    globalThis.financeData.preferences = {};
+                if (!fd.preferences || typeof fd.preferences !== 'object') {
+                    fd.preferences = {};
                 }
-                globalThis.financeData.preferences.harmonyTheme = { ...currentState, semantics: { ...currentState.semantics } };
-                globalThis.localStorage?.setItem('myFinances', JSON.stringify(globalThis.financeData));
+                fd.preferences.harmonyTheme = {
+                    ...currentState,
+                    dockContrast: getStoredDockContrast(),
+                    semantics: { ...currentState.semantics }
+                };
+                globalThis.localStorage?.setItem('myFinances', JSON.stringify(fd));
             } catch (_) {}
         }
     };
@@ -618,9 +801,10 @@
         const isLightHero = relativeLuminance(heroInk) < 0.25;
 
         // Soporte Modo Viaje activo sin romper armonia
-        const trip = (typeof globalThis.financeData === 'object' && globalThis.financeData?.tripMode) ? globalThis.financeData.tripMode : null;
-        const rawTripHex = (trip?.active && globalThis.financeData?.preferences?.tripTheme)
-            ? normalizeHex(globalThis.financeData.preferences.tripTheme, currentState.accentHex)
+        const liveFd = resolveLiveFinanceRef();
+        const trip = (liveFd && typeof liveFd.tripMode === 'object') ? liveFd.tripMode : null;
+        const rawTripHex = (trip?.active && liveFd?.preferences?.tripTheme)
+            ? normalizeHex(liveFd.preferences.tripTheme, currentState.accentHex)
             : null;
         const rawAccent = rawTripHex || currentState.accentHex;
 
@@ -638,7 +822,7 @@
 
         const softAlpha = effMode === 'light' ? 0.11 : 0.18;
         const alertAlpha = effMode === 'light' ? 0.13 : 0.20;
-        const textMinRatio = effMode === 'light' ? 3.15 : 4.5;
+        const textMinRatio = 4.5;
 
         // Conservar fiel el color sólido oficial en botones/controles y garantizar legibilidad en texto
         const uiAccentFill = normalizeHex(uiAccentSeed, '#00C49F');
@@ -648,10 +832,10 @@
         const heroAccent = ensureReadableTextTone(rawAccent, heroBg, heroAccentMinRatio);
         const uiAccentInk = getAccessibleInk(uiAccentFill);
 
-        const incSeed = normalizeHex(currentState.semantics.income, '#00C49F');
-        const expSeed = normalizeHex(currentState.semantics.expense, '#475569');
-        const savSeed = normalizeHex(currentState.semantics.savings, '#8B5CF6');
-        const altSeed = normalizeHex(currentState.semantics.alert, '#F59E0B');
+        const incSeed = resolveSemanticDisplayHex('income', currentState.semantics.income, heroSpec.swatch, '#00C49F');
+        const expSeed = resolveSemanticDisplayHex('expense', currentState.semantics.expense, heroSpec.swatch, '#475569');
+        const savSeed = resolveSemanticDisplayHex('savings', currentState.semantics.savings, heroSpec.swatch, '#8B5CF6');
+        const altSeed = resolveSemanticDisplayHex('alert', currentState.semantics.alert, heroSpec.swatch, '#F59E0B');
         const dangerSeed = effMode === 'light' ? '#F43F5E' : '#FB7185';
 
         const incText = ensureSurfaceAndPillTone(incSeed, surfaceSpec.card, surfaceSpec.inner, softAlpha, textMinRatio, incSeed);
@@ -710,6 +894,7 @@
         st.setProperty('--hero-accent', heroAccent);
         st.setProperty('--hero-alert', heroAlert);
         st.setProperty('--hero-border', isLightHero ? surfaceSpec.border : 'rgba(255, 255, 255, 0.08)');
+        applyHeroSemanticTokens(st, heroBg, isLightHero);
 
         // Acento UI y botones (100% sólido fiel al Brand Book, cero degradados)
         st.setProperty('--accent', uiAccentFill);
@@ -721,6 +906,19 @@
         st.setProperty('--chart', uiAccentFill);
         st.setProperty('--theme-gradient', uiAccentFill);
         st.setProperty('--theme-shadow', 'transparent');
+        applyDockContrastTokens(st, {
+            effMode,
+            surfaceSpec,
+            heroBg,
+            heroSurface,
+            isLightHero,
+            heroAccent,
+            rawAccent,
+            uiAccentFill,
+            uiAccentText,
+            uiAccentInk,
+            softAlpha
+        });
 
         // Nivel 2: Semántica Financiera + mapeo limpio a variables legadas
         st.setProperty('--sem-income', incText);
@@ -933,21 +1131,245 @@
         notifyThemeSubscribers();
     };
 
+    const hexToHslMeta = (hex) => {
+        const rgb = hexToRgb(normalizeHex(hex, '#0033AA')) || { r: 0, g: 51, b: 170 };
+        const r = rgb.r / 255;
+        const g = rgb.g / 255;
+        const b = rgb.b / 255;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const c = max - min;
+        const l = (max + min) / 2;
+        if (c === 0) return { h: 0, s: 0, l, c: 0 };
+        const s = l > 0.5 ? c / (2 - max - min) : c / (max + min);
+        let h = 0;
+        if (max === r) h = ((g - b) / c + (g < b ? 6 : 0)) * 60;
+        else if (max === g) h = ((b - r) / c + 2) * 60;
+        else h = ((r - g) / c + 4) * 60;
+        return { h, s, l, c };
+    };
+
+    const hslToHex = (h, s, l) => {
+        const hue = ((Number(h) % 360) + 360) % 360;
+        const sat = Math.max(0, Math.min(1, Number(s) || 0));
+        const lig = Math.max(0, Math.min(1, Number(l) || 0));
+        const c = (1 - Math.abs(2 * lig - 1)) * sat;
+        const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+        const m = lig - c / 2;
+        let r1 = 0, g1 = 0, b1 = 0;
+        if (hue < 60) { r1 = c; g1 = x; }
+        else if (hue < 120) { r1 = x; g1 = c; }
+        else if (hue < 180) { g1 = c; b1 = x; }
+        else if (hue < 240) { g1 = x; b1 = c; }
+        else if (hue < 300) { r1 = x; b1 = c; }
+        else { r1 = c; b1 = x; }
+        const toByte = (v) => Math.max(0, Math.min(255, Math.round((v + m) * 255))).toString(16).padStart(2, '0');
+        return `#${toByte(r1)}${toByte(g1)}${toByte(b1)}`.toUpperCase();
+    };
+
+    const circularHueDistance = (hA, hB) => {
+        const diff = Math.abs(Number(hA) - Number(hB)) % 360;
+        return diff > 180 ? 360 - diff : diff;
+    };
+
+    const isChromaticHsl = (m) => Boolean(m && m.c >= 0.22 && m.l >= 0.10 && m.l <= 0.92);
+
+    const doesSemanticClashWithHero = (opt, heroHex) => {
+        const cleanOpt = normalizeHex(typeof opt === 'string' ? opt : opt?.hex, '');
+        const cleanHero = normalizeHex(heroHex, '#0033AA');
+        if (!cleanOpt) return false;
+        if (typeof opt === 'object' && opt?.neutral) return false;
+        if (cleanOpt === cleanHero) return true;
+        const optM = hexToHslMeta(cleanOpt);
+        const heroM = hexToHslMeta(cleanHero);
+        if (isChromaticHsl(optM) && isChromaticHsl(heroM)) {
+            return circularHueDistance(optM.h, heroM.h) < 25;
+        }
+        return false;
+    };
+
+    const doSemanticsCollide = (hexA, hexB) => {
+        const a = normalizeHex(hexA, '');
+        const b = normalizeHex(hexB, '');
+        if (!a || !b) return false;
+        if (a === b) return true;
+        const mA = hexToHslMeta(a);
+        const mB = hexToHslMeta(b);
+        if (isChromaticHsl(mA) && isChromaticHsl(mB)) {
+            return circularHueDistance(mA.h, mB.h) < 18;
+        }
+        return false;
+    };
+
+    const adaptSemanticHexToHero = (opt, heroHex) => {
+        const baseHex = normalizeHex(opt?.hex, '#475569');
+        const cleanHero = normalizeHex(heroHex, '#0033AA');
+        const heroM = hexToHslMeta(cleanHero);
+        if (!isChromaticHsl(heroM)) return baseHex;
+
+        const optM = hexToHslMeta(baseHex);
+        const isNeutral = Boolean(opt?.neutral) || !isChromaticHsl(optM);
+        if (isNeutral) {
+            return mixHex(baseHex, cleanHero, 0.87);
+        }
+
+        const dist = circularHueDistance(optM.h, heroM.h);
+        if (dist < 26) {
+            let diff = ((optM.h - heroM.h + 540) % 360) - 180;
+            if (Math.abs(diff) < 1) diff = 1;
+            return hslToHex(heroM.h + (diff >= 0 ? 30 : -30), optM.s, optM.l);
+        }
+        if (dist <= 125) {
+            return mixHex(baseHex, cleanHero, 0.94);
+        }
+        const satBridge = optM.s * 0.94 + Math.min(0.88, heroM.s) * 0.06;
+        return hslToHex(optM.h, satBridge, optM.l);
+    };
+
+    const buildHarmonizedRoleOptions = (role, heroHex) => {
+        const cleanHero = normalizeHex(heroHex, '#0033AA');
+        const heroM = hexToHslMeta(cleanHero);
+        const heroChromatic = isChromaticHsl(heroM);
+        const pool = SEMANTIC_OPTIONS[role] || [];
+
+        const scored = pool.map((opt, idx) => {
+            const canonHex = normalizeHex(opt.hex);
+            const optM = hexToHslMeta(canonHex);
+            const isNeutral = Boolean(opt.neutral) || !isChromaticHsl(optM);
+            const dist = circularHueDistance(optM.h, heroM.h);
+            const clash = doesSemanticClashWithHero(opt, cleanHero);
+            let score = -idx * 10;
+            if (clash) {
+                score -= (1000 - dist * 4);
+            } else if (heroChromatic && !isNeutral) {
+                score += Math.min(dist, 140) * 0.08;
+            } else if (isNeutral) {
+                score += 12;
+            }
+            return { opt, idx, canonHex, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score);
+        const topSix = scored.slice(0, 6).sort((a, b) => a.idx - b.idx);
+
+        return topSix.map(({ opt, canonHex }) => ({
+            id: opt.id,
+            label: opt.label,
+            canonicalHex: canonHex,
+            hex: adaptSemanticHexToHero(opt, cleanHero)
+        }));
+    };
+
+    const buildAllHarmonizedPalettes = (heroHex) => ({
+        income: buildHarmonizedRoleOptions('income', heroHex),
+        expense: buildHarmonizedRoleOptions('expense', heroHex),
+        savings: buildHarmonizedRoleOptions('savings', heroHex),
+        alert: buildHarmonizedRoleOptions('alert', heroHex)
+    });
+
+    const resolveSemanticDisplayHex = (role, storedCanonicalHex, heroHex, fallbackHex) => {
+        const cleanStored = normalizeHex(storedCanonicalHex, fallbackHex);
+        const activeSix = buildHarmonizedRoleOptions(role, heroHex);
+        const found = activeSix.find((o) => o.canonicalHex === cleanStored);
+        if (found) return found.hex;
+        const rawOpt = (SEMANTIC_OPTIONS[role] || []).find((o) => normalizeHex(o.hex) === cleanStored);
+        return rawOpt ? adaptSemanticHexToHero(rawOpt, heroHex) : cleanStored;
+    };
+
+    const computeRecommendedSemantics = (heroHex) => {
+        const cleanHero = normalizeHex(heroHex, '#0033AA');
+        const palettes = buildAllHarmonizedPalettes(cleanHero);
+        const picked = {};
+        const usedCanonical = [];
+        const evalOrder = ['alert', 'income', 'savings', 'expense'];
+
+        evalOrder.forEach((role) => {
+            const opts = palettes[role] || [];
+            let bestHex = opts[0]?.canonicalHex || normalizeHex(SEMANTIC_OPTIONS[role]?.[0]?.hex);
+            let bestScore = -Infinity;
+
+            opts.forEach((opt, idx) => {
+                const candCanon = opt.canonicalHex;
+                const rawRef = (SEMANTIC_OPTIONS[role] || []).find((x) => normalizeHex(x.hex) === candCanon);
+                let score = -idx * 12;
+                if (role === 'expense' && rawRef?.neutral) score += 24;
+                if (usedCanonical.some((u) => u === candCanon)) score -= 900;
+                else if (usedCanonical.some((u) => doSemanticsCollide(candCanon, u))) score -= 420;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestHex = candCanon;
+                }
+            });
+
+            picked[role] = bestHex;
+            usedCanonical.push(bestHex);
+        });
+
+        return {
+            income: picked.income,
+            expense: picked.expense,
+            savings: picked.savings,
+            alert: picked.alert
+        };
+    };
+
+    const ensureCurrentSemanticsHarmonized = () => {
+        const heroSpec = resolveHeroSpec(currentState);
+        const palettes = buildAllHarmonizedPalettes(heroSpec.swatch);
+        const rec = computeRecommendedSemantics(heroSpec.swatch);
+        const nextSem = { ...currentState.semantics };
+
+        ['income', 'expense', 'savings', 'alert'].forEach((role) => {
+            const cur = normalizeHex(nextSem[role], '');
+            const inActiveSix = (palettes[role] || []).some((o) => o.canonicalHex === cur);
+            if (!inActiveSix) {
+                nextSem[role] = rec[role];
+            }
+        });
+
+        currentState = sanitizeHarmonyState({ ...currentState, semantics: nextSem });
+    };
+
     const setHeroPaletteBase = (heroIdOrHex) => {
         const raw = String(heroIdOrHex || '').trim();
+        const prevHeroSpec = resolveHeroSpec(currentState);
+        const prevRec = computeRecommendedSemantics(prevHeroSpec.swatch);
+
+        let nextBaseState = null;
         if (Object.prototype.hasOwnProperty.call(HERO_BASES, raw)) {
-            currentState = sanitizeHarmonyState({ ...currentState, heroId: raw, customHeroHex: '' });
+            nextBaseState = sanitizeHarmonyState({ ...currentState, heroId: raw, customHeroHex: '' });
         } else if (HEX_RE.test(raw)) {
             const normHex = normalizeHex(raw, '#0033AA');
             const matched = Object.values(HERO_BASES).find((hb) => hb.swatch.toUpperCase() === normHex);
-            currentState = matched
+            nextBaseState = matched
                 ? sanitizeHarmonyState({ ...currentState, heroId: matched.id, customHeroHex: '' })
                 : sanitizeHarmonyState({ ...currentState, heroId: 'custom', customHeroHex: normHex });
         } else {
             return false;
         }
+
+        const nextHeroSpec = resolveHeroSpec(nextBaseState);
+        const nextPalettes = buildAllHarmonizedPalettes(nextHeroSpec.swatch);
+        const nextRec = computeRecommendedSemantics(nextHeroSpec.swatch);
+        const nextSem = {};
+
+        ['income', 'expense', 'savings', 'alert'].forEach((role) => {
+            const curHex = normalizeHex(currentState.semantics?.[role]);
+            const wasAuto = curHex === prevRec[role];
+            const stillAvailable = (nextPalettes[role] || []).some((o) => o.canonicalHex === curHex);
+            nextSem[role] = (!wasAuto && stillAvailable) ? curHex : nextRec[role];
+        });
+
+        currentState = sanitizeHarmonyState({
+            ...nextBaseState,
+            semantics: nextSem
+        });
         persistHarmonyState(true);
         applyTokensToRoot();
+        if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
+            try { globalThis.updateDashboard(); } catch (_) {}
+        }
         notifyThemeSubscribers();
         return true;
     };
@@ -976,10 +1398,16 @@
 
     const setSemanticColor = (role, hex) => {
         if (!Object.prototype.hasOwnProperty.call(SEMANTIC_OPTIONS, role)) return false;
-        if (!isAllowedSemanticHex(role, hex)) return false;
+        const norminput = normalizeHex(hex, '');
+        const heroSpec = resolveHeroSpec(currentState);
+        const roleOpts = buildHarmonizedRoleOptions(role, heroSpec.swatch);
+        const matchedDisplay = roleOpts.find((o) => o.hex === norminput || o.canonicalHex === norminput);
+        const targetCanonical = matchedDisplay ? matchedDisplay.canonicalHex : norminput;
+        if (!isAllowedSemanticHex(role, targetCanonical)) return false;
+
         currentState = sanitizeHarmonyState({
             ...currentState,
-            semantics: { ...currentState.semantics, [role]: normalizeHex(hex) }
+            semantics: { ...currentState.semantics, [role]: targetCanonical }
         });
         persistHarmonyState(true);
         applyTokensToRoot();
@@ -990,8 +1418,35 @@
         return true;
     };
 
+    const harmonizeSemantics = () => {
+        const heroSpec = resolveHeroSpec(currentState);
+        currentState = sanitizeHarmonyState({
+            ...currentState,
+            semantics: computeRecommendedSemantics(heroSpec.swatch)
+        });
+        persistHarmonyState(true);
+        applyTokensToRoot();
+        if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
+            try { globalThis.updateDashboard(); } catch (_) {}
+        }
+        notifyThemeSubscribers();
+        return true;
+    };
+
+    const setDockContrast = (mode) => {
+        const cleanMode = DOCK_CONTRAST_MODES.includes(mode) ? mode : 'medium';
+        try { globalThis.localStorage?.setItem(STORAGE_DOCK_KEY, cleanMode); } catch (_) {}
+        persistHarmonyState(true);
+        applyTokensToRoot();
+        applyTripThemeOverride();
+        notifyThemeSubscribers();
+        return true;
+    };
+
     const resetHarmonyStudio = () => {
         currentState = sanitizeHarmonyState(DEFAULT_STATE);
+        try { globalThis.localStorage?.setItem(STORAGE_DOCK_KEY, 'medium'); } catch (_) {}
+        ensureCurrentSemanticsHarmonized();
         persistHarmonyState(true);
         applyTokensToRoot();
         if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
@@ -1076,10 +1531,24 @@
         root.style.setProperty('--hero-ink', heroInk);
         root.style.setProperty('--hero-accent', heroInk);
         root.style.setProperty('--hero-alert', heroInk);
+        applyHeroSemanticTokens(root.style, tripHeroBg, isLightHero);
         root.style.setProperty('--hero-muted', isLightHero ? 'rgba(8, 12, 20, 0.68)' : 'rgba(248, 250, 252, 0.78)');
         root.style.setProperty('--hero-border', isLightHero ? surfaceSpec.border : 'rgba(255, 255, 255, 0.12)');
         root.style.setProperty('--hero-divider', isLightHero ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.14)');
         root.style.setProperty('--hero-pill-bg', isLightHero ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.12)');
+        applyDockContrastTokens(root.style, {
+            effMode,
+            surfaceSpec,
+            heroBg: tripHeroBg,
+            heroSurface: tripHeroSurface,
+            isLightHero,
+            heroAccent: heroInk,
+            rawAccent: tripHex,
+            uiAccentFill: tripHex,
+            uiAccentText: readableAccent,
+            uiAccentInk: accentInk,
+            softAlpha
+        });
         return true;
     };
 
@@ -1090,8 +1559,14 @@
             : globalThis.financeData;
         const savedHarmony = fd?.preferences?.harmonyTheme;
         if (savedHarmony && typeof savedHarmony === 'object') {
+            if (DOCK_CONTRAST_MODES.includes(savedHarmony.dockContrast)) {
+                try { globalThis.localStorage?.setItem(STORAGE_DOCK_KEY, savedHarmony.dockContrast); } catch (_) {}
+            }
             currentState = sanitizeHarmonyState(savedHarmony);
+            ensureCurrentSemanticsHarmonized();
             persistHarmonyState(false);
+        } else {
+            ensureCurrentSemanticsHarmonized();
         }
         applyTokensToRoot();
         applyTripThemeOverride();
@@ -1100,9 +1575,16 @@
 
     const getPublicState = () => {
         const activeHeroSpec = resolveHeroSpec(currentState);
+        const semanticPalettes = buildAllHarmonizedPalettes(activeHeroSpec.swatch);
+        const recommendedSemantics = computeRecommendedSemantics(activeHeroSpec.swatch);
+        const isSemanticsHarmonized = ['income', 'expense', 'savings', 'alert'].every(
+            (k) => normalizeHex(currentState.semantics[k]) === normalizeHex(recommendedSemantics[k])
+        );
+
         return {
             colorMode: getStoredColorMode(),
             effectiveMode: getEffectiveScreenMode(),
+            dockContrast: getStoredDockContrast(),
             heroId: currentState.heroId,
             customHeroHex: currentState.customHeroHex || '',
             heroSwatch: activeHeroSpec.swatch,
@@ -1111,12 +1593,16 @@
             canvasLight: currentState.canvasLight,
             canvasDark: currentState.canvasDark,
             semantics: { ...currentState.semantics },
+            semanticPalettes,
+            recommendedSemantics,
+            isSemanticsHarmonized,
             compatibleAccents: activeHeroSpec.accents.map((a) => ({ ...a }))
         };
     };
 
     // Ejecucion inmediata en 0 ms al cargar el script
     loadBootState();
+    ensureCurrentSemanticsHarmonized();
     applyTokensToRoot();
 
     if (globalThis.matchMedia) {
@@ -1149,11 +1635,14 @@
         getState: getPublicState,
         apply: applyTokensToRoot,
         hydrateFromVault,
+        DOCK_CONTRAST_MODES,
         setColorMode,
+        setDockContrast,
         setHeroBase: setHeroPaletteBase,
         setAccent: setHarmonyAccent,
         setCanvasPreset,
         setSemanticColor,
+        harmonizeSemantics,
         resolveEntityTokens,
         setEntityColor: setEntityMateColor,
         getActiveEntityTarget: () => activeEntityPickerTarget ? { ...activeEntityPickerTarget } : null,

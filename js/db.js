@@ -69,6 +69,8 @@
             err.code === 1014;
     };
 
+    const isDemoRamOnlyMode = () => Boolean(globalThis.LUMEN_IS_WEB_DEMO === true);
+
     const isEncryptedVaultMode = () => {
         try {
             if (overflowCache.has('lumen_vault_v1')) return true;
@@ -77,7 +79,7 @@
             const authRaw = overflowCache.get('myFinancesAuth') || prevGetItem.call(rawStorage, 'myFinancesAuth');
             if (authRaw && authRaw !== IDB_ONLY_SENTINEL) {
                 const parsed = JSON.parse(authRaw);
-                if (parsed && parsed.pinEnabled) return true;
+                if (parsed && parsed.pinEnabled && Number(parsed.vaultVersion || 0) >= 2) return true;
             }
         } catch (_) {}
         return false;
@@ -92,7 +94,9 @@
 
     // --- APERTURA DE INDEXEDDB ---
     const openDB = () => {
-    if (globalThis.LUMEN_IS_WEB_DEMO) return Promise.resolve(null);
+        if (isDemoRamOnlyMode()) {
+            return Promise.resolve(null);
+        }
         if (dbPromise) return dbPromise;
         if (typeof indexedDB === 'undefined') {
             return Promise.resolve(null);
@@ -219,6 +223,21 @@
         flushTimer = setTimeout(() => { flushPendingWrites(); }, MIRROR_DEBOUNCE_MS);
     };
 
+    const flushVaultMirrorNow = () => {
+        if (vaultMirrorTimer) {
+            clearTimeout(vaultMirrorTimer);
+            vaultMirrorTimer = null;
+        }
+        if (isDemoRamOnlyMode() || !isEncryptedVaultMode()) return;
+        try {
+            const cipher = overflowCache.get('lumen_vault_v1') || prevGetItem.call(rawStorage, 'lumen_vault_v1');
+            if (cipher && cipher !== IDB_ONLY_SENTINEL) {
+                overflowCache.set('lumen_vault_v1', cipher);
+                pendingWrites.set('lumen_vault_v1', String(cipher));
+            }
+        } catch (_) {}
+    };
+
     const scheduleVaultCipherMirror = () => {
         if (vaultMirrorTimer) clearTimeout(vaultMirrorTimer);
         vaultMirrorTimer = setTimeout(() => {
@@ -317,6 +336,9 @@
 
     Storage.prototype.clear = function () {
         if (this === rawStorage) {
+            if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+            if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+            if (vaultMirrorTimer) { clearTimeout(vaultMirrorTimer); vaultMirrorTimer = null; }
             overflowCache.clear();
             pendingWrites.clear();
             deferredBootWrites.clear();
@@ -327,8 +349,21 @@
         return prevClear.call(this);
     };
 
-    // --- ADJUNTOS BINARIOS (COMPROBANTES / IMÁGENES SIN INFLAR JSON) ---
+    // --- ADJUNTOS BINARIOS (BLINDAJE FAIL-CLOSED CON BÓVEDA CIFRADA) ---
+    const assertAttachmentAccessAllowed = (isWrite = false) => {
+        if (isDemoRamOnlyMode()) {
+            throw new Error('Adjuntos deshabilitados en modo demostración.');
+        }
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) {
+            throw new Error('Bóveda bloqueada: acceso a adjuntos denegado.');
+        }
+        if (isWrite && isEncryptedVaultMode()) {
+            throw new Error('Adjuntos sin cifrar bloqueados mientras la bóveda AES-256-GCM está activa.');
+        }
+    };
+
     const putAttachment = async (id, blob, meta = {}) => {
+        assertAttachmentAccessAllowed(true);
         if (!id || !blob) throw new Error('Se requiere id y blob para guardar adjunto.');
         await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.put({
             id: String(id),
@@ -343,15 +378,18 @@
     };
 
     const getAttachment = async (id) => {
+        assertAttachmentAccessAllowed(false);
         return withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.get(String(id)));
     };
 
     const deleteAttachment = async (id) => {
+        assertAttachmentAccessAllowed(false);
         await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.delete(String(id)));
         return true;
     };
 
     const listAttachments = async () => {
+        assertAttachmentAccessAllowed(false);
         const rows = await withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.getAll());
         return Array.isArray(rows)
             ? rows.map(({ id, name, mimeType, txId, sizeBytes, createdAt }) => ({ id, name, mimeType, txId, sizeBytes, createdAt }))
@@ -362,7 +400,11 @@
     const clearAll = async () => {
         overflowCache.clear();
         pendingWrites.clear();
+        deferredBootWrites.clear();
+        preBootRawSnapshot.clear();
+        bootExplicitRemovals.clear();
         if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+        if (vaultMirrorTimer) { clearTimeout(vaultMirrorTimer); vaultMirrorTimer = null; }
         await Promise.allSettled([
             withStore(STORE_KV, 'readwrite', (s) => s.clear()),
             withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.clear()),
@@ -569,10 +611,15 @@
         return { ok: true, migratedCount, restoredCount, persisted: isPersisted };
     };
 
-    // Asegurar guardado antes de cerrar o cambiar de app en móvil
-    window.addEventListener('pagehide', () => { flushPendingWrites(); });
+    // Asegurar guardado inmediato (incluyendo espejo de bóveda) antes de cerrar o cambiar de app
+    const flushAllPending = async () => {
+        flushVaultMirrorNow();
+        await flushPendingWrites();
+    };
+
+    window.addEventListener('pagehide', () => { flushAllPending(); });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') flushPendingWrites();
+        if (document.visibilityState === 'hidden') flushAllPending();
     });
 
     const readyPromise = init().catch((err) => {
@@ -594,6 +641,7 @@
     const persistVaultCipher = (serialized) => {
         const str = String(serialized ?? '');
         if (!str) return false;
+        if (vaultMirrorTimer) { clearTimeout(vaultMirrorTimer); vaultMirrorTimer = null; }
         overflowCache.set('lumen_vault_v1', str);
         queueWrite('lumen_vault_v1', str);
         flushPendingWrites();
@@ -614,17 +662,19 @@
     };
 
     const clearVaultCipher = () => {
+        if (vaultMirrorTimer) { clearTimeout(vaultMirrorTimer); vaultMirrorTimer = null; }
         overflowCache.delete('lumen_vault_v1');
         queueWrite('lumen_vault_v1', null);
         flushPendingWrites();
     };
 
-    window.LumenDB = {
+    window.LumenDB = Object.freeze({
         DB_NAME,
         IDB_ONLY_SENTINEL,
         ready: readyPromise,
         get: getKV,
         set: async (key, value) => {
+            if (isDemoRamOnlyMode()) return false;
             const strVal = typeof value === 'string' ? value : JSON.stringify(value);
             if (!shouldSkipPlaintextIDB(key)) {
                 overflowCache.set(String(key), strVal);
@@ -634,12 +684,13 @@
         },
         remove: async (key) => {
             overflowCache.delete(String(key));
+            if (isDemoRamOnlyMode()) return true;
             await deleteKV(key);
             return true;
         },
         getAll: getAllKV,
         clear: clearAll,
-        flush: flushPendingWrites,
+        flush: flushAllPending,
         getVaultCipherSync,
         persistVaultCipher,
         clearVaultCipher,
@@ -648,5 +699,5 @@
         deleteAttachment,
         listAttachments,
         getStorageReport
-    };
+    });
 })();

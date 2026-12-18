@@ -316,10 +316,15 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
         const isGermanProj = initAmortMethod === 'german' && safeProjInitQ <= 0;
         const fixedGermanInitPrin = initTerm > 0 ? round2(baseEst.unallocatedDebt / initTerm) : baseEst.unallocatedDebt;
         const initStepQuota = safeProjInitQ > 0 ? safeProjInitQ : initAmortProj.payment;
-        const initStepPrincipal = isGermanProj
-            ? fixedGermanInitPrin
-            : Math.max(0, round2(initStepQuota - round2(baseEst.unallocatedDebt * initAmortProj.monthlyRate)));
-        const remUnallocAtCutoff = Math.max(0, round2(baseEst.unallocatedDebt - (initStepPrincipal > 0 ? initStepPrincipal : initStepQuota) * cycleDelta));
+        let simUnalloc = round2(baseEst.unallocatedDebt || 0);
+        for (let stepIdx = 0; stepIdx < cycleDelta && simUnalloc > 0.01; stepIdx++) {
+            const stepInt = round2(simUnalloc * initAmortProj.monthlyRate);
+            const stepPrin = isGermanProj
+                ? Math.min(simUnalloc, fixedGermanInitPrin)
+                : Math.min(simUnalloc, Math.max(0, round2(initStepQuota - stepInt)));
+            simUnalloc = Math.max(0, round2(simUnalloc - (stepPrin > 0 ? stepPrin : Math.min(simUnalloc, initStepQuota))));
+        }
+        const remUnallocAtCutoff = simUnalloc;
         if (remUnallocAtCutoff > 0 && initStepQuota > 0) {
             const projInt = round2(remUnallocAtCutoff * initAmortProj.monthlyRate);
             let qInit, qInitPrin;
@@ -1014,7 +1019,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
                 isBridgeCredit: Boolean(t.isBridgeCredit || isCxcTarget),
                 cxcAccountId: isCxcTarget ? String(t.toAccount) : '',
                 cxcRepaymentMode: isCxcTarget ? (t.cxcRepaymentMode || (t.isBridgeCredit ? 'direct_to_lender' : 'via_me')) : '',
-                cxcWaiveInterest: false
+                cxcWaiveInterest: Boolean(isCxcTarget && t.cxcWaiveInterest)
             };
         })
         .filter(item => item.remainingInstallments > 0 && item.remCapital > 0)

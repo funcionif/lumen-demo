@@ -61,6 +61,9 @@
     transform: scale(0.992);
 }
 
+#dashboard-widgets-container.is-edit-mode {
+    overflow-anchor: none;
+}
 #dashboard-widgets-container > .dashboard-widget-card.edit-mode {
     grid-column: span 12 !important;
     transform: none !important;

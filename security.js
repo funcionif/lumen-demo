@@ -112,6 +112,7 @@
         'openCashProjectionFlow',
         'openQuickTxFlow',
         'openQuickGmfTxFlow',
+        'openAccountsOverviewFlow',
         'openCardsOverviewFlow',
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
@@ -260,8 +261,6 @@
     };
 
     const ALLOWED_LOCAL_SCRIPTS = new Set([
-        'demo-data.js',
-        'demo-showcase.js',
         'security.js',
         'theme.js',
         'core.js',
@@ -717,10 +716,15 @@
 
     const extractSafeScriptOrigin = (rawSourceOrStack) => {
         const str = String(rawSourceOrStack || '');
-        const re = /\b(security|theme|core|info|ui|app|modules|assistant)\.js(?:\?[^:\s)]*)?:(\d{1,6})(?::(\d{1,5}))?/i;
-        const m = re.exec(str);
-        if (!m) return 'runtime:0';
-        return `${m[1].toLowerCase()}.js:${m[2]}`;
+        const re = /(?:^|[\/\\(\s])([a-z0-9_-]+\.js)(?:\?[^:\s)]*)?:(\d{1,6})(?::(\d{1,5}))?/gi;
+        let m;
+        while ((m = re.exec(str)) !== null) {
+            const file = m[1].toLowerCase();
+            if (ALLOWED_LOCAL_SCRIPTS.has(file)) {
+                return `${file}:${m[2]}`;
+            }
+        }
+        return 'runtime:0';
     };
 
     const extractSafeErrorName = (errObj) => {
@@ -987,9 +991,10 @@
     };
 
     // Autorrepara perfiles que hayan quedado con pinEnabled=true sin boveda ni hash por fallo previo en HTTP
+    // Protege perfiles v2 cuya boveda cifrada haya desbordado a IndexedDB (LumenDB carga despues de <head>)
     const repairBrokenAuthIfNeeded = () => {
         const a = getStoredAuth();
-        if (a && a.pinEnabled && !hasVaultOnDisk() && !a.pinHash) {
+        if (a && a.pinEnabled && !hasVaultOnDisk() && !a.pinHash && Number(a.vaultVersion || 0) < 2) {
             a.pinEnabled = false;
             a.vaultVersion = 0;
             a.pinLength = null;
@@ -1191,9 +1196,15 @@
         );
     };
 
-    // Cifrado individual de transacciones en MisFinanzasDB (Cierre de ano)
+    // Cifrado individual de transacciones en MisFinanzasDB (Cierre de ano - Fail-Closed)
     const encryptRecordForArchive = async (txObj) => {
-        if (!txObj || txObj._encrypted || !activeDekCryptoKey) return txObj;
+        if (!txObj || txObj._encrypted) return txObj;
+        if (!activeDekCryptoKey) {
+            if (isPinConfigured()) {
+                throw new Error('Boveda bloqueada o clave no disponible: escritura en archivo historico abortada.');
+            }
+            return txObj;
+        }
         const plain = new TextEncoder().encode(JSON.stringify(txObj));
         const enc = await aesGcmEncryptBytes(activeDekCryptoKey, plain);
         return { id: txObj.id, _encrypted: true, iv: enc.iv, ct: enc.ct };
@@ -1756,7 +1767,21 @@
                 'payroll-quincena-inapp-banner',
                 'ios-alerts-container',
                 'notifications-center-body',
-                'print-report-container'
+                'print-report-container',
+                'archive-search-summary',
+                'archive-search-results',
+                'cdt-total-capital',
+                'cdt-total-net-return',
+                'cdt-total-projected',
+                'cdt-yields-detail-total',
+                'cdt-yields-list',
+                'cdt-yields-chart',
+                'cdt-next-month-est',
+                'cdt-chart-tooltip-val',
+                'prev-cdt-bruto',
+                'prev-cdt-ret',
+                'prev-cdt-neto',
+                'prev-cdt-total'
             ].forEach((id) => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1783,6 +1808,8 @@
             document.getElementById('full-calendar-modal')?.classList.add('hidden');
             document.getElementById('widget-preview-modal')?.classList.add('hidden');
             document.getElementById('health-modal')?.classList.add('hidden');
+            document.getElementById('archive-search-modal')?.classList.add('hidden');
+            document.getElementById('cdt-modal')?.classList.add('hidden');
             document.getElementById('btn-open-lumi')?.classList.remove('lumi-thinking');
             document.getElementById('notif-bell-badge')?.classList.add('hidden');
             document.getElementById('dash-receivables-pill')?.classList.add('hidden');
@@ -1792,7 +1819,7 @@
                 'amount', 'description', 'trans-tags', 'tx-sms-raw-input', 'lumen-assistant-input',
                 'profile-basic-salary', 'cdt-capital', 'cdt-entidad', 'reconcile-real-amount',
                 'new-recv-name', 'new-recv-amount', 'new-recv-due-date', 'detail-cxc-due-date',
-                'quick-action-amount', 'quick-action-desc'
+                'quick-action-amount', 'quick-action-desc', 'archive-search-query'
             ].forEach((id) => {
                 const inp = document.getElementById(id);
                 if (inp) inp.value = '';
@@ -1831,8 +1858,10 @@
 
     const assertSafeLocalStoragePayloadSize = (financesObj) => {
         const serializedLen = JSON.stringify(financesObj || {}).length;
-        if (serializedLen > 4.9 * 1024 * 1024) {
-            throw new Error('El respaldo principal supera la capacidad segura de almacenamiento local (~4.9 MB).');
+        const maxSafeBytes = globalThis.LumenDB ? (15 * 1024 * 1024) : (4.9 * 1024 * 1024);
+        if (serializedLen > maxSafeBytes) {
+            const mbLabel = globalThis.LumenDB ? '15 MB' : '~4.9 MB';
+            throw new Error(`El respaldo principal supera la capacidad segura de almacenamiento local (${mbLabel}).`);
         }
     };
 
@@ -1992,6 +2021,8 @@
         vaultEpoch++;
         verifiedBioTokenUntil = 0;
         vaultUnlocked = false;
+        cachedVaultCipherStr = null;
+        lastSelfVaultSerialized = null;
         memTechDiagLog = [];
         memoryStore.clear();
         if (activeRawDekBytes) activeRawDekBytes.fill(0);
@@ -2003,8 +2034,18 @@
         try {
             globalThis.AndroidNativeBridge?.setScreenshotsAllowed?.(false);
         } catch (_) {}
+        try {
+            globalThis.AndroidNativeBridge?.clearHomeWidgetsData?.();
+        } catch (_) {}
+        try {
+            await globalThis.Capacitor?.Plugins?.LumenWidgets?.clearHomeWidgetsData?.();
+        } catch (_) {}
 
-        try { rawStorage.clear(); } catch {}
+        try {
+            await globalThis.LumenDB?.clear?.();
+        } catch (_) {}
+
+        try { rawClear(); } catch {}
         try { sessionStorage.clear(); } catch {}
 
         await clearBioKeyStore();

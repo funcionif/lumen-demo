@@ -1698,9 +1698,9 @@ const renderBudgetView = () => {
                 subcatsHtml += `
                     <div class="budget-subcat-row">
                         <div class="budget-subcat-info">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                                <strong style="font-size:0.8125rem; font-weight:700; color:var(--text-main); line-height:1.28; min-width:0;">${esc(subName)}${subObj.isFixed ? ' · Fijo' : ''}${recBadgeHtml}</strong>
-                                <span class="privacy-sensitive" style="font-size:0.75rem; font-weight:700; color:${subOver ? 'var(--sem-danger)' : 'var(--text-muted)'}; white-space:nowrap; flex-shrink:0; font-variant-numeric:tabular-nums lining-nums;">${rightFigures}</span>
+                            <div class="budget-subcat-top">
+                                <strong class="budget-subcat-name">${esc(subName)}${subObj.isFixed ? ' · Fijo' : ''}${recBadgeHtml}</strong>
+                                <span class="budget-subcat-figures privacy-sensitive${subOver ? ' is-over' : ''}">${rightFigures}</span>
                             </div>
                             ${subLimitVal > 0 ? `
                                 <div class="budget-cat-bar-track" style="height:4px; margin-top:6px;">

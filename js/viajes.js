@@ -524,10 +524,10 @@ const computeTripGroupSettlement = (rawTrip = null, explicitTransactions = null)
     let totalSharedSpent = 0;
 
     txs.forEach((t) => {
-        if (!t || t.isDeleted || t.type !== 'expense' || t.isAdjustment) return;
+        if (!t || t.isDeleted || t.type !== 'expense' || t.isAdjustment || t.status === 'pending') return;
         if (!_doesTxBelongToTrip(t, cfg)) return;
 
-        const amt = Math.max(0, round2(t.status === 'pending' ? (t.budgetedAmount || t.amount || 0) : (t.amount || 0)));
+        const amt = Math.max(0, round2(t.amount || 0));
         if (amt <= 0) return;
 
         const payerId = _resolveTripPayerId(t, cfg);
