@@ -272,7 +272,7 @@ function openUniversalInfoModal(sectionKey) {
             html: `
                 <div class="glass-sub-box" style="font-size:0.75rem; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:0.6875rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <b>Última actualización:</b> 2 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
+                        <b>Última actualización:</b> 20 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
                         <b>Titular y desarrollador:</b> Función IF<br>
                         <b>Jurisdicción:</b> República de Colombia • <b>Soporte oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
@@ -363,8 +363,14 @@ function openUniversalInfoModal(sectionKey) {
                         <li style="margin-bottom:0;"><b>Diagnósticos anónimos de tienda:</b> Google Play Console o Apple pueden recopilar de manera agregada y anónima métricas técnicas sobre bloqueos (<i>crashes</i>) o rendimiento conforme a la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Google</a> o la <a href="https://www.apple.com/legal/privacy/es-la/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Apple</a>.</li>
                     </ul>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Cero publicidad, telemetría ni cesión a terceros</h4>
-                    <p style="margin-bottom:8px;">Lumen no integra redes de publicidad, SDKs de analítica comercial, píxeles de seguimiento ni intermediarios de datos (<i>data brokers</i>). Tus registros financieros jamás se comparten con bancos, centrales de riesgo, agencias de marketing ni terceros.</p>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Cero publicidad y estadísticas de uso anónimas (Google Analytics 4 / Firebase)</h4>
+                    <p style="margin-bottom:6px;">Lumen <b>no muestra anuncios</b>, no integra redes publicitarias, no recoge el Identificador de Publicidad (<code>AD_ID</code>) ni comparte tus registros financieros con bancos, centrales de riesgo o terceros.</p>
+                    <p style="margin-bottom:6px;">Con el único fin de entender qué funciones y modos de uso resultan más útiles para mejorar la experiencia, nuestros activos digitales (sitio web, demo interactiva y aplicación móvil) utilizan <b>Google Analytics 4</b> y, en la app móvil, <b>Google Analytics para Firebase</b> (servicios de Google LLC / Google Ireland Limited):</p>
+                    <ul style="margin:0 0 8px 18px; padding:0;">
+                        <li style="margin-bottom:4px;"><b>Qué se recopila:</b> Únicamente eventos técnicos y de interacción agregados (como pantallas visitadas, clics en botones de navegación y modo de uso seleccionado), apoyados en cookies (en entorno web) o identificadores técnicos de instancia de la app. Jamás se envían datos personales identificables, saldos, montos, nombres de cuentas ni textos escritos por el usuario.</li>
+                        <li style="margin-bottom:4px;"><b>Tratamiento por parte de Google:</b> Puedes consultar cómo Google recopila y trata estos datos en <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Cómo utiliza Google la información de sitios web o aplicaciones que utilizan nuestros servicios</a>.</li>
+                        <li style="margin-bottom:0;"><b>Control y exclusión (Opt-out):</b> Puedes activar o desactivar el envío de estadísticas anónimas en cualquier momento desde <i>Mi Perfil › Seguridad y PIN › Estadísticas de uso anónimas</i>. En entorno web puedes bloquear cookies desde tu navegador.</li>
+                    </ul>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">4. Copias de seguridad y reportes exportados</h4>
                     <p style="margin-bottom:8px;">Lumen te permite exportar copias de seguridad cifradas con contraseña (<code>.lumen</code>) y reportes contables cifrados (<code>.lumen-csv</code>) o en texto plano (<code>.csv</code>) directamente en tu dispositivo. Una vez exportado un archivo, su custodia, almacenamiento en servicios de terceros (como iCloud Drive, Google Drive, OneDrive o correo electrónico) y el resguardo de su contraseña son responsabilidad exclusiva del usuario.</p>
@@ -823,7 +829,11 @@ window.openUniversalInfoModal = (sectionKey) => {
         const href = String(link.getAttribute('href') || '').trim();
         const isSafeMail = /^mailto:[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\?[a-zA-Z0-9_.%~&=-]*)?$/i.test(href);
         const isSafeWeb = /^https:\/\/funcionif\.github\.io\//i.test(href)
+            || /^https:\/\/(?:www\.)?funcionif\.co\//i.test(href)
             || href === 'https://play.google.com/store/apps/details?id=com.funcionif.lumen'
+            || href === 'https://www.google.com/policies/privacy/partners/'
+            || href === 'https://policies.google.com/privacy'
+            || href === 'https://www.apple.com/legal/privacy/es-la/'
             || href === LUMEN_WHATSAPP_URL
             || href === LUMEN_INSTAGRAM_URL;
         if (!isSafeMail && !isSafeWeb) {
