@@ -273,6 +273,7 @@
         'view-transactions.js',
         'view-onboarding.js',
         'view-perfil.js',
+        'telemetry.js',
         'view-bento-ui.js',
         'view-viajes.js',
         'view-nomina.js',
