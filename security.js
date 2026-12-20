@@ -308,11 +308,40 @@
         'assistant.js'
     ]);
 
+    const IS_AUTHORIZED_WEB_DEMO = Boolean(
+        globalThis.LUMEN_IS_WEB_DEMO === true &&
+        !globalThis.Capacitor?.isNativePlatform?.() &&
+        /^(?:(?:www\.)?funcionif\.co|funcionif\.github\.io|localhost|127\.0\.0\.1)$/i.test(globalThis.location?.hostname || '')
+    );
+
+    const DEMO_GA4_HOSTS = new Set([
+        'www.google-analytics.com',
+        'region1.google-analytics.com',
+        'analytics.google.com',
+        'www.googletagmanager.com'
+    ]);
+
+    const isAllowedDemoAnalyticsUrl = (parsed) => Boolean(
+        IS_AUTHORIZED_WEB_DEMO &&
+        parsed &&
+        parsed.protocol === 'https:' &&
+        DEMO_GA4_HOSTS.has(parsed.hostname)
+    );
+
+    const DEMO_ONLY_LOCAL_SCRIPTS = new Set([
+        'demo-analytics.js',
+        'demo-data.js',
+        'demo-showcase.js'
+    ]);
+
     const isTrustedLocalScript = (node) => {
         const rawSrc = node.getAttribute && node.getAttribute('src');
         if (!rawSrc) return false;
         try {
             const parsed = new URL(rawSrc, globalThis.location?.href || 'https://localhost/');
+            if (IS_AUTHORIZED_WEB_DEMO && parsed.protocol === 'https:' && parsed.hostname === 'www.googletagmanager.com') {
+                return true;
+            }
             if (
                 parsed.origin !== globalThis.location?.origin &&
                 parsed.origin !== 'https://localhost' &&
@@ -321,7 +350,7 @@
                 return false;
             }
             const fileName = (parsed.pathname.split('/').pop() || '').toLowerCase();
-            return ALLOWED_LOCAL_SCRIPTS.has(fileName);
+            return ALLOWED_LOCAL_SCRIPTS.has(fileName) || (IS_AUTHORIZED_WEB_DEMO && DEMO_ONLY_LOCAL_SCRIPTS.has(fileName));
         } catch {
             return false;
         }
@@ -436,7 +465,7 @@
                 return origFetch(input, init);
             }
             const parsed = new URL(rawUrl, globalThis.location?.origin || 'https://localhost');
-            if (isLocalAppOrigin(parsed.origin)) {
+            if (isLocalAppOrigin(parsed.origin) || isAllowedDemoAnalyticsUrl(parsed)) {
                 return origFetch(input, init);
             }
             const method = String(init?.method || (typeof input === 'object' && input?.method) || 'GET').toUpperCase();
@@ -471,7 +500,7 @@
             if (!rawUrl.startsWith('blob:') && !rawUrl.startsWith('data:')) {
                 const parsed = new URL(rawUrl, globalThis.location?.origin || 'https://localhost');
                 const upperMethod = String(method || 'GET').toUpperCase();
-                if (!isLocalAppOrigin(parsed.origin)) {
+                if (!isLocalAppOrigin(parsed.origin) && !isAllowedDemoAnalyticsUrl(parsed)) {
                     if (
                         parsed.protocol !== 'https:' ||
                         upperMethod !== 'GET' ||
@@ -533,7 +562,18 @@
     }
 
     if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-        navigator.sendBeacon = () => false;
+        const origSendBeacon = navigator.sendBeacon.bind(navigator);
+        navigator.sendBeacon = (url, data) => {
+            if (IS_AUTHORIZED_WEB_DEMO) {
+                try {
+                    const parsed = new URL(String(url ?? ''), globalThis.location?.origin || 'https://localhost');
+                    if (isAllowedDemoAnalyticsUrl(parsed)) {
+                        return origSendBeacon(parsed.toString(), data);
+                    }
+                } catch {}
+            }
+            return false;
+        };
     }
 
     // --- 4. VALIDADOR Y SANITIZADOR DE RESPALDOS JSON (ANTI-PROTOTYPE POLLUTION) ---
