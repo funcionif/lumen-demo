@@ -299,34 +299,34 @@
         const wLbl = document.getElementById('new-account-mgmt-waiver-label');
 
         if (!box) return;
-        box.classList.toggle('hidden', !eligible);
-        if (!eligible && chk) chk.checked = false;
-        if (fields) fields.classList.toggle('hidden', !(eligible && chk?.checked));
-        if (wBox) wBox.classList.toggle('hidden', wType === 'none');
-        if (wLbl) {
-            wLbl.textContent = wType === 'monthly_income'
-                ? 'Ingresos mínimos al mes para exonerar ($)'
-                : 'Saldo mínimo en cuenta para exonerar ($)';
-        }
-    };
+    box.classList.toggle('hidden', !eligible);
+    if (!eligible && chk) chk.checked = false;
+    if (fields) fields.classList.toggle('hidden', !(eligible && chk?.checked));
+    if (wBox) wBox.classList.toggle('hidden', wType === 'none' || wType === 'agreement');
+    if (wLbl) {
+        wLbl.textContent = wType === 'monthly_income'
+            ? 'Ingresos mínimos al mes para exonerar ($)'
+            : 'Saldo mínimo en cuenta para exonerar ($)';
+    }
+};
 
-    document.getElementById('new-account-subtype')?.addEventListener('change', syncNewMgmtUI);
-    document.getElementById('new-account-has-mgmt-fee')?.addEventListener('change', syncNewMgmtUI);
-    document.getElementById('new-account-mgmt-waiver-type')?.addEventListener('change', syncNewMgmtUI);
-    document.getElementById('add-account-form')?.addEventListener('reset', () => setTimeout(syncNewMgmtUI, 20));
-    syncNewMgmtUI();
+document.getElementById('new-account-subtype')?.addEventListener('change', syncNewMgmtUI);
+document.getElementById('new-account-has-mgmt-fee')?.addEventListener('change', syncNewMgmtUI);
+document.getElementById('new-account-mgmt-waiver-type')?.addEventListener('change', syncNewMgmtUI);
+document.getElementById('add-account-form')?.addEventListener('reset', () => setTimeout(syncNewMgmtUI, 20));
+syncNewMgmtUI();
 
-    const syncEditWaiverUI = () => {
-        const wType = document.getElementById('edit-account-mgmt-waiver-type')?.value || 'none';
-        const wBox = document.getElementById('edit-account-mgmt-waiver-box');
-        const wLbl = document.getElementById('edit-account-mgmt-waiver-label');
-        if (wBox) wBox.classList.toggle('hidden', wType === 'none');
-        if (wLbl) {
-            wLbl.textContent = wType === 'monthly_income'
-                ? 'Ingresos mínimos al mes para exonerar ($)'
-                : 'Saldo mínimo en cuenta para exonerar ($)';
-        }
-    };
+const syncEditWaiverUI = () => {
+    const wType = document.getElementById('edit-account-mgmt-waiver-type')?.value || 'none';
+    const wBox = document.getElementById('edit-account-mgmt-waiver-box');
+    const wLbl = document.getElementById('edit-account-mgmt-waiver-label');
+    if (wBox) wBox.classList.toggle('hidden', wType === 'none' || wType === 'agreement');
+    if (wLbl) {
+        wLbl.textContent = wType === 'monthly_income'
+            ? 'Ingresos mínimos al mes para exonerar ($)'
+            : 'Saldo mínimo en cuenta para exonerar ($)';
+    }
+};
 
     const renderEditMgmtStatusBox = (acc) => {
         const statusBox = document.getElementById('edit-account-mgmt-status-box');
@@ -489,7 +489,7 @@
         const dayVal = Math.max(1, Math.min(31, parseInt(document.getElementById('edit-account-mgmt-day')?.value, 10) || 15));
         const autoVal = !!document.getElementById('edit-account-mgmt-auto')?.checked;
         const wType = document.getElementById('edit-account-mgmt-waiver-type')?.value || 'none';
-        const wAmt = wType !== 'none' ? parseMoneyInput(document.getElementById('edit-account-mgmt-waiver-amt')?.value) : 0;
+        const wAmt = (wType !== 'none' && wType !== 'agreement') ? parseMoneyInput(document.getElementById('edit-account-mgmt-waiver-amt')?.value) : 0;
 
         if (enabled && feeVal <= 0) {
             alert('Ingresa un valor mayor a $0 para la cuota de manejo.');
@@ -922,6 +922,7 @@ if (!window._lumenCuentasPlannerBackBound) {
 }
 
 window.openCardStatementChargeModal = (acc, currentBal, est) => {
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('cards_expert')) return;
     let modalEl = document.getElementById('card-statement-charge-modal');
     if (!modalEl) {
         modalEl = document.createElement('div');
@@ -1415,7 +1416,7 @@ const renderCardsBreakdown = (balances) => {
     const debtHeroEl = document.getElementById('cards-total-debt');
     if (debtHeroEl) {
         debtHeroEl.innerHTML = formatMoneyHtml(totalCardsDebt);
-        if (typeof fitAmountTextSize === 'function') fitAmountTextSize(debtHeroEl, totalCardsDebt, 30, 19);
+        if (typeof fitAmountTextSize === 'function') fitAmountTextSize(debtHeroEl, totalCardsDebt, 23, 16);
     }
     if (document.getElementById('cards-total-available')) document.getElementById('cards-total-available').innerHTML = formatMoneyHtml(totalCardsAvailable);
 
@@ -1445,7 +1446,7 @@ const renderCardsBreakdown = (balances) => {
         if (best) {
             const sparkleSvg = window.LumenUI?.iconSvg ? window.LumenUI.iconSvg('sparkles', 18) : renderIcon('card', 16);
             listParts.push(`
-                <div class="card-advisor-banner" style="cursor:pointer;" data-lumen-cmd="openCardAdvisorModal" data-lumen-args="[]">
+                <div class="card-advisor-banner" data-min-mode="intermediate" style="cursor:pointer;" data-lumen-cmd="openCardAdvisorModal" data-lumen-args="[]">
                     <div style="display:flex; align-items:center; gap:11px; min-width:0; flex:1;">
                         <span class="entity-icon-box" style="--entity-soft:var(--accent-soft); --entity-fg:var(--accent);">
                             ${sparkleSvg}
@@ -1515,8 +1516,11 @@ const renderCardsBreakdown = (balances) => {
             isWarn = true;
         }
 
-        const cycleText = `Corte ${card.cutoffDay || '—'} · Pago ${card.paymentDay || '—'}`;
-        const minPayAmt = (debt > 0 && round2(minEst.totalMinPayment || 0) > 0)
+        const allowCardInterm = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('cards_intermediate');
+        const cycleText = allowCardInterm
+            ? `Corte ${card.cutoffDay || '—'} · Pago ${card.paymentDay || '—'}`
+            : `Pago día ${card.paymentDay || '—'}`;
+        const minPayAmt = (allowCardInterm && debt > 0 && round2(minEst.totalMinPayment || 0) > 0)
             ? round2(minEst.totalMinPayment)
             : 0;
 
@@ -1587,12 +1591,31 @@ const renderCardsBreakdown = (balances) => {
 };
 
 const syncCardWaiverFieldsVisibility = (prefix) => {
-    const typeVal = document.getElementById(`${prefix}-card-mgmt-waiver-type`)?.value || 'spend';
-    document.getElementById(`${prefix}-card-waiver-spend-box`)?.classList.toggle('hidden', typeVal === 'account_income');
-    document.getElementById(`${prefix}-card-waiver-income-box`)?.classList.toggle('hidden', typeVal === 'spend');
-};
+    const typeSel = document.getElementById(`${prefix}-card-mgmt-waiver-type`);
+    const typeVal = typeSel?.value || 'spend';
+    const spendBox = document.getElementById(`${prefix}-card-waiver-spend-box`);
+    const incomeBox = document.getElementById(`${prefix}-card-waiver-income-box`);
 
-const populateCardWaiverAccountSelects = (selectedEditAccId = '') => {
+    const showSpend = typeVal === 'spend' || typeVal === 'either';
+    const showIncome = typeVal === 'account_income' || typeVal === 'either';
+    spendBox?.classList.toggle('hidden', !showSpend);
+    incomeBox?.classList.toggle('hidden', !showIncome);
+
+    let agreeNote = document.getElementById(`${prefix}-card-waiver-agreement-note`);
+    if (!agreeNote && incomeBox?.parentElement) {
+        agreeNote = document.createElement('small');
+        agreeNote.id = `${prefix}-card-waiver-agreement-note`;
+        agreeNote.className = 'hidden';
+        agreeNote.style.cssText = 'display:block; margin-top:6px; font-size:0.6875rem; color:var(--sem-income); font-weight:700; line-height:1.38;';
+        agreeNote.textContent = 'Convenio activo: no se sumará cuota de manejo mientras mantengas esta opción.';
+        incomeBox.insertAdjacentElement('afterend', agreeNote);
+    }
+    if (agreeNote) {
+        agreeNote.classList.toggle('hidden', typeVal !== 'agreement');
+        agreeNote.style.display = typeVal === 'agreement' ? 'block' : 'none';
+    }
+};
+const populateCardWaiverAccountSelects = (selectedEditAccId = null) => {
     const escW = window.escapeHtml || ((s) => String(s ?? ''));
     const escWA = window.escapeAttr || escW;
     const assets = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_')));
@@ -1607,8 +1630,9 @@ const populateCardWaiverAccountSelects = (selectedEditAccId = '') => {
 
     const editSel = document.getElementById('edit-card-mgmt-waiver-account');
     if (editSel) {
+        const targetVal = selectedEditAccId !== null ? selectedEditAccId : editSel.value;
         editSel.innerHTML = optsHtml;
-        if (selectedEditAccId && assets.some(a => a.id === selectedEditAccId)) editSel.value = selectedEditAccId;
+        if (targetVal && assets.some(a => a.id === targetVal)) editSel.value = targetVal;
     }
 };
 
@@ -1681,17 +1705,22 @@ const renderDebtsBreakdown = (balances, totalLoansDebt) => {
         const paletteArgs = escA(JSON.stringify(['account', String(acc.id), cleanName]));
         const deleteArgs = escA(JSON.stringify([String(acc.id)]));
 
-        const subParts = [subLabel];
-        if (acc.debtRate > 0) {
+        const allowDebtInterm = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('debts_intermediate');
+        const allowDebtExpert = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('debts_payroll_deduction');
+
+        const subParts = allowDebtInterm
+            ? [subLabel]
+            : (acc.paymentDay ? [`Pago día ${acc.paymentDay}`] : [subLabel]);
+        if (allowDebtInterm && acc.debtRate > 0) {
             subParts.push(`${String(acc.debtRate).replace('.', ',')}% ${acc.debtRateType === 'annual' ? 'E.A.' : 'M.V.'}`);
         }
-        if (acc.paymentDay) subParts.push(`Pago día ${acc.paymentDay}`);
+        if (allowDebtInterm && acc.paymentDay) subParts.push(`Pago día ${acc.paymentDay}`);
 
-        const payrollTag = acc.payrollDeduction
+        const payrollTag = (allowDebtExpert && acc.payrollDeduction)
             ? ` · <span class="debt-libranza-inline" style="display:inline-flex; align-items:center; gap:3px; color:var(--accent);">${renderIcon('briefcase', 11)} Libranza</span>`
             : '';
 
-        const revBadge = (!isPaid && acc.debtType === 'revolving')
+        const revBadge = (!isPaid && allowDebtExpert && acc.debtType === 'revolving')
             ? '<span class="widget-badge warn" style="font-size:0.5938rem; padding:1px 7px; flex-shrink:0;">Rotativo</span>'
             : '';
 
@@ -1706,7 +1735,7 @@ const renderDebtsBreakdown = (balances, totalLoansDebt) => {
         const metaRowHtml = !isPaid
             ? `<div class="debt-mate-meta-row">
                     <span>Cuota: <b class="debt-quota-val privacy-sensitive" style="color:var(--text-main);">${formatMoneyHtml(monthlyPay)}</b></span>
-                    ${monthlyPay > 0 ? `
+                    ${(allowDebtInterm && monthlyPay > 0) ? `
                         <div class="debt-mate-pills">
                             <span class="debt-amort-tag cap privacy-sensitive">Cap: ${formatCompact(qInfo.totalPrincipal || 0)}</span>
                             <span class="debt-amort-tag int privacy-sensitive">Int: ${formatCompact(qInfo.totalInterest || 0)}</span>
@@ -2745,9 +2774,7 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
     const mgmtFeeDay = Math.max(1, Math.min(31, parseInt(document.getElementById('new-account-mgmt-day')?.value, 10) || 15));
     const mgmtFeeAutoCharge = hasMgmtFee ? !!document.getElementById('new-account-mgmt-auto')?.checked : true;
     const mgmtFeeWaiverType = hasMgmtFee ? (document.getElementById('new-account-mgmt-waiver-type')?.value || 'none') : 'none';
-    const mgmtFeeWaiverAmount = (hasMgmtFee && mgmtFeeWaiverType !== 'none')
-        ? parseMoneyInput(document.getElementById('new-account-mgmt-waiver-amt')?.value)
-        : 0;
+    const mgmtFeeWaiverAmount = (hasMgmtFee && mgmtFeeWaiverType !== 'none' && mgmtFeeWaiverType !== 'agreement') ? parseMoneyInput(document.getElementById('new-account-mgmt-waiver-amt')?.value) : 0;
 
     if (hasMgmtFee && mgmtFee <= 0) {
         alert('Ingresa un valor mayor a $0 para la cuota de manejo o desactiva la opción.');
@@ -4904,6 +4931,13 @@ const renderCardOrRevolvingExtraSimUI = (acc, currentBal) => {
         hostEl.appendChild(panel);
     }
 
+    panel.setAttribute('data-min-mode', 'expert');
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('cards_expert')) {
+        panel.classList.add('hidden');
+        panel.open = false;
+        return;
+    }
+
     panel.classList.remove('hidden');
     panel.open = false;
 
@@ -5117,7 +5151,13 @@ document.getElementById('edit-card-settings-btn')?.addEventListener('click', () 
     }
 });
 
-document.getElementById('edit-card-has-mgmt-fee')?.addEventListener('change', (e) => { document.getElementById('edit-card-mgmt-fields')?.classList.toggle('hidden', !e.target.checked); });
+document.getElementById('edit-card-has-mgmt-fee')?.addEventListener('change', (e) => {
+    document.getElementById('edit-card-mgmt-fields')?.classList.toggle('hidden', !e.target.checked);
+    if (e.target.checked) {
+        populateCardWaiverAccountSelects();
+        syncCardWaiverFieldsVisibility('edit');
+    }
+});
 document.getElementById('edit-card-has-insurance')?.addEventListener('change', (e) => { document.getElementById('edit-card-insurance-fields')?.classList.toggle('hidden', !e.target.checked); });
 document.getElementById('edit-card-has-advance-fee')?.addEventListener('change', (e) => { document.getElementById('edit-card-advance-fields')?.classList.toggle('hidden', !e.target.checked); });
 
@@ -5163,6 +5203,14 @@ document.getElementById('edit-card-form')?.addEventListener('submit', (e) => {
     acc.rateType = document.getElementById('edit-card-rate-type').value;
     acc.zeroInterestMax = parseInt(document.getElementById('edit-card-zero-interest-max').value, 10) || 0;
     const editWaiverType = document.getElementById('edit-card-mgmt-waiver-type')?.value || 'spend';
+    if (hasMgmtFee && editWaiverType === 'account_income') {
+        const selConvAcc = document.getElementById('edit-card-mgmt-waiver-account')?.value || '';
+        const selConvAmt = parseMoneyInput(document.getElementById('edit-card-mgmt-waiver-income')?.value);
+        if (!selConvAcc || selConvAmt <= 0) {
+            alert('Selecciona la cuenta del convenio e ingresa el monto mínimo en el corte (o elige "Por convenio fijo / alianza activa" si no exige monto mínimo).');
+            return;
+        }
+    }
     acc.hasMgmtFee = hasMgmtFee;
     acc.mgmtFee = hasMgmtFee ? parseMoneyInput(document.getElementById('edit-card-mgmt-fee')?.value) : 0;
     acc.mgmtFeeRule = document.getElementById('edit-card-mgmt-rule')?.value || 'balance_or_use';
@@ -6781,6 +6829,275 @@ document.getElementById('btn-add-planner-extra')?.addEventListener('click', () =
 window.removePlannerExtra = (i) => { financeData.plannerExtras.splice(i, 1); localStorage.setItem('myFinances', JSON.stringify(financeData)); renderDebtPlanner(); };
 document.getElementById('btn-copy-debt-plan')?.addEventListener('click', async () => { if (lastPlannerScheduleText && navigator.clipboard) { await navigator.clipboard.writeText(lastPlannerScheduleText); alert('Plan copiado al portapapeles.'); } });
 
+
+// ============================================================
+// FORMULARIOS Y DETALLE PROGRESIVOS POR MODO DE USO (v2.3.1)
+// ============================================================
+(() => {
+    'use strict';
+
+    const getActiveRank = () => {
+        if (window.LumenModes?.getRank && window.LumenModes?.getMode) {
+            return window.LumenModes.getRank(window.LumenModes.getMode());
+        }
+        const raw = document.documentElement.getAttribute('data-lumen-mode') || 'expert';
+        return raw === 'essential' ? 1 : (raw === 'intermediate' ? 2 : 3);
+    };
+
+    const getModeRank = (modeName) => {
+        if (window.LumenModes?.getRank) return window.LumenModes.getRank(modeName);
+        return modeName === 'essential' ? 1 : (modeName === 'intermediate' ? 2 : 3);
+    };
+
+    const setMinMode = (el, minMode) => {
+        if (el && el.getAttribute('data-min-mode') !== minMode) {
+            el.setAttribute('data-min-mode', minMode);
+        }
+    };
+
+    const markFieldGroupMinMode = (controlId, minMode) => {
+        const ctrl = document.getElementById(controlId);
+        if (!ctrl) return;
+        const grp = ctrl.closest('.form-group, .switch-row') || ctrl;
+        setMinMode(grp, minMode);
+    };
+
+    const isNodeAllowedInRank = (node, activeRank, stopRoot = document.body) => {
+        let cur = node;
+        while (cur && cur !== stopRoot && cur.nodeType === 1) {
+            const minM = cur.getAttribute('data-min-mode');
+            if (minM && getModeRank(minM) > activeRank) return false;
+            const maxM = cur.getAttribute('data-max-mode');
+            if (maxM && getModeRank(maxM) < activeRank) return false;
+            cur = cur.parentElement;
+        }
+        return true;
+    };
+
+    const balanceFormRowsAndRequired = (formId, activeRank) => {
+        const formEl = document.getElementById(formId);
+        if (!formEl) return;
+
+        // 1. Expandir columnas solitarias y ocultar filas .form-row sin campos visibles
+        formEl.querySelectorAll('.form-row').forEach((row) => {
+            const groups = Array.from(row.children).filter((ch) => ch.classList?.contains('form-group'));
+            if (groups.length === 0) return;
+            const visibleGroups = groups.filter((g) => !g.classList.contains('hidden') && isNodeAllowedInRank(g, activeRank, formEl));
+            row.classList.toggle('lumen-mode-empty-group', visibleGroups.length === 0);
+            groups.forEach((g) => { g.style.gridColumn = ''; });
+            if (visibleGroups.length === 1 && groups.length > 1) {
+                visibleGroups[0].style.gridColumn = '1 / -1';
+            }
+        });
+
+        // 2. Evitar bloqueo de submit HTML5 cuando un campo required queda oculto por el modo
+        formEl.querySelectorAll('input, select, textarea').forEach((ctrl) => {
+            const allowed = isNodeAllowedInRank(ctrl, activeRank, formEl);
+            if (!allowed) {
+                if (ctrl.required) {
+                    ctrl.dataset.origRequired = '1';
+                    ctrl.required = false;
+                }
+            } else if (ctrl.dataset.origRequired === '1') {
+                ctrl.required = true;
+            }
+        });
+    };
+
+    const syncCuentasFormsByMode = () => {
+        const activeRank = getActiveRank();
+        const isExpert = activeRank >= 3;
+
+        // 1. Cuentas y Liquidez (#add-account-form)
+        setMinMode(document.getElementById('new-account-advanced-accordion'), 'expert');
+        setMinMode(document.getElementById('new-account-gmf-box'), 'expert');
+        setMinMode(document.getElementById('new-account-mgmt-box'), 'expert');
+
+        const accSubSel = document.getElementById('new-account-subtype');
+        if (accSubSel) {
+            const checkingOpt = accSubSel.querySelector('option[value="checking"]');
+            if (checkingOpt) {
+                checkingOpt.disabled = !isExpert;
+                checkingOpt.hidden = !isExpert;
+            }
+            if (!isExpert && accSubSel.value === 'checking') {
+                accSubSel.value = 'savings';
+                accSubSel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        // 2. Tarjetas de Crédito (#new-card-form y #edit-card-form)
+        ['new-card-cutoff', 'new-card-rate', 'new-card-rate-type', 'edit-card-cutoff', 'edit-card-rate', 'edit-card-rate-type', 'edit-card-initial-term', 'edit-card-initial-quota'].forEach((id) => {
+            markFieldGroupMinMode(id, 'intermediate');
+        });
+        setMinMode(document.getElementById('new-card-initial-quota-group'), 'intermediate');
+        setMinMode(document.getElementById('lumi-quincena-tip-card'), 'intermediate');
+        setMinMode(document.getElementById('new-card-advanced-accordion'), 'expert');
+        setMinMode(document.getElementById('edit-card-advanced-accordion'), 'expert');
+
+        // 3. Préstamos y Deudas (#new-debt-form, #edit-debt-form y cabecera de #debts-modal)
+        markFieldGroupMinMode('new-debt-type', 'expert');
+        markFieldGroupMinMode('edit-debt-type', 'expert');
+        ['new-debt-paid-quotes', 'new-debt-rate', 'new-debt-rate-type', 'edit-debt-paid-quotes', 'edit-debt-rate', 'edit-debt-rate-type'].forEach((id) => {
+            markFieldGroupMinMode(id, 'intermediate');
+        });
+        setMinMode(document.getElementById('lumi-quincena-tip-debt'), 'intermediate');
+        setMinMode(document.getElementById('new-debt-advanced-accordion'), 'expert');
+        setMinMode(document.getElementById('edit-debt-advanced-accordion'), 'expert');
+
+        const newDebtTypeSel = document.getElementById('new-debt-type');
+        if (newDebtTypeSel && !isExpert && newDebtTypeSel.value !== 'fixed') {
+            newDebtTypeSel.value = 'fixed';
+            newDebtTypeSel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        setMinMode(document.getElementById('debts-type-pills'), 'expert');
+        setMinMode(document.getElementById('open-debt-planner-btn'), 'expert');
+        setMinMode(document.getElementById('open-portfolio-buyout-from-debts'), 'expert');
+
+        if (!isExpert) {
+            const payableView = document.getElementById('debts-payable-view');
+            const receivableView = document.getElementById('debts-receivable-view');
+            if (payableView && receivableView && !receivableView.classList.contains('hidden')) {
+                receivableView.classList.add('hidden');
+                payableView.classList.remove('hidden');
+                document.querySelectorAll('#debts-type-pills .pill-btn').forEach((b) => {
+                    b.classList.toggle('active', b.getAttribute('data-type') === 'payable');
+                });
+            }
+        }
+
+        ['add-account-form', 'new-card-form', 'edit-card-form', 'new-debt-form', 'edit-debt-form'].forEach((fId) => {
+            balanceFormRowsAndRequired(fId, activeRank);
+        });
+    };
+
+    const syncAccountDetailByMode = (accountId = null) => {
+        const activeRank = getActiveRank();
+        const detailView = document.getElementById('account-detail-view');
+        if (!detailView) return;
+
+        // Conciliación dual (Ajuste silencioso vs. Movimiento real) -> desde Intermedio
+        const recForm = document.getElementById('reconcile-form');
+        if (recForm) {
+            recForm.querySelectorAll('.segmented-control, .switch-row, [id*="reconcile-mode"], [class*="reconcile-mode"]').forEach((el) => {
+                setMinMode(el, 'intermediate');
+            });
+            if (activeRank < 2) {
+                const silentBtn = recForm.querySelector('[data-reconcile-mode="silent"], [data-rec-mode="adjustment"]');
+                if (silentBtn && !silentBtn.classList.contains('active')) silentBtn.click();
+                const realChk = recForm.querySelector('input[type="checkbox"][id*="real"]');
+                if (realChk && realChk.checked) {
+                    realChk.checked = false;
+                    realChk.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+        }
+
+        // Opciones avanzadas de cuenta líquida (4x1000 / Cuota de manejo) -> Experto
+        detailView.querySelectorAll('.detail-acc-adv-accordion, .detail-acc-mgmt-wrap').forEach((el) => {
+            setMinMode(el, 'expert');
+            if (activeRank < 3 && el.tagName === 'DETAILS') el.open = false;
+        });
+        setMinMode(document.getElementById('account-detail-live-tips-slot'), 'intermediate');
+
+        // Detalle de Tarjeta de Crédito
+        setMinMode(document.getElementById('card-min-payment-box'), 'intermediate');
+        setMinMode(document.getElementById('card-detail-live-tips-slot'), 'intermediate');
+        detailView.querySelectorAll('.card-rev-extra-sim-accordion').forEach((el) => setMinMode(el, 'expert'));
+        detailView.querySelectorAll('#card-extra-info button, #card-statement-overview button').forEach((btn) => {
+            const probe = `${btn.id || ''} ${btn.textContent || ''}`;
+            if (/cuadrar.*extracto|cargos.*extracto|csc/i.test(probe)) {
+                setMinMode(btn, 'expert');
+            }
+        });
+
+        // Detalle de Préstamo / Deuda
+        setMinMode(document.getElementById('detail-debt-paid-ledger-box'), 'intermediate');
+        setMinMode(document.getElementById('debt-prepaid-cycle-slot'), 'intermediate');
+        setMinMode(document.getElementById('toggle-amortization-btn'), 'intermediate');
+        setMinMode(document.getElementById('amortization-panel'), 'intermediate');
+        if (activeRank < 2) {
+            document.getElementById('amortization-panel')?.classList.add('hidden');
+        }
+
+        setMinMode(document.getElementById('revolving-limit-banner'), 'expert');
+        setMinMode(document.getElementById('btn-revolving-new-purchase'), 'expert');
+        setMinMode(document.getElementById('revolving-new-purchase-form'), 'expert');
+        if (activeRank < 3) {
+            document.getElementById('revolving-new-purchase-form')?.classList.add('hidden');
+        }
+
+        syncCuentasFormsByMode();
+        if (accountId) {
+            ['edit-card-form', 'edit-debt-form'].forEach((fId) => balanceFormRowsAndRequired(fId, activeRank));
+        }
+    };
+
+    const bindAccountDetailModeWrapper = () => {
+        const curOpenDetail = window.openAccountDetail;
+        if (typeof curOpenDetail === 'function' && !curOpenDetail._modeCuentasWrapped) {
+            const wrapped = function (accountId, originType = 'home') {
+                const res = curOpenDetail.call(this, accountId, originType);
+                syncAccountDetailByMode(accountId);
+                return res;
+            };
+            wrapped._modeCuentasWrapped = true;
+            wrapped._debtLedgerWrapped = curOpenDetail._debtLedgerWrapped;
+            window.openAccountDetail = wrapped;
+        }
+    };
+
+    // Etiquetar también el banner de conversión de ajustes pasados cuando se edita un ajuste
+    document.addEventListener('lumen:tx-modal-open', () => {
+        setTimeout(() => {
+            setMinMode(document.getElementById('tx-adjustment-convert-banner'), 'intermediate');
+        }, 10);
+    });
+
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('#drawer-accounts, #drawer-cards, #drawer-debts, #header-liquidity-trigger, #edit-card-settings-btn, #edit-debt-settings-btn, #accounts-modal summary, #cards-modal summary, #debts-modal summary')) {
+            requestAnimationFrame(() => {
+                bindAccountDetailModeWrapper();
+                syncCuentasFormsByMode();
+            });
+        }
+    }, true);
+
+    window.addEventListener('lumen:mode-changed', () => {
+        bindAccountDetailModeWrapper();
+        syncCuentasFormsByMode();
+
+        if (!document.getElementById('cards-modal')?.classList.contains('hidden') && typeof currentBalances !== 'undefined') {
+            renderCardsBreakdown(currentBalances);
+        }
+        if (!document.getElementById('debts-modal')?.classList.contains('hidden') && typeof currentBalances !== 'undefined') {
+            renderDebtsBreakdown(currentBalances);
+        }
+        const accModal = document.getElementById('accounts-modal');
+        const detailView = document.getElementById('account-detail-view');
+        if (accModal && !accModal.classList.contains('hidden') && detailView && !detailView.classList.contains('hidden') && window._lumenCurrentDetailCtx?.accountId) {
+            window.openAccountDetail?.(window._lumenCurrentDetailCtx.accountId, window._lumenCurrentDetailCtx.originType || 'home');
+        } else {
+            syncAccountDetailByMode();
+        }
+    });
+
+    const bootCuentasModes = () => {
+        bindAccountDetailModeWrapper();
+        syncCuentasFormsByMode();
+        setTimeout(() => {
+            bindAccountDetailModeWrapper();
+            syncCuentasFormsByMode();
+        }, 120);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootCuentasModes, { once: true });
+    } else {
+        bootCuentasModes();
+    }
+})();
 
 globalThis.LumenViewCuentas = Object.freeze({
     renderAccountsBreakdown,

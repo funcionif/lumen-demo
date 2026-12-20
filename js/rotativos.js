@@ -349,12 +349,12 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
 
         const hasMgmtFee = !!card.hasMgmtFee && round2(card.mgmtFee || 0) > 0;
         const mgmtFeeRule = card.mgmtFeeRule || (card.mgmtFeeOnlyWithDebt === false ? 'always' : 'balance_or_use');
-        if (hasMgmtFee && (mgmtFeeRule === 'always' || projectedDebtAtCutoff > 0)) {
+        if (hasMgmtFee && card.mgmtFeeWaiverType !== 'agreement' && (mgmtFeeRule === 'always' || projectedDebtAtCutoff > 0)) {
             const waiverIncome = round2(card.mgmtFeeWaiverIncome || 0);
             const waiverAccountId = card.mgmtFeeWaiverAccountId || '';
             const waiverType = card.mgmtFeeWaiverType || 'spend';
             const projMonthId = getMonthId(cutDateObj);
-            const scheduledInflow = waiverAccountId ? getAccountMonthlyInflows(waiverAccountId, projMonthId, true) : 0;
+            const scheduledInflow = waiverAccountId ? getProjectedAccountInflowsForMonth(waiverAccountId, projMonthId) : 0;
 
             let isFutureWaived = false;
             if ((waiverType === 'account_income' || waiverType === 'either') && waiverIncome > 0 && waiverAccountId) {
@@ -657,6 +657,67 @@ const resolveSafeCardInitialQuota = (rawQuota, debtAmount = 0) => {
     return q;
 };
 
+const getCardLinkedAccountCycleInflows = (accountId, cycleInfo, includePending = false) => {
+    if (!accountId || !cycleInfo?.cycleStart || !cycleInfo?.cycleEnd) return 0;
+    const accIdStr = String(accountId);
+    const startMs = cycleInfo.cycleStart.getTime();
+    const endMs = cycleInfo.cycleEnd.getTime();
+    const cutMonthId = getMonthId(cycleInfo.cycleEnd);
+
+    let windowInflow = 0;
+    let cutMonthInflow = 0;
+
+    (financeData.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || t.isAdjustment || (!includePending && !isTxClosed(t))) return;
+        if (t.isSharedTrip && t.paidBy === 'companion') return;
+        const isIn = (t.type === 'income' && String(t.account) === accIdStr)
+            || (t.type === 'transfer' && String(t.toAccount) === accIdStr);
+        if (!isIn) return;
+
+        const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+        if (val <= 0) return;
+
+        const txMs = getTxEffectiveDateObj(t, cycleInfo.cycleEnd).getTime();
+        if (txMs >= startMs && txMs <= endMs) {
+            windowInflow = round2(windowInflow + val);
+        }
+        if (getTxMonthId(t) === cutMonthId && txMs <= endMs) {
+            cutMonthInflow = round2(cutMonthInflow + val);
+        }
+    });
+
+    return Math.max(windowInflow, cutMonthInflow);
+};
+
+const getProjectedAccountInflowsForMonth = (accountId, targetMonthId) => {
+    if (!accountId || !targetMonthId) return 0;
+    const accIdStr = String(accountId);
+    const recorded = typeof getAccountMonthlyInflows === 'function'
+        ? getAccountMonthlyInflows(accIdStr, targetMonthId, true)
+        : 0;
+
+    let recurringIn = 0;
+    (financeData.subscriptions || []).forEach((sub) => {
+        if (!sub || sub.status !== 'active' || sub.type !== 'income' || sub.isPatrimonialOnly) return;
+        if (String(sub.accountId || '') !== accIdStr) return;
+        if (typeof isRecurringExpiredAtDate === 'function' && sub.nextBillingDate && isRecurringExpiredAtDate(sub, `${targetMonthId}-28`)) return;
+        const baseAmt = typeof getRecurringAmountInCOP === 'function'
+            ? getRecurringAmountInCOP(sub)
+            : round2(sub.amount || 0);
+        if (baseAmt <= 0) return;
+        const mult = sub.cycle === 'weekly' ? 4 : (sub.cycle === 'biweekly' ? 2 : (sub.cycle === 'annual' ? 0 : 1));
+        if (mult > 0) {
+            recurringIn = round2(recurringIn + round2(baseAmt * mult));
+        } else if (sub.cycle === 'annual' && String(sub.nextBillingDate || '').slice(5, 7) === String(targetMonthId).slice(5, 7)) {
+            recurringIn = round2(recurringIn + baseAmt);
+        }
+    });
+
+    return Math.max(recorded, recurringIn);
+};
+
+globalThis.getCardLinkedAccountCycleInflows = getCardLinkedAccountCycleInflows;
+
 const calculateCardMinPaymentEstimate = (card, currentDebt, refDate = currentDate) => {
     const rawDebt = round2(currentDebt || 0);
     const debt = Math.max(0, rawDebt);
@@ -718,28 +779,31 @@ const calculateCardMinPaymentEstimate = (card, currentDebt, refDate = currentDat
         else if (mgmtFeeRule === 'balance_only') appliesByRule = hasBalance;
         else appliesByRule = hasBalance || hasUsage;
 
-        const targetMonthId = getMonthId(refDate);
-        const accInflow = waiverAccountId ? getAccountMonthlyInflows(waiverAccountId, targetMonthId, false) : 0;
+        const accInflow = waiverAccountId ? getCardLinkedAccountCycleInflows(waiverAccountId, cycleInfo, false) : 0;
         const accName = waiverAccountId ? stripLeadingEmoji(getAccountObj(waiverAccountId).name) : '';
 
+        const metAgreement = waiverType === 'agreement';
         const metSpend = (waiverType === 'spend' || waiverType === 'either') && waiverSpend > 0 && cycleInfo.cycleSpend >= waiverSpend;
         const metIncome = (waiverType === 'account_income' || waiverType === 'either') && waiverIncome > 0 && waiverAccountId && accInflow >= waiverIncome;
 
         if (cycleInfo.hasChargedMgmtFee) {
             mgmtFeeStatus = 'already_charged';
+        } else if (metAgreement) {
+            mgmtFeeStatus = 'waived';
+            mgmtWaiverDetail = 'Exonerada por convenio activo';
         } else if (!appliesByRule) {
             mgmtFeeStatus = 'no_activity';
         } else if (metSpend || metIncome) {
             mgmtFeeStatus = 'waived';
             mgmtWaiverDetail = metIncome
-                ? `Ingresos ${accName}: ${formatCompact(accInflow)}`
+                ? `Convenio ${accName}: ${formatCompact(accInflow)}`
                 : `Compras ciclo: ${formatCompact(cycleInfo.cycleSpend)}`;
         } else {
             mgmtFeeAmt = round2(card.mgmtFee);
             mgmtFeeStatus = 'charged';
             if ((waiverType === 'account_income' || waiverType === 'either') && waiverIncome > 0 && waiverAccountId) {
                 const missingInc = Math.max(0, round2(waiverIncome - accInflow));
-                mgmtWaiverDetail = `Faltan ${formatCompact(missingInc)} en ingresos (${accName})`;
+                mgmtWaiverDetail = `Convenio (${accName}): faltan ${formatCompact(missingInc)} en el corte`;
             } else if ((waiverType === 'spend' || waiverType === 'either') && waiverSpend > 0) {
                 const missingSp = Math.max(0, round2(waiverSpend - cycleInfo.cycleSpend));
                 mgmtWaiverDetail = `Faltan ${formatCompact(missingSp)} en compras`;

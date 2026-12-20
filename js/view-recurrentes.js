@@ -179,14 +179,21 @@ const syncSubscriptionTypeAndStopUI = (forceReloadSelectors = false) => {
 };
 
 const updateRecurringFormHelpersUI = () => {
-    const subType = document.getElementById('new-sub-type')?.value === 'income' ? 'income' : 'expense';
-    const cycleVal = document.getElementById('new-sub-cycle')?.value || 'monthly';
-    const reserveOn = !!document.getElementById('new-sub-reserve')?.checked;
-    const prorateGroup = document.getElementById('new-sub-prorate-group');
-    if (prorateGroup) {
-        const isNonMonthly = cycleVal !== 'monthly' && cycleVal !== 'weekly';
-        prorateGroup.classList.toggle('hidden', !(reserveOn && isNonMonthly));
-    }
+        const allowFxProrate = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring_fx_prorate');
+        const subType = document.getElementById('new-sub-type')?.value === 'income' ? 'income' : 'expense';
+        const cycleVal = document.getElementById('new-sub-cycle')?.value || 'monthly';
+        const reserveOn = !!document.getElementById('new-sub-reserve')?.checked;
+        const prorateGroup = document.getElementById('new-sub-prorate-group');
+        if (prorateGroup) {
+            prorateGroup.setAttribute('data-min-mode', 'expert');
+            const isNonMonthly = cycleVal !== 'monthly' && cycleVal !== 'weekly';
+            prorateGroup.classList.toggle('hidden', !(allowFxProrate && reserveOn && isNonMonthly));
+            if (!allowFxProrate && !document.getElementById('edit-sub-id')?.value) {
+                const pModeEl = document.getElementById('new-sub-prorate-mode');
+                if (pModeEl) pModeEl.value = 'monthly';
+            }
+        }
+        window.syncRecurringFormModeUI?.();
 
     const curr = document.getElementById('new-sub-currency')?.value || 'COP';
     const rawAmt = parseMoneyInput(document.getElementById('new-sub-amount')?.value || '0');
@@ -1203,6 +1210,44 @@ document.getElementById('new-subscription-form')?.addEventListener('submit', (e)
         if (openAssetObj && typeof renderAssetAnnualObligationsUI === 'function') renderAssetAnnualObligationsUI(openAssetObj);
     }
 });
+
+    const syncRecurringFormModeUI = () => {
+        const allowFxProrate = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring_fx_prorate');
+        const currSel = document.getElementById('new-sub-currency');
+        const amtGrp = document.getElementById('new-sub-amount')?.closest('.form-group');
+        const currGrp = currSel?.closest('.form-group');
+
+        if (currSel) {
+            const editingId = document.getElementById('edit-sub-id')?.value || '';
+            const preserveExistingFx = Boolean(editingId && currSel.value && currSel.value !== 'COP');
+            if (!allowFxProrate && !preserveExistingFx && currSel.value !== 'COP') {
+                currSel.value = 'COP';
+            }
+            if (currGrp && currGrp !== amtGrp) {
+                if (preserveExistingFx) {
+                    currGrp.removeAttribute('data-min-mode');
+                    if (amtGrp) amtGrp.style.gridColumn = '';
+                } else {
+                    currGrp.setAttribute('data-min-mode', 'expert');
+                    if (amtGrp) amtGrp.style.gridColumn = allowFxProrate ? '' : '1 / -1';
+                }
+            } else if (!preserveExistingFx) {
+                currSel.setAttribute('data-min-mode', 'expert');
+            }
+        }
+
+        const prorateGroup = document.getElementById('new-sub-prorate-group');
+        if (prorateGroup) prorateGroup.setAttribute('data-min-mode', 'expert');
+    };
+
+    window.syncRecurringFormModeUI = syncRecurringFormModeUI;
+    window.addEventListener('lumen:mode-changed', () => {
+        syncRecurringFormModeUI();
+        if (!document.getElementById('subscriptions-modal')?.classList.contains('hidden')) {
+            window.renderSubscriptionsView?.();
+        }
+    });
+    syncRecurringFormModeUI();
 
     globalThis.LumenViewRecurrentes = Object.freeze({
         renderSubscriptionsView: window.renderSubscriptionsView,

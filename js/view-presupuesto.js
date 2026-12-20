@@ -6,6 +6,7 @@
 // ============================================================
 
 window.openBudgetCalibratorModal = () => {
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('budget_calibrator')) return;
     if (window.LumenSecurity?.isVaultLocked?.() || typeof evaluateBudgetMedianCalibration !== 'function') return;
 
     const evalMId = getMonthId(viewDate);
@@ -273,6 +274,7 @@ window.openBudgetCalibratorModal = () => {
 
 // 1. REBALANCEO EN 1 TOQUE ("CUBRIR SOBREGIRO") EN PRESUPUESTO
 const openBudgetRebalanceModal = (preselectedToCat = '') => {
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('budget_rebalance')) return;
     const monthId = getMonthId(viewDate);
     if (typeof getMonthlyBudgetRebalanceCandidates !== 'function') return;
     const { year, mIdx, overBudgetCats, donorCats } = getMonthlyBudgetRebalanceCandidates(monthId);
@@ -389,8 +391,10 @@ const renderBudgetRebalanceBanner = () => {
     const listContainer = document.getElementById('budget-categories-list');
     if (!listContainer || typeof getMonthlyBudgetRebalanceCandidates !== 'function') return;
 
+    const allowRebalance = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_rebalance');
     let banner = document.getElementById('budget-rebalance-banner');
-    if (currentBudgetType !== 'expense') {
+    if (banner) banner.setAttribute('data-min-mode', 'intermediate');
+    if (!allowRebalance || currentBudgetType !== 'expense') {
         banner?.classList.add('hidden');
         return;
     }
@@ -604,7 +608,12 @@ const ensureBudgetOrderButton = () => {
         actionsGroup.insertBefore(calBtn, orderBtn);
     }
 
-    const showCalBtn = currentBudgetType === 'expense'
+    annualBtn.setAttribute('data-min-mode', 'expert');
+    calBtn.setAttribute('data-min-mode', 'expert');
+    const allowCalibrator = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_calibrator');
+
+    const showCalBtn = allowCalibrator
+        && currentBudgetType === 'expense'
         && !isBudgetEditMode
         && !window.LumenSecurity?.isVaultLocked?.()
         && typeof evaluateBudgetMedianCalibration === 'function';
@@ -621,6 +630,12 @@ const ensureBudgetOrderButton = () => {
 
     orderBtn.innerText = isBudgetEditMode ? '✓ Listo' : 'Ordenar';
     orderBtn.classList.toggle('active', isBudgetEditMode);
+
+    if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => window.syncBudgetSurfaceByMode?.());
+    } else {
+        setTimeout(() => window.syncBudgetSurfaceByMode?.(), 0);
+    }
 };
 
 const decoratePausedRecurringSubcats = (listContainer) => {
@@ -2309,9 +2324,12 @@ window.openMonthlyBudgetConfig = (catName, type = 'expense') => {
         medianSlot.id = 'cat-median-hint-slot';
         yearBar.insertAdjacentElement('afterend', medianSlot);
     }
+    window.syncCategoryEditModalByMode?.();
     if (medianSlot) {
+        medianSlot.setAttribute('data-min-mode', 'expert');
         medianSlot.innerHTML = '';
-        if (!window.LumenSecurity?.isVaultLocked?.() && typeof evaluateCategoryHistoricalMedian === 'function') {
+        const allowCal = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_calibrator');
+        if (allowCal && !window.LumenSecurity?.isVaultLocked?.() && typeof evaluateCategoryHistoricalMedian === 'function') {
             const medInfo = evaluateCategoryHistoricalMedian(catName, type, { monthId: getMonthId(viewDate) });
             if (medInfo && medInfo.status === 'ready' && medInfo.suggestedRounded > 0) {
                 const escMed = window.escapeHtml || ((s) => String(s ?? ''));
@@ -3393,6 +3411,129 @@ document.getElementById('toggle-archived-cats')?.addEventListener('change', rend
     }).observe(listContainer, { childList: true });
 
     decorateBudgetCardsWithMovements();
+})();
+
+// ============================================================
+// PRESUPUESTO PROGRESIVO POR MODO DE USO (v2.3.1)
+// Esencial: Modo Rápido | Intermedio: Subcats/Rollover/Rebalanceo | Experto: Calibrador/12M
+// ============================================================
+(() => {
+    'use strict';
+
+    const setMinMode = (el, minMode) => {
+        if (el && el.getAttribute('data-min-mode') !== minMode) {
+            el.setAttribute('data-min-mode', minMode);
+        }
+    };
+
+    const syncBudgetSurfaceByMode = () => {
+        setMinMode(document.getElementById('open-annual-from-budget-btn'), 'expert');
+        setMinMode(document.getElementById('btn-open-budget-calibrator'), 'expert');
+        setMinMode(document.getElementById('budget-rebalance-banner'), 'intermediate');
+
+        // 1. Barra ágil superior: en Esencial conserva Tope Global y oculta chips de Macrogrupos y Programados
+        const budgetView = document.getElementById('budget-page-view');
+        if (budgetView) {
+            budgetView.querySelectorAll('.budget-agile-chip, .budget-agile-bar button, .budget-agile-bar label').forEach((ctrl) => {
+                const probe = `${ctrl.id || ''} ${ctrl.getAttribute('data-agile-pref') || ''} ${ctrl.textContent || ''}`.toLowerCase();
+                if (/macro|agrupar|programad|pendient|recurrent/.test(probe)) {
+                    setMinMode(ctrl, 'intermediate');
+                }
+            });
+
+            budgetView.querySelectorAll('.budget-macro-header').forEach((hdr) => {
+                setMinMode(hdr, 'intermediate');
+            });
+        }
+
+        // 2. Tarjetas de categoría: ocultar subcategorías y alta de subcategorías en Modo Esencial
+        const listContainer = document.getElementById('budget-categories-list');
+        if (listContainer) {
+            listContainer.querySelectorAll('.budget-subcat-row').forEach((row) => {
+                setMinMode(row, 'intermediate');
+            });
+            listContainer.querySelectorAll('details, form, button').forEach((node) => {
+                if (node.closest('.budget-subcat-row')) return;
+                const probe = `${node.id || ''} ${node.className || ''} ${node.getAttribute('aria-label') || ''}`.toLowerCase();
+                const summaryTxt = (node.tagName === 'DETAILS' ? (node.querySelector('summary')?.textContent || '') : (node.tagName === 'BUTTON' ? node.textContent || '' : '')).toLowerCase();
+                if (/subcat/.test(probe) || /\+\s*subcategor|agregar\s+subcategor|nueva\s+subcategor/.test(summaryTxt)) {
+                    setMinMode(node, 'intermediate');
+                }
+            });
+        }
+
+        // 3. Formulario "+ Nueva categoría": ocultar Rollover y Macrogrupo en Modo Esencial
+        const addCatForm = document.getElementById('add-category-form');
+        if (addCatForm) {
+            const rollGrp = document.getElementById('new-cat-rollover')?.closest('.form-group');
+            setMinMode(rollGrp, 'intermediate');
+            setMinMode(document.getElementById('new-cat-rollover-hint'), 'intermediate');
+            addCatForm.querySelectorAll('.form-group').forEach((grp) => {
+                const lblTxt = (grp.querySelector('label')?.textContent || '').toLowerCase();
+                if (/macrogrupo|grupo\s+principal|arrastre|rollover/.test(lblTxt)) {
+                    setMinMode(grp, 'intermediate');
+                }
+            });
+        }
+    };
+
+    const syncCategoryEditModalByMode = () => {
+        const modalEl = document.getElementById('cat-months-modal');
+        if (!modalEl) return;
+
+        setMinMode(document.getElementById('cat-budget-year-bar'), 'expert');
+        setMinMode(document.getElementById('cat-median-hint-slot'), 'expert');
+
+        const monthlyChk = document.getElementById('cat-is-monthly-check');
+        const monthlyRow = monthlyChk?.closest('.switch-row, .pe-flat-row, .form-group');
+        if (monthlyRow) {
+            if (monthlyChk?.checked) {
+                monthlyRow.removeAttribute('data-min-mode');
+            } else {
+                setMinMode(monthlyRow, 'expert');
+            }
+        }
+
+        const rollGrp = document.getElementById('cat-edit-rollover')?.closest('.form-group');
+        setMinMode(rollGrp, 'intermediate');
+        setMinMode(document.getElementById('edit-cat-rollover-hint'), 'intermediate');
+
+        const subList = document.getElementById('cat-edit-subcategories-list');
+        if (subList) {
+            const subHost = subList.closest('details, section, .pe-section') || subList;
+            if (!subHost.querySelector('#cat-general-limit-input')) {
+                setMinMode(subHost, 'intermediate');
+                const prev = subHost.previousElementSibling;
+                if (prev && /^H[3-5]$|LABEL|SPAN/.test(prev.tagName) && /subcategor/i.test(prev.textContent || '')) {
+                    setMinMode(prev, 'intermediate');
+                }
+            } else {
+                setMinMode(subList, 'intermediate');
+            }
+        }
+    };
+
+    window.syncBudgetSurfaceByMode = syncBudgetSurfaceByMode;
+    window.syncCategoryEditModalByMode = syncCategoryEditModalByMode;
+
+    window.addEventListener('lumen:mode-changed', () => {
+        if (!document.getElementById('budget-page-view')?.classList.contains('hidden')) {
+            renderBudgetView();
+        } else {
+            ensureBudgetOrderButton();
+            syncBudgetSurfaceByMode();
+        }
+        if (!document.getElementById('cat-months-modal')?.classList.contains('hidden')) {
+            syncCategoryEditModalByMode();
+        }
+        renderBudgetRebalanceBanner();
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => syncBudgetSurfaceByMode(), { once: true });
+    } else {
+        syncBudgetSurfaceByMode();
+    }
 })();
 
 globalThis.LumenViewPresupuesto = Object.freeze({

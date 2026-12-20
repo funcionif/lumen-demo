@@ -62,16 +62,19 @@ const evaluateAccountMgmtFeeCycle = (acc, monthId, currSnap = null, refDate = cu
         return { enabled: true, status: 'skipped', amount, day: dueDate.getDate(), dueDate, dueDateStr, balance, autoCharge, waived: false, waiverLabel: 'Omitida este mes', insufficientFunds: false };
     }
 
-    // 3. Reglas opcionales de exoneración bancaria (saldo mínimo o ingresos del mes)
+    // 3. Reglas opcionales de exoneración bancaria (convenio activo, saldo mínimo o ingresos del mes)
     const waiverType = acc.mgmtFeeWaiverType || 'none';
     const waiverAmount = round2(acc.mgmtFeeWaiverAmount || 0);
+    if (waiverType === 'agreement') {
+        return { enabled: true, status: 'waived', amount, day: dueDate.getDate(), dueDate, dueDateStr, balance, autoCharge, waived: true, waiverLabel: 'Exonerada por convenio activo', insufficientFunds: false };
+    }
     if (waiverType === 'min_balance' && waiverAmount > 0 && balance >= waiverAmount) {
         return { enabled: true, status: 'waived', amount, day: dueDate.getDate(), dueDate, dueDateStr, balance, autoCharge, waived: true, waiverLabel: `Exonerada (saldo ≥ ${formatCompact(waiverAmount)})`, insufficientFunds: false };
     }
     if (waiverType === 'monthly_income' && waiverAmount > 0) {
         const inflows = getAccountMonthlyInflows(acc.id, monthId);
         if (inflows >= waiverAmount) {
-            return { enabled: true, status: 'waived', amount, day: dueDate.getDate(), dueDate, dueDateStr, balance, autoCharge, waived: true, waiverLabel: `Exonerada (ingresos ≥ ${formatCompact(waiverAmount)})`, insufficientFunds: false };
+            return { enabled: true, status: 'waived', amount, day: dueDate.getDate(), dueDate, dueDateStr, balance, autoCharge, waived: true, waiverLabel: `Exonerada por convenio (ingresos ≥ ${formatCompact(waiverAmount)})`, insufficientFunds: false };
         }
     }
 

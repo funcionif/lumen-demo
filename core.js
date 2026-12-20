@@ -493,6 +493,429 @@ if (!financeData.preferences.calcOptions || typeof financeData.preferences.calcO
 if (!financeData.tripMode) financeData.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
 if (!financeData.exchangeRates) financeData.exchangeRates = { USD: 4150, EUR: 4420 };
 
+// ============================================================
+// MOTOR DECLARATIVO DE MODOS DE USO PROGRESIVOS (v2.3.1)
+// 100% puro (cero DOM) · Capa de visibilidad sin borrado de datos
+// ============================================================
+const LUMEN_UI_MODE_CACHE_KEY = 'myFinancesUiMode';
+const LUMEN_MODE_ORDER = Object.freeze(['essential', 'intermediate', 'expert']);
+const LUMEN_MODE_RANK = Object.freeze({ essential: 1, intermediate: 2, expert: 3 });
+
+const LUMEN_ESSENTIAL_WIDGETS = Object.freeze([
+    'cash-flow',
+    'recent-movements',
+    'budget-preview',
+    'balance-sheet',
+    'savings-goals',
+    'top-expenses',
+    'financial-health',
+    'credit-cards',
+    'debts-summary'
+]);
+
+const LUMEN_INTERMEDIATE_WIDGETS = Object.freeze([
+    ...LUMEN_ESSENTIAL_WIDGETS,
+    'upcoming-7d',
+    'recurring-summary',
+    'ant-expenses',
+    'calendar-heatmap',
+    'card-advisor-today'
+]);
+
+const LUMEN_EXPERT_WIDGETS = Object.freeze([
+    ...LUMEN_INTERMEDIATE_WIDGETS,
+    'cash-projection',
+    'payroll-benefits',
+    'cdt-portfolio',
+    'fixed-assets-ob',
+    'tax-gmf-radar',
+    'receivables-summary',
+    'tags-and-trips'
+]);
+
+const LUMEN_ESSENTIAL_ANALYTICS = Object.freeze([
+    'analytics-cashflow',
+    'analytics-donut'
+]);
+
+const LUMEN_INTERMEDIATE_ANALYTICS = Object.freeze([
+    ...LUMEN_ESSENTIAL_ANALYTICS,
+    'analytics-daily',
+    'analytics-ant'
+]);
+
+const LUMEN_EXPERT_ANALYTICS = Object.freeze([
+    'analytics-networth',
+    'analytics-cashflow',
+    'analytics-balancesheet',
+    'analytics-daily',
+    'analytics-donut',
+    'analytics-tags',
+    'analytics-ant'
+]);
+
+const LUMEN_UI_MODES = Object.freeze({
+    essential: Object.freeze({
+        id: 'essential',
+        rank: 1,
+        label: 'Modo Esencial',
+        shortLabel: 'Esencial',
+        tagline: 'Control diario simple y sin ruido',
+        description: 'Cuentas, tarjetas, préstamos, bolsillos, presupuesto rápido y salud financiera clara.',
+        defaultWidgets: Object.freeze(['cash-flow', 'budget-preview', 'balance-sheet', 'recent-movements']),
+        allowedWidgets: LUMEN_ESSENTIAL_WIDGETS,
+        allowedAnalytics: LUMEN_ESSENTIAL_ANALYTICS
+    }),
+    intermediate: Object.freeze({
+        id: 'intermediate',
+        rank: 2,
+        label: 'Modo Intermedio',
+        shortLabel: 'Intermedio',
+        tagline: 'Cuotas, pagos fijos, calendario y asesores',
+        description: 'Suma pagos recurrentes, cuotas y tasas, calendario financiero, modo viaje simple y 4 asesores.',
+        defaultWidgets: Object.freeze(['cash-flow', 'upcoming-7d', 'budget-preview', 'balance-sheet', 'recent-movements']),
+        allowedWidgets: LUMEN_INTERMEDIATE_WIDGETS,
+        allowedAnalytics: LUMEN_INTERMEDIATE_ANALYTICS
+    }),
+    expert: Object.freeze({
+        id: 'expert',
+        rank: 3,
+        label: 'Modo Experto',
+        shortLabel: 'Experto',
+        tagline: 'Motor financiero, patrimonial y tributario completo',
+        description: 'Todas las funciones de Lumen: Nómina CO, 4x1000, CDTs, activos fijos, CxC, Radar DIAN y 7 asesores.',
+        defaultWidgets: Object.freeze(['cash-flow', 'financial-health', 'budget-preview', 'balance-sheet']),
+        allowedWidgets: LUMEN_EXPERT_WIDGETS,
+        allowedAnalytics: LUMEN_EXPERT_ANALYTICS
+    })
+});
+
+const LUMEN_FEATURE_MIN_MODE = Object.freeze({
+    // Nivel 1 — Esencial
+    accounts_basic: 'essential',
+    cards_basic: 'essential',
+    debts_basic: 'essential',
+    pockets_basic: 'essential',
+    expenses_basic: 'essential',
+    budget_basic: 'essential',
+    health_basic: 'essential',
+    trash: 'essential',
+    backup_core: 'essential',
+    security_core: 'essential',
+
+    // Nivel 2 — Intermedio
+    accounts_dual_reconcile: 'intermediate',
+    cards_intermediate: 'intermediate',
+    debts_intermediate: 'intermediate',
+    recurring: 'intermediate',
+    pockets_yields: 'intermediate',
+    pockets_ladder: 'intermediate',
+    calendar_basic: 'intermediate',
+    budget_subcategories: 'intermediate',
+    budget_rollover: 'intermediate',
+    budget_rebalance: 'intermediate',
+    advisors_basic: 'intermediate',
+    health_pillars: 'intermediate',
+    analytics_intermediate: 'intermediate',
+    trip_basic: 'intermediate',
+    tx_templates: 'intermediate',
+    tx_pending: 'intermediate',
+    tx_advanced_drawer: 'intermediate',
+    tx_split_shared_repeat: 'intermediate',
+    history_pending_batch: 'intermediate',
+    profile_salary_basic: 'intermediate',
+    profile_cycle_day: 'intermediate',
+    profile_navbar_custom: 'intermediate',
+    daily_pulse: 'intermediate',
+    surplus_banner: 'intermediate',
+
+    // Nivel 3 — Experto
+    gmf_tax: 'expert',
+    accounts_mgmt_fee: 'expert',
+    cards_expert: 'expert',
+    debts_revolving_bnpl: 'expert',
+    debts_education: 'expert',
+    debts_payroll_deduction: 'expert',
+    debt_planner: 'expert',
+    portfolio_buyout: 'expert',
+    receivables_cxc: 'expert',
+    recurring_fx_prorate: 'expert',
+    cdt_portfolio: 'expert',
+    calendar_projected_balance: 'expert',
+    budget_calibrator: 'expert',
+    annual_matrix_12m: 'expert',
+    advisors_expert: 'expert',
+    health_goals_nba: 'expert',
+    fixed_assets: 'expert',
+    analytics_expert: 'expert',
+    cash_projection_30d: 'expert',
+    reports_executive_pdf: 'expert',
+    accountant_dian_csv: 'expert',
+    import_csv: 'expert',
+    selective_restore: 'expert',
+    archive_year_idb: 'expert',
+    trip_multileg_group: 'expert',
+    tx_sms_importer: 'expert',
+    tx_multicurrency: 'expert',
+    tags: 'expert',
+    profile_salary_full: 'expert',
+    profile_tax_params: 'expert',
+    profile_calc_options: 'expert',
+    harmony_studio_advanced: 'expert',
+    lumi_full_skills: 'expert'
+});
+
+const _safeParseModeStorage = (raw, fallback = null) => {
+    if (typeof safeJsonParse === 'function') return safeJsonParse(raw, fallback);
+    if (!raw) return fallback;
+    try { return JSON.parse(raw); } catch (_) { return fallback; }
+};
+
+const normalizeLumenMode = (rawMode, fallback = 'essential') => {
+    const clean = String(rawMode || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, clean) ? clean : fallback;
+};
+
+const getLumenModeRank = (mode) => LUMEN_MODE_RANK[normalizeLumenMode(mode)] || 1;
+
+const hasExistingUserDataForModeMigration = (dataObj = financeData) => {
+    if (globalThis.LUMEN_IS_WEB_DEMO === true || dataObj?.isDemoMode === true) return true;
+    if (!dataObj || typeof dataObj !== 'object') return false;
+
+    const txs = Array.isArray(dataObj.transactions) ? dataObj.transactions : [];
+    if (txs.length > 0) return true;
+
+    const accs = Array.isArray(dataObj.customAccounts) ? dataObj.customAccounts : [];
+    if (accs.some((a) => a && String(a.id || '') !== 'Efectivo')) return true;
+
+    if ((Array.isArray(dataObj.pockets) && dataObj.pockets.length > 0) ||
+        (Array.isArray(dataObj.subscriptions) && dataObj.subscriptions.length > 0) ||
+        (Array.isArray(dataObj.fixedAssets) && dataObj.fixedAssets.length > 0)) {
+        return true;
+    }
+
+    if (Number(dataObj.monthlyBudget || 0) > 0 ||
+        (dataObj.categoryBudgets && Object.keys(dataObj.categoryBudgets).length > 0)) {
+        return true;
+    }
+
+    if (dataObj.preferences?.quickStartCompleted === true) return true;
+
+    try {
+        const sal = _safeParseModeStorage(localStorage.getItem('myFinancesSalary'), null);
+        if (sal && Number(sal.basicSalary || 0) > 0) return true;
+        const cdts = _safeParseModeStorage(localStorage.getItem('lumen_cdts_v1'), []);
+        if (Array.isArray(cdts) && cdts.length > 0) return true;
+    } catch (_) {}
+
+    return false;
+};
+
+const ensureLumenUiModePreference = ({ persist = false } = {}) => {
+    const vaultLocked = Boolean(globalThis.LumenSecurity?.isVaultLocked?.());
+    if (vaultLocked) {
+        try {
+            const cached = localStorage.getItem(LUMEN_UI_MODE_CACHE_KEY);
+            if (cached && Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, cached)) return cached;
+        } catch (_) {}
+        return 'expert';
+    }
+
+    if (!financeData || typeof financeData !== 'object') return 'essential';
+    if (!financeData.preferences || typeof financeData.preferences !== 'object') {
+        financeData.preferences = {};
+    }
+
+    const currentRaw = financeData.preferences.uiMode;
+    let resolved = Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, String(currentRaw || '').trim().toLowerCase())
+        ? normalizeLumenMode(currentRaw)
+        : null;
+
+    let migrated = false;
+    if (!resolved) {
+        resolved = hasExistingUserDataForModeMigration(financeData) ? 'expert' : 'essential';
+        financeData.preferences.uiMode = resolved;
+        migrated = true;
+    } else if (financeData.preferences.uiMode !== resolved) {
+        financeData.preferences.uiMode = resolved;
+    }
+
+    try {
+        if (localStorage.getItem(LUMEN_UI_MODE_CACHE_KEY) !== resolved) {
+            localStorage.setItem(LUMEN_UI_MODE_CACHE_KEY, resolved);
+        }
+        // Solo persistimos myFinances en migracion si ya habia registro previo en disco (evita alterar deteccion de instalacion limpia)
+        if ((persist || migrated) && localStorage.getItem('myFinances') !== null) {
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+        }
+    } catch (_) {}
+
+    return resolved;
+};
+
+const getLumenMode = () => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.()) {
+        try {
+            const cached = localStorage.getItem(LUMEN_UI_MODE_CACHE_KEY);
+            if (cached && Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, cached)) return cached;
+        } catch (_) {}
+        return 'expert';
+    }
+    const raw = financeData?.preferences?.uiMode;
+    if (Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, String(raw || '').trim().toLowerCase())) {
+        return normalizeLumenMode(raw);
+    }
+    return ensureLumenUiModePreference({ persist: false });
+};
+
+const getLumenModeMeta = (mode = getLumenMode()) => LUMEN_UI_MODES[normalizeLumenMode(mode)] || LUMEN_UI_MODES.essential;
+
+const getLumenFeatureRequiredMode = (featureKey) => {
+    const key = String(featureKey || '').trim();
+    if (!key) return 'essential';
+    return LUMEN_FEATURE_MIN_MODE[key] || 'expert';
+};
+
+const hasLumenFeature = (featureKey, mode = getLumenMode()) => {
+    const reqMode = getLumenFeatureRequiredMode(featureKey);
+    return getLumenModeRank(mode) >= getLumenModeRank(reqMode);
+};
+
+const isWidgetAllowedInMode = (widgetId, mode = getLumenMode()) => {
+    const meta = getLumenModeMeta(mode);
+    return meta.allowedWidgets.includes(String(widgetId || ''));
+};
+
+const filterWidgetsForLumenMode = (widgetIds, mode = getLumenMode()) => {
+    const meta = getLumenModeMeta(mode);
+    const allowed = new Set(meta.allowedWidgets);
+    const input = Array.isArray(widgetIds) ? widgetIds : [];
+    const filtered = input.filter((id) => allowed.has(String(id || '')));
+    return filtered.length > 0 ? filtered : [...meta.defaultWidgets];
+};
+
+const isAnalyticsCardAllowedInMode = (cardId, mode = getLumenMode()) => {
+    const meta = getLumenModeMeta(mode);
+    return meta.allowedAnalytics.includes(String(cardId || ''));
+};
+
+const getLumenModeDowngradeImpact = (targetMode) => {
+    const nextMode = normalizeLumenMode(targetMode, getLumenMode());
+    const currentMode = getLumenMode();
+    const isDowngrade = getLumenModeRank(nextMode) < getLumenModeRank(currentMode);
+    if (!isDowngrade || globalThis.LumenSecurity?.isVaultLocked?.() || !financeData) {
+        return { isDowngrade, hasHiddenData: false, hiddenModules: [] };
+    }
+
+    const hiddenModules = [];
+    const nextRank = getLumenModeRank(nextMode);
+    const accs = Array.isArray(financeData.customAccounts) ? financeData.customAccounts : [];
+
+    if (nextRank < LUMEN_MODE_RANK.intermediate) {
+        const activeSubs = (financeData.subscriptions || []).filter((s) => s && s.status !== 'cancelled').length;
+        if (activeSubs > 0) hiddenModules.push({ key: 'recurring', label: 'Pagos recurrentes', count: activeSubs });
+        if (financeData.tripMode?.active) hiddenModules.push({ key: 'trip', label: 'Modo Viaje activo', count: 1 });
+    }
+
+    if (nextRank < LUMEN_MODE_RANK.expert) {
+        const cxcCount = accs.filter((a) => a && String(a.id || '').startsWith('CxC_') && a.id !== 'CxC_Gastos_Acompanante').length;
+        if (cxcCount > 0) hiddenModules.push({ key: 'receivables_cxc', label: 'Deudas a Favor (CxC)', count: cxcCount });
+
+        const advDebts = accs.filter((a) => a && a.category === 'debt' && (a.debtType === 'revolving' || a.debtType === 'education' || a.payrollDeduction)).length;
+        if (advDebts > 0) hiddenModules.push({ key: 'debts_advanced', label: 'Cupos rotativos / educativos / libranzas', count: advDebts });
+
+        const assetsCount = (financeData.fixedAssets || []).filter((fa) => fa && fa.status !== 'sold').length;
+        if (assetsCount > 0) hiddenModules.push({ key: 'fixed_assets', label: 'Activos Fijos', count: assetsCount });
+
+        try {
+            const cdts = _safeParseModeStorage(localStorage.getItem('lumen_cdts_v1'), []);
+            if (Array.isArray(cdts) && cdts.length > 0) hiddenModules.push({ key: 'cdt_portfolio', label: 'CDT / CDAT', count: cdts.length });
+            const sal = _safeParseModeStorage(localStorage.getItem('myFinancesSalary'), null);
+            if (sal && Number(sal.basicSalary || 0) > 0 && nextRank < LUMEN_MODE_RANK.intermediate) {
+                hiddenModules.push({ key: 'salary', label: 'Configuración de Nómina', count: 1 });
+            }
+        } catch (_) {}
+    }
+
+    return {
+        isDowngrade,
+        hasHiddenData: hiddenModules.length > 0,
+        hiddenModules
+    };
+};
+
+const setLumenMode = (rawMode, options = {}) => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.()) {
+        return { ok: false, reason: 'vault_locked', mode: getLumenMode() };
+    }
+    const clean = String(rawMode || '').trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(LUMEN_UI_MODES, clean)) {
+        return { ok: false, reason: 'invalid_mode', mode: getLumenMode() };
+    }
+    if (!financeData || typeof financeData !== 'object') {
+        return { ok: false, reason: 'no_data', mode: clean };
+    }
+
+    const previousMode = getLumenMode();
+    const changed = previousMode !== clean;
+    const downgraded = getLumenModeRank(clean) < getLumenModeRank(previousMode);
+    const impact = downgraded ? getLumenModeDowngradeImpact(clean) : { isDowngrade: false, hasHiddenData: false, hiddenModules: [] };
+
+    if (!financeData.preferences || typeof financeData.preferences !== 'object') {
+        financeData.preferences = {};
+    }
+    financeData.preferences.uiMode = clean;
+
+    try {
+        localStorage.setItem(LUMEN_UI_MODE_CACHE_KEY, clean);
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+    } catch (_) {}
+
+    const result = {
+        ok: true,
+        mode: clean,
+        previousMode,
+        changed,
+        downgraded,
+        impact,
+        source: String(options?.source || 'user')
+    };
+
+    if (!options?.silent && typeof globalThis.applyLumenMode === 'function') {
+        try { globalThis.applyLumenMode(clean, result); } catch (_) {}
+    }
+
+    return result;
+};
+
+// Inicializacion segura en arranque (sin sobrescribir instalaciones nuevas)
+ensureLumenUiModePreference({ persist: false });
+
+const lumenModesApi = Object.freeze({
+    MODES: LUMEN_UI_MODES,
+    ORDER: LUMEN_MODE_ORDER,
+    RANK: LUMEN_MODE_RANK,
+    FEATURES: LUMEN_FEATURE_MIN_MODE,
+    normalizeMode: normalizeLumenMode,
+    getRank: getLumenModeRank,
+    getMode: getLumenMode,
+    getModeMeta: getLumenModeMeta,
+    getFeatureRequiredMode: getLumenFeatureRequiredMode,
+    hasFeature: hasLumenFeature,
+    isWidgetAllowed: isWidgetAllowedInMode,
+    filterWidgets: filterWidgetsForLumenMode,
+    isAnalyticsAllowed: isAnalyticsCardAllowedInMode,
+    getDowngradeImpact: getLumenModeDowngradeImpact,
+    ensurePreference: ensureLumenUiModePreference,
+    setMode: setLumenMode
+});
+
+globalThis.LumenModes = lumenModesApi;
+globalThis.LUMEN_UI_MODES = LUMEN_UI_MODES;
+globalThis.getLumenMode = getLumenMode;
+globalThis.hasLumenFeature = hasLumenFeature;
+globalThis.setLumenMode = setLumenMode;
+
 window.reloadFinanceDataFromStorage = () => {
     if (globalThis.LumenSecurity?.isVaultLocked?.()) return false;
     const recovered = loadInitialFinanceData();
@@ -524,9 +947,11 @@ window.reloadFinanceDataFromStorage = () => {
     if (!financeData.exchangeRates || typeof financeData.exchangeRates !== 'object') {
         financeData.exchangeRates = { USD: 4150, EUR: 4420 };
     }
-    if (typeof syncCxcRealizedIncomes === 'function') {
-        try { syncCxcRealizedIncomes(); } catch (_) {}
+    ensureLumenUiModePreference({ persist: true });
+    if (typeof globalThis.applyLumenMode === 'function') {
+        try { globalThis.applyLumenMode(getLumenMode(), { source: 'vault_reload', silent: true }); } catch (_) {}
     }
+    if (typeof syncCxcRealizedIncomes === 'function') { try { syncCxcRealizedIncomes(); } catch (_) {} }
     if (typeof window.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
         try { window.updateDashboard(); } catch (_) {}
     }

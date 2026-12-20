@@ -1481,6 +1481,7 @@ let isBatchSelectMode = false;
 const selectedBatchIds = new Set();
 
 const setBatchSelectMode = (active, initialId = null) => {
+    if (active && typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('history_pending_batch')) return;
     isBatchSelectMode = !!active;
     if (!isBatchSelectMode) {
         selectedBatchIds.clear();
@@ -1510,10 +1511,12 @@ const ensureBatchSelectToggleBtn = () => {
 
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('history_pending_batch')) return;
             setBatchSelectMode(!isBatchSelectMode);
         });
     }
 
+    btn.setAttribute('data-min-mode', 'intermediate');
     btn.innerText = isBatchSelectMode ? 'Cancelar' : 'Seleccionar';
     btn.classList.toggle('active', isBatchSelectMode);
 };
@@ -2598,7 +2601,17 @@ document.getElementById('trans-tags-suggestions')?.addEventListener('click', (e)
         const host = listEl?.parentElement;
         if (!host) return;
 
+        const allowPendingBar = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('history_pending_batch');
         let bar = document.getElementById('history-pending-mode-bar');
+        if (!allowPendingBar) {
+            pendingViewMode = 'grouped';
+            if (bar) {
+                bar.setAttribute('data-min-mode', 'intermediate');
+                bar.classList.add('hidden');
+            }
+            return;
+        }
+
         const showBar = totalPendingInView > 0 || activeFilter === 'pending' || pendingViewMode === 'real_only';
 
         if (!showBar) {
@@ -2610,6 +2623,7 @@ document.getElementById('trans-tags-suggestions')?.addEventListener('click', (e)
             bar = document.createElement('div');
             bar.id = 'history-pending-mode-bar';
             bar.className = 'history-pending-mode-bar';
+            bar.setAttribute('data-min-mode', 'intermediate');
             listEl.insertAdjacentElement('beforebegin', bar);
 
             bar.addEventListener('click', (ev) => {
@@ -2719,9 +2733,109 @@ document.getElementById('trans-tags-suggestions')?.addEventListener('click', (e)
         return wrapLi;
     };
 
+    const syncHistorySurfaceModeMarkers = () => {
+        const allowPendingBatch = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('history_pending_batch');
+        const allowTags = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tags');
+
+        const setMin = (el, minM) => {
+            if (el && el.getAttribute('data-min-mode') !== minM) {
+                el.setAttribute('data-min-mode', minM);
+            }
+        };
+
+        setMin(document.getElementById('btn-toggle-batch-select'), 'intermediate');
+        setMin(document.getElementById('btn-toggle-clear-mode'), 'intermediate');
+        setMin(document.getElementById('history-pending-mode-bar'), 'intermediate');
+        document.querySelectorAll('.filter-pills-row .pill-btn[data-filter="pending"]').forEach((b) => setMin(b, 'intermediate'));
+
+        setMin(document.getElementById('history-tags-strip'), 'expert');
+        setMin(document.getElementById('history-tag-summary'), 'expert');
+        document.querySelectorAll('#transaction-list .tx-tags-row').forEach((row) => setMin(row, 'expert'));
+
+        // Adaptar grilla Bento (Estado / Etiqueta) a 1 columna limpia fuera de Modo Experto
+        document.querySelectorAll('.history-bento-filters-grid').forEach((grid) => {
+            const triggers = Array.from(grid.querySelectorAll('.history-bento-trigger'));
+            let visibleCount = 0;
+            triggers.forEach((btn) => {
+                const probe = `${btn.id || ''} ${btn.getAttribute('data-bento-kind') || ''} ${btn.getAttribute('data-filter-kind') || ''} ${btn.textContent || ''}`;
+                if (/etiqueta|#[a-z0-9_-]/i.test(probe)) {
+                    setMin(btn, 'expert');
+                    if (allowTags) visibleCount += 1;
+                } else {
+                    visibleCount += 1;
+                }
+            });
+            grid.classList.toggle('is-single-col', visibleCount <= 1 || !allowTags);
+        });
+
+        if (!allowPendingBatch) {
+            document.getElementById('batch-actions-toolbar')?.classList.add('hidden');
+            document.getElementById('clear-mode-banner')?.classList.add('hidden');
+        }
+    };
+
+    const sanitizeHistoryStateForActiveMode = () => {
+        const allowPendingBatch = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('history_pending_batch');
+        const allowTags = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tags');
+
+        if (!allowPendingBatch) {
+            if (isBatchSelectMode) {
+                isBatchSelectMode = false;
+                selectedBatchIds.clear();
+            }
+            if (typeof isClearModeActive !== 'undefined' && isClearModeActive) {
+                isClearModeActive = false;
+                document.getElementById('btn-toggle-clear-mode')?.classList.remove('active');
+                document.getElementById('clear-mode-banner')?.classList.add('hidden');
+            }
+            if (typeof activeHistoryFilter !== 'undefined' && activeHistoryFilter === 'pending') {
+                activeHistoryFilter = 'all';
+                document.querySelectorAll('.pill-btn[data-filter]').forEach((b) => {
+                    b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+                });
+            }
+        }
+
+        if (!allowTags && typeof historySearchQuery === 'string' && historySearchQuery.trim().startsWith('#')) {
+            const tripActive = Boolean(typeof financeData === 'object' && financeData?.tripMode?.active);
+            if (!tripActive) {
+                historySearchQuery = '';
+                const sInp = document.getElementById('history-search-input');
+                if (sInp && sInp.value.trim().startsWith('#')) sInp.value = '';
+            }
+        }
+    };
+
+    if (typeof window.filterByTxTag === 'function' && !window.filterByTxTag._modeGuarded) {
+        const _origFilterByTag = window.filterByTxTag;
+        const guardedFilterByTag = function (...args) {
+            if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('tags')) return;
+            return _origFilterByTag.apply(this, args);
+        };
+        guardedFilterByTag._modeGuarded = true;
+        window.filterByTxTag = guardedFilterByTag;
+    }
+
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('.history-bento-trigger')) {
+            requestAnimationFrame(() => {
+                const modal = document.getElementById('history-bento-filter-modal');
+                if (!modal) return;
+                modal.querySelectorAll('button, [role="option"]').forEach((opt) => {
+                    const val = `${opt.getAttribute('data-filter-val') || ''} ${opt.getAttribute('data-value') || ''} ${opt.getAttribute('data-filter') || ''}`.trim().toLowerCase();
+                    const txt = (opt.textContent || '').trim().toLowerCase();
+                    if (val === 'pending' || /^pendientes\b|^por confirmar\b/.test(txt)) {
+                        opt.setAttribute('data-min-mode', 'intermediate');
+                    }
+                });
+            });
+        }
+    });
+
     if (typeof window.renderTransactionHistory === 'function' && !window.renderTransactionHistory._packCPatched) {
         const _baseRenderHistory = window.renderTransactionHistory;
         const wrappedHistoryWithPendingCollapse = function (...args) {
+            sanitizeHistoryStateForActiveMode();
             const res = _baseRenderHistory.apply(this, args);
             const listEl = document.getElementById('transaction-list');
             if (!listEl) return res;
@@ -2767,12 +2881,17 @@ document.getElementById('trans-tags-suggestions')?.addEventListener('click', (e)
                 }
             }
 
+            syncHistorySurfaceModeMarkers();
             return res;
         };
 
         wrappedHistoryWithPendingCollapse._packCPatched = true;
         window.renderTransactionHistory = wrappedHistoryWithPendingCollapse;
     }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        syncHistorySurfaceModeMarkers();
+    });
 })();
 
 globalThis.LumenAppHistory = Object.freeze({

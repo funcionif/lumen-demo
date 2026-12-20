@@ -2,7 +2,7 @@
 // INFO.JS - CENTRO DE AYUDA, LEGAL Y NOTAS DE VERSIÓN (v2.3.0)
 // Módulo independiente para mantener app.js ligero y limpio.
 // ==========================================
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 
 const getLumenLegalPlatform = () => {
     const capPlatform = window.Capacitor?.getPlatform?.();
@@ -423,10 +423,20 @@ function openUniversalInfoModal(sectionKey) {
                     </div>
                 </div>
 
-                <h4 style="font-size:0.8125rem; font-weight:800; margin:14px 0 8px 0; text-align:left;">Historial de Versiones</h4>
+                <h4 style="font-size:13px; font-weight:800; margin:14px 0 8px 0; text-align:left;">Historial de Versiones</h4>
 
-                <details class="changelog-accordion" data-changelog-v230="1" open>
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 • Nueva Generación Editorial, Modo Viaje Pro y Calculadora Global (Actual)</span><span>▾</span></summary>
+                <details class="changelog-accordion" data-changelog-v231="1" open>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.1 • Modos de Uso, Mi Perfil y Convenios Bancarios (Actual)</span><span>▾</span></summary>
+                    <ul>
+                        <li><b>Nuevo • Modos de Uso (Esencial, Intermedio y Experto):</b> Adapta cuántas herramientas ves en el tablero, menú lateral, formularios y analítica sin borrar datos ni alterar saldos, con comparativa de los 16 módulos.</li>
+                        <li><b>Nuevo • Mi Perfil y Onboarding Adaptativo:</b> Apartado <i>Mi Perfil</i> separado de <i>Personalización Visual</i>, selector de nivel en bienvenida y asistente inicial de 3 pasos en Modo Esencial.</li>
+                        <li><b>Mejora • Exoneración de Cuota de Manejo por Convenio:</b> Configura convenios fijos o por ingresos mínimos recibidos durante el ciclo de corte en tarjetas de crédito y cuentas bancarias.</li>
+                        <li><b>Mejora • Copiloto Lumi Contextual:</b> Sugerencias rápidas adaptadas a tu modo activo y puente de 1 toque para consultas de niveles superiores.</li>
+                    </ul>
+                </details>
+
+                <details class="changelog-accordion" data-changelog-v230="1">
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 • Nueva Generación Editorial, Modo Viaje Pro y Calculadora Global</span><span>▾</span></summary>
                     <ul>
                         <li><b>Nuevo • Identidad Editorial y Resumen Renovado:</b> Cabecera simétrica de una fila, barra inferior flotante con píldora deslizante, menú lateral organizado en 3 secciones, botón <i>Volver (‹)</i> en todos los módulos y botón flotante para subir al inicio. En <i>Resumen</i> se estrenan <b>Gastos de la semana</b>, <b>Movimientos recientes</b>, <i>Libre seguro hoy</i> en la tarjeta protagonista, <i>Hoja de Balance</i> con grupos desplegables y reordenamiento táctil de widgets.</li>
                         <li><b>Nuevo • Estudio de Color, Foto de Perfil y Tarjetas a Medida:</b> Motor de armonía cromática con contraste <b>AA</b> automático (<i>Claro, Oscuro y AMOLED</i>), degradado tonal unificado en todas las tarjetas Hero (incluyendo <i>Tarjetas de Crédito</i> y <i>Hoja de Balance</i>), <b>18 tonos curados</b>, <b>color personalizado libre</b>, botón <i>Restablecer</i>, <b>3 estilos de tarjeta</b> (<i>Sólida, Tintada y Borde</i>), contraste automático en barras Hero y editor de <b>foto de perfil con recorte y zoom</b>.</li>
@@ -934,13 +944,68 @@ if (document.readyState === 'loading') {
 const replaceVersionInTextNodes = (rootEl) => {
     if (!rootEl) return;
     rootEl.childNodes.forEach((node) => {
-        if (node.nodeType === 3 && /v\d+\.\d+\.\d+/i.test(node.nodeValue || '')) {
-            node.nodeValue = node.nodeValue.replace(/v\d+\.\d+\.\d+/gi, `v${APP_VERSION}`);
+        if (node.nodeType === 3 && /v2\.(?:2|3)\.[0-9a-zA-Z-]+/i.test(node.nodeValue || '')) {
+            node.nodeValue = node.nodeValue.replace(/v2\.(?:2|3)\.[0-9a-zA-Z-]+/gi, `v${APP_VERSION}`);
         } else if (node.nodeType === 1) {
             replaceVersionInTextNodes(node);
         }
     });
 };
+
+const _baseOpenUniversalInfoModalV231 = window.openUniversalInfoModal;
+if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversalInfoModalV231._modeHelpWrapped) {
+    const wrappedInfoModal = function (sectionKey) {
+        const res = _baseOpenUniversalInfoModalV231.apply(this, arguments);
+        const uModal = document.getElementById('universal-info-modal');
+        if (!uModal) return res;
+
+        if (sectionKey === 'about') {
+            uModal.querySelectorAll('details.changelog-accordion:not([data-changelog-v231])').forEach((det) => {
+                det.removeAttribute('open');
+                const sumSpan = det.querySelector('summary > span:first-child');
+                if (sumSpan && /\(actual\)/i.test(sumSpan.textContent || '')) {
+                    sumSpan.textContent = sumSpan.textContent.replace(/\s*\(actual\)/ig, '');
+                }
+            });
+        } else if (sectionKey === 'faq' || sectionKey === 'help') {
+            const activeMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
+            const rank = activeMode === 'essential' ? 1 : (activeMode === 'intermediate' ? 2 : 3);
+            if (rank < 3) {
+                const evalReqRank = (raw) => {
+                    const txt = String(raw || '').toLowerCase();
+                    if (/(cdt|cdat|4x1000|gmf|n[oó]mina|cierre\s+anual|cierre\s+de\s+a[ñn]o|dian|paquete\s+contador|activos\s+fijos|por\s+cobrar)/.test(txt)) return 3;
+                    if (/(recurrentes|suscripciones|modo\s+viaje|calendario\s+financiero|rebalanceo)/.test(txt)) return 2;
+                    return 1;
+                };
+
+                uModal.querySelectorAll('details, .help-card, li').forEach((el) => {
+                    const probeTxt = el.tagName === 'DETAILS'
+                        ? (el.querySelector('summary')?.textContent || el.textContent)
+                        : el.textContent;
+                    if (evalReqRank(probeTxt) > rank) {
+                        el.classList.add('hidden');
+                    }
+                });
+
+                uModal.querySelectorAll('.glass-sub-box').forEach((box) => {
+                    if (box.querySelectorAll('.glass-sub-box').length > 0) return;
+                    const headingTxt = box.querySelector('h4, h3, strong')?.textContent || '';
+                    if (headingTxt && evalReqRank(headingTxt) > rank) {
+                        box.classList.add('hidden');
+                        return;
+                    }
+                    const items = Array.from(box.querySelectorAll('li, details'));
+                    if (items.length > 0 && items.every((it) => it.classList.contains('hidden'))) {
+                        box.classList.add('hidden');
+                    }
+                });
+            }
+        }
+        return res;
+    };
+    wrappedInfoModal._modeHelpWrapped = true;
+    window.openUniversalInfoModal = wrappedInfoModal;
+}
 
 const syncAllVersionBadges = () => {
     ['home-version-btn', 'profile-version-btn', 'drawer-version-btn'].forEach((id) => {

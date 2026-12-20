@@ -841,6 +841,23 @@ const renderCalendar = (baseDate, containerId) => {
 
     syncWeekStartPreferenceUI();
 
+    const allowCalBasic = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('calendar_basic');
+    const allowCalProj = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('calendar_projected_balance');
+
+    if (!allowCalBasic) {
+        superCalViewMode = 'heat';
+        superCalScope = 'liquidity';
+    } else if (!allowCalProj) {
+        if (superCalViewMode === 'balance') superCalViewMode = 'flow';
+        superCalScope = 'liquidity';
+    }
+
+    const qToolbar = document.querySelector('#quick-calendar-popover .super-cal-toolbar');
+    if (qToolbar) qToolbar.setAttribute('data-min-mode', 'intermediate');
+    document.querySelector('#super-cal-mode-tabs [data-cal-view="balance"]')?.setAttribute('data-min-mode', 'expert');
+    document.getElementById('super-cal-scope-wrap')?.setAttribute('data-min-mode', 'expert');
+    document.getElementById('open-full-cal-from-pop-btn')?.setAttribute('data-min-mode', 'intermediate');
+
     const isHeat = superCalViewMode === 'heat';
     const isFlow = superCalViewMode === 'flow';
     const isBal = superCalViewMode === 'balance';
@@ -1077,7 +1094,7 @@ const renderCalendar = (baseDate, containerId) => {
                 const lowLbl = `${ld} ${getShortMonthLabel(lowDt).toLowerCase()}.`;
                 const isDanger = matrix.lowestBalance < 0;
                 lowestPillHtml = `
-                    <div class="super-cal-lowest-pill ${isDanger ? 'is-danger' : ''}" data-jump-lowest="${escA(matrix.lowestDateStr)}" title="Toca para ver qué pagos ocurren ese día">
+                    <div class="super-cal-lowest-pill ${isDanger ? 'is-danger' : ''}" data-min-mode="expert" data-jump-lowest="${escA(matrix.lowestDateStr)}" title="Toca para ver qué pagos ocurren ese día">
                         <span>Día más apretado · <b>${esc(lowLbl)}</b></span>
                         <strong class="${isDanger ? 'negative' : ''} privacy-sensitive">${formatMoneyHtml(matrix.lowestBalance)}</strong>
                     </div>
@@ -1343,7 +1360,7 @@ if (pillsWrap) {
         { offset: 6, label: '+6 Meses' },
         { offset: 12, label: '+1 Año' }
     ];
-    pillsWrap.innerHTML = jumpOptions.map(j => `<button type="button" class="pill-btn" data-offset="${j.offset}">${j.label}</button>`).join('');
+    pillsWrap.innerHTML = jumpOptions.map(j => `<button type="button" class="pill-btn" data-offset="${j.offset}"${j.offset > 0 ? ' data-min-mode="expert"' : ''}>${j.label}</button>`).join('');
     pillsWrap.querySelectorAll('.pill-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1514,10 +1531,18 @@ const ensureFullCalendarModalDom = () => {
 window.renderFullCalendarModal = () => {
     const modal = document.getElementById('full-calendar-modal');
     if (!modal || modal.classList.contains('hidden')) return;
-    if (window.LumenSecurity?.isVaultLocked?.() || typeof computeCalendarMonthMatrix !== 'function') {
+    const allowCalBasic = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('calendar_basic');
+    const allowCalProj = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('calendar_projected_balance');
+    if (!allowCalBasic || window.LumenSecurity?.isVaultLocked?.() || typeof computeCalendarMonthMatrix !== 'function') {
         modal.classList.add('hidden');
         return;
     }
+    if (!allowCalProj) {
+        if (fullCalState.viewMode === 'balance') fullCalState.viewMode = 'flow';
+        fullCalState.scope = 'liquidity';
+    }
+    modal.querySelector('#full-cal-mode-tabs [data-fcal-view="balance"]')?.setAttribute('data-min-mode', 'expert');
+    modal.querySelector('#full-cal-scope-wrap')?.setAttribute('data-min-mode', 'expert');
 
     const matrix = computeCalendarMonthMatrix(fullCalState.baseDate, {
         scope: fullCalState.scope,
@@ -1566,7 +1591,7 @@ window.renderFullCalendarModal = () => {
         jumpWrap.innerHTML = opts.map(j => {
             const probe = toCycleViewDate(currentDate, j.offset);
             const active = getMonthId(probe) === monthId;
-            return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-fcal-jump="${j.offset}">${j.label}</button>`;
+            return `<button type="button" class="pill-btn ${active ? 'active' : ''}" data-fcal-jump="${j.offset}"${j.offset > 0 ? ' data-min-mode="expert"' : ''}>${j.label}</button>`;
         }).join('');
         jumpWrap.onclick = (ev) => {
             const btn = ev.target.closest('[data-fcal-jump]');
@@ -1629,7 +1654,7 @@ window.renderFullCalendarModal = () => {
             const lowLbl = `${ld} ${getShortMonthLabel(lowDt).toLowerCase()}.`;
             const isDanger = matrix.lowestBalance < 0;
             k4Html = `
-                <div class="full-cal-kpi-card is-clickable ${isDanger ? 'is-danger' : 'is-warn'}" id="full-cal-jump-lowest-kpi" title="Toca para inspeccionar este día">
+                <div class="full-cal-kpi-card is-clickable ${isDanger ? 'is-danger' : 'is-warn'}" id="full-cal-jump-lowest-kpi" data-min-mode="expert" title="Toca para inspeccionar este día">
                     <small>Día más apretado · ${esc(lowLbl)}</small>
                     <strong class="${isDanger ? 'negative' : ''} privacy-sensitive">${formatMoneyHtml(matrix.lowestBalance)}</strong>
                 </div>
@@ -4047,15 +4072,49 @@ const sanitizeEnabledWidgetsList = (rawList) => {
     return cleaned.length > 0 ? cleaned : [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
 };
 
-const getEnabledDashboardWidgets = () => {
+const ANALYTICS_MIN_MODES = Object.freeze({
+    'analytics-cashflow': 'essential',
+    'analytics-donut': 'essential',
+    'analytics-daily': 'intermediate',
+    'analytics-ant': 'intermediate',
+    'analytics-networth': 'expert',
+    'analytics-balancesheet': 'expert',
+    'analytics-tags': 'expert'
+});
+
+const getModeAllowedWidgetSet = () => {
+    const allowed = window.LumenModes?.getModeMeta?.()?.allowedWidgets;
+    return new Set(Array.isArray(allowed) && allowed.length > 0 ? allowed : DEFAULT_WIDGET_ORDER);
+};
+
+const getModeFilteredWidgetCatalog = () => {
+    const allowedSet = getModeAllowedWidgetSet();
+    return DASHBOARD_WIDGET_CATALOG.filter(item => allowedSet.has(item.id));
+};
+
+const getModeDefaultActiveWidgets = () => {
+    const modeDefs = window.LumenModes?.getModeMeta?.()?.defaultWidgets;
+    if (Array.isArray(modeDefs) && modeDefs.length > 0) return [...modeDefs];
+    return [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
+};
+
+const getStoredEnabledDashboardWidgets = () => {
     const fromPrefs = (typeof financeData !== 'undefined' && financeData?.preferences)
         ? sanitizeEnabledWidgetsList(financeData.preferences.dashboardWidgetsV2)
         : null;
     return fromPrefs || [...DEFAULT_ACTIVE_DASHBOARD_WIDGETS];
 };
 
+const getEnabledDashboardWidgets = () => {
+    const stored = getStoredEnabledDashboardWidgets();
+    const allowedSet = getModeAllowedWidgetSet();
+    const filtered = stored.filter(id => allowedSet.has(id));
+    LOCKED_CORE_WIDGETS.forEach(coreId => {
+        if (!filtered.includes(coreId)) filtered.unshift(coreId);
+    });
+    return filtered.length > 0 ? filtered : getModeDefaultActiveWidgets();
+};
 let _previewingWidgetId = null;
-
 const isDashboardWidgetEnabled = (widgetId) => {
     if (_previewingWidgetId && widgetId === _previewingWidgetId) return true;
     if (LOCKED_CORE_WIDGETS.has(widgetId)) return true;
@@ -4173,6 +4232,20 @@ const syncDashboardWidgetsVisibility = () => {
             if (el) el.classList.toggle('widget-user-hidden', !enabled.has(id));
         });
     }
+
+    const analyticsContainer = document.getElementById('analytics-widgets-container');
+    if (analyticsContainer) {
+        DEFAULT_ANALYTICS_ORDER.forEach(id => {
+            const el = analyticsContainer.querySelector(`[data-analytics-id="${id}"]`);
+            if (!el) return;
+            const minM = ANALYTICS_MIN_MODES[id] || 'expert';
+            if (minM !== 'essential') el.setAttribute('data-min-mode', minM);
+            const allowed = typeof window.LumenModes?.isAnalyticsAllowed === 'function'
+                ? window.LumenModes.isAnalyticsAllowed(id)
+                : true;
+            el.classList.toggle('widget-user-hidden', !allowed);
+        });
+    }
     syncDashboardBentoLayout();
 };
 
@@ -4204,7 +4277,7 @@ document.addEventListener('click', (e) => {
 
 const setDashboardWidgetEnabled = (widgetId, shouldEnable) => {
     if (LOCKED_CORE_WIDGETS.has(widgetId) && !shouldEnable) return;
-    const current = getEnabledDashboardWidgets();
+    const current = getStoredEnabledDashboardWidgets();
     const next = shouldEnable
         ? (current.includes(widgetId) ? current : [...current, widgetId])
         : current.filter(id => id !== widgetId);
@@ -4231,19 +4304,22 @@ const setDashboardWidgetEnabled = (widgetId, shouldEnable) => {
 const resetDashboardWidgetsToDefault = () => {
     widgetOrder = [...DEFAULT_WIDGET_ORDER];
     localStorage.removeItem('myFinancesWidgetOrder');
-    persistEnabledDashboardWidgets([...DEFAULT_ACTIVE_DASHBOARD_WIDGETS]);
+    const allowedSet = getModeAllowedWidgetSet();
+    const higherModeSaved = getStoredEnabledDashboardWidgets().filter(id => !allowedSet.has(id));
+    const nextDefaults = [...getModeDefaultActiveWidgets(), ...higherModeSaved];
+    persistEnabledDashboardWidgets(nextDefaults);
     applyWidgetOrder();
     if (typeof updateDashboard === 'function') updateDashboard();
     if (isDashboardEditMode) toggleDashboardEditMode(true);
 };
-
 const isDashboardLayoutAtDefault = () => {
+    const modeDefaults = getModeDefaultActiveWidgets();
     const enabled = getEnabledDashboardWidgets();
-    if (enabled.length !== DEFAULT_ACTIVE_DASHBOARD_WIDGETS.length) return false;
-    const sameSet = DEFAULT_ACTIVE_DASHBOARD_WIDGETS.every(id => enabled.includes(id));
+    if (enabled.length !== modeDefaults.length) return false;
+    const sameSet = modeDefaults.every(id => enabled.includes(id));
     if (!sameSet) return false;
     const activeOrdered = (Array.isArray(widgetOrder) ? widgetOrder : DEFAULT_WIDGET_ORDER).filter(id => enabled.includes(id));
-    const defaultOrdered = DEFAULT_WIDGET_ORDER.filter(id => DEFAULT_ACTIVE_DASHBOARD_WIDGETS.includes(id));
+    const defaultOrdered = DEFAULT_WIDGET_ORDER.filter(id => modeDefaults.includes(id));
     return activeOrdered.every((id, idx) => id === defaultOrdered[idx]);
 };
 
@@ -4916,9 +4992,10 @@ const renderProfileWidgetsListOnly = () => {
     requestAnimationFrame(restoreScroll);
 
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const modeCatalog = getModeFilteredWidgetCatalog();
     const enabledList = getEnabledDashboardWidgets();
     const enabledSet = new Set(enabledList);
-    const totalCount = DASHBOARD_WIDGET_CATALOG.length;
+    const totalCount = modeCatalog.length;
     const activeCount = enabledSet.size;
     const availCount = Math.max(0, totalCount - activeCount);
 
@@ -4945,12 +5022,12 @@ const renderProfileWidgetsListOnly = () => {
 
     const orderSource = (Array.isArray(widgetOrder) && widgetOrder.length > 0) ? widgetOrder : DEFAULT_WIDGET_ORDER;
     const enabledOrdered = orderSource.filter(id => enabledSet.has(id));
-    const catalogMap = new Map(DASHBOARD_WIDGET_CATALOG.map(it => [it.id, it]));
+    const catalogMap = new Map(modeCatalog.map(it => [it.id, it]));
 
     // Mostrar primero los activos en su orden real de Resumen y luego los disponibles
     const sortedItems = [
         ...enabledOrdered.map(id => catalogMap.get(id)).filter(Boolean),
-        ...DASHBOARD_WIDGET_CATALOG.filter(it => !enabledSet.has(it.id))
+        ...modeCatalog.filter(it => !enabledSet.has(it.id))
     ];
 
     const q = profileWidgetsQuery.trim().toLowerCase();
@@ -5212,10 +5289,14 @@ const ensureProfileWidgetsManager = () => {
 window.syncProfileWidgetsEntryAndView = () => {
     ensureProfileWidgetsManager();
     const enabledCount = getEnabledDashboardWidgets().length;
-    const totalCount = DASHBOARD_WIDGET_CATALOG.length;
+    const totalCount = getModeFilteredWidgetCatalog().length;
     const subEl = document.getElementById('menu-widgets-sub-count');
     if (subEl) {
         subEl.textContent = `${enabledCount} de ${totalCount} activos · Vista previa y orden en inicio`;
+    }
+    const pillEl = document.getElementById('menu-widgets-pill');
+    if (pillEl) {
+        pillEl.textContent = `${enabledCount}/${totalCount}`;
     }
     const viewEl = document.getElementById('profile-widgets-view');
     if (viewEl && !viewEl.classList.contains('hidden')) {
@@ -5229,7 +5310,7 @@ const renderDashboardWidgetsPickerPanel = (dashContainer) => {
 
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const enabledSet = new Set(getEnabledDashboardWidgets());
-    const optionalCatalog = DASHBOARD_WIDGET_CATALOG.filter(item => !LOCKED_CORE_WIDGETS.has(item.id));
+    const optionalCatalog = getModeFilteredWidgetCatalog().filter(item => !LOCKED_CORE_WIDGETS.has(item.id));
     const activeOptionalCount = optionalCatalog.filter(item => enabledSet.has(item.id)).length;
     const availableItems = optionalCatalog.filter(item => !enabledSet.has(item.id));
     const standbyActiveItems = optionalCatalog.filter(item => {
@@ -5364,7 +5445,8 @@ const toggleDashboardEditMode = (forceState = null) => {
             const oldControls = el.querySelector('.widget-edit-controls');
             if (oldControls) oldControls.remove();
 
-            if (isDashboardEditMode && (isAnalytics || isDashboardWidgetEnabled(wId))) {
+            const isAnalyticsAllowed = !isAnalytics || (typeof window.LumenModes?.isAnalyticsAllowed !== 'function' || window.LumenModes.isAnalyticsAllowed(wId));
+            if (isDashboardEditMode && (isAnalytics ? isAnalyticsAllowed : isDashboardWidgetEnabled(wId))) {
                 el.classList.add('edit-mode');
                 const bar = document.createElement('div');
                 bar.className = 'widget-edit-controls';

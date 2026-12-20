@@ -9,6 +9,7 @@
 // ============================================================================
 // (Estilos .lumi-quincena-tip servidos desde css/views.css — 0 <style> inyectados desde JS)
 window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuincenas = false, options = {}) => {
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('payroll_basic')) return null;
     let salCfg = {};
     try { salCfg = JSON.parse(localStorage.getItem('myFinancesSalary') || '{}'); } catch {}
 
@@ -870,6 +871,10 @@ window.renderLumiDebtPaymentTipTx = () => {
 
 // 1. Tip para Ingresos y Reembolsos (invocado desde el motor unificado renderLumiQuincenaTipTx)
 window.renderLumiIncomeTipTx = (box) => {
+    if (typeof window.getLumenMode === 'function' && window.getLumenMode() === 'essential') {
+        if (box) box.innerHTML = '';
+        return;
+    }
     const dateVal = document.getElementById('trans-date')?.value || '';
     const accVal = document.getElementById('account')?.value || '';
     if (!box || !dateVal || accVal === 'CxC_Gastos_Acompanante') {
@@ -1217,7 +1222,7 @@ document.addEventListener('click', (e) => {
     }, 120);
 });
 
-// Cierre limpio de Lumi (conservando RAM) antes de despachar comandos directos desde sus burbujas
+// Cierre limpio de Lumi (conservando RAM) o graduación en vivo de 1 toque desde sus burbujas
 (() => {
     const lumiModal = document.getElementById('lumen-assistant-modal');
     if (!lumiModal || lumiModal.dataset.lumiActionBridgeBound === '1') return;
@@ -1230,6 +1235,39 @@ document.addEventListener('click', (e) => {
             e.stopPropagation();
             return;
         }
+
+        const cmdName = actBtn.getAttribute('data-lumen-cmd') || '';
+        if (cmdName === 'setLumenMode' || cmdName === 'switchLumenModeFlow') {
+            e.preventDefault();
+            e.stopPropagation();
+
+            let parsedArgs = [];
+            try { parsedArgs = JSON.parse(actBtn.getAttribute('data-lumen-args') || '[]'); } catch (_) {}
+            const targetMode = Array.isArray(parsedArgs) ? String(parsedArgs[0] || '').trim() : '';
+            if (!targetMode) return;
+
+            const lumiRow = actBtn.closest('.lumi-msg-row.is-lumi');
+            const prevUserRow = lumiRow?.previousElementSibling;
+            const replayQ = prevUserRow?.classList?.contains('is-user')
+                ? (prevUserRow.querySelector('.lumi-bubble-user')?.textContent || '').trim()
+                : '';
+
+            cancelPendingLumiReply(false);
+            if (typeof window.switchLumenModeFlow === 'function') {
+                window.switchLumenModeFlow(targetMode, { source: 'lumi_bridge', skipConfirm: true });
+            } else if (typeof window.setLumenMode === 'function') {
+                window.setLumenMode(targetMode, { source: 'lumi_bridge' });
+            }
+
+            if (typeof syncLumiContextualChips === 'function') syncLumiContextualChips();
+            renderLumiThreadFromHistory();
+
+            if (replayQ) {
+                scheduleLumiQuestion(replayQ, 140);
+            }
+            return;
+        }
+
         cancelPendingLumiReply(false);
         lumiModal.classList.add('hidden');
     });
@@ -2076,94 +2114,212 @@ const detectActiveLumiContext = () => {
 };
 
 const syncLumiContextualChips = () => {
-    const ctx = detectActiveLumiContext();
+    const activeMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
+    const rawCtx = detectActiveLumiContext();
     const hasActiveCdt = typeof getCDTPortfolioInsights === 'function' && getCDTPortfolioInsights().cantidadActivos > 0;
     const cdtDefaultQ = hasActiveCdt ? '¿Cómo van los rendimientos de mis CDTs?' : '¿Qué diferencia hay entre un CDT y CDAT?';
 
-    const presets = {
-        cards: {
-            heading: 'Sugerencias para tus Tarjetas:',
-            items: [
-                { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
-                { q: '¿Cuándo cortan mis tarjetas?', label: '¿Cuándo cortan y vencen mis tarjetas?' },
-                { q: '¿Qué termino de pagar este mes?', label: '¿Qué cuotas termino de pagar este mes?' },
-                { q: '¿Qué pasa si abono 500.000 a mi tarjeta?', label: '¿Qué pasa si abono $ 500.000 a mi tarjeta?' },
-                { q: '¿Cuánto pago si difiero 600.000 a 6 cuotas?', label: '¿Cuánto pago si difiero $ 600.000 a 6 cuotas?' }
-            ]
+    const presetsByMode = {
+        essential: {
+            cards: {
+                heading: 'Sugerencias para tus Tarjetas:',
+                items: [
+                    { q: '¿Cuánto debo en mis tarjetas?', label: '¿Cuánto debo en mis tarjetas?' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuánto puedo gastar hoy?' },
+                    { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
+                    { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
+                    { q: '¿Cómo está mi salud financiera?', label: '¿Cómo está mi salud financiera?' }
+                ]
+            },
+            debts: {
+                heading: 'Sugerencias para tus Préstamos:',
+                items: [
+                    { q: '¿Cuánto debo en total?', label: '¿Cuánto debo en préstamos y tarjetas?' },
+                    { q: '¿Cómo está mi salud financiera?', label: '¿Cómo está mi salud financiera?' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuánto puedo gastar hoy?' },
+                    { q: '¿Qué es el método avalancha?', label: '¿Qué es el método Avalancha?' },
+                    { q: '¿Cuánto tengo ahorrado en bolsillos?', label: '¿Cuánto tengo ahorrado en bolsillos?' }
+                ]
+            },
+            budget: {
+                heading: 'Sugerencias para tu Presupuesto:',
+                items: [
+                    { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
+                    { q: '¿En qué se me fue la plata este mes?', label: '¿En qué gasté más este mes?' },
+                    { q: '¿Cómo voy a cerrar el mes?', label: '¿Cómo voy a cerrar el mes?' },
+                    { q: '¿Cuál es mi tasa de ahorro este mes?', label: '¿Cuál es mi tasa de ahorro este mes?' },
+                    { q: '¿Cuánto recibí este mes?', label: '¿Cuáles fueron mis ingresos este mes?' }
+                ]
+            },
+            health: {
+                heading: 'Sugerencias de Salud Financiera:',
+                items: [
+                    { q: '¿Cómo está mi salud financiera?', label: 'Ver mi puntaje de Salud Financiera' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' },
+                    { q: '¿Cuál es mi tasa de ahorro este mes?', label: '¿Cuál es mi tasa de ahorro este mes?' },
+                    { q: '¿Cuánto debo en total?', label: '¿Cuánto debo en total?' },
+                    { q: '¿Cuánto tengo ahorrado en bolsillos?', label: '¿Cuánto tengo ahorrado en bolsillos?' }
+                ]
+            },
+            home: {
+                heading: 'Prueba preguntarme:',
+                items: [
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuánto puedo gastar hoy?' },
+                    { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
+                    { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto este mes?' },
+                    { q: '¿En qué se me fue la plata este mes?', label: '¿En qué gasté más este mes?' },
+                    { q: '¿Cuánto debo en total?', label: '¿Cuánto debo en tarjetas y préstamos?' }
+                ]
+            }
         },
-        debts: {
-            heading: 'Sugerencias para tus Deudas:',
-            items: [
-                { q: '¿Cómo hago mi plan de salida de deudas?', label: '¿Cómo hago mi plan de salida de deudas?' },
-                { q: '¿Qué pasa si abono 1 millón a mi deuda?', label: '¿Qué pasa si abono $ 1 millón a mi deuda?' },
-                { q: '¿Cómo está mi capacidad de endeudamiento?', label: '¿Cómo está mi capacidad de endeudamiento?' },
-                { q: '¿Qué es el método avalancha?', label: '¿Qué es el método Avalancha?' },
-                { q: '¿Qué termino de pagar este mes?', label: '¿Qué obligaciones termino de pagar este mes?' }
-            ]
+        intermediate: {
+            cards: {
+                heading: 'Sugerencias para tus Tarjetas:',
+                items: [
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: '¿Cuándo cortan mis tarjetas?', label: '¿Cuándo cortan y vencen mis tarjetas?' },
+                    { q: '¿Qué termino de pagar este mes?', label: '¿Qué cuotas termino de pagar este mes?' },
+                    { q: '¿Cuánto pago si difiero 600.000 a 6 cuotas?', label: '¿Cuánto pago si difiero $ 600.000 a 6 cuotas?' },
+                    { q: '¿Cuánto debo en mis tarjetas?', label: '¿Cuánto debo en mis tarjetas?' }
+                ]
+            },
+            debts: {
+                heading: 'Sugerencias para tus Deudas:',
+                items: [
+                    { q: '¿Cuánto debo en total?', label: '¿Cuánto debo en total?' },
+                    { q: '¿Qué termino de pagar este mes?', label: '¿Qué obligaciones termino este mes?' },
+                    { q: '¿Cómo está mi salud financiera?', label: 'Ver puntaje y 3 pilares de salud' },
+                    { q: '¿Qué es el método avalancha?', label: '¿Qué es el método Avalancha?' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' }
+                ]
+            },
+            budget: {
+                heading: 'Sugerencias para tu Presupuesto:',
+                items: [
+                    { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
+                    { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' },
+                    { q: '¿Tengo gasto hormiga este mes?', label: '¿Tengo gasto hormiga este mes?' },
+                    { q: '¿Cuánto pago en suscripciones al mes?', label: '¿Cuánto pago en recurrentes al mes?' },
+                    { q: '¿Cómo voy a cerrar el mes?', label: '¿Cómo voy a cerrar el mes?' }
+                ]
+            },
+            health: {
+                heading: 'Sugerencias de Salud Financiera:',
+                items: [
+                    { q: '¿Cómo está mi salud financiera?', label: 'Ver puntaje y 3 pilares de salud' },
+                    { q: 'Dame mi pulso de hoy', label: 'Dame mi pulso financiero de hoy' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' },
+                    { q: '¿Cuál es mi tasa de ahorro este mes?', label: '¿Cuál es mi tasa de ahorro este mes?' },
+                    { q: '¿Cuánto tengo en mi fondo de emergencia?', label: '¿Cuántos meses cubre mi liquidez?' }
+                ]
+            },
+            trip: {
+                heading: 'Sugerencias para tu Modo Viaje:',
+                items: [
+                    { q: '¿Cómo va mi viaje activo?', label: '¿Cómo va el gasto de mi viaje activo?' },
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: '¿Me alcanza para comprar algo de 100.000?', label: '¿Me alcanza para un gusto de $ 100.000?' },
+                    { q: '¿Cuánto tengo ahorrado en bolsillos?', label: '¿Cuánto tengo ahorrado en bolsillos?' },
+                    { q: '¿Cómo va mi mapa de calor este mes?', label: '¿Cómo va mi mapa de calor este mes?' }
+                ]
+            },
+            home: {
+                heading: 'Prueba preguntarme:',
+                items: [
+                    { q: 'Dame mi pulso de hoy', label: 'Dame mi pulso financiero de hoy' },
+                    { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: '¿Cuánto pago en suscripciones al mes?', label: '¿Cuánto pago en recurrentes al mes?' },
+                    { q: '¿Tengo gasto hormiga este mes?', label: '¿Tengo gasto hormiga este mes?' }
+                ]
+            }
         },
-        salary: {
-            heading: 'Sugerencias de Nómina e Impuestos:',
-            items: [
-                { q: '¿Cómo va mi resumen de nómina?', label: '¿Cómo va mi resumen de nómina?' },
-                { q: '¿Cuál es mi plan de pagos del mes?', label: '¿Cuál es mi plan de pagos del mes?' },
-                { q: '¿Cuánto me descuentan de retefuente?', label: '¿Cuánto me descuentan de retefuente?' },
-                { q: '¿Cuánto me llega de prima?', label: '¿Cuánto me llega de prima?' },
-                { q: '¿Cómo evitar pagar el 4x1000?', label: '¿Cómo evitar pagar el 4x1000?' }
-            ]
-        },
-        budget: {
-            heading: 'Sugerencias para tu Presupuesto:',
-            items: [
-                { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
-                { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
-                { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' },
-                { q: '¿Tengo gasto hormiga este mes?', label: '¿Tengo gasto hormiga este mes?' },
-                { q: '¿Cómo voy a cerrar el mes?', label: '¿Cómo voy a cerrar el mes?' }
-            ]
-        },
-        health: {
-            heading: 'Sugerencias de Salud Financiera:',
-            items: [
-                { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
-                { q: '¿Cómo está mi salud financiera?', label: 'Ver puntaje y 4 pilares de salud' },
-                { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
-                { q: '¿Cómo hago mi plan de salida de deudas?', label: '¿Cómo hago mi plan de salida de deudas?' },
-                { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' }
-            ]
-        },
-        cdt: {
-            heading: 'Sugerencias de Renta Fija (CDT / CDAT):',
-            items: [
-                { q: '¿Cómo van los rendimientos de mis CDTs?', label: '¿Cómo van los rendimientos de mis CDTs?' },
-                { q: '¿Qué diferencia hay entre un CDT y CDAT?', label: '¿Qué diferencia hay entre un CDT y CDAT?' },
-                { q: '¿Cómo liquidar un CDT vencido?', label: '¿Cómo liquidar un CDT vencido?' },
-                { q: '¿Cuánto rinde un CDT de 5.000.000 al 10,5% a 180 días?', label: 'Simular CDT $ 5M al 10,5% a 180 días' },
-                { q: '¿Cómo va mi patrimonio neto?', label: '¿Cómo va mi patrimonio neto?' }
-            ]
-        },
-        trip: {
-            heading: 'Sugerencias para tu Modo Viaje:',
-            items: [
-                { q: '¿Cómo va mi viaje activo?', label: '¿Cómo va el gasto de mi viaje activo?' },
-                { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
-                { q: '¿Me alcanza para comprar algo de 100.000?', label: '¿Me alcanza para un gusto de $ 100.000?' },
-                { q: '¿Cuánto tengo ahorrado en bolsillos?', label: '¿Cuánto tengo ahorrado en bolsillos?' },
-                { q: '¿Cómo va mi mapa de calor este mes?', label: '¿Cómo va mi mapa de calor este mes?' }
-            ]
-        },
-        home: {
-            heading: 'Prueba preguntarme:',
-            items: [
-                { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
-                { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
-                { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
-                { q: cdtDefaultQ, label: cdtDefaultQ },
-                { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' }
-            ]
+        expert: {
+            cards: {
+                heading: 'Sugerencias para tus Tarjetas:',
+                items: [
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: '¿Cuándo cortan mis tarjetas?', label: '¿Cuándo cortan y vencen mis tarjetas?' },
+                    { q: '¿Qué termino de pagar este mes?', label: '¿Qué cuotas termino de pagar este mes?' },
+                    { q: '¿Qué pasa si abono 500.000 a mi tarjeta?', label: '¿Qué pasa si abono $ 500.000 a mi tarjeta?' },
+                    { q: '¿Cuánto pago si difiero 600.000 a 6 cuotas?', label: '¿Cuánto pago si difiero $ 600.000 a 6 cuotas?' }
+                ]
+            },
+            debts: {
+                heading: 'Sugerencias para tus Deudas:',
+                items: [
+                    { q: '¿Cómo hago mi plan de salida de deudas?', label: '¿Cómo hago mi plan de salida de deudas?' },
+                    { q: '¿Qué pasa si abono 1 millón a mi deuda?', label: '¿Qué pasa si abono $ 1 millón a mi deuda?' },
+                    { q: '¿Cómo está mi capacidad de endeudamiento?', label: '¿Cómo está mi capacidad de endeudamiento?' },
+                    { q: '¿Qué es el método avalancha?', label: '¿Qué es el método Avalancha?' },
+                    { q: '¿Qué termino de pagar este mes?', label: '¿Qué obligaciones termino de pagar este mes?' }
+                ]
+            },
+            salary: {
+                heading: 'Sugerencias de Nómina e Impuestos:',
+                items: [
+                    { q: '¿Cómo va mi resumen de nómina?', label: '¿Cómo va mi resumen de nómina?' },
+                    { q: '¿Cuál es mi plan de pagos del mes?', label: '¿Cuál es mi plan de pagos del mes?' },
+                    { q: '¿Cuánto me descuentan de retefuente?', label: '¿Cuánto me descuentan de retefuente?' },
+                    { q: '¿Cuánto me llega de prima?', label: '¿Cuánto me llega de prima?' },
+                    { q: '¿Cómo evitar pagar el 4x1000?', label: '¿Cómo evitar pagar el 4x1000?' }
+                ]
+            },
+            budget: {
+                heading: 'Sugerencias para tu Presupuesto:',
+                items: [
+                    { q: '¿Cómo voy con mi presupuesto?', label: '¿Cómo voy con mi presupuesto?' },
+                    { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
+                    { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' },
+                    { q: '¿Tengo gasto hormiga este mes?', label: '¿Tengo gasto hormiga este mes?' },
+                    { q: '¿Cómo voy a cerrar el mes?', label: '¿Cómo voy a cerrar el mes?' }
+                ]
+            },
+            health: {
+                heading: 'Sugerencias de Salud Financiera:',
+                items: [
+                    { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
+                    { q: '¿Cómo está mi salud financiera?', label: 'Ver puntaje y 4 pilares de salud' },
+                    { q: '¿Qué topes debería calibrar según mi historial?', label: 'Calibrar mis topes con medianas' },
+                    { q: '¿Cómo hago mi plan de salida de deudas?', label: '¿Cómo hago mi plan de salida de deudas?' },
+                    { q: '¿Cuánto puedo gastar hoy sin descuadrarme?', label: '¿Cuál es mi Libre Seguro Hoy?' }
+                ]
+            },
+            cdt: {
+                heading: 'Sugerencias de Renta Fija (CDT / CDAT):',
+                items: [
+                    { q: '¿Cómo van los rendimientos de mis CDTs?', label: '¿Cómo van los rendimientos de mis CDTs?' },
+                    { q: '¿Qué diferencia hay entre un CDT y CDAT?', label: '¿Qué diferencia hay entre un CDT y CDAT?' },
+                    { q: '¿Cómo liquidar un CDT vencido?', label: '¿Cómo liquidar un CDT vencido?' },
+                    { q: '¿Cuánto rinde un CDT de 5.000.000 al 10,5% a 180 días?', label: 'Simular CDT $ 5M al 10,5% a 180 días' },
+                    { q: '¿Cómo va mi patrimonio neto?', label: '¿Cómo va mi patrimonio neto?' }
+                ]
+            },
+            trip: {
+                heading: 'Sugerencias para tu Modo Viaje:',
+                items: [
+                    { q: '¿Cómo va mi viaje activo?', label: '¿Cómo va el gasto de mi viaje activo?' },
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: '¿Me alcanza para comprar algo de 100.000?', label: '¿Me alcanza para un gusto de $ 100.000?' },
+                    { q: '¿Cuánto tengo ahorrado en bolsillos?', label: '¿Cuánto tengo ahorrado en bolsillos?' },
+                    { q: '¿Cómo va mi mapa de calor este mes?', label: '¿Cómo va mi mapa de calor este mes?' }
+                ]
+            },
+            home: {
+                heading: 'Prueba preguntarme:',
+                items: [
+                    { q: '¿Cuál es mi siguiente mejor acción financiera?', label: '¿Cuál es mi siguiente mejor acción hoy?' },
+                    { q: '¿Me alcanza para comprar algo de 50.000?', label: '¿Me alcanza para comprar algo de $ 50.000?' },
+                    { q: '¿Con qué tarjeta me conviene pagar hoy?', label: '¿Con qué tarjeta me conviene pagar hoy?' },
+                    { q: cdtDefaultQ, label: cdtDefaultQ },
+                    { q: '¿En qué se me fue la plata este mes?', label: '¿En qué se me fue la plata este mes?' }
+                ]
+            }
         }
     };
 
-    const chosen = presets[ctx] || presets.home;
+    const modeMap = presetsByMode[activeMode] || presetsByMode.expert;
+    const chosen = modeMap[rawCtx] || modeMap.home;
     const titleEl = document.querySelector('#lumen-suggestions-wrap .lumen-suggestions-title');
     if (titleEl) titleEl.textContent = chosen.heading;
 
@@ -2176,9 +2332,11 @@ const syncLumiContextualChips = () => {
         if (labelSpan) labelSpan.textContent = item.label;
     });
 };
+window.syncLumiContextualChips = syncLumiContextualChips;
 
 const isLumiVaultBlocked = () => Boolean(
-    window.LumenSecurity?.isVaultLocked?.() || document.body?.classList.contains('app-locked')
+    window.LumenSecurity?.isVaultLocked?.() ||
+    document.body?.classList.contains('app-locked')
 );
 
 const renderLumiWelcomeCard = () => {
@@ -2192,6 +2350,7 @@ const renderLumiWelcomeCard = () => {
         }
     } catch (e) {}
 
+    const activeMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
     const hello = firstName ? `¡Hola, ${firstName}!` : '¡Hola!';
     box.innerHTML = '';
 
@@ -2201,7 +2360,13 @@ const renderLumiWelcomeCard = () => {
 
     const descEl = document.createElement('span');
     descEl.style.cssText = 'color:var(--text-muted); display:block; font-size:0.8125rem; line-height:1.48;';
-    descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cómo va el mapa de calor de tus gastos o quién te debe plata.';
+    if (activeMode === 'essential') {
+        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Pregúntame cuánto puedes gastar hoy, si te alcanza para un gusto, cómo va tu presupuesto o cuánto debes en tus tarjetas.';
+    } else if (activeMode === 'intermediate') {
+        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Pregúntame si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cuánto pagas en recurrentes o cómo va tu mapa de calor.';
+    } else {
+        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cómo va el mapa de calor de tus gastos o quién te debe plata.';
+    }
 
     box.appendChild(titleEl);
     box.appendChild(descEl);
@@ -2399,6 +2564,12 @@ const buildSafeLumiActionButton = (act) => {
     const args = Array.isArray(act.args) ? act.args.slice(0, 3) : [];
     if (!args.every(isSafeUiCmdPrimitive)) return null;
 
+    if (cmd === 'setLumenMode' || cmd === 'switchLumenModeFlow') {
+        const curMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
+        const rankOf = (m) => (m === 'essential' ? 1 : (m === 'intermediate' ? 2 : 3));
+        if (rankOf(String(args[0] || '')) <= rankOf(curMode)) return null;
+    }
+
     const label = String(act.label || '').replace(/[<>]/g, '').trim().slice(0, 38);
     if (!label) return null;
 
@@ -2453,6 +2624,12 @@ const renderDailyPulse = (viewMonthId, currSnap) => {
         return false;
     }
 
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('pulse_daily')) {
+        window._lumenPulseBellSignals = [];
+        window.syncNotificationBellBadge?.();
+        return false;
+    }
+
     const urgentStripActive = Boolean(document.querySelector('#ios-alerts-container .urgent-alerts-strip'));
     const pulse = evaluateDailyPulse({
         monthId: viewMonthId,
@@ -2461,7 +2638,14 @@ const renderDailyPulse = (viewMonthId, currSnap) => {
     });
 
     if (pulse && (pulse.status === 'ready' || pulse.status === 'empty')) {
-        window._lumenPulseBellSignals = Array.isArray(pulse.bellSignals) ? pulse.bellSignals : [];
+        const isExpert = typeof window.getLumenMode !== 'function' || window.getLumenMode() === 'expert';
+        const rawSignals = Array.isArray(pulse.bellSignals) ? pulse.bellSignals : [];
+        window._lumenPulseBellSignals = isExpert
+            ? rawSignals
+            : rawSignals.filter((sig) => {
+                const hay = `${sig?.id || ''} ${sig?.dismissKey || ''} ${sig?.title || ''} ${sig?.cmd || ''}`.toLowerCase();
+                return !/(4x1000|gmf|dian|uvt|cdt|cdat|cxc|receivable|payroll|nomina|asset)/.test(hay);
+            });
         window.syncNotificationBellBadge?.();
         if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
             window.renderNotificationsCenter?.();
@@ -2469,6 +2653,15 @@ const renderDailyPulse = (viewMonthId, currSnap) => {
     }
     return false;
 };
+
+window.addEventListener('lumen:mode-changed', () => {
+    if (isLumiVaultBlocked()) return;
+    renderLumiWelcomeCard();
+    syncLumiContextualChips();
+    if (!document.getElementById('lumen-assistant-modal')?.classList.contains('hidden')) {
+        renderLumiThreadFromHistory();
+    }
+});
 
 
 

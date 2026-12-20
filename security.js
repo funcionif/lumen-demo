@@ -81,6 +81,10 @@
     // --- 2. ESCUDO REACTIVO DEL DOM Y CONVERSOR CSP-SAFE (SIN EVAL NI LISTENERS SUELTOS) ---
     const BLOCKED_TAGS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'APPLET', 'BASE', 'META', 'LINK', 'FOREIGNOBJECT', 'ANIMATE', 'SET']);
     const ALLOWED_CMD_NAMES = new Set([
+        'setLumenMode',
+        'switchLumenModeFlow',
+        'openLumenModeSelector',
+        'openProfileAccountView',
         'showHealthTip',
         'openSavingsSection',
         'openBentoMonthPicker',
@@ -268,6 +272,7 @@
         'db.js',
         'view-transactions.js',
         'view-onboarding.js',
+        'view-perfil.js',
         'view-bento-ui.js',
         'view-viajes.js',
         'view-nomina.js',

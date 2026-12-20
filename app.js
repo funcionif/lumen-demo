@@ -720,17 +720,12 @@ document.addEventListener('click', async (e) => {
         }
         else if (id === 'home-version-btn' || id === 'profile-version-btn') { window.openUniversalInfoModal?.('about'); }
         else if (id === 'profile-hero-edit-hint') {
-            document.getElementById('profile-modal-name')?.click();
-            requestAnimationFrame(() => {
-                window.LumenUI?.syncThemeStudioUI?.();
-                const nameInp = document.getElementById('profile-display-name-input');
-                if (nameInp) {
-                    nameInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    nameInp.focus();
-                }
-            });
-        }
-        else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.(); window.syncProfileMenuMeta?.(); } }
+        window.openProfileAccountView?.();
+        requestAnimationFrame(() => {
+            document.getElementById('profile-display-name-input')?.focus();
+        });
+    }
+    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.(); window.syncProfileMenuMeta?.(); } }
         else if (id === 'menu-salary-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-salary-view')?.classList.remove('hidden'); renderSalaryUI(true); }
         else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn') { document.getElementById('profile-salary-view')?.classList.add('hidden'); document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); renderTaxParamsUI(); }
         else if (id === 'menu-calc-options-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-calc-options-view')?.classList.remove('hidden'); window.LumenCalc?.renderCalcOptionsUI?.(); }
@@ -813,7 +808,7 @@ window.syncProfileMenuMeta = () => {
     if (themeSub) {
         const modeMap = { auto: 'Automático', light: 'Claro', dark: 'Oscuro', black: 'AMOLED' };
         const curMode = localStorage.getItem('myFinancesColorMode') || 'auto';
-        themeSub.textContent = `Tema ${modeMap[curMode] || 'Automático'} · Colores y foto de perfil`;
+        themeSub.textContent = `Tema ${modeMap[curMode] || 'Automático'} · Colores y animaciones`;
     }
 
     // 6. Widgets de Resumen (etiqueta compacta 20/20 junto al chevron)
@@ -899,6 +894,9 @@ window.syncProfileMenuMeta = () => {
         },
         'profile-calc-options-view': {
             title: 'Opciones de Cálculo'
+        },
+        'profile-account-view': {
+            title: 'Mi Perfil'
         },
         'profile-theme-view': {
             title: 'Personalización Visual',
@@ -2084,3 +2082,725 @@ document.getElementById('pref-month-start-day')?.addEventListener('change', (e) 
     document.getElementById(btnId)?.addEventListener('click', () => setTimeout(updateCycleRangeBadge, 20));
 });
 document.getElementById('quick-month-input')?.addEventListener('change', () => setTimeout(updateCycleRangeBadge, 20));
+
+// ============================================================
+// CONTROLADOR UI DE MODOS DE USO PROGRESIVOS (v2.3.1)
+// Capa declarativa en vivo: Esencial · Intermedio · Experto
+// ============================================================
+(() => {
+    'use strict';
+
+    const LUMEN_DOM_MIN_MODES = Object.freeze({
+        // Menú lateral (#side-drawer)
+        'drawer-subscriptions': 'intermediate',
+        'drawer-calendar': 'intermediate',
+        'drawer-advisors-group': 'intermediate',
+        'drawer-card-advisor': 'intermediate',
+        'drawer-smart-purchase': 'intermediate',
+        'drawer-savings-calc': 'intermediate',
+        'drawer-month-recap': 'intermediate',
+        'drawer-trip-mode': 'intermediate',
+        'drawer-receivables': 'expert',
+        'drawer-debt-planner': 'expert',
+        'drawer-cdt': 'expert',
+        'drawer-assets': 'expert',
+        'drawer-credit-sim': 'expert',
+        'drawer-credit-compare': 'expert',
+        'drawer-portfolio-buyout': 'expert',
+        'drawer-gmf-calc': 'expert',
+        'open-portfolio-buyout-from-debts': 'expert',
+        'drawer-salary': 'expert',
+        'drawer-tax': 'expert',
+        'drawer-annual': 'expert',
+        'drawer-annual-control': 'expert',
+        'drawer-cash-projection': 'expert',
+        'drawer-pdf-report': 'expert',
+        'drawer-executive-pdf': 'expert',
+
+        // Mi Perfil (#profile-modal)
+        'menu-salary-btn': 'intermediate',
+        'menu-tax-params-btn': 'expert',
+        'menu-calc-options-btn': 'expert',
+        'currency-rates-form': 'expert',
+        'btn-generate-monthly-ics': 'expert',
+        'btn-restore-dismissed-alerts': 'intermediate',
+        'btn-download-csv-template': 'expert',
+        'btn-import-csv-trigger': 'expert',
+        'btn-export-accountant-csv': 'expert',
+        'btn-decrypt-accountant-csv': 'expert',
+        'archive-year-input': 'expert',
+        'btn-archive-year': 'expert',
+        'btn-open-archive-search': 'expert',
+
+        // Formularios y módulos internos
+        'new-account-gmf-box': 'expert',
+        'new-account-mgmt-box': 'expert',
+        'new-card-advanced-accordion': 'expert',
+        'edit-card-advanced-accordion': 'expert',
+        'new-debt-revolving-commerce-group': 'expert',
+        'new-debt-revolving-limit-section': 'expert',
+        'new-debt-fianza-group': 'expert',
+        'new-debt-fianza-mode-group': 'expert',
+        'new-debt-disburse-wrap': 'expert',
+        'new-debt-fixed-fees-wrap': 'expert',
+        'new-debt-education-period-group': 'expert',
+        'health-goals-form': 'expert',
+        'health-nba-slot': 'expert',
+        'trip-legs-section': 'expert',
+        'trip-shared-section': 'expert',
+        'pockets-savings-ladder-box': 'intermediate',
+        'pockets-mode-tabs': 'intermediate',
+        'budget-rebalance-banner': 'intermediate',
+        'btn-open-budget-calibrator': 'expert',
+
+        // Omni-Modal y banners dinámicos
+        'tx-templates-strip': 'intermediate',
+        'tx-pending-toggle-row': 'intermediate',
+        'tx-advanced-disclosure': 'intermediate',
+        'btn-toggle-sms-importer': 'expert',
+        'tx-sms-importer-wrap': 'expert',
+        'group-tags': 'expert',
+        'tx-gmf-impact-box': 'expert',
+        'lumen-daily-pulse': 'intermediate',
+        'unassigned-surplus-banner': 'intermediate'
+    });
+
+    const MODE_COPY = Object.freeze({
+        essential: Object.freeze({
+            shortLabel: 'Esencial',
+            label: 'Modo Esencial',
+            drawerCta: 'Ampliar',
+            cardNote: 'Modo Esencial activo. Muestra las funciones diarias clave; tus datos avanzados siguen intactos.'
+        }),
+        intermediate: Object.freeze({
+            shortLabel: 'Intermedio',
+            label: 'Modo Intermedio',
+            drawerCta: 'Ampliar',
+            cardNote: 'Modo Intermedio activo. Suma cuotas, recurrentes, calendario, modo viaje y 4 asesores.'
+        }),
+        expert: Object.freeze({
+            shortLabel: 'Experto',
+            label: 'Modo Experto',
+            drawerCta: 'Cambiar',
+            cardNote: 'Modo Experto activo. Todas las herramientas financieras, patrimoniales y tributarias visibles.'
+        })
+    });
+
+    let _selectedModalMode = 'expert';
+
+    const resolveSafeMode = (rawMode = null) => {
+        if (window.LumenModes?.normalizeMode) {
+            const fallback = window.LumenModes.getMode ? window.LumenModes.getMode() : 'expert';
+            return rawMode ? window.LumenModes.normalizeMode(rawMode, fallback) : fallback;
+        }
+        const clean = String(rawMode || '').trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(MODE_COPY, clean) ? clean : 'expert';
+    };
+
+    const getModeRankSafe = (mode) => {
+        if (window.LumenModes?.getRank) return window.LumenModes.getRank(mode);
+        return mode === 'essential' ? 1 : (mode === 'intermediate' ? 2 : 3);
+    };
+
+    const isElementAllowedInRank = (el, activeRank) => {
+        if (!el) return false;
+        const minMode = el.getAttribute('data-min-mode');
+        if (minMode && getModeRankSafe(minMode) > activeRank) return false;
+        const maxMode = el.getAttribute('data-max-mode');
+        if (maxMode && getModeRankSafe(maxMode) < activeRank) return false;
+        return true;
+    };
+
+    const showModeToast = (message) => {
+        if (typeof window.showLumenToast === 'function') {
+            window.showLumenToast(message, 'success');
+            return;
+        }
+        const prev = document.getElementById('lumen-mode-toast');
+        if (prev) prev.remove();
+        const toast = document.createElement('div');
+        toast.id = 'lumen-mode-toast';
+        toast.className = 'sw-toast';
+        toast.textContent = String(message || '');
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2400);
+    };
+
+    const syncLumenModeDomMarkers = () => {
+        Object.entries(LUMEN_DOM_MIN_MODES).forEach(([id, minMode]) => {
+            const el = document.getElementById(id);
+            if (el && el.getAttribute('data-min-mode') !== minMode) {
+                el.setAttribute('data-min-mode', minMode);
+            }
+        });
+
+        // Opciones multidivisa (USD / EUR) en el Omni-Modal solo en Experto
+        document.querySelectorAll('#tx-currency-pills .pill-btn[data-curr]').forEach((btn) => {
+            const curr = String(btn.getAttribute('data-curr') || '').toUpperCase();
+            if (curr && curr !== 'COP') {
+                btn.setAttribute('data-min-mode', 'expert');
+            }
+        });
+
+        // Alertas y Calendario: ciclo de mes, inicio de semana y pendientes (Intermedio) + proyecciones (Experto)
+        [
+            ['pref-month-start-day', 'intermediate'],
+            ['pref-week-start-day', 'intermediate'],
+            ['notif-pending-enabled', 'intermediate'],
+            ['pref-show-projections', 'expert']
+        ].forEach(([fieldId, minM]) => {
+            const box = document.getElementById(fieldId)?.closest('.form-group, .pe-flat-row, .switch-row');
+            if (box) box.setAttribute('data-min-mode', minM);
+        });
+        const monthHint = document.getElementById('pref-month-start-hint');
+        if (monthHint) monthHint.setAttribute('data-min-mode', 'intermediate');
+
+        // Copia de Seguridad: ocultar secciones completas de CSV y Archivo Histórico fuera de Experto
+        ['btn-import-csv-trigger', 'btn-archive-year'].forEach((btnId) => {
+            const sec = document.getElementById(btnId)?.closest('.pe-section, .glass-sub-box, .card');
+            if (sec && !sec.querySelector('#btn-export-data, #btn-import-trigger')) {
+                sec.setAttribute('data-min-mode', 'expert');
+            }
+        });
+
+        // Evaluar secciones y acordeones vacíos dentro del menú lateral
+        const activeRank = getModeRankSafe(resolveSafeMode());
+        const drawerEl = document.getElementById('side-drawer');
+        if (drawerEl) {
+            drawerEl.querySelectorAll('.drawer-accordion-group').forEach((grp) => {
+                const subItems = Array.from(grp.querySelectorAll('.drawer-accordion-content .drawer-sub-item'));
+                if (subItems.length === 0) return;
+                const anySubVisible = subItems.some((item) => isElementAllowedInRank(item, activeRank));
+                grp.classList.toggle('lumen-mode-empty-group', !anySubVisible);
+            });
+
+            drawerEl.querySelectorAll('.drawer-sec-group').forEach((sec) => {
+                const directItems = Array.from(sec.querySelectorAll('.drawer-sec-items > .drawer-item, .drawer-sec-items > .drawer-accordion-group'));
+                if (directItems.length === 0) return;
+                const anyVisible = directItems.some((item) =>
+                    !item.classList.contains('lumen-mode-empty-group') && isElementAllowedInRank(item, activeRank)
+                );
+                sec.classList.toggle('lumen-mode-empty-group', !anyVisible);
+            });
+        }
+    };
+
+    const syncModeModalSelectionUI = (selectedMode = _selectedModalMode, currentMode = resolveSafeMode()) => {
+        const modalEl = document.getElementById('lumen-mode-modal');
+        if (!modalEl) return;
+
+        const cleanSel = resolveSafeMode(selectedMode);
+        const cleanCur = resolveSafeMode(currentMode);
+        _selectedModalMode = cleanSel;
+
+        const defaultBadges = {
+            essential: 'Básico',
+            intermediate: 'Control',
+            expert: 'Completo'
+        };
+
+        modalEl.querySelectorAll('#lumen-mode-modal-options [data-mode-card]').forEach((card) => {
+            const cardMode = card.getAttribute('data-mode-card');
+            const isSel = cardMode === cleanSel;
+            const isCur = cardMode === cleanCur;
+            card.classList.toggle('is-selected', isSel);
+            card.setAttribute('aria-checked', isSel ? 'true' : 'false');
+
+            const badge = document.getElementById(`lumen-mode-badge-${cardMode}`);
+            if (badge) {
+                badge.classList.remove('is-active', 'is-recommended');
+                if (isCur) {
+                    badge.textContent = 'Activo';
+                    badge.classList.add('is-active');
+                } else {
+                    badge.textContent = defaultBadges[cardMode] || '';
+                }
+            }
+        });
+
+        modalEl.querySelectorAll('[data-mode-pane]').forEach((pane) => {
+            pane.classList.toggle('hidden', pane.getAttribute('data-mode-pane') !== cleanSel);
+        });
+
+        const applyBtn = document.getElementById('btn-apply-lumen-mode');
+        if (applyBtn) {
+            const meta = MODE_COPY[cleanSel] || MODE_COPY.expert;
+            applyBtn.textContent = cleanSel === cleanCur
+                ? `Mantener ${meta.label}`
+                : `Cambiar a ${meta.label}`;
+        }
+    };
+
+    const syncModeControlsUI = (mode) => {
+        const meta = MODE_COPY[mode] || MODE_COPY.expert;
+
+        // 1. Píldora al pie del Menú Lateral (#side-drawer)
+        const pillBtn = document.getElementById('drawer-mode-pill');
+        const pillLbl = document.getElementById('drawer-mode-pill-label');
+        const pillCta = document.getElementById('drawer-mode-pill-cta');
+        if (pillBtn) {
+            pillBtn.classList.remove('is-essential', 'is-intermediate', 'is-expert');
+            pillBtn.classList.add(`is-${mode}`);
+        }
+        if (pillLbl) pillLbl.textContent = `Modo: ${meta.shortLabel}`;
+        if (pillCta) pillCta.textContent = meta.drawerCta;
+
+        // 2. Tarjeta en Mi Perfil (#profile-mode-card)
+        const segWrap = document.getElementById('profile-mode-segmented');
+        if (segWrap) {
+            segWrap.querySelectorAll('[data-mode-opt]').forEach((btn) => {
+                const isAct = btn.getAttribute('data-mode-opt') === mode;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
+            });
+        }
+        const noteEl = document.getElementById('profile-mode-card-note');
+        if (noteEl) noteEl.textContent = meta.cardNote;
+
+        // 3. Modal comparativo si está abierto
+        const modalEl = document.getElementById('lumen-mode-modal');
+        if (modalEl && !modalEl.classList.contains('hidden')) {
+            syncModeModalSelectionUI(mode, mode);
+        }
+    };
+
+    window.syncLumenModeDomMarkers = syncLumenModeDomMarkers;
+
+    window.applyLumenMode = (rawMode = null, meta = {}) => {
+        const mode = resolveSafeMode(rawMode);
+        document.documentElement.setAttribute('data-lumen-mode', mode);
+        syncLumenModeDomMarkers();
+        syncModeControlsUI(mode);
+
+        const isLocked = Boolean(window.LumenSecurity?.isVaultLocked?.());
+        if (!isLocked && meta?.source !== 'boot_early') {
+            if (meta?.changed || meta?.refreshDashboard) {
+                if (typeof window.LumenAppDashboard?.applyWidgetOrder === 'function') {
+                    window.LumenAppDashboard.applyWidgetOrder();
+                } else if (typeof applyWidgetOrder === 'function') {
+                    applyWidgetOrder();
+                }
+                if (typeof window.syncProfileWidgetsEntryAndView === 'function') {
+                    window.syncProfileWidgetsEntryAndView();
+                }
+                if (typeof window.syncProfileMenuMeta === 'function') {
+                    window.syncProfileMenuMeta();
+                }
+                if (typeof window.syncLumiContextualChips === 'function') {
+                    window.syncLumiContextualChips();
+                }
+                if (typeof window.updateDashboard === 'function') {
+                    window.updateDashboard();
+                }
+            }
+        }
+
+        try {
+            window.dispatchEvent(new CustomEvent('lumen:mode-changed', {
+                detail: { mode, changed: Boolean(meta?.changed), source: String(meta?.source || 'sync') }
+            }));
+        } catch (_) {}
+
+        return mode;
+    };
+
+    const closeModeModal = (returnToOrigin = false) => {
+        const modalEl = document.getElementById('lumen-mode-modal');
+        if (!modalEl) return;
+        const origin = modalEl.dataset.returnOrigin || '';
+        modalEl.classList.add('hidden');
+        if (returnToOrigin) {
+            if (origin === 'drawer' && typeof window.openSideDrawer === 'function') {
+                window.openSideDrawer();
+            } else if (origin === 'profile') {
+                document.getElementById('profile-modal')?.classList.remove('hidden');
+            }
+        }
+    };
+
+    const LUMEN_MODE_MATRIX_ROWS = Object.freeze([
+        {
+            title: '1. Privacidad, Bóveda y Diseño',
+            core: true,
+            ess: '100% Local-First, cifrado AES-256 (PIN, Clave Maestra y biometría), Claro/Oscuro/AMOLED, Estudio de Color, foto, Modo Privacidad y respaldos .lumen.',
+            int: 'Todo lo de Esencial + barra inferior personalizable y widgets informativos de escritorio.',
+            exp: 'Todo lo de Intermedio + Harmony Studio avanzado, Restauración Selectiva y Cierre de Año.'
+        },
+        {
+            title: '2. Tablero de Inicio (21 Widgets)',
+            ess: '9 widgets disponibles (4 activos por defecto: Flujo + Libre Seguro Hoy, Presupuesto, Balance simple y Movimientos recientes).',
+            int: '14 widgets (+ Próximos 7 Días, Recurrentes, Gasto Hormiga, Mapa de Calor, Asesor de Tarjeta y Pulso del Día).',
+            exp: 'Los 21/21 widgets (+ Proyección 30d, Nómina, CDTs, Activos Fijos, Radar 4x1000/DIAN, CxC y #Tags/Viajes).'
+        },
+        {
+            title: '3. Registro Rápido (+) y Calculadora',
+            ess: 'Gasto, Ingreso y Transferencia en COP, calculadora automática (+10% Serv.), botón + Otro y alerta de duplicados.',
+            int: 'Plantillas en 1 toque, cuotas TC, Pagar tarjeta/cuota, Pendientes, Split (dividir), Compartido, Reembolso, Repetir y Vuelto.',
+            exp: 'Lector local de SMS, Multidivisa (USD/EUR), chips Nómina/Anticipo, #Etiquetas, Fianza + IVA, CxC y cálculo inverso 4x1000.'
+        },
+        {
+            title: '4. Movimientos e Historial',
+            ess: 'Listado mensual con totales en vivo, buscador de texto y filtros por tipo.',
+            int: 'Filtro de Pendientes agrupados, confirmación y borrado por lote con selección múltiple.',
+            exp: 'Filtro combinable por #Etiquetas y Buscador de Años Archivados en IndexedDB.'
+        },
+        {
+            title: '5. Cuentas y Liquidez',
+            ess: 'Ahorros, Billetera digital y Efectivo con saldo al día, cuenta favorita y conciliación básica.',
+            int: 'Conciliación dual (ajuste silencioso vs. movimiento real) y conversión de ajustes pasados.',
+            exp: 'Cuentas Corrientes, gestión del 4x1000 (350 / 65 UVT), modal GMF y cuotas de manejo condicionales.'
+        },
+        {
+            title: '6. Tarjetas de Crédito',
+            ess: 'Formulario simple (cupo, saldo y día de pago) con vista clara de disponible y próximo pago.',
+            int: 'Fechas de corte, pago mínimo/total, compras diferidas a cuotas y proyección de extractos mensuales.',
+            exp: 'Cuadre rápido de extracto, simulador de abono extra, amortización Francesa/Alemana, seguros y exoneraciones.'
+        },
+        {
+            title: '7. Préstamos, Deudas y Cobros',
+            ess: 'Préstamos simples (monto, cuota y día de pago) con barra de progreso y registro de pago.',
+            int: 'Seguimiento de cuotas pagadas/totales, intereses acumulados e histórico Capital vs. Intereses.',
+            exp: 'Deudas a Favor (CxC), cupos rotativos (BNPL con Fianza + IVA), libranzas, educativos, Plan Avalancha y Compra de Cartera.'
+        },
+        {
+            title: '8. Pagos Recurrentes',
+            ess: 'Oculto para mantener el tablero simple.',
+            int: 'Agenda de gastos fijos, suscripciones e ingresos con reserva en presupuesto y confirmación automática.',
+            exp: 'Prorrateo mensual vs. mes de cobro, recurrentes en USD/EUR con TRM y alertas de alza igual o mayor al 10%.'
+        },
+        {
+            title: '9. Ahorro, Bolsillos y CDTs',
+            ess: 'Bolsillos de ahorro simples con meta, aportes, retiros y barra de progreso.',
+            int: 'Rendimientos de bolsillos, cuota sugerida, ocultar del Balance y Escalera de Emergencia (1–3–6 meses).',
+            exp: 'Portafolio de Renta Fija CDT/CDAT (E.A. 360/365 días, retención 4%, causación diaria) y descuento por nómina.'
+        },
+        {
+            title: '10. Presupuesto y Gastos del Mes',
+            ess: 'Modo Rápido (tope mensual global o límites simples por categoría) y desglose de gastos del mes.',
+            int: 'Subcategorías, Macrogrupos, Rollover, Rebalanceo en 1 toque ("Cubrir sobregiro") e Incluir programados.',
+            exp: 'Calibrador automático por medianas históricas y Control Anual Matricial 12M.'
+        },
+        {
+            title: '11. Calendario y Proyección de Caja',
+            ess: 'Selector de mes simple en la cabecera de Inicio.',
+            int: 'Super-Calendario interactivo con vista de Calor (gastos) y Flujo (+/- diario).',
+            exp: 'Vista de Saldo Proyectado futuro, filtro Liquidez vs. Tarjetas y Proyección de Efectivo 30 días.'
+        },
+        {
+            title: '12. Salud Financiera y Cupo',
+            ess: 'Puntaje 0–100 con 2 pilares claros: Flujo (ingresos vs. gastos) y Liquidez básica.',
+            int: 'Suma el 3.er pilar (Carga de Deuda) y tendencia mensual contra el mes anterior.',
+            exp: '4 pilares completos (+ Patrimonio), metas editables, Capacidad de Endeudamiento y Siguiente Mejor Acción (NBA).'
+        },
+        {
+            title: '13. Analítica y Reportes (7 Gráficas)',
+            ess: '2 tarjetas clave: Flujo de Caja y Distribución de Gastos.',
+            int: '4 tarjetas (+ Resumen Diario 7d/30d y Gasto Hormiga) + exportación PDF simple.',
+            exp: 'Las 7 tarjetas (+ Patrimonio Neto, Hoja de Balance y #Tags), PDF Ejecutivo, Paquete Contador DIAN e Importar CSV.'
+        },
+        {
+            title: '14. Asesores y Simuladores (8)',
+            ess: 'Resumen de Cierre del Mes.',
+            int: '4 asesores: ¿Con qué tarjeta pago?, Compra Inteligente, Calculadora de Ahorro y Resumen del Mes.',
+            exp: 'Los 8 completos (+ Simulador de Crédito, Banco A vs. Banco B, Compra de Cartera y Calculadora del 4x1000).'
+        },
+        {
+            title: '15. Nómina CO, DIAN y Activos Fijos',
+            ess: 'Oculto (opera con parámetros legales 2026 seguros internamente).',
+            int: 'Vista simplificada de salario mensual/quincenal para alimentar Libre Seguro Hoy.',
+            exp: 'Nómina CO completa (Art. 383, Ley 1393, FSP, Salario Integral, Liquidación), Radar DIAN (UVT) y Activos Fijos (SOAT/Predial).'
+        },
+        {
+            title: '16. Modo Viaje, Lumi (57+) y Android',
+            ess: 'Lumi con consultas diarias + 2 widgets Android rápidos (4×1 y 2×2).',
+            int: 'Modo Viaje aislado + Lumi de tarjetas/cuotas/recurrentes + 4 widgets Android (+ Vencimientos y Pulso 4×2).',
+            exp: 'Modo Viaje Pro (35 divisas, multi-destino y gastos en grupo) + Lumi con las 57+ habilidades forenses y tributarias.'
+        }
+    ]);
+
+    const closeModeMatrixModal = () => {
+        const m = document.getElementById('lumen-mode-matrix-modal');
+        if (!m) return;
+        m.classList.add('hidden');
+        m.style.removeProperty('visibility');
+        m.style.removeProperty('opacity');
+        m.style.removeProperty('pointer-events');
+    };
+
+    window.openLumenModeMatrixModal = (initialFilter = 'all') => {
+        const welcomeOpen = !document.getElementById('welcome-view')?.classList.contains('hidden');
+        if (!welcomeOpen && (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked'))) return;
+
+        let modal = document.getElementById('lumen-mode-matrix-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'lumen-mode-matrix-modal';
+            modal.className = 'modal hidden';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'lumen-mode-matrix-title');
+
+            modal.innerHTML = `
+                <div class="modal-content sim-modal-shell">
+                    <div class="sim-sheet-head">
+                        <button type="button" id="back-lumen-matrix-btn" class="sim-back-btn" aria-label="Volver" title="Volver">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <div class="sim-sheet-head-copy">
+                            <h3 id="lumen-mode-matrix-title">Mapa completo de Lumen</h3>
+                            <small>16 módulos · Todo es acumulativo y sin borrar datos</small>
+                        </div>
+                        <button type="button" id="close-lumen-matrix-x" class="sim-close-x" aria-label="Cerrar">✕</button>
+                    </div>
+                    <div class="sim-sheet-body">
+                        <div id="lumen-matrix-filters" class="lumen-matrix-filter-row" role="tablist" aria-label="Filtrar comparativa por nivel">
+                            <button type="button" class="lumen-matrix-filter-btn is-active" data-matrix-filter="all" role="tab" aria-selected="true">Todos (16)</button>
+                            <button type="button" class="lumen-matrix-filter-btn" data-matrix-filter="essential" role="tab" aria-selected="false">Esencial</button>
+                            <button type="button" class="lumen-matrix-filter-btn" data-matrix-filter="intermediate" role="tab" aria-selected="false">+ Interm.</button>
+                            <button type="button" class="lumen-matrix-filter-btn" data-matrix-filter="expert" role="tab" aria-selected="false">+ Experto</button>
+                        </div>
+                        <div id="lumen-matrix-list" class="lumen-matrix-list"></div>
+                        <button type="button" id="btn-close-lumen-matrix-footer" class="btn btn-primary" style="width:100%; margin-top:4px;">Entendido, volver a elegir</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            modal.addEventListener('click', (ev) => {
+                if (ev.target === modal || ev.target.closest('#back-lumen-matrix-btn, #close-lumen-matrix-x, #btn-close-lumen-matrix-footer')) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    closeModeMatrixModal();
+                    return;
+                }
+                const fBtn = ev.target.closest('[data-matrix-filter]');
+                if (fBtn) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    renderMatrixRows(fBtn.getAttribute('data-matrix-filter') || 'all');
+                }
+            });
+        }
+
+        const renderMatrixRows = (filterKey) => {
+            const cleanFilter = ['all', 'essential', 'intermediate', 'expert'].includes(filterKey) ? filterKey : 'all';
+            modal.querySelectorAll('[data-matrix-filter]').forEach((b) => {
+                const act = b.getAttribute('data-matrix-filter') === cleanFilter;
+                b.classList.toggle('is-active', act);
+                b.setAttribute('aria-selected', act ? 'true' : 'false');
+            });
+
+            const listEl = modal.querySelector('#lumen-matrix-list');
+            if (!listEl) return;
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
+            listEl.innerHTML = LUMEN_MODE_MATRIX_ROWS.map((row) => {
+                const showEss = cleanFilter === 'all' || cleanFilter === 'essential';
+                const showInt = cleanFilter === 'all' || cleanFilter === 'intermediate';
+                const showExp = cleanFilter === 'all' || cleanFilter === 'expert';
+                const essMuted = /^oculto/i.test(row.ess);
+                return `
+                    <article class="lumen-matrix-card">
+                        <div class="lumen-matrix-card-head">
+                            <strong class="lumen-matrix-card-title">${esc(row.title)}</strong>
+                            ${row.core ? '<span class="lumen-matrix-core-tag">100% desde Día 1</span>' : ''}
+                        </div>
+                        <div class="lumen-matrix-tiers">
+                            ${showEss ? `<div class="lumen-matrix-tier-row ${essMuted ? 'is-muted' : ''}"><span class="lumen-matrix-tier-pill is-essential">Esencial</span><span>${esc(row.ess)}</span></div>` : ''}
+                            ${showInt ? `<div class="lumen-matrix-tier-row"><span class="lumen-matrix-tier-pill is-intermediate">+ Intermedio</span><span>${esc(row.int)}</span></div>` : ''}
+                            ${showExp ? `<div class="lumen-matrix-tier-row"><span class="lumen-matrix-tier-pill is-expert">+ Experto</span><span>${esc(row.exp)}</span></div>` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            const scrollBody = modal.querySelector('.sim-sheet-body');
+            if (scrollBody) scrollBody.scrollTop = 0;
+        };
+
+        renderMatrixRows(initialFilter);
+        modal.classList.remove('hidden');
+        modal.style.setProperty('z-index', '2920', 'important');
+        modal.style.setProperty('visibility', 'visible', 'important');
+        modal.style.setProperty('opacity', '1', 'important');
+        modal.style.setProperty('pointer-events', 'auto', 'important');
+    };
+
+    if (!window._lumenModeMatrixClickBound) {
+        window._lumenModeMatrixClickBound = true;
+        document.addEventListener('click', (ev) => {
+            const matrixBtn = ev.target?.closest?.('[data-open-mode-matrix]');
+            if (!matrixBtn) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const modeHint = matrixBtn.getAttribute('data-open-mode-matrix');
+            window.openLumenModeMatrixModal(modeHint === '1' ? 'all' : (modeHint || 'all'));
+        }, true);
+    }
+
+    window.openLumenModeSelector = (origin = '') => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        const modalEl = document.getElementById('lumen-mode-modal');
+        if (!modalEl) return;
+
+        if (origin === 'drawer' && typeof window.closeSideDrawer === 'function') {
+            window.closeSideDrawer();
+        }
+        const curMode = resolveSafeMode();
+        modalEl.dataset.returnOrigin = String(origin || '');
+        syncModeModalSelectionUI(curMode, curMode);
+        modalEl.classList.remove('hidden');
+        const bodyScroll = modalEl.querySelector('.sim-sheet-body');
+        if (bodyScroll) bodyScroll.scrollTop = 0;
+    };
+
+    window.switchLumenModeFlow = (rawTargetMode, opts = {}) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            return { ok: false, reason: 'vault_locked' };
+        }
+        const currentMode = resolveSafeMode();
+        const nextMode = resolveSafeMode(rawTargetMode);
+        const targetMeta = MODE_COPY[nextMode] || MODE_COPY.expert;
+        const curMeta = MODE_COPY[currentMode] || MODE_COPY.expert;
+
+        if (nextMode === currentMode) {
+            closeModeModal(false);
+            return { ok: true, changed: false, mode: currentMode };
+        }
+
+        const commitSwitch = () => {
+            const res = typeof window.setLumenMode === 'function'
+                ? window.setLumenMode(nextMode, { source: String(opts?.source || 'user') })
+                : { ok: false };
+            if (res?.ok) {
+                closeModeModal(false);
+                if (opts?.source === 'lumi') {
+                    document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+                }
+                showModeToast(`${targetMeta.label} activado`);
+            }
+            return res;
+        };
+
+        const impact = (!opts?.skipConfirm && typeof window.LumenModes?.getDowngradeImpact === 'function')
+            ? window.LumenModes.getDowngradeImpact(nextMode)
+            : { isDowngrade: false, hasHiddenData: false, hiddenModules: [] };
+
+        if (impact.isDowngrade && impact.hasHiddenData && typeof window.openBentoConfirmModal === 'function') {
+            const esc = window.escapeHtml || ((s) => String(s ?? ''));
+            const itemsHtml = impact.hiddenModules
+                .map((m) => `• <b>${esc(m.label)}</b>${m.count > 1 ? ` (${m.count})` : ''}`)
+                .join('<br>');
+
+            window.openBentoConfirmModal({
+                title: `Cambiar a ${targetMeta.label}`,
+                subtitle: 'Tus datos y saldos permanecen intactos',
+                message: `Tienes información registrada en módulos que solo se muestran en niveles superiores:<br><br>${itemsHtml}<br><br><b>No se borrará ningún dato</b> ni cambiarán tus saldos. Esos módulos quedarán ocultos y volverán a aparecer cuando subas de modo.`,
+                confirmText: `Cambiar a ${targetMeta.shortLabel}`,
+                cancelText: `Seguir en ${curMeta.shortLabel}`,
+                danger: false,
+                onConfirm: () => {
+                    commitSwitch();
+                }
+            });
+            return { ok: true, pendingConfirm: true, mode: currentMode };
+        }
+
+        return commitSwitch();
+    };
+
+    // Eventos CSP-safe (sin manejadores inline)
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('#drawer-mode-pill')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            window.openLumenModeSelector('drawer');
+            return;
+        }
+        const matrixBtn = ev.target.closest('[data-open-mode-matrix]');
+        if (matrixBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const modeHint = matrixBtn.getAttribute('data-open-mode-matrix');
+            window.openLumenModeMatrixModal(modeHint === '1' ? 'all' : (modeHint || 'all'));
+            return;
+        }
+        if (ev.target.closest('#btn-open-mode-compare')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            window.openLumenModeSelector('profile');
+            return;
+        }
+        const segBtn = ev.target.closest('#profile-mode-segmented [data-mode-opt]');
+        if (segBtn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const chosen = segBtn.getAttribute('data-mode-opt');
+            if (chosen) window.switchLumenModeFlow(chosen, { source: 'profile' });
+            return;
+        }
+        const cardBtn = ev.target.closest('#lumen-mode-modal-options [data-mode-card]');
+        if (cardBtn) {
+            if (ev.target.closest('.lumen-mode-details')) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            syncModeModalSelectionUI(cardBtn.getAttribute('data-mode-card'), resolveSafeMode());
+            return;
+        }
+        if (ev.target.closest('#btn-apply-lumen-mode')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            window.switchLumenModeFlow(_selectedModalMode, { source: 'modal' });
+            return;
+        }
+        if (ev.target.closest('#back-lumen-mode-btn')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeModeModal(true);
+            return;
+        }
+        if (ev.target.closest('#close-lumen-mode-x')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeModeModal(false);
+            return;
+        }
+        const modeModal = document.getElementById('lumen-mode-modal');
+        if (modeModal && ev.target === modeModal) {
+            ev.stopPropagation();
+            closeModeModal(false);
+        }
+    });
+
+    // Sincronización automática al abrir menú lateral o Perfil, y cierre Fail-Closed al bloquear bóveda
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('#open-drawer-btn, #profile-trigger-btn')) {
+            requestAnimationFrame(() => {
+                syncLumenModeDomMarkers();
+                syncModeControlsUI(resolveSafeMode());
+            });
+        }
+    }, true);
+
+    window.addEventListener('lumen:vault-locked', () => {
+        closeModeMatrixModal();
+        closeModeModal(false);
+    });
+
+    // Aplicación temprana para evitar destellos y segunda pasada tras bootApp()
+    window.applyLumenMode(resolveSafeMode(), { source: 'boot_early' });
+    const runBootModeSync = () => {
+        window.applyLumenMode(resolveSafeMode(), { source: 'boot' });
+        [80, 550].forEach((ms) => {
+            setTimeout(() => {
+                syncLumenModeDomMarkers();
+                syncModeControlsUI(resolveSafeMode());
+            }, ms);
+        });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', runBootModeSync, { once: true });
+    } else {
+        runBootModeSync();
+    }
+})();

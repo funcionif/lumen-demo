@@ -1825,7 +1825,408 @@ window.startAppCoachmarks = (forceReplay = false) => {
 
 
 
+// ============================================================
+// ONBOARDING ADAPTATIVO POR MODO DE USO (v2.3.1)
+// 1. Selección de Modo en Bienvenida (#welcome-mode-step)
+// 2. Asistente Primeros Pasos adaptativo (3 pasos en Esencial / 4 en Intermedio / 4+4x1000 en Experto)
+// ============================================================
+(() => {
+    'use strict';
+
+    const ONB_MODES_META = Object.freeze({
+        essential: Object.freeze({
+            id: 'essential',
+            shortName: 'Esencial',
+            tabSub: 'Recomendado',
+            title: 'Modo Esencial',
+            cta: 'Empezar en Modo Esencial',
+            includesTag: 'Base diaria',
+            mark: '✓',
+            metrics: ['9 widgets', '2 gráficas', 'Bóveda AES-256'],
+            desc: 'Control claro de tu dinero diario sin fórmulas ni pantallas técnicas.',
+            details: [
+                { k: 'Inicio y registro (+):', v: 'Libre Seguro Hoy, calculadora (+10%), + Otro y duplicados.' },
+                { k: 'Cuentas, Tarjetas y Préstamos:', v: 'Ahorros, billeteras, efectivo, cupos y cuotas simples.' },
+                { k: 'Presupuesto y Bolsillos:', v: 'Tope global o por categoría, gastos del mes y metas.' },
+                { k: 'Salud, Gráficas y Lumi:', v: 'Salud (2 pilares), 2 gráficas clave y Lumi offline.' },
+                { k: 'Privacidad y Diseño al 100%:', v: 'Sin nube, PIN/huella, 3 temas, Estudio de Color y .lumen.' }
+            ]
+        }),
+        intermediate: Object.freeze({
+            id: 'intermediate',
+            shortName: 'Intermedio',
+            tabSub: 'Nivel 2',
+            title: 'Modo Intermedio',
+            cta: 'Empezar en Modo Intermedio',
+            includesTag: '+ Todo lo de Esencial',
+            mark: '+',
+            metrics: ['14 widgets', '4 gráficas', '4 asesores'],
+            desc: 'Suma cuotas de tarjeta, pagos fijos, calendario y asesores prácticos.',
+            details: [
+                { k: 'Recurrentes y Pulso del Día:', v: 'Fijos, suscripciones, Próximos 7 Días y recordatorios.' },
+                { k: 'Tarjetas y Préstamos pro:', v: 'Cortes, pago mínimo, compras a cuotas y Capital vs. Interés.' },
+                { k: 'Registro (+) y Movimientos:', v: 'Plantillas, Pendientes por lote, Split, reembolso y vuelto.' },
+                { k: 'Presupuesto y Super-Calendario:', v: 'Subcategorías, Rollover, sobregiros, rendimientos y Calor/Flujo.' },
+                { k: '4 Asesores, Viaje y Android:', v: 'Mejor tarjeta hoy, Compra Inteligente, Modo Viaje y 4 widgets.' }
+            ]
+        }),
+        expert: Object.freeze({
+            id: 'expert',
+            shortName: 'Experto',
+            tabSub: '100%',
+            title: 'Modo Experto',
+            cta: 'Empezar en Modo Experto',
+            includesTag: '+ Todo lo de Intermedio',
+            mark: '+',
+            metrics: ['21 widgets', '7 gráficas', '8 asesores · 57+ Lumi'],
+            desc: 'Todo el motor salarial, bancario, patrimonial y tributario en Colombia.',
+            details: [
+                { k: 'Nómina CO y Radar DIAN:', v: 'Desprendible, Art. 383, Ley 1393, Integral, primas y UVT.' },
+                { k: '4x1000 (GMF) y Banca Pro:', v: 'Exentas 350/65 UVT, giro inverso, extractos y abono extra.' },
+                { k: 'CDTs, Activos Fijos y CxC:', v: 'Renta fija 360/365, bienes (SOAT/Predial), A Favor y BNPL.' },
+                { k: 'Estrategia y 4 Pilares:', v: 'Avalancha/Nieve, Compra de Cartera, Proyección 30d y Matriz 12M.' },
+                { k: 'Suite Pro y Lumi 100%:', v: 'SMS, USD/EUR, #Tags, Viaje Pro 35 divisas, DIAN CSV y 57+ guías.' }
+            ]
+        })
+    });
+
+    let _welcomeSelectedMode = 'essential';
+    let _lastQsNavDir = 'next';
+    let _bridgingQsStep = false;
+
+    const getResolvedActiveMode = () => {
+        if (typeof window.getLumenMode === 'function') return window.getLumenMode();
+        return document.documentElement.getAttribute('data-lumen-mode') || 'essential';
+    };
+
+    const setMinMode = (el, minMode) => {
+        if (el && el.getAttribute('data-min-mode') !== minMode) {
+            el.setAttribute('data-min-mode', minMode);
+        }
+    };
+
+    // --- 1. PANTALLA "ELIGE TU MODO DE LUMEN" EN #welcome-view ---
+    const ensureWelcomeModeStepDom = () => {
+        let stepEl = document.getElementById('welcome-mode-step');
+        if (stepEl) return stepEl;
+
+        const welcomeView = document.getElementById('welcome-view');
+        const step2 = document.getElementById('welcome-step-2');
+        if (!welcomeView || !step2) return null;
+
+        stepEl = document.createElement('div');
+        stepEl.id = 'welcome-mode-step';
+        stepEl.className = 'onb-stage hidden';
+
+        const tabsHtml = Object.values(ONB_MODES_META).map((m) => `
+            <button type="button" class="lumen-mode-tab-btn ${m.id === 'essential' ? 'is-selected' : ''}" data-mode-card="${m.id}" data-onb-pick-mode="${m.id}" role="radio" aria-checked="${m.id === 'essential' ? 'true' : 'false'}">
+                <span class="lumen-mode-tab-name">${m.shortName}</span>
+                <span class="lumen-mode-tab-sub ${m.id === 'essential' ? 'is-recommended' : ''}">${m.tabSub}</span>
+            </button>
+        `).join('');
+
+        const panesHtml = Object.values(ONB_MODES_META).map((m) => `
+            <div class="lumen-mode-panel ${m.id === 'essential' ? '' : 'hidden'}" data-mode-pane="${m.id}">
+                <div class="lumen-mode-panel-head">
+                    <strong class="lumen-mode-panel-title">${m.title}</strong>
+                    <span class="lumen-mode-includes-pill">${m.includesTag}</span>
+                </div>
+                <div class="lumen-mode-metrics-strip">
+                    ${m.metrics.map((mc) => `<span class="lumen-mode-metric-chip">${mc}</span>`).join('')}
+                </div>
+                <p class="lumen-mode-panel-lead">${m.desc}</p>
+                <ul class="lumen-mode-checklist">
+                    ${m.details.map((it) => `<li><span class="lumen-mode-check-mark" aria-hidden="true">${m.mark}</span><span><strong>${it.k}</strong> ${it.v}</span></li>`).join('')}
+                </ul>
+                <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
+                    <span>Ver comparativa completa (16 módulos)</span><span aria-hidden="true">›</span>
+                </button>
+            </div>
+        `).join('');
+
+        stepEl.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:11px; text-align:left;">
+                <div style="display:flex; align-items:center; justify-content:flex-start;">
+                    <button type="button" id="btn-onb-mode-back" class="onb-skip-btn" style="padding:2px 0; font-weight:700;">← Presentación</button>
+                </div>
+
+                <div>
+                    <h2 style="margin:0 0 3px 0; font-size:1.25rem; font-weight:800; color:var(--text-main); letter-spacing:-0.35px;">Elige tu modo de Lumen</h2>
+                    <p style="margin:0; font-size:0.75rem; color:var(--text-muted); line-height:1.38;">
+                        Toca cada nivel para ver qué suma. Puedes cambiar cuando quieras sin perder datos.
+                    </p>
+                </div>
+
+                <div id="onb-mode-options-stack" class="lumen-mode-tabs-rail" role="radiogroup" aria-label="Seleccionar modo inicial de Lumen">
+                    ${tabsHtml}
+                </div>
+
+                <div id="onb-mode-detail-host">
+                    ${panesHtml}
+                </div>
+
+                <button type="button" id="btn-onb-confirm-mode" class="btn btn-primary" style="width:100%; padding:13px; font-size:0.875rem;">
+                    ${ONB_MODES_META.essential.cta}
+                </button>
+            </div>
+        `;
+
+        welcomeView.insertBefore(stepEl, step2);
+
+        const syncWelcomeModeCardsUI = (chosen) => {
+            const clean = Object.prototype.hasOwnProperty.call(ONB_MODES_META, chosen) ? chosen : 'essential';
+            _welcomeSelectedMode = clean;
+            stepEl.querySelectorAll('[data-onb-pick-mode]').forEach((tab) => {
+                const isSel = tab.getAttribute('data-onb-pick-mode') === clean;
+                tab.classList.toggle('is-selected', isSel);
+                tab.setAttribute('aria-checked', isSel ? 'true' : 'false');
+            });
+            stepEl.querySelectorAll('[data-mode-pane]').forEach((pane) => {
+                pane.classList.toggle('hidden', pane.getAttribute('data-mode-pane') !== clean);
+            });
+            const ctaBtn = stepEl.querySelector('#btn-onb-confirm-mode');
+            if (ctaBtn) {
+                ctaBtn.textContent = ONB_MODES_META[clean].cta;
+            }
+        };
+
+        stepEl.addEventListener('click', (ev) => {
+            const pickTab = ev.target.closest('[data-onb-pick-mode]');
+            if (pickTab) {
+                ev.preventDefault();
+                syncWelcomeModeCardsUI(pickTab.getAttribute('data-onb-pick-mode'));
+                return;
+            }
+            if (ev.target.closest('#btn-onb-mode-back')) {
+                ev.preventDefault();
+                stepEl.classList.add('hidden');
+                document.getElementById('welcome-step-2')?.classList.add('hidden');
+                document.getElementById('welcome-step-1')?.classList.remove('hidden');
+                document.getElementById('onb-slides-screen')?.classList.add('hidden');
+                document.getElementById('onb-cover-screen')?.classList.remove('hidden');
+                return;
+            }
+            if (ev.target.closest('#btn-onb-confirm-mode')) {
+                ev.preventDefault();
+                window._selectedOnboardingMode = _welcomeSelectedMode;
+                try { localStorage.setItem('myFinancesUiMode', _welcomeSelectedMode); } catch (_) {}
+                document.documentElement.setAttribute('data-lumen-mode', _welcomeSelectedMode);
+                stepEl.classList.add('hidden');
+                document.getElementById('welcome-step-1')?.classList.add('hidden');
+                document.getElementById('welcome-step-2')?.classList.remove('hidden');
+                setTimeout(() => document.getElementById('welcome-name')?.focus(), 90);
+            }
+        });
+
+        stepEl._syncCards = syncWelcomeModeCardsUI;
+        return stepEl;
+    };
+
+    const openOnboardingModeStep = (preselectedMode = _welcomeSelectedMode) => {
+        const stepEl = ensureWelcomeModeStepDom();
+        if (!stepEl) return false;
+        stepEl._syncCards?.(preselectedMode);
+        document.getElementById('welcome-step-1')?.classList.add('hidden');
+        document.getElementById('welcome-step-2')?.classList.add('hidden');
+        document.getElementById('welcome-error')?.classList.add('hidden');
+        stepEl.classList.remove('hidden');
+        return true;
+    };
+
+    window.openOnboardingModeStep = openOnboardingModeStep;
+
+    // Interceptar el paso desde el Tour inicial hacia la selección de Modo y el botón Volver de Registro
+    document.addEventListener('click', (ev) => {
+        const skipBtn = ev.target.closest('#btn-onb-skip-cover, #btn-onb-skip-slides');
+        if (skipBtn) {
+            if (ensureWelcomeModeStepDom()) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                ev.stopImmediatePropagation();
+                openOnboardingModeStep(_welcomeSelectedMode);
+            }
+            return;
+        }
+
+        const nextSlideBtn = ev.target.closest('#btn-onb-next-slide');
+        if (nextSlideBtn && /empecemos/i.test((nextSlideBtn.textContent || '').trim())) {
+            if (ensureWelcomeModeStepDom()) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                ev.stopImmediatePropagation();
+                openOnboardingModeStep(_welcomeSelectedMode);
+            }
+            return;
+        }
+
+        if (ev.target.closest('#btn-welcome-back')) {
+            const modeStep = ensureWelcomeModeStepDom();
+            if (modeStep) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                ev.stopImmediatePropagation();
+                openOnboardingModeStep(window._selectedOnboardingMode || _welcomeSelectedMode);
+            }
+        }
+    }, true);
+
+    // --- 2. ADAPTACIÓN PROGRESIVA DEL QUICK START WIZARD (#quick-start-wizard-modal) ---
+    const getVisibleQsStep = (modalEl) => {
+        for (let n = 1; n <= 5; n++) {
+            const sEl = modalEl.querySelector(`#qs-step-${n}`);
+            if (sEl && !sEl.classList.contains('hidden')) return n;
+        }
+        return 1;
+    };
+
+    const syncAdaptiveQuickStartUI = () => {
+        const modalEl = document.getElementById('quick-start-wizard-modal');
+        if (!modalEl) return;
+
+        const mode = getResolvedActiveMode();
+        const isEssential = mode === 'essential';
+        const isExpert = mode === 'expert';
+
+        // 1. Ocultar capa técnica de 4x1000 y Cuenta Corriente fuera de Modo Experto
+        setMinMode(document.getElementById('qs-gmf-exempt-wrap'), 'expert');
+        setMinMode(document.getElementById('qs-gmf-info-banner'), 'expert');
+        setMinMode(document.getElementById('qs-custom-bank-subtype-wrap'), 'expert');
+
+        if (!isExpert) {
+            const gmfChk = document.getElementById('qs-account-gmf-exempt');
+            if (gmfChk && gmfChk.checked) {
+                gmfChk.checked = false;
+                gmfChk.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            const savSubBtn = document.querySelector('#qs-custom-bank-subtype-wrap [data-qs-bank-sub="savings"]');
+            if (savSubBtn && !savSubBtn.classList.contains('active')) {
+                savSubBtn.click();
+            }
+        }
+
+        // 2. En Esencial simplificar el Paso 2 a un único campo de ingreso mensual libre
+        const incModeTabsWrap = modalEl.querySelector('#qs-step-2 [data-qs-inc-mode]')?.parentElement;
+        setMinMode(incModeTabsWrap, 'intermediate');
+        const indepRecRow = document.getElementById('qs-indep-already-received')?.closest('label, .switch-row, .form-group');
+        setMinMode(indepRecRow, 'intermediate');
+
+        if (isEssential) {
+            const indepTab = modalEl.querySelector('#qs-step-2 [data-qs-inc-mode="independent"]');
+            if (indepTab && !indepTab.classList.contains('active')) {
+                indepTab.click();
+            }
+        }
+
+        // 3. Ajustar contador de pasos (3 pasos en Esencial vs. 4 en Intermedio/Experto)
+        const visStep = getVisibleQsStep(modalEl);
+        const stepPill = document.getElementById('qs-step-pill');
+        const progFill = document.getElementById('qs-progress-fill');
+
+        if (isEssential) {
+            if (visStep === 1) {
+                if (stepPill) stepPill.textContent = 'Paso 1 de 3';
+                if (progFill) progFill.style.width = '33%';
+            } else if (visStep === 2) {
+                if (stepPill) stepPill.textContent = 'Paso 2 de 3';
+                if (progFill) progFill.style.width = '66%';
+            } else if (visStep === 4) {
+                if (stepPill) stepPill.textContent = 'Paso 3 de 3';
+                if (progFill) progFill.style.width = '100%';
+            } else if (visStep === 5) {
+                if (stepPill) stepPill.textContent = 'Completado';
+                if (progFill) progFill.style.width = '100%';
+                modalEl.querySelectorAll('#qs-final-summary-box .qs-summary-row').forEach((row) => {
+                    if (/pagos\s+fijos\s+en\s+recurrentes/i.test(row.textContent || '')) {
+                        setMinMode(row, 'intermediate');
+                    }
+                });
+            }
+        }
+    };
+
+    const bindAdaptiveQuickStartHooks = () => {
+        const modalEl = document.getElementById('quick-start-wizard-modal');
+        if (!modalEl || modalEl.dataset.qsModeBound === '1') return;
+        modalEl.dataset.qsModeBound = '1';
+
+        modalEl.addEventListener('click', (ev) => {
+            if (_bridgingQsStep) return;
+            if (ev.target.closest('#qs-btn-back')) {
+                _lastQsNavDir = 'back';
+            } else if (ev.target.closest('#qs-btn-next, #qs-btn-skip-step')) {
+                _lastQsNavDir = 'next';
+            }
+        }, true);
+
+        modalEl.addEventListener('click', () => {
+            if (_bridgingQsStep) return;
+            const mode = getResolvedActiveMode();
+            const visStep = getVisibleQsStep(modalEl);
+
+            if (mode === 'essential' && visStep === 3) {
+                _bridgingQsStep = true;
+                try {
+                    const bridgeTarget = document.getElementById(
+                        _lastQsNavDir === 'back' ? 'qs-btn-back' : 'qs-btn-skip-step'
+                    );
+                    bridgeTarget?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                } finally {
+                    _bridgingQsStep = false;
+                }
+            }
+            syncAdaptiveQuickStartUI();
+        });
+    };
+
+    if (typeof window.openQuickStartWizard === 'function' && !window.openQuickStartWizard._modeWrapped) {
+        const origOpenQs = window.openQuickStartWizard;
+        const wrappedOpenQs = function (...args) {
+            bindAdaptiveQuickStartHooks();
+            _lastQsNavDir = 'next';
+            const res = origOpenQs.apply(this, args);
+            syncAdaptiveQuickStartUI();
+            return res;
+        };
+        wrappedOpenQs._modeWrapped = true;
+        window.openQuickStartWizard = wrappedOpenQs;
+    }
+
+    if (typeof window.startAppCoachmarks === 'function' && !window.startAppCoachmarks._modeWrapped) {
+        const origCoach = window.startAppCoachmarks;
+        const wrappedCoach = function (...args) {
+            const res = origCoach.apply(this, args);
+            if (getResolvedActiveMode() !== 'expert') {
+                const descEl = document.getElementById('coachmark-desc');
+                if (descEl && /n[oó]mina/i.test(descEl.textContent || '')) {
+                    descEl.textContent = 'Tus datos se guardan cifrados solo en este teléfono. En tu perfil eliges tu Nivel de Uso, el bloqueo con PIN y tus copias de respaldo.';
+                }
+            }
+            return res;
+        };
+        wrappedCoach._modeWrapped = true;
+        window.startAppCoachmarks = wrappedCoach;
+    }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        if (!document.getElementById('quick-start-wizard-modal')?.classList.contains('hidden')) {
+            syncAdaptiveQuickStartUI();
+        }
+    });
+
+    const bootAdaptiveOnboarding = () => {
+        ensureWelcomeModeStepDom();
+        bindAdaptiveQuickStartHooks();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootAdaptiveOnboarding, { once: true });
+    } else {
+        bootAdaptiveOnboarding();
+    }
+})();
+
 globalThis.LumenViewOnboarding = Object.freeze({
     startAppCoachmarks: window.startAppCoachmarks,
-    openQuickStartWizard: window.openQuickStartWizard
+    openQuickStartWizard: window.openQuickStartWizard,
+    openOnboardingModeStep: window.openOnboardingModeStep
 });

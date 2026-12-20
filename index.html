@@ -8,26 +8,28 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Lumen">
-    <title>Lumen • Función IF</title>
+    <title>Lumen • Demo Interactiva</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://localhost capacitor://localhost; script-src 'self' https://localhost capacitor://localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://localhost capacitor://localhost; font-src 'self' data: https://localhost capacitor://localhost; connect-src 'self' https://localhost capacitor://localhost blob: data: https://www.datos.gov.co https://open.er-api.com https://api.frankfurter.app; worker-src 'self' blob: https://localhost capacitor://localhost; manifest-src 'self' https://localhost capacitor://localhost; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://localhost capacitor://localhost; script-src 'self' https://localhost capacitor://localhost https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://localhost capacitor://localhost https://www.google-analytics.com; font-src 'self' data: https://localhost capacitor://localhost; connect-src 'self' https://localhost capacitor://localhost blob: data: https://www.datos.gov.co https://open.er-api.com https://api.frankfurter.app https://www.google-analytics.com https://region1.google-analytics.com; worker-src 'self' blob: https://localhost capacitor://localhost; manifest-src 'self' https://localhost capacitor://localhost; object-src 'none'; base-uri 'self'; form-action 'self';">
     <link rel="preload" href="fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="apple-touch-icon" href="./assets/icon.png">
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
-    <script src="demo-data.js?v=2.3.0-r9"></script>
-    <script src="demo-showcase.js?v=2.3.0-r9"></script>
-    <script src="security.js?v=2.3.0-r9"></script>
-    <script src="theme.js?v=2.3.0-r9"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/views.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.0-r9">
-    <link rel="stylesheet" href="css/components.css?v=2.3.0-r9">
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
+    <script src="demo-analytics.js?v=2.3.1"></script>
+    <script src="demo-data.js?v=2.3.1"></script>
+    <script src="demo-showcase.js?v=2.3.1"></script>
+    <script src="security.js?v=2.3.1"></script>
+    <script src="theme.js?v=2.3.1"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.1">
+    <link rel="stylesheet" href="css/views.css?v=2.3.1">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.1">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.1">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.1">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.1">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.1">
+    <link rel="stylesheet" href="css/components.css?v=2.3.1">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         body.app-locked > header,
@@ -46,7 +48,7 @@
         body.app-locked > #side-drawer,
         body.app-locked > #side-drawer-backdrop,
         body.app-locked > #lumi-release-banner-overlay,
-        body.app-locked > .modal:not(#universal-info-modal):not(#recovery-success-modal):not(#bento-confirm-modal):not(#bento-alert-modal):not(#bento-backup-pass-modal):not(#bento-copy-fallback-modal):not(#safe-delete-modal):not(#reset-app-confirm-modal) {
+        body.app-locked > .modal:not(#universal-info-modal):not(#lumen-mode-matrix-modal):not(#recovery-success-modal):not(#bento-confirm-modal):not(#bento-alert-modal):not(#bento-backup-pass-modal):not(#bento-copy-fallback-modal):not(#safe-delete-modal):not(#reset-app-confirm-modal) {
             visibility: hidden !important;
             pointer-events: none !important;
         }
@@ -1084,6 +1086,15 @@
                 </div>
             </div>
         </div>
+    <div id="drawer-mode-footer" class="drawer-mode-footer">
+        <button type="button" id="drawer-mode-pill" class="drawer-mode-pill is-expert" aria-label="Cambiar nivel de uso de Lumen">
+            <span class="drawer-mode-pill-left">
+                <span class="drawer-mode-dot" aria-hidden="true"></span>
+                <span id="drawer-mode-pill-label" class="drawer-mode-pill-label">Modo: Experto</span>
+            </span>
+            <span id="drawer-mode-pill-cta" class="drawer-mode-pill-cta">Cambiar</span>
+        </button>
+    </div>
     </aside>
 
     <!-- CABECERA FIJA MINIMALISTA (1 SOLA FILA · 100% SÓLIDA) -->
@@ -3025,8 +3036,9 @@
                                         <label>Exoneración bancaria (Opcional)</label>
                                         <select id="new-account-mgmt-waiver-type">
                                             <option value="none">Sin exoneración (siempre cobra)</option>
-                                            <option value="min_balance">Exonerar si el saldo es ≥ monto</option>
-                                            <option value="monthly_income">Exonerar si ingresan ≥ monto al mes</option>
+                                            <option value="agreement">Por convenio fijo / nómina o alianza (exonera 100%)</option>
+                                            <option value="monthly_income">Por convenio de ingresos / abonos mínimos al mes</option>
+                                            <option value="min_balance">Por mantener saldo mínimo en la cuenta</option>
                                         </select>
                                     </div>
                                     <div id="new-account-mgmt-waiver-box" class="form-group hidden" style="margin-top:8px;">
@@ -3299,8 +3311,9 @@
                                 </button>
                                 <select id="edit-card-mgmt-waiver-type" class="hidden" aria-hidden="true" tabindex="-1">
                                     <option value="spend">Por compras con la tarjeta en el ciclo</option>
-                                    <option value="account_income">Por ingresos recibidos en una cuenta al mes</option>
-                                    <option value="either">Por compras con tarjeta o ingresos en cuenta</option>
+                                    <option value="account_income">Por convenio: ingresos mínimos en cuenta vinculada</option>
+                                    <option value="either">Por compras en tarjeta o convenio de ingresos en cuenta</option>
+                                    <option value="agreement">Por convenio fijo / alianza activa (exonera 100%)</option>
                                 </select>
                                 <div id="edit-card-waiver-spend-box">
                                     <label style="font-size:0.625rem;">Compras mínimas en el ciclo ($)</label>
@@ -3308,7 +3321,7 @@
                                 </div>
                                 <div id="edit-card-waiver-income-box" class="form-row hidden" style="margin-top:6px; margin-bottom:0;">
                                     <div class="form-group" style="margin-bottom:0;">
-                                        <label style="font-size:0.625rem;">Cuenta que recibe</label>
+                                        <label style="font-size:0.625rem;">Cuenta del convenio</label>
                                         <button type="button" id="bento-trigger-edit-card-mgmt-waiver-account" class="bento-select-trigger" data-target-select="edit-card-mgmt-waiver-account" aria-haspopup="listbox">
                                             <span class="bento-trigger-text">Seleccionar...</span>
                                             <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -3316,7 +3329,7 @@
                                         <select id="edit-card-mgmt-waiver-account" class="hidden" aria-hidden="true" tabindex="-1"></select>
                                     </div>
                                     <div class="form-group" style="margin-bottom:0;">
-                                        <label style="font-size:0.625rem;">Ingresos al mes ($)</label>
+                                        <label style="font-size:0.625rem;">Ingreso mín. en corte ($)</label>
                                         <input type="text" id="edit-card-mgmt-waiver-income" class="money-input" inputmode="decimal" placeholder="Ej. 1.500.000">
                                     </div>
                                 </div>
@@ -3369,7 +3382,7 @@
                             </button>
                             <select id="edit-card-amort-method" class="hidden" aria-hidden="true" tabindex="-1">
                                 <option value="global">Usar regla global (Opciones de Cálculo)</option>
-                                <option value="german">Abono fijo a capital (Tarjetas CO / Tuya)</option>
+                                <option value="german">Abono fijo a capital (Alemán)</option>
                                 <option value="french">Cuota fija nivelada (Francés)</option>
                             </select>
                         </div>
@@ -3794,8 +3807,9 @@
                                         <label style="font-size:0.6562rem;">Exoneración bancaria (Opcional)</label>
                                         <select id="edit-account-mgmt-waiver-type">
                                             <option value="none">Sin exoneración (siempre cobra)</option>
-                                            <option value="min_balance">Exonerar si el saldo es ≥ monto</option>
-                                            <option value="monthly_income">Exonerar si ingresan ≥ monto al mes</option>
+                                            <option value="agreement">Por convenio fijo / nómina o alianza (exonera 100%)</option>
+                                            <option value="monthly_income">Por convenio de ingresos / abonos mínimos al mes</option>
+                                            <option value="min_balance">Por mantener saldo mínimo en la cuenta</option>
                                         </select>
                                     </div>
                                     <div id="edit-account-mgmt-waiver-box" class="form-group hidden" style="margin-bottom:8px;">
@@ -4015,8 +4029,9 @@
                                 </button>
                                 <select id="new-card-mgmt-waiver-type" class="hidden" aria-hidden="true" tabindex="-1">
                                     <option value="spend">Por compras con la tarjeta en el ciclo</option>
-                                    <option value="account_income">Por ingresos recibidos en una cuenta al mes</option>
-                                    <option value="either">Por compras con tarjeta o ingresos en cuenta</option>
+                                    <option value="account_income">Por convenio: ingresos mínimos en cuenta vinculada</option>
+                                    <option value="either">Por compras en tarjeta o convenio de ingresos en cuenta</option>
+                                    <option value="agreement">Por convenio fijo / alianza activa (exonera 100%)</option>
                                 </select>
                                 <div id="new-card-waiver-spend-box">
                                     <label style="font-size:0.625rem;">Compras mínimas en el ciclo ($)</label>
@@ -4024,7 +4039,7 @@
                                 </div>
                                 <div id="new-card-waiver-income-box" class="form-row hidden" style="margin-top:6px; margin-bottom:0;">
                                     <div class="form-group" style="margin-bottom:0;">
-                                        <label style="font-size:0.625rem;">Cuenta que recibe</label>
+                                        <label style="font-size:0.625rem;">Cuenta del convenio</label>
                                         <button type="button" id="bento-trigger-new-card-mgmt-waiver-account" class="bento-select-trigger" data-target-select="new-card-mgmt-waiver-account" aria-haspopup="listbox">
                                             <span class="bento-trigger-text">Seleccionar...</span>
                                             <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -4032,7 +4047,7 @@
                                         <select id="new-card-mgmt-waiver-account" class="hidden" aria-hidden="true" tabindex="-1"></select>
                                     </div>
                                     <div class="form-group" style="margin-bottom:0;">
-                                        <label style="font-size:0.625rem;">Ingresos al mes ($)</label>
+                                        <label style="font-size:0.625rem;">Ingreso mín. en corte ($)</label>
                                         <input type="text" id="new-card-mgmt-waiver-income" class="money-input" inputmode="decimal" placeholder="Ej. 1.500.000">
                                     </div>
                                 </div>
@@ -5219,6 +5234,23 @@
             </div>
 
             <div id="profile-main-view" class="profile-menu-list">
+                <section id="profile-mode-card" class="lumen-mode-card" aria-label="Nivel de uso de Lumen">
+                    <div class="lumen-mode-card-head">
+                        <div class="lumen-mode-card-copy">
+                            <strong>Nivel de Uso de Lumen</strong>
+                            <small id="profile-mode-card-sub">Personaliza cuántas herramientas ves en pantalla</small>
+                        </div>
+                        <button type="button" id="btn-open-mode-compare" class="lumen-mode-compare-btn">Comparar</button>
+                    </div>
+                    <div id="profile-mode-segmented" class="lumen-mode-segmented" role="radiogroup" aria-label="Seleccionar modo de Lumen">
+                        <button type="button" class="lumen-mode-seg-btn" data-mode-opt="essential" role="radio" aria-checked="false">Esencial</button>
+                        <button type="button" class="lumen-mode-seg-btn" data-mode-opt="intermediate" role="radio" aria-checked="false">Intermedio</button>
+                        <button type="button" class="lumen-mode-seg-btn active" data-mode-opt="expert" role="radio" aria-checked="true">Experto</button>
+                    </div>
+                    <p id="profile-mode-card-note" class="lumen-mode-card-note">
+                        Modo Experto activo. Cambiar de modo nunca borra tus datos ni altera tus saldos.
+                    </p>
+                </section>
                 <!-- GRUPO 1: FINANZAS Y PARÁMETROS -->
                 <section class="profile-sec-group" aria-label="Finanzas y Parámetros">
                     <span class="profile-sec-label">Finanzas y Parámetros</span>
@@ -7297,7 +7329,7 @@
                 </div>
 
                 <!-- Tramos / Países con presupuesto y moneda propia (Opcional) -->
-                <div id="trip-legs-section" class="trip-bento-section">
+                <div id="trip-legs-section" class="trip-bento-section" data-min-mode="expert">
                     <div class="trip-sec-head" style="margin-bottom:4px;">
                         <span id="trip-legs-kicker" class="trip-sec-kicker">Destinos del viaje</span>
                         <span id="trip-legs-total-pill" class="trip-total-pill hidden privacy-sensitive">Tope: $ 0</span>
@@ -7342,7 +7374,7 @@
                 </div>
 
                 <!-- Viaje Acompañado o en Grupo -->
-                <div class="trip-bento-section">
+                <div id="trip-shared-section" class="trip-bento-section" data-min-mode="expert">
                     <div class="trip-switch-head">
                         <div>
                             <strong style="display:flex; align-items:center; gap:6px;">
@@ -7761,19 +7793,17 @@
 
 <!-- MODAL ASISTENTE LUMI -->
     <div id="lumen-assistant-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lumi-assistant-title" style="z-index: 2900; align-items: flex-end; padding: 0;">
-        <div class="bento-picker-sheet lumi-assistant-sheet" style="max-height: 90dvh; background: var(--bg-base); position: relative; overflow: hidden;">
+        <div class="bento-picker-sheet lumi-assistant-sheet" style="max-height: 90dvh; background-color: var(--modal-bg); position: relative; overflow: hidden;">
 
-            <div class="bento-picker-handle" style="position: relative; z-index: 1;"></div>
-            
             <!-- Cabecera Limpia -->
-            <div class="bento-picker-header lumi-assistant-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.625rem; position: relative; z-index: 1;">
+            <div class="bento-picker-header lumi-assistant-header" style="padding: 15px 18px 13px 18px; border-bottom: 1px solid var(--border-color); position: relative; z-index: 1;">
                 <div style="display: flex; align-items: center; gap: 0.625rem; min-width: 0;">
                     <span class="lumi-icon-container">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                     </span>
                     <div style="min-width: 0;">
                         <h3 id="lumi-assistant-title" style="margin: 0; font-size: max(16px, 1rem); font-weight: 800; color: var(--text-main); letter-spacing: -0.3px;">Lumi</h3>
-                        <small id="lumi-assistant-subtitle" style="display: block; font-size: 0.7188rem; color: var(--accent); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tu copiloto financiero</small>
+                        <small id="lumi-assistant-subtitle" style="display: block; font-size: 0.7188rem; color: var(--accent-text, var(--accent)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tu copiloto financiero</small>
                     </div>
                 </div>
                 <div class="lumi-header-actions">
@@ -7786,8 +7816,8 @@
             </div>
 
             <!-- Contenido Desplazable: Bienvenida, Hilo Conversacional y Sugerencias -->
-            <div id="lumen-assistant-scroll" class="bento-picker-scroll lumi-chat-scroll" style="position: relative; z-index: 1;">
-                
+            <div id="lumen-assistant-scroll" class="bento-picker-scroll lumi-chat-scroll" style="position: relative; z-index: 1; background-color: var(--bg-canvas);">
+
                 <!-- Caja de bienvenida / estado inicial -->
                 <div id="lumen-welcome-wrap" style="display:flex; flex-direction:column; gap:0.5rem;">
                     <div id="lumen-assistant-response" class="lumi-welcome-card">
@@ -7864,8 +7894,7 @@
     <!-- MODAL CENTRO DE NOTIFICACIONES Y ALERTAS -->
     <div id="notifications-center-modal" class="modal hidden" role="dialog" aria-modal="true" style="z-index: 2650; align-items: flex-end; padding: 0;">
         <div class="bento-picker-sheet" style="max-height: 88dvh;">
-            <div class="bento-picker-handle"></div>
-            <div class="bento-picker-header">
+            <div class="bento-picker-header" style="padding: 15px 18px 13px 18px;">
                 <div style="display:flex; align-items:center; gap:10px; min-width:0;">
                     <span class="drawer-icon-box accent-box" style="width:34px; height:34px; flex-shrink:0;">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -8164,42 +8193,156 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.0-r9"></script>
-    <script src="core.js?v=2.3.0-r9"></script>
-    <script src="js/nomina-co.js?v=2.3.0-r9"></script>
-    <script src="js/creditos.js?v=2.3.0-r9"></script>
-    <script src="js/rotativos.js?v=2.3.0-r9"></script>
-    <script src="js/proyecciones.js?v=2.3.0-r9"></script>
-    <script src="js/estadisticas.js?v=2.3.0-r9"></script>
-    <script src="js/recurrentes.js?v=2.3.0-r9"></script>
-    <script src="js/cxc.js?v=2.3.0-r9"></script>
-    <script src="js/viajes.js?v=2.3.0-r9"></script>
-    <script src="js/banca-co.js?v=2.3.0-r9"></script>
-    <script src="js/onboarding.js?v=2.3.0-r9"></script>
-    <script src="js/calculations.js?v=2.3.0-r9"></script>
-    <script src="js/info.js?v=2.3.0-r9"></script>
-    <script src="ui.js?v=2.3.0-r9"></script>
-    <script src="app.js?v=2.3.0-r9"></script>
-    <script src="js/app-auth-modals.js?v=2.3.0-r9"></script>
-    <script src="js/app-dashboard.js?v=2.3.0-r9"></script>
-    <script src="js/app-history.js?v=2.3.0-r9"></script>
-    <script src="js/app-omnimodal.js?v=2.3.0-r9"></script>
-    <script src="js/app-native-fx.js?v=2.3.0-r9"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.0-r9"></script>
-    <script src="js/app-tx-packs.js?v=2.3.0-r9"></script>
-    <script src="js/view-nomina.js?v=2.3.0-r9"></script>
-    <script src="js/view-ahorro.js?v=2.3.0-r9"></script>
-    <script src="js/view-recurrentes.js?v=2.3.0-r9"></script>
-    <script src="js/view-presupuesto.js?v=2.3.0-r9"></script>
-    <script src="js/view-cuentas.js?v=2.3.0-r9"></script>
-    <script src="js/view-simuladores.js?v=2.3.0-r9"></script>
-    <script src="js/view-activos.js?v=2.3.0-r9"></script>
-    <script src="js/view-analitica.js?v=2.3.0-r9"></script>
-    <script src="modules.js?v=2.3.0-r9"></script>
-    <script src="js/view-viajes.js?v=2.3.0-r9"></script>
-    <script src="js/view-bento-ui.js?v=2.3.0-r9"></script>
-    <script src="js/view-transactions.js?v=2.3.0-r9"></script>
-    <script src="js/view-onboarding.js?v=2.3.0-r9"></script>
-    <script src="js/assistant.js?v=2.3.0-r9"></script>
+    <!-- MODAL COMPARATIVO: NIVEL DE USO DE LUMEN (v2.3.1) -->
+    <div id="lumen-mode-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lumen-mode-modal-title" style="z-index: 2640;">
+        <div class="modal-content sim-modal-shell">
+            <div class="sim-sheet-head">
+                <button type="button" id="back-lumen-mode-btn" class="sim-back-btn" aria-label="Volver" title="Volver">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div class="sim-sheet-head-copy">
+                    <h3 id="lumen-mode-modal-title">Nivel de Uso de Lumen</h3>
+                    <small>Adapta la interfaz a tu ritmo sin perder datos</small>
+                </div>
+                <button type="button" id="close-lumen-mode-x" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
+            </div>
+
+            <div class="sim-sheet-body">
+                <div id="lumen-mode-modal-options" class="lumen-mode-tabs-rail" role="radiogroup" aria-label="Modos de uso de Lumen">
+                    <button type="button" class="lumen-mode-tab-btn" data-mode-card="essential" role="radio" aria-checked="false">
+                        <span class="lumen-mode-tab-name">Esencial</span>
+                        <span id="lumen-mode-badge-essential" class="lumen-mode-tab-sub">Básico</span>
+                    </button>
+                    <button type="button" class="lumen-mode-tab-btn" data-mode-card="intermediate" role="radio" aria-checked="false">
+                        <span class="lumen-mode-tab-name">Intermedio</span>
+                        <span id="lumen-mode-badge-intermediate" class="lumen-mode-tab-sub">Nivel 2</span>
+                    </button>
+                    <button type="button" class="lumen-mode-tab-btn" data-mode-card="expert" role="radio" aria-checked="false">
+                        <span class="lumen-mode-tab-name">Experto</span>
+                        <span id="lumen-mode-badge-expert" class="lumen-mode-tab-sub">100%</span>
+                    </button>
+                </div>
+
+                <div id="lumen-mode-modal-panes">
+                    <div class="lumen-mode-panel" data-mode-pane="essential">
+                        <div class="lumen-mode-panel-head">
+                            <strong class="lumen-mode-panel-title">Modo Esencial</strong>
+                            <span class="lumen-mode-includes-pill">Base diaria</span>
+                        </div>
+                        <div class="lumen-mode-metrics-strip">
+                            <span class="lumen-mode-metric-chip">9 widgets</span>
+                            <span class="lumen-mode-metric-chip">2 gráficas</span>
+                            <span class="lumen-mode-metric-chip">Bóveda AES-256</span>
+                        </div>
+                        <p class="lumen-mode-panel-lead">Control claro de tu dinero diario sin fórmulas ni pantallas técnicas.</p>
+                        <ul class="lumen-mode-checklist">
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">✓</span><span><strong>Inicio y registro (+):</strong> Libre Seguro Hoy, calculadora (+10%), + Otro y duplicados.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">✓</span><span><strong>Cuentas, Tarjetas y Préstamos:</strong> Ahorros, billeteras, efectivo, cupos y cuotas simples.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">✓</span><span><strong>Presupuesto y Bolsillos:</strong> Tope global o por categoría, gastos del mes y metas.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">✓</span><span><strong>Salud, Gráficas y Lumi:</strong> Salud (2 pilares), 2 gráficas clave y Lumi offline.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">✓</span><span><strong>Privacidad y Diseño al 100%:</strong> Sin nube, PIN/huella, 3 temas, Estudio de Color y .lumen.</span></li>
+                        </ul>
+                        <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
+                            <span>Ver comparativa completa (16 módulos)</span><span aria-hidden="true">›</span>
+                        </button>
+                    </div>
+
+                    <div class="lumen-mode-panel hidden" data-mode-pane="intermediate">
+                        <div class="lumen-mode-panel-head">
+                            <strong class="lumen-mode-panel-title">Modo Intermedio</strong>
+                            <span class="lumen-mode-includes-pill">+ Todo lo de Esencial</span>
+                        </div>
+                        <div class="lumen-mode-metrics-strip">
+                            <span class="lumen-mode-metric-chip">14 widgets</span>
+                            <span class="lumen-mode-metric-chip">4 gráficas</span>
+                            <span class="lumen-mode-metric-chip">4 asesores</span>
+                        </div>
+                        <p class="lumen-mode-panel-lead">Suma cuotas de tarjeta, pagos fijos, calendario y asesores prácticos.</p>
+                        <ul class="lumen-mode-checklist">
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Recurrentes y Pulso del Día:</strong> Fijos, suscripciones, Próximos 7 Días y recordatorios.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Tarjetas y Préstamos pro:</strong> Cortes, pago mínimo, compras a cuotas y Capital vs. Interés.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Registro (+) y Movimientos:</strong> Plantillas, Pendientes por lote, Split, reembolso y vuelto.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Presupuesto y Super-Calendario:</strong> Subcategorías, Rollover, sobregiros, rendimientos y Calor/Flujo.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>4 Asesores, Viaje y Android:</strong> Mejor tarjeta hoy, Compra Inteligente, Modo Viaje y 4 widgets.</span></li>
+                        </ul>
+                        <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
+                            <span>Ver comparativa completa (16 módulos)</span><span aria-hidden="true">›</span>
+                        </button>
+                    </div>
+
+                    <div class="lumen-mode-panel hidden" data-mode-pane="expert">
+                        <div class="lumen-mode-panel-head">
+                            <strong class="lumen-mode-panel-title">Modo Experto</strong>
+                            <span class="lumen-mode-includes-pill">+ Todo lo de Intermedio</span>
+                        </div>
+                        <div class="lumen-mode-metrics-strip">
+                            <span class="lumen-mode-metric-chip">21 widgets</span>
+                            <span class="lumen-mode-metric-chip">7 gráficas</span>
+                            <span class="lumen-mode-metric-chip">8 asesores · 57+ Lumi</span>
+                        </div>
+                        <p class="lumen-mode-panel-lead">Todo el motor salarial, bancario, patrimonial y tributario en Colombia.</p>
+                        <ul class="lumen-mode-checklist">
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Nómina CO y Radar DIAN:</strong> Desprendible, Art. 383, Ley 1393, Integral, primas y UVT.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>4x1000 (GMF) y Banca Pro:</strong> Exentas 350/65 UVT, giro inverso, extractos y abono extra.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>CDTs, Activos Fijos y CxC:</strong> Renta fija 360/365, bienes (SOAT/Predial), A Favor y BNPL.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Estrategia y 4 Pilares:</strong> Avalancha/Nieve, Compra de Cartera, Proyección 30d y Matriz 12M.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Suite Pro y Lumi 100%:</strong> SMS, USD/EUR, #Tags, Viaje Pro 35 divisas, DIAN CSV y 57+ guías.</span></li>
+                        </ul>
+                        <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
+                            <span>Ver comparativa completa (16 módulos)</span><span aria-hidden="true">›</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lumen-mode-safety-note">
+                    <strong style="color:var(--text-main);">Tus datos siempre están a salvo:</strong>
+                    cambiar de modo solo oculta o muestra módulos en pantalla. Ninguna cuenta, tarjeta, movimiento o respaldo se borra y tus saldos siguen cuadrando al peso.
+                </div>
+
+                <button type="button" id="btn-apply-lumen-mode" class="btn btn-primary" style="width:100%;">
+                    Aplicar modo seleccionado
+                </button>
+            </div>
+        </div>
+    </div>
+    <script src="js/db.js?v=2.3.1"></script>
+    <script src="core.js?v=2.3.1"></script>
+    <script src="js/nomina-co.js?v=2.3.1"></script>
+    <script src="js/creditos.js?v=2.3.1"></script>
+    <script src="js/rotativos.js?v=2.3.1"></script>
+    <script src="js/proyecciones.js?v=2.3.1"></script>
+    <script src="js/estadisticas.js?v=2.3.1"></script>
+    <script src="js/recurrentes.js?v=2.3.1"></script>
+    <script src="js/cxc.js?v=2.3.1"></script>
+    <script src="js/viajes.js?v=2.3.1"></script>
+    <script src="js/banca-co.js?v=2.3.1"></script>
+    <script src="js/onboarding.js?v=2.3.1"></script>
+    <script src="js/calculations.js?v=2.3.1"></script>
+    <script src="js/info.js?v=2.3.1"></script>
+    <script src="ui.js?v=2.3.1"></script>
+    <script src="app.js?v=2.3.1"></script>
+    <script src="js/app-auth-modals.js?v=2.3.1"></script>
+    <script src="js/app-dashboard.js?v=2.3.1"></script>
+    <script src="js/app-history.js?v=2.3.1"></script>
+    <script src="js/app-omnimodal.js?v=2.3.1"></script>
+    <script src="js/app-native-fx.js?v=2.3.1"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.1"></script>
+    <script src="js/app-tx-packs.js?v=2.3.1"></script>
+    <script src="js/view-nomina.js?v=2.3.1"></script>
+    <script src="js/view-ahorro.js?v=2.3.1"></script>
+    <script src="js/view-recurrentes.js?v=2.3.1"></script>
+    <script src="js/view-presupuesto.js?v=2.3.1"></script>
+    <script src="js/view-cuentas.js?v=2.3.1"></script>
+    <script src="js/view-simuladores.js?v=2.3.1"></script>
+    <script src="js/view-activos.js?v=2.3.1"></script>
+    <script src="js/view-analitica.js?v=2.3.1"></script>
+    <script src="modules.js?v=2.3.1"></script>
+    <script src="js/view-viajes.js?v=2.3.1"></script>
+    <script src="js/view-bento-ui.js?v=2.3.1"></script>
+    <script src="js/view-transactions.js?v=2.3.1"></script>
+    <script src="js/view-onboarding.js?v=2.3.1"></script>
+    <script src="js/view-perfil.js?v=2.3.1"></script>
+    <script src="js/telemetry.js?v=2.3.1"></script>
+    <script src="js/assistant.js?v=2.3.1"></script>
 </body>
 </html>

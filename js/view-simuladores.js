@@ -1483,6 +1483,10 @@ const setupSmartAdvisorsDrawer = () => {
 
     if (templateTrigger) {
         triggerBtn = templateTrigger.cloneNode(true);
+        ['id', 'data-orig-label', 'data-direct-target-id', 'data-min-mode', 'data-max-mode', 'aria-expanded'].forEach((attr) => {
+            triggerBtn.removeAttribute(attr);
+        });
+        triggerBtn.dataset.origLabel = 'Asesores Inteligentes';
         triggerBtn.setAttribute('data-target', 'drawer-advisors-sublist');
         const iconBox = triggerBtn.querySelector('.drawer-icon-box');
         if (iconBox) {

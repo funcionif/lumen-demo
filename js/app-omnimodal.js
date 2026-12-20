@@ -737,7 +737,9 @@ window.getActiveTxAmountCop = () => {
 };
 
 window.setActiveTxCurrency = (currCode = 'COP', options = {}) => {
-    const code = String(currCode || 'COP').trim().toUpperCase() || 'COP';
+    const rawCode = String(currCode || 'COP').trim().toUpperCase() || 'COP';
+    const allowMulticurrency = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_multicurrency');
+    const code = allowMulticurrency ? rawCode : 'COP';
     const pillsWrap = document.getElementById('tx-currency-pills');
     if (pillsWrap) {
         let targetBtn = pillsWrap.querySelector(`.pill-btn[data-curr="${code}"]`);
@@ -2094,9 +2096,11 @@ const renderOmniRecurringPrefillSuggestion = () => {
         rowAnchor.insertAdjacentElement('afterend', box);
     }
 
+    box.setAttribute('data-min-mode', 'intermediate');
+    const allowRecPrefill = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring');
     const editVal = document.getElementById('edit-id')?.value || '';
     const txType = document.getElementById('type')?.value || 'expense';
-    if (editVal || (txType !== 'expense' && txType !== 'income') || typeof getRecurringLinkedToSubcat !== 'function') {
+    if (!allowRecPrefill || editVal || (txType !== 'expense' && txType !== 'income') || typeof getRecurringLinkedToSubcat !== 'function') {
         box.classList.add('hidden');
         return;
     }
@@ -2307,6 +2311,7 @@ const syncAgileBudgetDashboardPreview = () => {
 
 const applyMacroGroupingToTxCategorySelect = () => {
     if (window.LumenSecurity?.isVaultLocked?.() || typeof getBudgetAgilePrefs !== 'function' || typeof resolveCategoryMacroGroup !== 'function') return;
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('budget_subcategories')) return;
     const prefs = getBudgetAgilePrefs();
     if (!prefs.groupBudgetByMacro) return;
 
@@ -5737,10 +5742,11 @@ const renderTxTemplatesStrip = () => {
         </div>
     `).join('');
 
+    wrap.setAttribute('data-min-mode', 'intermediate');
     const saveBtnLabel = list.length > 0 ? '+ Plantilla' : '+ Guardar plantilla';
 
     const smsChipHtml = curType !== 'transfer' ? `
-        <button type="button" id="btn-toggle-sms-importer" class="tx-sms-top-btn ${isSmsOpen ? 'is-open' : ''}">
+        <button type="button" id="btn-toggle-sms-importer" class="tx-sms-top-btn ${isSmsOpen ? 'is-open' : ''}" data-min-mode="expert">
             ${renderIcon('receipt', 12)}
             <span>Pegar SMS</span>
         </button>
@@ -5785,6 +5791,7 @@ document.getElementById('transaction-list')?.addEventListener('touchstart', (e) 
     const txId = item.getAttribute('data-id');
     if (!txId) return;
 
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('history_pending_batch')) return;
     txLongPressTriggered = false;
     txLongPressTimer = setTimeout(() => {
         txLongPressTriggered = true;
@@ -5988,7 +5995,9 @@ const _applyTxGmfAmountToInput = (newAmountCop, nextState = null) => {
 const renderTransactionGmfPreview = () => {
     const box = document.getElementById('tx-gmf-impact-box');
     if (!box) return;
-    if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) {
+    box.setAttribute('data-min-mode', 'expert');
+    const allowGmf = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('gmf_tax');
+    if (!allowGmf || document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) {
         _txGmfInverseState = null;
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -6375,6 +6384,12 @@ window.addEventListener('lumen:vault-locked', () => {
 // Registro automático e idempotente del débito 4x1000 (GMF) y marca de transferencia mismo banco
 window.ensureGmfTaxForClosedTx = (parentTx, opts = {}) => {
     if (!parentTx || parentTx.isDeleted || typeof calculateTransactionGmf !== 'function') return null;
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax')) {
+        const hasPriorGmf = (financeData?.transactions || []).some(
+            (t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(parentTx.id)
+        );
+        if (!hasPriorGmf) return null;
+    }
     const isClosedFn = typeof isTxClosed === 'function' ? isTxClosed : ((t) => t.status !== 'pending');
     if (!isClosedFn(parentTx)) return null;
     if (parentTx.isAdjustment || parentTx.isGmfTax || parentTx.isAccountMgmtFee) return null;
@@ -6460,6 +6475,9 @@ document.addEventListener('submit', (e) => {
         const existingGmfRef = editId
             ? (financeData.transactions || []).find((t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(editId)) || null
             : null;
+        if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax') && !existingGmfRef) {
+            return;
+        }
         const wasPending = Boolean(prevTx && prevTx.status === 'pending');
         const isPendingChecked = Boolean(document.getElementById('tx-status-pending-check')?.checked);
         const status = isPendingChecked ? 'pending' : (document.getElementById('trans-status')?.value || 'closed');
@@ -6654,6 +6672,7 @@ document.addEventListener('submit', (e) => {
 // ==========================================
 window.openGmfWelcomeModal = () => {
     if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) return;
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax')) return;
     if (window.LUMEN_IS_WEB_DEMO === true || financeData?.isDemoMode) return;
     if (typeof hasAnyGmfConfiguredAccount === 'function' && hasAnyGmfConfiguredAccount()) return;
 
@@ -7354,6 +7373,18 @@ document.querySelectorAll('.modal, .profile-body').forEach(el => {
     else window.addEventListener('load', revealLumen, { once: true });
 })();
 
+
+window.addEventListener('lumen:mode-changed', () => {
+    if (typeof window.hasLumenFeature === 'function') {
+        if (!window.hasLumenFeature('tx_multicurrency') && activeTxCurrency !== 'COP') {
+            window.setActiveTxCurrency('COP', { preserveAmount: true, clearOnSwitch: false });
+        }
+        if (!window.hasLumenFeature('gmf_tax')) {
+            document.getElementById('gmf-welcome-modal')?.classList.add('hidden');
+            renderTransactionGmfPreview();
+        }
+    }
+});
 
 globalThis.LumenAppOmnimodal = Object.freeze({
     syncTxModalActionButtons: window.syncTxModalActionButtons,

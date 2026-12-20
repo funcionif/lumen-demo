@@ -4731,7 +4731,6 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         'openNotificationsCenter',
         'openCashProjectionFlow',
         'openQuickTxFlow',
-        'openQuickGmfTxFlow',
         'openCardsOverviewFlow',
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
@@ -4747,8 +4746,50 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         'openAssetsFlow',
         'openHistoryFilterFlow',
         'openMonthlyRecapModal',
-        'openReceivablesModal'
+        'openReceivablesModal',
+        'setLumenMode',
+        'switchLumenModeFlow',
+        'openLumenModeSelector'
     ]);
+
+    const getActiveLumiUiMode = () => {
+        const raw = typeof window.getLumenMode === 'function'
+            ? window.getLumenMode()
+            : (typeof document !== 'undefined' ? document.documentElement?.getAttribute('data-lumen-mode') : 'expert');
+        return (raw === 'essential' || raw === 'intermediate' || raw === 'expert') ? raw : 'expert';
+    };
+
+    const getLumiUiModeRank = (modeName) => (modeName === 'essential' ? 1 : (modeName === 'intermediate' ? 2 : 3));
+
+    const getRequiredRankForLumiAction = (cmd, rawArgs = []) => {
+        if (cmd === 'setLumenMode' || cmd === 'switchLumenModeFlow' || cmd === 'openLumenModeSelector') return 1;
+        if (cmd === 'openBudgetFlow') {
+            if (rawArgs[0] === 'calibrate') return 3;
+            if (rawArgs[0] === 'rebalance') return 2;
+            return 1;
+        }
+        if (cmd === 'openHistoryFilterFlow') {
+            return rawArgs[0] === 'pending' ? 2 : 1;
+        }
+        if (cmd === 'openQuickTxFlow') {
+            return rawArgs[0] === 'payroll' ? 2 : 1;
+        }
+        if (cmd === 'openCardAdvisorModal' || cmd === 'openSmartPurchaseModal' || cmd === 'openSubscriptionsFlow' || cmd === 'openMonthlyRecapModal') {
+            return 2;
+        }
+        if (
+            cmd === 'openCashProjectionFlow' ||
+            cmd === 'openDebtPlannerFlow' ||
+            cmd === 'openPortfolioBuyoutFlow' ||
+            cmd === 'openCreditSimulatorModal' ||
+            cmd === 'openCdtPortfolioFlow' ||
+            cmd === 'openAssetsFlow' ||
+            cmd === 'openReceivablesModal'
+        ) {
+            return 3;
+        }
+        return 1;
+    };
 
     const isSafeLumiActionArg = (val) => {
         if (val === null || typeof val === 'boolean') return true;
@@ -4762,6 +4803,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         const out = [];
         const seen = new Set();
         const hasSecCheck = typeof window.LumenSecurity?.isAllowedCommand === 'function';
+        const activeRank = getLumiUiModeRank(getActiveLumiUiMode());
 
         for (const item of rawActions) {
             if (!item || typeof item !== 'object') continue;
@@ -4771,6 +4813,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
 
             const rawArgs = Array.isArray(item.args) ? item.args.slice(0, 3) : [];
             if (!rawArgs.every(isSafeLumiActionArg)) continue;
+            if (getRequiredRankForLumiAction(cmd, rawArgs) > activeRank) continue;
 
             const cleanText = String(item.label || '').replace(/[<>]/g, '').trim().slice(0, 36);
             if (!cleanText) continue;
@@ -4785,6 +4828,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
 
             out.push({ cmd, args: rawArgs, label: cleanText, icon: safeIcon, variant });
             if (out.length >= 2) break;
+        }
+        if (out.length === 1 && out[0].variant === 'secondary') {
+            out[0].variant = 'primary';
         }
         return out;
     };
@@ -4933,11 +4979,179 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         return mapped ? normalizeSafeLumiActions(mapped) : [];
     };
 
+    const LUMI_SKILL_MIN_MODE_BY_ID = Object.freeze({
+        // Modo Intermedio (cuotas TC, cortes, asesor tarjeta, recurrentes, pendientes, hormiga, comparativos, viaje, pulso, calendario)
+        'H-13': 'intermediate',
+        'H-15': 'intermediate',
+        'H-32': 'intermediate',
+        'H-33': 'intermediate',
+        'H-34': 'intermediate',
+        'H-37': 'intermediate',
+        'H-38': 'intermediate',
+        'H-39': 'intermediate',
+        'H-40': 'intermediate',
+        'H-41': 'intermediate',
+        'H-45': 'intermediate',
+        'H-46': 'intermediate',
+        'H-49': 'intermediate',
+        'H-50': 'intermediate',
+
+        // Modo Experto (CDTs, #tags, abonos extra, simulador crédito, nómina CO, 4x1000, DIAN, CxC, BNPL, plan deudas, patrimonio/activos, forense, anomalías 90d, NBA, calibrador)
+        'H-11': 'expert',
+        'H-12': 'expert',
+        'H-14': 'expert',
+        'H-17': 'expert',
+        'H-19': 'expert',
+        'H-20': 'expert',
+        'H-21': 'expert',
+        'H-22': 'expert',
+        'H-23': 'expert',
+        'H-24': 'expert',
+        'H-25': 'expert',
+        'H-26': 'expert',
+        'H-30': 'expert',
+        'H-31': 'expert',
+        'H-35': 'expert',
+        'H-36': 'expert',
+        'H-43': 'expert',
+        'H-44': 'expert',
+        'H-55': 'expert',
+        'H-57': 'expert',
+        'H-58': 'expert',
+        'H-59': 'expert',
+        'H-RENTA-DIAN': 'expert'
+    });
+
+    const LUMI_ALWAYS_ESSENTIAL_IDS = new Set([
+        'H-01', 'H-02', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10',
+        'H-16', 'H-18', 'H-27', 'H-28', 'H-29', 'H-42', 'H-47', 'H-48', 'H-51', 'H-52',
+        'H-53', 'H-54', 'H-56', 'H-DEBT-TOTAL'
+    ]);
+
+    const resolveRequiredModeForSkill = (skillId, skillObj = null) => {
+        const cleanId = String(skillId || '').trim();
+        if (!cleanId || LUMI_ALWAYS_ESSENTIAL_IDS.has(cleanId)) return 'essential';
+        if (LUMI_SKILL_MIN_MODE_BY_ID[cleanId]) return LUMI_SKILL_MIN_MODE_BY_ID[cleanId];
+
+        const fam = normalizeText(skillObj?.family || '');
+        const lbl = normalizeText(skillObj?.label || '');
+        if (/\b(nomina|impuestos|cdt|cxc|patrimonio)\b/.test(fam) ||
+            /\b(nomina|prima|cesantias|retefuente|retencion|liquidacion|4x1000|gmf|dian|renta|uvt|cdt|cdat|cobrar|bnpl|addi|activos|anomalias|fugas|calibrador|medianas)\b/.test(lbl)) {
+            return 'expert';
+        }
+        if (/\b(recurrentes|suscripciones|corte|cuotas|mejor tarjeta|hormiga|viaje|calor|calendario|pendientes|pulso)\b/.test(lbl)) {
+            return 'intermediate';
+        }
+        return 'essential';
+    };
+
+    const buildModeAwareCapabilitiesResult = (activeMode) => {
+        if (activeMode === 'essential') {
+            return {
+                title: 'Lo que puedo hacer contigo en Modo Esencial',
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Estoy 100% sin conexión en tu dispositivo para ayudarte con tu día a día:<br><br>• <b>Disponible y compras:</b> <i>"¿Cuánto puedo gastar hoy?"</i> o <i>"¿Me alcanza para $ 50.000?"</i><br>• <b>Presupuesto y gastos:</b> <i>"¿Cómo voy con mi presupuesto?"</i> o <i>"¿En qué se me fue la plata este mes?"</i><br>• <b>Tarjetas, préstamos y bolsillos:</b> <i>"¿Cuánto debo en total?"</i> o <i>"¿Cuánto tengo en bolsillos?"</i>${renderTip('Si me preguntas por funciones de niveles superiores —como cuotas, pagos recurrentes, nómina, 4x1000 o CDTs— te ofreceré activar ese modo en un solo toque.')}`,
+                intentId: 'H-01',
+                actions: []
+            };
+        }
+        if (activeMode === 'intermediate') {
+            return {
+                title: 'Lo que puedo hacer contigo en Modo Intermedio',
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Además de tus saldos, presupuesto, tarjetas y bolsillos, en <b>Modo Intermedio</b> puedes consultarme:<br><br>• <b>Tarjetas y cuotas:</b> <i>"¿Con qué tarjeta me conviene pagar hoy?"</i> o <i>"¿Cuánto pago si difiero $ 600.000 a 6 cuotas?"</i><br>• <b>Compromisos y hábitos:</b> <i>"Dame mi pulso de hoy"</i>, <i>"¿Cuánto pago en suscripciones?"</i> o <i>"¿Tengo gasto hormiga?"</i><br>• <b>Calendario y viajes:</b> <i>"¿Cómo va mi mapa de calor?"</i> o <i>"¿Cómo va mi viaje activo?"</i>${renderTip('Si necesitas Nómina CO, 4x1000, CDTs, Deudas a Favor o Radar DIAN, pregúntame y activamos Modo Experto en un toque.')}`,
+                intentId: 'H-01',
+                actions: []
+            };
+        }
+        return null;
+    };
+
+    const buildLumiModeGraduationBridge = (requiredMode, matchedSkill, userQuery) => {
+        const isTargetExpert = requiredMode === 'expert';
+        const targetLabel = isTargetExpert ? 'Modo Experto' : 'Modo Intermedio';
+        const rawTopic = matchedSkill?.label
+            ? String(matchedSkill.label).trim()
+            : (isTargetExpert ? 'Esta herramienta financiera y tributaria' : 'Esta herramienta de planificación');
+        const modeSummary = isTargetExpert
+            ? 'Nómina CO y prestaciones, 4x1000, CDTs, Deudas a Favor (CxC), Activos Fijos, simuladores de deuda y Radar DIAN viven en Modo Experto.'
+            : 'Compras a cuotas, fechas de corte, Pagos Recurrentes, Pulso del Día, Gasto Hormiga, Calendario Financiero y Modo Viaje viven en Modo Intermedio.';
+
+        return {
+            title: `Disponible en ${targetLabel}`,
+            answer: `<span style="color:var(--accent);">${SVG.info}</span> La consulta sobre <b>${esc(rawTopic)}</b> hace parte de <b>${esc(targetLabel)}</b>.<br><br>${esc(modeSummary)} Puedes activarlo ahora mismo en un toque: <b>tus cuentas, movimientos y saldos actuales siguen intactos</b>.`,
+            intentId: matchedSkill?.id || (isTargetExpert ? 'BRIDGE_EXPERT' : 'BRIDGE_INTERMEDIATE'),
+            gatedByMode: requiredMode,
+            replayQuery: String(userQuery || '').slice(0, 500),
+            actions: [
+                { cmd: 'setLumenMode', args: [requiredMode], label: `Activar ${targetLabel}`, icon: 'check', variant: 'primary' },
+                { cmd: 'openLumenModeSelector', args: ['lumi'], label: 'Ver modos', icon: 'sliders', variant: 'secondary' }
+            ]
+        };
+    };
+
+    const applyLumiModePolicyToResult = (rawResult, safeInput) => {
+        if (!rawResult) return rawResult;
+        const activeMode = getActiveLumiUiMode();
+        const activeRank = getLumiUiModeRank(activeMode);
+        if (activeRank >= 3) return rawResult;
+
+        if (rawResult.intentId === 'H-01') {
+            return buildModeAwareCapabilitiesResult(activeMode) || rawResult;
+        }
+
+        // Si hay desambiguación de intención donde todas las opciones requieren un modo superior, puentear directo
+        if (rawResult.needsDisambiguation?.kind === 'intent' && Array.isArray(rawResult.needsDisambiguation.options)) {
+            const optModes = rawResult.needsDisambiguation.options.map((opt) => {
+                const sk = LUMI_SKILLS.find((s) => s.id === opt.id) || null;
+                return { sk, reqMode: resolveRequiredModeForSkill(opt.id, sk) };
+            });
+            const allowedOpts = optModes.filter((o) => getLumiUiModeRank(o.reqMode) <= activeRank);
+            if (allowedOpts.length === 0 && optModes.length > 0) {
+                const highest = optModes.sort((a, b) => getLumiUiModeRank(b.reqMode) - getLumiUiModeRank(a.reqMode))[0];
+                return buildLumiModeGraduationBridge(highest.reqMode, highest.sk, safeInput);
+            }
+        }
+
+        const rawIntentStr = String(rawResult.intentId || '').trim();
+        let candidateIds = rawIntentStr
+            ? rawIntentStr.split(/[+,|]/).map((s) => s.trim()).filter(Boolean)
+            : [];
+
+        if (candidateIds.length === 0 || rawIntentStr === 'COMPOUND') {
+            const dataRef = typeof financeData !== 'undefined' ? financeData : safeParseLocal('myFinances', null);
+            const nowRef = typeof currentDate !== 'undefined' ? new Date(currentDate) : new Date();
+            const probe = evaluateLumiIntent(safeInput, dataRef, nowRef, null);
+            if (probe?.winner?.skill?.id) candidateIds = [probe.winner.skill.id];
+        }
+
+        let highestReqMode = 'essential';
+        let highestSkill = null;
+
+        candidateIds.forEach((cid) => {
+            if (cid === 'DISAMBIGUATION') return;
+            const sk = cid === 'H-55'
+                ? { id: 'H-55', label: 'Buscador Forense de Historial', family: 'buscador' }
+                : (LUMI_SKILLS.find((s) => s.id === cid) || null);
+            const reqMode = resolveRequiredModeForSkill(cid, sk);
+            if (getLumiUiModeRank(reqMode) > getLumiUiModeRank(highestReqMode)) {
+                highestReqMode = reqMode;
+                highestSkill = sk;
+            }
+        });
+
+        if (getLumiUiModeRank(highestReqMode) > activeRank) {
+            return buildLumiModeGraduationBridge(highestReqMode, highestSkill, safeInput);
+        }
+
+        return rawResult;
+    };
+
     const recordLumiExchange = (userText, rawResult, sanitizedTitle, sanitizedAnswer, quickOptions, actions = []) => {
         const nowMs = Date.now();
         lumiMemory.lastActivityAt = nowMs;
 
-        if (rawResult?.needsDisambiguation) {
+        if (rawResult?.gatedByMode) {
+            lumiMemory.pendingDisambiguation = null;
+        } else if (rawResult?.needsDisambiguation) {
             lumiMemory.pendingDisambiguation = {
                 ...rawResult.needsDisambiguation,
                 intentId: rawResult.intentId && rawResult.intentId !== 'DISAMBIGUATION' ? rawResult.intentId : null,
@@ -5095,11 +5309,26 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 intentId: 'H-56'
             };
         }
+        const activeMode = getActiveLumiUiMode();
         const suggestions = [];
         if (ctx.extAmt > 0) {
             const amtTxt = typeof formatMoney === 'function' ? esc(formatMoney(ctx.extAmt)) : esc(String(ctx.extAmt));
             suggestions.push(`"¿Me alcanza para ${amtTxt}?"`);
-            suggestions.push(`"¿Cuánto pago si difiero ${amtTxt} a 6 cuotas?"`);
+            if (activeMode !== 'essential') {
+                suggestions.push(`"¿Cuánto pago si difiero ${amtTxt} a 6 cuotas?"`);
+            } else {
+                suggestions.push('"¿Cuánto puedo gastar hoy?"');
+            }
+        } else if (activeMode === 'essential') {
+            suggestions.push('"¿Cuánto puedo gastar hoy?"');
+            suggestions.push('"¿Cómo voy con mi presupuesto?"');
+            suggestions.push('"¿En qué se me fue la plata este mes?"');
+            suggestions.push('"¿Cuánto debo en mis tarjetas?"');
+        } else if (activeMode === 'intermediate') {
+            suggestions.push('"Dame mi pulso de hoy"');
+            suggestions.push('"¿Cómo voy con mi presupuesto?"');
+            suggestions.push('"¿Con qué tarjeta me conviene pagar hoy?"');
+            suggestions.push('"¿Cuánto pago en suscripciones al mes?"');
         } else {
             suggestions.push('"Dame mi briefing del día"');
             suggestions.push('"¿Cómo voy con mi presupuesto?"');
@@ -5313,10 +5542,11 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 activeFamily: lumiMemory.activeFamily,
                 slots: lumiMemory.slots
             };
-            const result = dispatchLumiQuery(safeInput, sessionSnapshot, null) || { title: 'Lumi', answer: '' };
+            const rawDispatched = dispatchLumiQuery(safeInput, sessionSnapshot, null) || { title: 'Lumi', answer: '' };
+            const result = applyLumiModePolicyToResult(rawDispatched, safeInput) || rawDispatched;
             const cleanTitle = sanitizeLumiFragment(result.title);
             const cleanAnswer = sanitizeLumiFragment(result.answer);
-            const quickOptions = buildQuickOptionsFromResult(result);
+            const quickOptions = result.gatedByMode ? [] : buildQuickOptionsFromResult(result);
             const actions = resolveLumiContextualActions(result);
 
             if (turnEpoch === lumiSessionEpoch && !window.LumenSecurity?.isVaultLocked?.()) {
@@ -5327,6 +5557,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 title: cleanTitle,
                 answer: cleanAnswer,
                 intentId: result.intentId || null,
+                gatedByMode: result.gatedByMode || null,
                 quickOptions,
                 actions,
                 epoch: lumiSessionEpoch

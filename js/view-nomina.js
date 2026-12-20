@@ -3572,16 +3572,126 @@ document.getElementById('tab-btn-salary-monthly')?.addEventListener('click', () 
 document.getElementById('tab-btn-salary-annual')?.addEventListener('click', () => switchSalaryTab('annual'));
 document.getElementById('tab-btn-salary-liquidation')?.addEventListener('click', () => switchSalaryTab('liquidation'));
 
-globalThis.LumenViewNomina = Object.freeze({
-    renderTaxParamsUI,
-    renderRentaProjection,
-    renderSalaryUI,
-    openQuickIncomeModal,
-    applyPayrollLibranzas,
-    parseCleanCOP,
-    renderBonusSimulator,
-    getResolvedSalaryPayDays: window.getResolvedSalaryPayDays,
-    ensureSalaryRecurringSyncSwitch: window.ensureSalaryRecurringSyncSwitch,
-    syncPayrollToRecurring: window.syncPayrollToRecurring,
-    syncPayrollAdvancesToRecurringAndPending: window.syncPayrollAdvancesToRecurringAndPending
+// ============================================================
+// ADAPTACIÓN PROGRESIVA DE MI SALARIO POR MODO (v2.3.1)
+// Intermedio: ingreso base para Libre Seguro Hoy · Experto: motor CO completo
+// ============================================================
+const syncSalaryViewByMode = () => {
+    const view = document.getElementById('profile-salary-view');
+    if (!view) return;
+
+    const isFullPayroll = typeof window.hasLumenFeature === 'function'
+        ? window.hasLumenFeature('profile_salary_full')
+        : true;
+
+    const markExpert = (el) => {
+        if (!el) return;
+        const protect = new Set(['profile-salary-view', 'salary-config-form', 'salary-results-box', 'salary-tab-monthly']);
+        if (protect.has(el.id)) return;
+        if (el.getAttribute('data-min-mode') !== 'expert') {
+            el.setAttribute('data-min-mode', 'expert');
+        }
+    };
+
+    // Contenedores directos exclusivos de Modo Experto
+    [
+        'shortcut-to-tax-params-btn',
+        'last-raise-banner',
+        'salary-raise-accordion',
+        'profile-integral-salary-card',
+        'biweekly-ret-mode-group',
+        'non-salary-section',
+        'salary-transport-rule-hint',
+        'proc2-pct-group',
+        'tab-btn-salary-annual',
+        'tab-btn-salary-liquidation',
+        'salary-tab-annual',
+        'salary-tab-liquidation',
+        'salary-advances-container',
+        'salary-payroll-deductions-box',
+        'btn-copy-colilla',
+        'legal-average-reminder-box',
+        'salary-negotiation-accordion'
+    ].forEach((id) => markExpert(document.getElementById(id)));
+
+    // Campos cuyas filas/tarjetas padre son exclusivas de Modo Experto
+    [
+        'profile-start-date',
+        'profile-has-non-salary',
+        'profile-transport-auto',
+        'profile-transport-pay-net',
+        'profile-transport-in-benefits',
+        'profile-retefuente-proc',
+        'profile-ded-prepaid',
+        'profile-ded-housing',
+        'profile-ded-voluntary',
+        'profile-ded-dependents',
+        'sim-bonus-amount'
+    ].forEach((id) => {
+        const el = document.getElementById(id);
+        const host = el?.closest('details, .switch-row, .pe-flat-row, .form-group');
+        markExpert(host || el);
+    });
+
+    // Depuración de retefuente y acordeón de simulador de bono
+    const retDep = document.getElementById('salary-ret-depuration-body');
+    if (retDep) markExpert(retDep.closest('details, .glass-sub-box') || retDep);
+    const bonusInp = document.getElementById('sim-bonus-amount');
+    if (bonusInp) markExpert(bonusInp.closest('details, .glass-sub-box, .pe-section'));
+
+    // Ocultar contenedores .glass-sub-box / details de deducciones si todos sus controles son Experto
+    view.querySelectorAll('#salary-config-form details, #salary-config-form .glass-sub-box').forEach((box) => {
+        if (box.querySelector('#profile-basic-salary, #profile-pay-frequency, #profile-pay-day, #profile-sync-budget')) return;
+        const inputs = Array.from(box.querySelectorAll('input, select'));
+        if (inputs.length > 0 && inputs.every((inp) => inp.closest('[data-min-mode="expert"]'))) {
+            markExpert(box);
+        }
+    });
+
+    // Si el usuario baja a Intermedio estando en pestaña Anual o Liquidación, volver a la pestaña Mensual
+    if (!isFullPayroll) {
+        const monthlyTab = document.getElementById('salary-tab-monthly');
+        if (monthlyTab && monthlyTab.classList.contains('hidden')) {
+            document.getElementById('tab-btn-salary-monthly')?.click();
+        }
+    }
+
+    // Banner discreto en Intermedio para activar el motor completo de Nómina CO en 1 toque
+    let upsell = document.getElementById('salary-intermediate-mode-note');
+    if (!upsell) {
+        upsell = document.createElement('div');
+        upsell.id = 'salary-intermediate-mode-note';
+        upsell.setAttribute('data-max-mode', 'intermediate');
+        upsell.className = 'lumen-mode-safety-note';
+        upsell.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;';
+        upsell.innerHTML = `
+            <span style="min-width:0; flex:1;">
+                <strong style="display:block; color:var(--text-main); margin-bottom:2px;">Vista simplificada (Modo Intermedio)</strong>
+                Usa tu ingreso base para <b>Libre Seguro Hoy</b>. Para Retefuente Art. 383, Salario Integral, primas y liquidación, activa Modo Experto.
+            </span>
+            <button type="button" class="mini-action-btn" data-lumen-cmd="switchLumenModeFlow" data-lumen-args='["expert"]' style="flex-shrink:0; font-weight:800; color:var(--accent);">Experto</button>
+        `;
+        const form = document.getElementById('salary-config-form');
+        if (form && form.parentElement) {
+            form.parentElement.insertBefore(upsell, form);
+        }
+    }
+};
+
+window.addEventListener('lumen:mode-changed', syncSalaryViewByMode);
+const _origRenderSalaryUIV231 = renderSalaryUI;
+const wrappedRenderSalaryUI = (shouldSyncBudget = false) => {
+    const res = _origRenderSalaryUIV231(shouldSyncBudget);
+    syncSalaryViewByMode();
+    return res;
+};
+document.getElementById('menu-salary-btn')?.addEventListener('click', () => {
+    requestAnimationFrame(syncSalaryViewByMode);
 });
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncSalaryViewByMode, { once: true });
+} else {
+    syncSalaryViewByMode();
+}
+
+globalThis.LumenViewNomina = Object.freeze({ renderTaxParamsUI, renderRentaProjection, renderSalaryUI: wrappedRenderSalaryUI, syncSalaryViewByMode, openQuickIncomeModal, applyPayrollLibranzas, parseCleanCOP, renderBonusSimulator, getResolvedSalaryPayDays: window.getResolvedSalaryPayDays, ensureSalaryRecurringSyncSwitch: window.ensureSalaryRecurringSyncSwitch, syncPayrollToRecurring: window.syncPayrollToRecurring, syncPayrollAdvancesToRecurringAndPending: window.syncPayrollAdvancesToRecurringAndPending });

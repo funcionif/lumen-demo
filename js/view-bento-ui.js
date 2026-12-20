@@ -577,26 +577,43 @@ window.openBentoCopyFallbackModal = (text, title = 'Copiar manualmente') => {
         syncTriggerButton(selectId);
     };
 
-    // 1. Enlazar todos los triggers que ya vienen en index.html
-    document.querySelectorAll('.bento-select-trigger').forEach(btn => {
-        const targetId = btn.getAttribute('data-target-select');
+    const bindTriggerTarget = (btn) => {
+        const targetId = btn?.getAttribute?.('data-target-select');
         const sel = targetId ? document.getElementById(targetId) : null;
         if (sel) bindBentoSelect(sel);
-    });
+    };
 
-    // 2. Detectar y convertir automáticamente cualquier <select> dinámico que se inyecte en el DOM
-    const DYNAMIC_SELECT_SELECTOR = '.modal select:not(.hidden), #budget-page-view select:not(.hidden), select[data-bento-compact="1"]:not(.hidden)';
+    // 1. Enlazar todos los triggers que ya vienen en index.html
+    document.querySelectorAll('.bento-select-trigger[data-target-select]').forEach(bindTriggerTarget);
+
+    // 2. Detectar y enlazar tanto <select> dinámicos visibles como pares .bento-select-trigger + select.hidden dinámicos
+    const DYNAMIC_SELECT_SELECTOR = '.modal select:not(.hidden), select[data-bento-compact="1"]:not(.hidden)';
+    const DYNAMIC_TRIGGER_SELECTOR = '.bento-select-trigger[data-target-select]';
     document.querySelectorAll(DYNAMIC_SELECT_SELECTOR).forEach(bindBentoSelect);
     const selectDomObserver = new MutationObserver((mutations) => {
         mutations.forEach(m => {
             m.addedNodes.forEach(node => {
                 if (node.nodeType !== 1) return;
-                if (node.matches && node.matches(DYNAMIC_SELECT_SELECTOR)) bindBentoSelect(node);
+                if (node.matches?.(DYNAMIC_TRIGGER_SELECTOR)) bindTriggerTarget(node);
+                node.querySelectorAll?.(DYNAMIC_TRIGGER_SELECTOR).forEach(bindTriggerTarget);
+                if (node.matches?.(DYNAMIC_SELECT_SELECTOR)) bindBentoSelect(node);
                 node.querySelectorAll?.(DYNAMIC_SELECT_SELECTOR).forEach(bindBentoSelect);
             });
         });
     });
     selectDomObserver.observe(document.body, { childList: true, subtree: true });
+
+    // Respaldo delegado: si algún trigger dinámico se toca antes del micro-turno del observer, enlaza y abre al primer toque
+    document.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.(DYNAMIC_TRIGGER_SELECTOR);
+        if (!btn) return;
+        const targetId = btn.getAttribute('data-target-select');
+        const sel = targetId ? document.getElementById(targetId) : null;
+        if (sel && sel.dataset.bentoBound !== '1') {
+            bindBentoSelect(sel);
+            openBentoPicker(sel.id);
+        }
+    });
 
     document.getElementById('type')?.addEventListener('change', () => {
         if (typeof txManualCategory !== 'undefined') txManualCategory = null;

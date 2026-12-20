@@ -1620,6 +1620,57 @@ const evaluateMgmtFeeWaiverTip = ({
         }
     }
 
+    if (scope === 'card_detail' && primaryAcc && primaryAcc.category === 'credit_card' && primaryAcc.hasMgmtFee && round2(primaryAcc.mgmtFee || 0) > 0) {
+        const wTypeDet = primaryAcc.mgmtFeeWaiverType || 'spend';
+        const feeAmtDet = round2(primaryAcc.mgmtFee);
+        const liveCycleDet = getCardCycleActivity(primaryAcc, refDate);
+        const cleanCardDet = stripLeadingEmoji(primaryAcc.name || 'Tarjeta');
+
+        if (!liveCycleDet.hasChargedMgmtFee && wTypeDet === 'agreement') {
+            candidates.push(_ltBuildTip({
+                id: `waiver_tc_agree_${primaryAcc.id}`,
+                axis: 'mgmt_fee_waiver',
+                tone: 'good',
+                priority: 58,
+                icon: 'check',
+                badge: 'Convenio activo',
+                titleParts: [_ltTxt('Cuota de manejo exonerada por convenio')],
+                bodyParts: [_ltTxt('Tu convenio activo en '), _ltStrong(cleanCardDet), _ltTxt(' te ahorra '), _ltMoney(feeAmtDet), _ltTxt(' este ciclo.')]
+            }));
+        } else if (!liveCycleDet.hasChargedMgmtFee && (wTypeDet === 'account_income' || wTypeDet === 'either') && primaryAcc.mgmtFeeWaiverAccountId && round2(primaryAcc.mgmtFeeWaiverIncome || 0) > 0) {
+            const wIncDet = round2(primaryAcc.mgmtFeeWaiverIncome);
+            const linkedAccName = stripLeadingEmoji(getAccountObj(primaryAcc.mgmtFeeWaiverAccountId)?.name || 'Cuenta vinculada');
+            const curCycleIn = typeof getCardLinkedAccountCycleInflows === 'function'
+                ? getCardLinkedAccountCycleInflows(primaryAcc.mgmtFeeWaiverAccountId, liveCycleDet, false)
+                : getAccountMonthlyInflows(primaryAcc.mgmtFeeWaiverAccountId, monthId, false);
+
+            if (curCycleIn >= wIncDet) {
+                candidates.push(_ltBuildTip({
+                    id: `waiver_tc_conv_ok_${primaryAcc.id}`,
+                    axis: 'mgmt_fee_waiver',
+                    tone: 'good',
+                    priority: 58,
+                    icon: 'check',
+                    badge: 'Exonerada por convenio',
+                    titleParts: [_ltTxt('Convenio cumplido en '), _ltStrong(linkedAccName)],
+                    bodyParts: [_ltTxt('Ingresaron '), _ltMoney(curCycleIn), _ltTxt(' en el corte y ahorras '), _ltMoney(feeAmtDet), _ltTxt(' de manejo.')]
+                }));
+            } else {
+                const missConv = Math.max(0, round2(wIncDet - curCycleIn));
+                candidates.push(_ltBuildTip({
+                    id: `waiver_tc_conv_miss_${primaryAcc.id}`,
+                    axis: 'mgmt_fee_waiver',
+                    tone: 'info',
+                    priority: 51,
+                    icon: 'bank',
+                    badge: 'Meta de convenio',
+                    titleParts: [_ltTxt('Faltan '), _ltMoney(missConv), _ltTxt(' en '), _ltStrong(linkedAccName)],
+                    bodyParts: [_ltTxt('Llevas '), _ltMoney(curCycleIn), _ltTxt(' de '), _ltMoney(wIncDet), _ltTxt(' en el corte para exonerar '), _ltMoney(feeAmtDet), _ltTxt(' de manejo.')]
+                }));
+            }
+        }
+    }
+
     // B. Evaluar Tarjetas cuya exoneración depende de ingresos en una cuenta bancaria destino
     const inflowTargetId = (scope === 'tx_modal' && amt > 0)
         ? (txType === 'income' ? accountId : (txType === 'transfer' ? toAccountId : ''))
@@ -1636,7 +1687,9 @@ const evaluateMgmtFeeWaiverTip = ({
             const liveCycle = getCardCycleActivity(card, refDate);
             if (liveCycle.hasChargedMgmtFee) return;
 
-            let baseInflow = getAccountMonthlyInflows(inflowTargetId, monthId, false);
+            let baseInflow = typeof getCardLinkedAccountCycleInflows === 'function'
+                ? getCardLinkedAccountCycleInflows(inflowTargetId, liveCycle, false)
+                : getAccountMonthlyInflows(inflowTargetId, monthId, false);
             if (editingTx && getTxMonthId(editingTx) === monthId) {
                 const wasInflow = (editingTx.type === 'income' && String(editingTx.account) === String(inflowTargetId))
                     || (editingTx.type === 'transfer' && String(editingTx.toAccount) === String(inflowTargetId));
@@ -1672,6 +1725,21 @@ const evaluateMgmtFeeWaiverTip = ({
 
         const wType = accObj.mgmtFeeWaiverType || 'none';
         const wAmt = round2(accObj.mgmtFeeWaiverAmount || 0);
+        if (wType === 'agreement') {
+            if (scope === 'account_detail') {
+                candidates.push(_ltBuildTip({
+                    id: `waiver_acc_agree_${accObj.id}`,
+                    axis: 'mgmt_fee_waiver',
+                    tone: 'good',
+                    priority: 68,
+                    icon: 'check',
+                    badge: 'Convenio activo',
+                    titleParts: [_ltTxt('Cuota de manejo exonerada por convenio')],
+                    bodyParts: [_ltTxt('Tu convenio activo evita el cobro de '), _ltMoney(st.amount), _ltTxt(' este mes.')]
+                }));
+            }
+            return;
+        }
         if (wType === 'none' || wAmt <= 0) return;
 
         const cleanAcc = stripLeadingEmoji(accObj.name || 'Cuenta');
@@ -3467,6 +3535,11 @@ globalThis.evaluateExpenseLeaks90d = evaluateExpenseLeaks90d;
 
 const calculateFinancialHealth = (monthId, snap) => {
     const goals = financeData.healthGoals || { margin: 15, liquidity: 3, debt: 30, networth: 10 };
+    const activeMode = typeof globalThis.getLumenMode === 'function' ? globalThis.getLumenMode() : 'expert';
+    const activePillars = activeMode === 'essential'
+        ? ['flow', 'liquidity']
+        : (activeMode === 'intermediate' ? ['flow', 'liquidity', 'debt'] : ['flow', 'liquidity', 'debt', 'networth']);
+    const activePillarsCount = activePillars.length;
     const flow = getMonthlyFlow(monthId, false);
 
     // Patrimonio Total: Incluye CxC_ para visión realista de riqueza a largo plazo
@@ -3475,6 +3548,9 @@ const calculateFinancialHealth = (monthId, snap) => {
     if (flow.inc === 0 && flow.exp === 0 && snap.assetsTotal === 0 && snap.liabilitiesTotal === 0 && snap.pocketsTotal === 0 && snap.fixedAssetsTotal === 0) {
         return {
             isNeutral: true,
+            mode: activeMode,
+            activePillars,
+            activePillarsCount,
             scores: { flow: 0, liquidity: 0, debt: 0, networth: 0, global: 0 },
             metrics: { margin: 0, monthsReserve: 0, daysReserve: 0, debtBurden: 0, netWorth: 0 },
             goals
@@ -3565,10 +3641,21 @@ const calculateFinancialHealth = (monthId, snap) => {
         scoreNw = 0;
     }
 
-    const globalScore = Math.round((realScoreFlow + scoreLiq + scoreDebt + scoreNw) / 4);
+    const pillarScoreMap = {
+        flow: realScoreFlow,
+        liquidity: scoreLiq,
+        debt: scoreDebt,
+        networth: scoreNw
+    };
+    const globalScore = Math.round(
+        activePillars.reduce((sum, key) => sum + (pillarScoreMap[key] || 0), 0) / activePillarsCount
+    );
 
     return {
         isNeutral: false,
+        mode: activeMode,
+        activePillars,
+        activePillarsCount,
         scores: { flow: realScoreFlow, liquidity: scoreLiq, debt: scoreDebt, networth: scoreNw, global: globalScore },
         metrics: {
             margin: realMargin,

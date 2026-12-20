@@ -308,9 +308,11 @@ const renderSmsImporterUI = () => {
         });
     }
 
+    wrap.setAttribute('data-min-mode', 'expert');
+    const allowSms = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_sms_importer');
     const isEdit = !!(document.getElementById('edit-id')?.value);
     const curType = typeSelect?.value || 'expense';
-    const hideSms = isEdit || curType === 'transfer';
+    const hideSms = !allowSms || isEdit || curType === 'transfer';
     wrap.classList.toggle('hidden', hideSms);
     if (hideSms) {
         document.getElementById('tx-sms-importer-panel')?.classList.add('hidden');
@@ -441,8 +443,9 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const editId = document.getElementById('edit-id')?.value || '';
         const dateVal = dateInp.value || '';
         const todayIso = getTodayIsoLocal();
+        const allowPending = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_pending');
 
-        if (!editId && !userTouchedPending && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+        if (allowPending && !editId && !userTouchedPending && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
             if (dateVal > todayIso && statusInp?.value !== 'pending') {
                 statusInp.value = 'pending';
                 autoSuggestedPending = true;
@@ -542,6 +545,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
         };
         quickDateWrap.querySelectorAll('.tx-quick-date-btn[data-day-offset]').forEach(btn => {
             const off = btn.getAttribute('data-day-offset');
+            if (off === '1') btn.setAttribute('data-min-mode', 'intermediate');
             btn.classList.toggle('active', Boolean(curVal && mapIso[off] === curVal));
         });
     };
@@ -2054,6 +2058,59 @@ document.addEventListener('lumen:tx-modal-open', () => {
 })();
 
 
+
+(() => {
+    const _origRenderQuincenaTipTx = window.renderLumiQuincenaTipTx;
+    const _origScheduleLiveTips = window.scheduleTxLiveTipsUpdate;
+
+    const isTxTipsAllowed = () => (
+        typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_advanced_drawer')
+    );
+
+    const clearModalLiveTipsOnly = () => {
+        ['lumi-quincena-tip-tx', 'tx-live-tips-container'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.setAttribute('data-min-mode', 'intermediate');
+                el.innerHTML = '';
+                el.classList.add('hidden');
+            }
+        });
+    };
+
+    if (typeof _origRenderQuincenaTipTx === 'function' && !_origRenderQuincenaTipTx._modeWrapped) {
+        const wrappedTip = function (...args) {
+            if (!isTxTipsAllowed()) {
+                clearModalLiveTipsOnly();
+                return;
+            }
+            return _origRenderQuincenaTipTx.apply(this, args);
+        };
+        wrappedTip._modeWrapped = true;
+        window.renderLumiQuincenaTipTx = wrappedTip;
+    }
+
+    if (typeof _origScheduleLiveTips === 'function' && !_origScheduleLiveTips._modeWrapped) {
+        const wrappedSched = function (...args) {
+            if (!isTxTipsAllowed()) {
+                clearModalLiveTipsOnly();
+                return;
+            }
+            return _origScheduleLiveTips.apply(this, args);
+        };
+        wrappedSched._modeWrapped = true;
+        window.scheduleTxLiveTipsUpdate = wrappedSched;
+    }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        renderSmsImporterUI();
+        if (!isTxTipsAllowed()) {
+            clearModalLiveTipsOnly();
+        } else if (!document.getElementById('transaction-modal')?.classList.contains('hidden')) {
+            window.scheduleTxLiveTipsUpdate?.(true);
+        }
+    });
+})();
 
 globalThis.LumenAppTxPacks = Object.freeze({
     syncTxRedesignUI: window.syncTxRedesignUI,

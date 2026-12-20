@@ -2450,6 +2450,251 @@ const setupProgressiveDisclosureForms = () => {
     });
 };
 
+// ============================================================
+// OPTIMIZACIÓN DE ACORDEONES DEL MENÚ LATERAL POR MODO (v2.3.1)
+// ============================================================
+(() => {
+    'use strict';
+
+    const SINGLE_DIRECT_LABELS = Object.freeze({
+        'drawer-debts': 'Préstamos',
+        'drawer-pockets': 'Bolsillos de Ahorro',
+        'drawer-analytics': 'Análisis Financiero'
+    });
+
+    const CANONICAL_ACCORDION_LABELS = Object.freeze({
+        'drawer-advisors-group': 'Asesores Inteligentes',
+        'drawer-card-advisor': 'Asesores Inteligentes',
+        'drawer-debts-group': 'Deudas y Cobros',
+        'drawer-debts': 'Deudas y Cobros',
+        'drawer-savings-group': 'Ahorro',
+        'drawer-pockets': 'Ahorro',
+        'drawer-reports-group': 'Reportes y Gráficos',
+        'drawer-analytics': 'Reportes y Gráficos',
+        'drawer-config-group': 'Configuración y Datos',
+        'drawer-backup': 'Configuración y Datos'
+    });
+
+    const resolveCanonicalGroupLabel = (grp, trigger, allSubs, labelSpan) => {
+        if (grp?.id && CANONICAL_ACCORDION_LABELS[grp.id]) {
+            return CANONICAL_ACCORDION_LABELS[grp.id];
+        }
+        for (const sub of allSubs) {
+            if (sub?.id && CANONICAL_ACCORDION_LABELS[sub.id]) {
+                return CANONICAL_ACCORDION_LABELS[sub.id];
+            }
+        }
+        return trigger?.dataset?.origLabel || labelSpan?.textContent?.trim() || '';
+    };
+
+    const getActiveModeRank = () => {
+        if (window.LumenModes?.getRank && window.LumenModes?.getMode) {
+            return window.LumenModes.getRank(window.LumenModes.getMode());
+        }
+        const raw = document.documentElement.getAttribute('data-lumen-mode') || 'expert';
+        return raw === 'essential' ? 1 : (raw === 'intermediate' ? 2 : 3);
+    };
+
+    const getModeRankVal = (modeName) => {
+        if (window.LumenModes?.getRank) return window.LumenModes.getRank(modeName);
+        return modeName === 'essential' ? 1 : (modeName === 'intermediate' ? 2 : 3);
+    };
+
+    const isSubItemVisibleInMode = (el, activeRank) => {
+        if (!el || el.classList.contains('hidden')) return false;
+        if (
+            (el.classList.contains('exclusive-feature') || el.classList.contains('exclusive-feature-flex')) &&
+            !document.body?.classList?.contains('exclusive-mode-active')
+        ) {
+            return false;
+        }
+        const minM = el.getAttribute('data-min-mode');
+        if (minM && getModeRankVal(minM) > activeRank) return false;
+        const maxM = el.getAttribute('data-max-mode');
+        if (maxM && getModeRankVal(maxM) < activeRank) return false;
+        return true;
+    };
+
+    const findTriggerLabelSpan = (triggerEl) => {
+        if (!triggerEl) return null;
+        const candidates = Array.from(triggerEl.querySelectorAll('span')).filter((sp) => {
+            if (sp.classList.contains('drawer-icon-box') || sp.classList.contains('drawer-chevron') || sp.classList.contains('drawer-item-arrow')) return false;
+            if (sp.closest('.drawer-icon-box') || sp.closest('.drawer-chevron')) return false;
+            return sp.children.length === 0 && sp.textContent.trim().length > 0;
+        });
+        return candidates[0] || null;
+    };
+
+    const readCleanSubItemLabel = (subEl) => {
+        if (!subEl) return '';
+        const explicit = SINGLE_DIRECT_LABELS[subEl.id];
+        if (explicit) return explicit;
+        const span = Array.from(subEl.querySelectorAll('span')).find((sp) =>
+            !sp.classList.contains('drawer-icon-box') &&
+            !sp.classList.contains('drawer-sub-arrow') &&
+            !sp.closest('.drawer-icon-box') &&
+            sp.children.length === 0 &&
+            sp.textContent.trim().length > 0
+        );
+        return (span ? span.textContent : subEl.textContent || '').replace(/[›»]/g, '').trim();
+    };
+
+    const tagDynamicDrawerSubItems = (drawerEl) => {
+        if (!drawerEl) return;
+        drawerEl.querySelectorAll('.drawer-accordion-content .drawer-sub-item').forEach((sub) => {
+            if (sub.hasAttribute('data-min-mode')) return;
+            const probe = `${sub.id || ''} ${sub.textContent || ''}`.toLowerCase();
+            if (/anual|matriz\s*12|control\s*anual|proyecci[oó]n\s*(?:de\s*)?efectivo|proyecci[oó]n\s*30/.test(probe)) {
+                sub.setAttribute('data-min-mode', 'expert');
+            } else if (/reporte.*pdf|imprimir.*pdf|pdf\s*ejecutivo|estado\s*de\s*cuenta/.test(probe)) {
+                sub.setAttribute('data-min-mode', 'intermediate');
+            } else if (/n[oó]mina|liquidaci[oó]n|uvt|par[aá]metros\s*legales|radar\s*dian/.test(probe)) {
+                sub.setAttribute('data-min-mode', 'expert');
+            }
+        });
+    };
+
+    const syncDrawerModeAccordions = () => {
+        if (typeof window.syncLumenModeDomMarkers === 'function') {
+            window.syncLumenModeDomMarkers();
+        }
+        const drawerEl = document.getElementById('side-drawer');
+        if (!drawerEl) return;
+
+        tagDynamicDrawerSubItems(drawerEl);
+        const activeRank = getActiveModeRank();
+
+        drawerEl.querySelectorAll('.drawer-accordion-group').forEach((grp) => {
+            const trigger = grp.querySelector('.drawer-accordion-trigger');
+            const content = grp.querySelector('.drawer-accordion-content');
+            if (!trigger || !content) return;
+
+            const allSubs = Array.from(content.querySelectorAll('.drawer-sub-item'));
+            if (allSubs.length === 0) return;
+
+            const visibleSubs = allSubs.filter((item) => isSubItemVisibleInMode(item, activeRank));
+            const labelSpan = findTriggerLabelSpan(trigger);
+            const canonicalLabel = resolveCanonicalGroupLabel(grp, trigger, allSubs, labelSpan);
+            if (canonicalLabel) {
+                trigger.dataset.origLabel = canonicalLabel;
+            }
+
+            // Cerrar siempre el acordeón al cambiar de modo para evitar estados huérfanos
+            if (visibleSubs.length <= 1) {
+                grp.classList.remove('open');
+                content.classList.add('hidden');
+                const chev = trigger.querySelector('.drawer-chevron');
+                if (chev) chev.style.transform = 'rotate(-90deg)';
+            }
+
+            if (visibleSubs.length === 0) {
+                grp.classList.add('lumen-mode-empty-group');
+                delete grp.dataset.singleDirect;
+                grp._singleDirectTarget = null;
+                if (labelSpan && trigger.dataset.origLabel) {
+                    labelSpan.textContent = trigger.dataset.origLabel;
+                }
+                return;
+            }
+
+            grp.classList.remove('lumen-mode-empty-group');
+
+            if (visibleSubs.length === 1) {
+                const onlyChild = visibleSubs[0];
+                grp.dataset.singleDirect = '1';
+                grp._singleDirectTarget = onlyChild;
+                trigger.dataset.directTargetId = onlyChild.id || '';
+                trigger.setAttribute('aria-expanded', 'false');
+                if (labelSpan) {
+                    const directLbl = readCleanSubItemLabel(onlyChild);
+                    if (directLbl) labelSpan.textContent = directLbl;
+                }
+            } else {
+                delete grp.dataset.singleDirect;
+                grp._singleDirectTarget = null;
+                delete trigger.dataset.directTargetId;
+                if (labelSpan && trigger.dataset.origLabel) {
+                    labelSpan.textContent = trigger.dataset.origLabel;
+                }
+            }
+        });
+
+        // Recalcular secciones vacías después del etiquetado por patrón
+        drawerEl.querySelectorAll('.drawer-sec-group').forEach((sec) => {
+            const directItems = Array.from(sec.querySelectorAll('.drawer-sec-items > .drawer-item, .drawer-sec-items > .drawer-accordion-group'));
+            if (directItems.length === 0) return;
+            const anyVisible = directItems.some((item) =>
+                !item.classList.contains('lumen-mode-empty-group') && isSubItemVisibleInMode(item, activeRank)
+            );
+            sec.classList.toggle('lumen-mode-empty-group', !anyVisible);
+        });
+    };
+
+    window.syncDrawerModeAccordions = syncDrawerModeAccordions;
+
+    // Interceptor en fase de captura: abre en 1 toque los acordeones con 1 solo hijo visible
+    const bindSingleDirectDrawerInterceptor = () => {
+        const drawerEl = document.getElementById('side-drawer');
+        if (!drawerEl || drawerEl.dataset.singleDirectBound === '1') return;
+        drawerEl.dataset.singleDirectBound = '1';
+
+        let touchStartY = 0;
+        let lastDirectFireAt = 0;
+
+        drawerEl.addEventListener('touchstart', (e) => {
+            if (e.touches && e.touches[0]) touchStartY = e.touches[0].clientY;
+        }, { passive: true, capture: true });
+
+        const handleSingleDirectTap = (e) => {
+            const trigger = e.target.closest('.drawer-accordion-trigger');
+            if (!trigger) return;
+            const grp = trigger.closest('.drawer-accordion-group');
+            if (!grp || grp.dataset.singleDirect !== '1' || !grp._singleDirectTarget) return;
+
+            if (e.type === 'touchend' && e.changedTouches && e.changedTouches[0]) {
+                if (Math.abs(e.changedTouches[0].clientY - touchStartY) > 10) return;
+            }
+
+            const now = Date.now();
+            if (now - lastDirectFireAt < 350) {
+                if (e.cancelable) e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                return;
+            }
+            lastDirectFireAt = now;
+
+            if (e.cancelable) e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            grp.classList.remove('open');
+            grp.querySelector('.drawer-accordion-content')?.classList.add('hidden');
+            const targetBtn = grp._singleDirectTarget;
+            if (targetBtn && typeof targetBtn.click === 'function') {
+                targetBtn.click();
+            }
+        };
+
+        drawerEl.addEventListener('touchend', handleSingleDirectTap, { capture: true, passive: false });
+        drawerEl.addEventListener('click', handleSingleDirectTap, true);
+    };
+
+    bindSingleDirectDrawerInterceptor();
+    window.addEventListener('lumen:mode-changed', () => {
+        bindSingleDirectDrawerInterceptor();
+        syncDrawerModeAccordions();
+    });
+    document.addEventListener('click', (ev) => {
+        if (ev.target.closest('#open-drawer-btn')) {
+            requestAnimationFrame(() => {
+                bindSingleDirectDrawerInterceptor();
+                syncDrawerModeAccordions();
+            });
+        }
+    }, true);
+})();
+
 const bootApp = () => {
     window.applyMotionPreferencesUI?.();
 
@@ -2474,8 +2719,12 @@ const bootApp = () => {
     initMonthlyRecapEntryPoints();
     setupDrawerSerialHierarchy();
     setupProgressiveDisclosureForms();
+    window.syncDrawerModeAccordions?.();
     // Segunda pasada en micro-turno para absorber campos inyectados al final de modules.js (ciclo/cuota pagada)
-    setTimeout(setupProgressiveDisclosureForms, 0);
+    setTimeout(() => {
+        setupProgressiveDisclosureForms();
+        window.syncDrawerModeAccordions?.();
+    }, 0);
 };
 
 if (document.readyState === 'loading') {

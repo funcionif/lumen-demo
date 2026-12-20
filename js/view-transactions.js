@@ -87,6 +87,68 @@
         }
     };
 
+    const hasModeFeature = (featureKey) => {
+        if (typeof window.hasLumenFeature === 'function') {
+            return window.hasLumenFeature(featureKey);
+        }
+        return true;
+    };
+
+    const syncOmniModalModeMarkers = () => {
+        const setMin = (el, minMode) => {
+            if (el && el.getAttribute('data-min-mode') !== minMode) {
+                el.setAttribute('data-min-mode', minMode);
+            }
+        };
+
+        // Nivel Intermedio
+        setMin(document.getElementById('tx-templates-strip'), 'intermediate');
+        setMin(document.getElementById('tx-pending-toggle-row'), 'intermediate');
+        setMin(document.getElementById('tx-advanced-disclosure'), 'intermediate');
+        setMin(document.getElementById('lumi-quincena-tip-tx'), 'intermediate');
+        setMin(document.getElementById('transfer-debt-allocation-box'), 'intermediate');
+
+        // Cuotas TC: ocultas en Esencial para registros nuevos (1 cuota por defecto), visibles si edita compra diferida previa
+        const ccBox = document.getElementById('cc-installments-box');
+        if (ccBox) {
+            const instVal = parseInt(document.getElementById('trans-installments')?.value, 10) || 1;
+            if (isEditMode() && instVal > 1) {
+                ccBox.removeAttribute('data-min-mode');
+            } else {
+                setMin(ccBox, 'intermediate');
+            }
+        }
+
+        // Atajo "Mañana" en píldoras rápidas de fecha -> desde Intermedio (Esencial deja Hoy / Ayer)
+        document.querySelectorAll('#tx-quick-date-pills button').forEach((btn) => {
+            const txt = (btn.textContent || '').trim().toLowerCase();
+            if (txt === 'mañana' || btn.getAttribute('data-day-offset') === '1') {
+                setMin(btn, 'intermediate');
+            }
+        });
+
+        // Nivel Experto
+        setMin(document.getElementById('tx-currency-pills'), 'expert');
+        setMin(document.getElementById('quick-payroll-shortcut'), 'expert');
+        setMin(document.getElementById('btn-toggle-sms-importer'), 'expert');
+        setMin(document.getElementById('tx-sms-importer-wrap'), 'expert');
+        setMin(document.getElementById('tx-gmf-impact-box'), 'expert');
+        setMin(document.getElementById('tx-shared-trip-controls'), 'expert');
+
+        const tagsGroup = document.getElementById('group-tags') || document.getElementById('trans-tags')?.closest('.form-group');
+        setMin(tagsGroup, 'expert');
+
+        const fianzaBox = document.getElementById('trans-fianza')?.closest('.form-row, .form-group');
+        setMin(fianzaBox, 'expert');
+        const fianzaIvaRow = document.getElementById('trans-fianza-iva')?.closest('.switch-row, .form-group, label');
+        setMin(fianzaIvaRow, 'expert');
+
+        const cxcRepayBox = document.getElementById('tx-cxc-repay-mode')?.closest('.glass-sub-box, .form-group');
+        setMin(cxcRepayBox, 'expert');
+        const cxcWaiveRow = document.getElementById('tx-cxc-waive-interest')?.closest('.switch-row, .form-group, label');
+        setMin(cxcWaiveRow, 'expert');
+    };
+
     // --- 2. LIMPIAR BORDES EN LÍNEA Y OCULTAR BARRA DUPLICADA ---
     const cleanModalChrome = () => {
         const modal = document.getElementById(MODAL_ID);
@@ -94,6 +156,7 @@
 
         const txType = getCurrentType();
         modal.setAttribute('data-tx-mode', txType);
+        syncOmniModalModeMarkers();
 
         const sheet = modal.querySelector('.modal-content');
         if (sheet) {
@@ -343,7 +406,11 @@
     const syncAdvancedSectionsByMode = () => {
         const txType = getCurrentType();
         const editing = isEditMode();
+        const allowTags = hasModeFeature('tags');
+        const allowSharedTrip = hasModeFeature('trip_multileg_group');
 
+        const drawer = document.getElementById('tx-advanced-disclosure');
+        const secOrg = document.getElementById('tx-adv-sec-org');
         const secDist = document.getElementById('tx-adv-sec-dist');
         const secAuto = document.getElementById('tx-adv-sec-auto');
         const splitBtn = document.getElementById('tx-adv-split-trigger');
@@ -353,6 +420,7 @@
         const budgetGroup = document.getElementById('group-budgeted-amount');
 
         const tripSharedActive = Boolean(
+            allowSharedTrip &&
             document.getElementById('tx-shared-trip-controls') &&
             !document.getElementById('tx-shared-trip-controls').classList.contains('hidden')
         );
@@ -383,12 +451,30 @@
         if (secAuto) {
             secAuto.classList.toggle('hidden', editing);
         }
+
+        const budgetVisible = Boolean(
+            budgetGroup &&
+            !budgetGroup.classList.contains('hidden') &&
+            !budgetGroup.classList.contains('tx-budget-empty')
+        );
+        if (secOrg) {
+            secOrg.classList.toggle('hidden', !allowTags && !budgetVisible);
+        }
+
+        if (drawer) {
+            syncOmniModalModeMarkers();
+            const noOrg = !secOrg || secOrg.classList.contains('hidden');
+            const noDist = !secDist || secDist.classList.contains('hidden');
+            const noAuto = !secAuto || secAuto.classList.contains('hidden');
+            drawer.classList.toggle('lumen-mode-empty-group', noOrg && noDist && noAuto);
+        }
     };
 
     const getAdvancedActiveDetails = () => {
         const activeLabels = [];
+        const allowTags = hasModeFeature('tags');
         const tagsVal = (document.getElementById('trans-tags')?.value || '').trim();
-        if (tagsVal.length > 0) {
+        if (tagsVal.length > 0 && (allowTags || isEditMode())) {
             const firstTag = tagsVal.split(/\s+/)[0];
             activeLabels.push(firstTag.startsWith('#') ? firstTag : `#${firstTag}`);
         }
@@ -424,6 +510,7 @@
         const subEl = document.getElementById('tx-adv-smart-subtitle');
         if (!drawer || !pill || !subEl) return;
 
+        const allowTags = hasModeFeature('tags');
         const activeLabels = getAdvancedActiveDetails();
         const count = activeLabels.length;
 
@@ -441,7 +528,8 @@
         if (txType === 'expense') {
             const coinVisible = Boolean(document.getElementById('coin-round-wrapper') && !document.getElementById('coin-round-wrapper').classList.contains('hidden'));
             const sharedVisible = Boolean(document.getElementById('shared-expense-wrapper') && !document.getElementById('shared-expense-wrapper').classList.contains('hidden'));
-            const parts = ['Etiquetas'];
+            const parts = [];
+            if (allowTags) parts.push('Etiquetas');
             if (coinVisible) parts.push('Vuelto');
             if (sharedVisible) parts.push('Compartido');
             if (!isEditMode()) {
@@ -449,11 +537,15 @@
             }
             subEl.textContent = parts.join(' · ');
         } else if (txType === 'income') {
-            const parts = ['Reembolso', 'Etiquetas'];
+            const parts = ['Reembolso'];
+            if (allowTags) parts.push('Etiquetas');
             if (!isEditMode()) parts.push('Dividir', 'Repetir');
             subEl.textContent = parts.join(' · ');
         } else {
-            subEl.textContent = isEditMode() ? 'Etiquetas' : 'Etiquetas · Repetir';
+            const parts = [];
+            if (allowTags) parts.push('Etiquetas');
+            if (!isEditMode()) parts.push('Repetir');
+            subEl.textContent = parts.join(' · ');
         }
     };
 
@@ -538,6 +630,10 @@
             setTimeout(enhanceTransferAllocationCard, 30);
         }
 
+        if (id === 'trans-category') {
+            setTimeout(syncAdvancedSectionsByMode, 35);
+        }
+
         if (['trans-tags', 'is-shared-expense', 'tx-is-refund-check', 'trans-recurrence', 'is-coin-round'].includes(id)) {
             syncAdvancedSmartSummary();
         }
@@ -597,7 +693,16 @@
                 syncAdvancedSmartSummary();
             }).observe(coinWrap, { attributes: true, attributeFilter: ['class'] });
         }
-    };
+
+        };
+
+    window.addEventListener('lumen:mode-changed', () => {
+        syncOmniModalModeMarkers();
+        const modal = document.getElementById(MODAL_ID);
+        if (modal && !modal.classList.contains('hidden')) {
+            refreshSmartTransactionView(false);
+        }
+    });
 
     const boot = () => {
         wrapSegmentedUISync();

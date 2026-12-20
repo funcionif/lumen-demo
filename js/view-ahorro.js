@@ -9,6 +9,7 @@
 // BLOQUE DE CDT / CDAT PARA EL RESUMEN DEL MES (RECAP)
 // ============================================================
 function buildCDTRecapBlock(monthlyNetBalance = 0) {
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('cdt_portfolio')) return '';
     if (typeof getCDTPortfolioInsights !== 'function') return '';
     const info = getCDTPortfolioInsights();
 
@@ -1664,6 +1665,7 @@ const renderPocketsView = () => {
     }
 
     if (typeof renderPocketsSavingsLadder === 'function') renderPocketsSavingsLadder();
+    window.syncPocketsSurfaceByMode?.();
 };
 
 let savingsLadderSelectedMonths = null;
@@ -3184,6 +3186,165 @@ const runSavingsSimulation = (showAlertOnError = false) => {
     `;
 };
 
+
+// ============================================================
+// BOLSILLOS Y AHORRO PROGRESIVOS POR MODO DE USO (v2.3.1)
+// ============================================================
+(() => {
+    'use strict';
+
+    const getActiveRank = () => {
+        if (window.LumenModes?.getRank && window.LumenModes?.getMode) {
+            return window.LumenModes.getRank(window.LumenModes.getMode());
+        }
+        const raw = document.documentElement.getAttribute('data-lumen-mode') || 'expert';
+        return raw === 'essential' ? 1 : (raw === 'intermediate' ? 2 : 3);
+    };
+
+    const getModeRank = (modeName) => {
+        if (window.LumenModes?.getRank) return window.LumenModes.getRank(modeName);
+        return modeName === 'essential' ? 1 : (modeName === 'intermediate' ? 2 : 3);
+    };
+
+    const setMinMode = (el, minMode) => {
+        if (el && el.getAttribute('data-min-mode') !== minMode) {
+            el.setAttribute('data-min-mode', minMode);
+        }
+    };
+
+    const markFieldMinMode = (controlId, minMode) => {
+        const ctrl = document.getElementById(controlId);
+        if (!ctrl) return;
+        const grp = ctrl.closest('.form-group, .switch-row, .pe-flat-row') || ctrl;
+        setMinMode(grp, minMode);
+    };
+
+    const balancePocketFormRows = (formId, activeRank) => {
+        const formEl = document.getElementById(formId);
+        if (!formEl) return;
+
+        formEl.querySelectorAll('.form-row').forEach((row) => {
+            const groups = Array.from(row.children).filter((ch) => ch.classList?.contains('form-group'));
+            if (groups.length === 0) return;
+            const visibleGroups = groups.filter((g) => {
+                if (g.classList.contains('hidden')) return false;
+                const minM = g.getAttribute('data-min-mode');
+                return !minM || getModeRank(minM) <= activeRank;
+            });
+            row.classList.toggle('lumen-mode-empty-group', visibleGroups.length === 0);
+            groups.forEach((g) => { g.style.gridColumn = ''; });
+            if (visibleGroups.length === 1 && groups.length > 1) {
+                visibleGroups[0].style.gridColumn = '1 / -1';
+            }
+        });
+    };
+
+    const syncPocketsSurfaceByMode = () => {
+        const rank = getActiveRank();
+        const allowYields = rank >= 2;
+
+        // 1. Pestañas (Mis Bolsillos | Calculadora), Escalera y Panel de Ganancias -> desde Intermedio
+        setMinMode(document.getElementById('pockets-mode-tabs'), 'intermediate');
+        setMinMode(document.getElementById('pockets-savings-ladder-box'), 'intermediate');
+        setMinMode(document.getElementById('btn-open-earnings-dashboard'), 'intermediate');
+
+        const quotaStatCell = document.getElementById('pockets-modal-quota')?.parentElement;
+        if (quotaStatCell && !quotaStatCell.querySelector('#pockets-modal-total')) {
+            setMinMode(quotaStatCell, 'intermediate');
+        }
+        const yieldsStatCell = document.getElementById('pockets-modal-yields')?.parentElement;
+        if (yieldsStatCell && !yieldsStatCell.querySelector('#pockets-modal-total')) {
+            setMinMode(yieldsStatCell, 'intermediate');
+        }
+
+        if (rank < 2) {
+            const simView = document.getElementById('pockets-tab-sim-view');
+            if (simView && !simView.classList.contains('hidden') && typeof switchPocketsModalTab === 'function') {
+                switchPocketsModalTab('pockets');
+            }
+            document.getElementById('pocket-yield-modal')?.classList.add('hidden');
+            document.getElementById('pockets-earnings-modal')?.classList.add('hidden');
+        }
+
+        // 2. Botón "Rendim." dentro de cada tarjeta de bolsillo -> desde Intermedio
+        document.querySelectorAll('#pockets-list-container .pocket-actions-row').forEach((row) => {
+            row.querySelectorAll('[data-lumen-cmd="openPocketAction"]').forEach((btn) => {
+                const argsRaw = btn.getAttribute('data-lumen-args') || '';
+                if (argsRaw.includes('"yield"')) {
+                    setMinMode(btn, 'intermediate');
+                }
+            });
+            row.style.gridTemplateColumns = allowYields ? '' : 'repeat(2, minmax(0, 1fr))';
+        });
+
+        // 3. Formularios de creación y edición de bolsillo
+        ['new-pocket-quota', 'new-pocket-rate', 'new-pocket-include-balance', 'edit-pocket-quota', 'edit-pocket-rate', 'edit-pocket-include-balance'].forEach((id) => {
+            markFieldMinMode(id, 'intermediate');
+        });
+        setMinMode(document.getElementById('new-pocket-quota-hint'), 'intermediate');
+        setMinMode(document.getElementById('edit-pocket-quota-hint'), 'intermediate');
+        setMinMode(document.getElementById('btn-recalc-edit-pocket-quota'), 'intermediate');
+
+        ['new-pocket-payroll', 'edit-pocket-payroll'].forEach((id) => {
+            markFieldMinMode(id, 'expert');
+        });
+
+        balancePocketFormRows('add-pocket-form', rank);
+        balancePocketFormRows('edit-pocket-form', rank);
+    };
+
+    window.syncPocketsSurfaceByMode = syncPocketsSurfaceByMode;
+
+    if (typeof window.openPocketAction === 'function' && !window.openPocketAction._modeGuarded) {
+        const origPocketAct = window.openPocketAction;
+        const wrappedPocketAct = function (id, actionType) {
+            if (actionType === 'yield' && typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('pockets_yields')) {
+                return;
+            }
+            return origPocketAct.apply(this, arguments);
+        };
+        wrappedPocketAct._modeGuarded = true;
+        window.openPocketAction = wrappedPocketAct;
+    }
+
+    if (typeof window.openEditPocket === 'function' && !window.openEditPocket._modeWrapped) {
+        const origOpenEdit = window.openEditPocket;
+        const wrappedOpenEdit = function (...args) {
+            const res = origOpenEdit.apply(this, args);
+            syncPocketsSurfaceByMode();
+            return res;
+        };
+        wrappedOpenEdit._modeWrapped = true;
+        window.openEditPocket = wrappedOpenEdit;
+    }
+
+    if (typeof window.openSavingsSection === 'function' && !window.openSavingsSection._modeWrapped) {
+        const origOpenSav = window.openSavingsSection;
+        const wrappedOpenSav = function (section = 'pockets') {
+            const allowCalc = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('advisors_basic');
+            const safeSec = (!allowCalc && section === 'simulator') ? 'pockets' : section;
+            const res = origOpenSav.call(this, safeSec);
+            syncPocketsSurfaceByMode();
+            return res;
+        };
+        wrappedOpenSav._modeWrapped = true;
+        window.openSavingsSection = wrappedOpenSav;
+    }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        if (!document.getElementById('pockets-modal')?.classList.contains('hidden')) {
+            renderPocketsView();
+        } else {
+            syncPocketsSurfaceByMode();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => syncPocketsSurfaceByMode(), { once: true });
+    } else {
+        syncPocketsSurfaceByMode();
+    }
+})();
 
 globalThis.LumenViewAhorro = Object.freeze({
     renderPocketsView,

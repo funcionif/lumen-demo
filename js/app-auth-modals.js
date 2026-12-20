@@ -1021,12 +1021,8 @@ document.addEventListener('click', (e) => {
             setTimeout(() => { btn.innerText = origText; }, 1400);
         }
     } else if (e.target.closest('#profile-modal-name')) {
-        document.getElementById('profile-main-view')?.classList.add('hidden');
-        document.querySelectorAll('.profile-body').forEach(v => v.classList.add('hidden'));
-        const themeView = document.getElementById('profile-theme-view');
-        if (themeView) {
-            themeView.classList.remove('hidden');
-            themeView.scrollTop = 0;
+        if (typeof window.openProfileAccountView === 'function') {
+            window.openProfileAccountView();
         }
     }
 });

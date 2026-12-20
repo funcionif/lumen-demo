@@ -235,7 +235,7 @@ body.app-locked {
     height: 100%;
 }
 
-body.app-locked > *:not(#lumen-splash-screen):not(#auth-overlay):not(#universal-info-modal):not(#sw-update-toast):not(.sw-toast):not(#bento-confirm-modal):not(#bento-alert-modal):not(#bento-backup-pass-modal):not(#bento-copy-fallback-modal):not(#safe-delete-modal):not(#reset-app-confirm-modal):not(#recovery-success-modal) {
+body.app-locked > *:not(#lumen-splash-screen):not(#auth-overlay):not(#universal-info-modal):not(#lumen-mode-matrix-modal):not(#sw-update-toast):not(.sw-toast):not(#bento-confirm-modal):not(#bento-alert-modal):not(#bento-backup-pass-modal):not(#bento-copy-fallback-modal):not(#safe-delete-modal):not(#reset-app-confirm-modal):not(#recovery-success-modal) {
     visibility: hidden !important;
     opacity: 0 !important;
     pointer-events: none !important;
@@ -1459,3 +1459,882 @@ details > summary::-webkit-details-marker { display: none; }
 
 .switch input:checked + .slider { background-color: var(--sem-income); }
 .switch input:checked + .slider::before { transform: translateX(18px); }
+
+/* ==========================================================================
+   MODOS DE USO PROGRESIVOS (v2.3.1) — ESENCIAL · INTERMEDIO · EXPERTO
+   Capa declarativa de visibilidad + selector en Perfil, Drawer y Onboarding
+   ========================================================================== */
+
+/* 1. Motor declarativo de visibilidad por nivel */
+html[data-lumen-mode="essential"] [data-min-mode="intermediate"],
+html[data-lumen-mode="essential"] [data-min-mode="expert"],
+html[data-lumen-mode="intermediate"] [data-min-mode="expert"] {
+    display: none !important;
+}
+
+html[data-lumen-mode="intermediate"] [data-max-mode="essential"],
+html[data-lumen-mode="expert"] [data-max-mode="essential"],
+html[data-lumen-mode="expert"] [data-max-mode="intermediate"] {
+    display: none !important;
+}
+
+.lumen-mode-empty-group {
+    display: none !important;
+}
+
+/* Evitar separadores huérfanos en listas editoriales cuando el último ítem visible precede a ítems ocultos */
+html[data-lumen-mode="essential"] #profile-modal .profile-sec-group:not(:has(.profile-menu-btn:not([data-min-mode="intermediate"]):not([data-min-mode="expert"]):not(.hidden))),
+html[data-lumen-mode="intermediate"] #profile-modal .profile-sec-group:not(:has(.profile-menu-btn:not([data-min-mode="expert"]):not(.hidden))) {
+    display: none !important;
+}
+
+/* 2. Pie compacto de modo en el menú lateral (#side-drawer) */
+.drawer-mode-footer {
+    flex-shrink: 0;
+    padding: 10px 14px calc(12px + var(--safe-bottom)) 14px;
+    background-color: var(--modal-bg);
+    border-top: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    border-bottom-right-radius: 24px;
+}
+
+.drawer-mode-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color calc(140ms * var(--lumen-anim-scale, 1)) ease, border-color calc(140ms * var(--lumen-anim-scale, 1)) ease;
+}
+
+.drawer-mode-pill:active {
+    background-color: var(--hover-bg);
+}
+
+.drawer-mode-pill-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.drawer-mode-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    flex-shrink: 0;
+}
+
+.drawer-mode-pill.is-essential {
+    border-color: color-mix(in srgb, var(--sem-income) 32%, var(--border-color));
+    background-color: color-mix(in srgb, var(--sem-income) 9%, var(--surface-subtle));
+}
+
+.drawer-mode-pill.is-essential .drawer-mode-dot {
+    background-color: var(--sem-income);
+}
+
+.drawer-mode-pill.is-intermediate {
+    border-color: var(--accent-border);
+    background-color: color-mix(in srgb, var(--accent) 8%, var(--surface-subtle));
+}
+
+.drawer-mode-pill.is-intermediate .drawer-mode-dot {
+    background-color: var(--accent);
+}
+
+.drawer-mode-pill.is-expert .drawer-mode-dot {
+    background-color: var(--text-main);
+}
+
+.drawer-mode-pill-label {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.drawer-mode-pill-cta {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.drawer-mode-pill.is-essential .drawer-mode-pill-cta {
+    color: var(--sem-income);
+}
+
+/* 3. Tarjeta de Nivel de Uso en Mi Perfil (#profile-main-view) */
+.lumen-mode-card {
+    padding: 13px 14px;
+    border-radius: 16px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.lumen-mode-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.lumen-mode-card-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.lumen-mode-card-copy strong {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.lumen-mode-card-copy small {
+    display: block;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+    margin-top: 2px;
+}
+
+.lumen-mode-compare-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    background: transparent;
+    padding: 4px 6px;
+    border-radius: 8px;
+    color: var(--accent);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.lumen-mode-compare-btn:active {
+    background-color: var(--hover-bg);
+}
+
+.lumen-mode-segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 13px;
+    background-color: var(--modal-bg);
+    border: 1px solid var(--border-color);
+}
+
+.lumen-mode-seg-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 36px;
+    padding: 7px 6px;
+    border: none;
+    border-radius: 9px;
+    background-color: transparent;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color calc(150ms * var(--lumen-anim-scale, 1)) ease, color calc(150ms * var(--lumen-anim-scale, 1)) ease;
+}
+
+.lumen-mode-seg-btn.active {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.lumen-mode-seg-btn[data-mode-opt="essential"].active {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.lumen-mode-card-note {
+    margin: 0;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.38;
+}
+
+/* 4. Selector compacto de 3 pestañas + ficha protagonista (Onboarding + Modal Comparativo) */
+.lumen-mode-tabs-rail {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 4px;
+    border-radius: 15px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.lumen-mode-tab-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 46px;
+    padding: 7px 6px;
+    border-radius: 11px;
+    border: 1.5px solid transparent;
+    background-color: transparent;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    text-align: center;
+    min-width: 0;
+    transition: background-color calc(150ms * var(--lumen-anim-scale, 1)) ease, border-color calc(150ms * var(--lumen-anim-scale, 1)) ease, color calc(150ms * var(--lumen-anim-scale, 1)) ease;
+}
+
+.lumen-mode-tab-btn:active {
+    background-color: var(--hover-bg);
+}
+
+.lumen-mode-tab-name {
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.lumen-mode-tab-sub {
+    font-size: 0.5938rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    opacity: 0.85;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.lumen-mode-tab-btn.is-selected {
+    background-color: var(--surface-card);
+    border-color: var(--accent);
+}
+
+.lumen-mode-tab-btn.is-selected .lumen-mode-tab-name {
+    color: var(--text-main);
+}
+
+.lumen-mode-tab-btn.is-selected .lumen-mode-tab-sub {
+    color: var(--accent);
+    opacity: 1;
+}
+
+.lumen-mode-tab-btn[data-mode-card="essential"].is-selected {
+    border-color: var(--sem-income);
+}
+
+.lumen-mode-tab-btn[data-mode-card="essential"].is-selected .lumen-mode-tab-sub {
+    color: var(--sem-income);
+}
+
+.lumen-mode-tab-sub.is-active {
+    color: var(--accent);
+    opacity: 1;
+}
+
+.lumen-mode-tab-btn[data-mode-card="essential"] .lumen-mode-tab-sub.is-active,
+.lumen-mode-tab-btn[data-mode-card="essential"] .lumen-mode-tab-sub.is-recommended {
+    color: var(--sem-income);
+    opacity: 1;
+}
+
+.lumen-mode-panel {
+    padding: 11px 13px;
+    border-radius: 16px;
+    background-color: var(--surface-subtle);
+    border: 1.5px solid var(--accent-border);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.lumen-mode-panel[data-mode-pane="essential"] {
+    border-color: color-mix(in srgb, var(--sem-income) 36%, var(--border-color));
+    background-color: color-mix(in srgb, var(--sem-income) 6%, var(--surface-subtle));
+}
+
+.lumen-mode-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.lumen-mode-panel-title {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.2px;
+}
+
+.lumen-mode-includes-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    color: var(--accent);
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    white-space: nowrap;
+}
+
+.lumen-mode-panel[data-mode-pane="essential"] .lumen-mode-includes-pill {
+    color: var(--sem-income);
+    background-color: var(--sem-income-soft);
+    border-color: color-mix(in srgb, var(--sem-income) 32%, transparent);
+}
+
+.lumen-mode-panel-lead {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.lumen-mode-metrics-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.lumen-mode-metric-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 7px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    font-size: 0.625rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.lumen-mode-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 7px 0 0 0;
+    border-top: 1px dashed var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lumen-mode-checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 0.7031rem;
+    line-height: 1.34;
+    color: var(--text-muted);
+}
+
+.lumen-mode-matrix-trigger {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    margin-top: 2px;
+    padding: 7px 4px 1px 4px;
+    border: none;
+    border-top: 1px dashed var(--border-color);
+    background: transparent;
+    color: var(--accent);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+.lumen-mode-panel[data-mode-pane="essential"] .lumen-mode-matrix-trigger {
+    color: var(--sem-income);
+}
+
+/* Modal de Tabla Comparativa Completa (16 módulos) */
+#lumen-mode-matrix-modal {
+    z-index: 2880 !important;
+}
+
+.lumen-matrix-filter-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    margin-bottom: 10px;
+}
+
+.lumen-matrix-filter-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 32px;
+    padding: 5px 4px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lumen-matrix-filter-btn.is-active {
+    background-color: var(--surface-card);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.lumen-matrix-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.lumen-matrix-card {
+    padding: 11px 12px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.lumen-matrix-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.lumen-matrix-card-title {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.lumen-matrix-core-tag {
+    font-size: 0.5938rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lumen-matrix-tiers {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--border-color);
+}
+
+.lumen-matrix-tier-row {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    font-size: 0.7188rem;
+    line-height: 1.38;
+    color: var(--text-muted);
+}
+
+.lumen-matrix-tier-row.is-muted {
+    opacity: 0.52;
+}
+
+.lumen-matrix-tier-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 0.5938rem;
+    font-weight: 800;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.lumen-matrix-tier-pill.is-essential {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.lumen-matrix-tier-pill.is-intermediate {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.lumen-matrix-tier-pill.is-expert {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+.lumen-mode-checklist li strong {
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+.lumen-mode-check-mark {
+    width: 17px;
+    height: 17px;
+    border-radius: 6px;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 0.6875rem;
+    font-weight: 900;
+}
+
+.lumen-mode-panel[data-mode-pane="essential"] .lumen-mode-check-mark {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.lumen-mode-safety-note {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* Soporte Modo Rendimiento y Accesibilidad */
+body.no-animations .drawer-mode-pill,
+body.no-animations .lumen-mode-seg-btn,
+body.no-animations .lumen-mode-option-card {
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drawer-mode-pill,
+    .lumen-mode-seg-btn,
+    .lumen-mode-option-card {
+        transition: none;
+    }
+}
+
+/* ==========================================================================
+   SUBVISTA MI PERFIL Y CUENTA (js/view-perfil.js · v2.3.1)
+   ========================================================================== */
+#profile-modal .profile-hero-card.is-account-trigger {
+    cursor: pointer;
+    transition: transform calc(140ms * var(--lumen-anim-scale, 1)) ease;
+}
+
+#profile-modal .profile-hero-card.is-account-trigger:active {
+    transform: scale(0.99);
+}
+
+#profile-modal .profile-hero-card.is-account-trigger .profile-hero-edit-hint {
+    text-align: left;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-hero-account-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.profile-hero-mode-pill {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background-color: var(--hero-pill-bg, rgba(255, 255, 255, 0.16));
+    color: var(--hero-ink, #FFFFFF);
+    font-size: 0.6562rem;
+    font-weight: 800;
+    letter-spacing: 0.15px;
+    white-space: nowrap;
+}
+
+.profile-hero-chevron {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--hero-muted, rgba(255, 255, 255, 0.82));
+}
+
+#profile-account-view {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#profile-account-view.hidden {
+    display: none !important;
+}
+
+#profile-account-view > .pe-lead {
+    margin-bottom: 2px;
+}
+
+.profile-account-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-identity-card,
+.profile-auth-provider-card {
+    padding: 14px;
+    border-radius: 16px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.profile-identity-top {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.profile-account-avatar-lg {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--accent-border);
+    background-color: var(--accent);
+    color: var(--accent-ink, #FFFFFF);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.profile-account-avatar-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-account-avatar-inner.has-photo {
+    background-color: transparent;
+}
+
+.profile-account-avatar-inner img.profile-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.profile-account-avatar-initial {
+    font-size: 1.4375rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.profile-account-cam-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    border: 1.5px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-identity-meta {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.profile-identity-meta strong {
+    font-size: 0.9688rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.22;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-identity-meta small {
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.profile-photo-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+}
+
+.profile-photo-action-btn {
+    padding: 5px 10px;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    border-radius: 9px;
+}
+
+.profile-photo-action-btn.is-primary {
+    color: var(--accent);
+    border-color: var(--accent-border);
+    background-color: var(--surface-card);
+}
+
+.profile-photo-action-btn.is-danger {
+    color: var(--sem-danger);
+    border-color: color-mix(in srgb, var(--sem-danger) 28%, var(--border-color));
+    background-color: var(--surface-card);
+}
+
+.profile-name-field-block {
+    padding-top: 11px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.profile-name-field-block label {
+    font-size: 0.7188rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.profile-name-edit-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+}
+
+.profile-account-name-input {
+    min-height: 42px !important;
+    background-color: var(--surface-card) !important;
+    font-size: max(16px, 0.9375rem) !important;
+}
+
+.profile-account-save-btn {
+    width: auto !important;
+    min-height: 42px;
+    padding: 0 15px !important;
+    border-radius: 12px !important;
+    font-size: 0.8125rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap;
+}
+
+.profile-auth-provider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.profile-auth-provider-kicker {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.profile-auth-provider-title {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.profile-auth-provider-desc {
+    margin: 0;
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.44;
+}
+
+.profile-oauth-providers-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+body.no-animations #profile-modal .profile-hero-card.is-account-trigger {
+    transition: none;
+}

@@ -40,7 +40,9 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
         });
     }
 
-    if (window.LumenSecurity?.isVaultLocked?.() || typeof evaluateNextBestAction !== 'function') {
+    slot.setAttribute('data-min-mode', 'expert');
+    const allowNba = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('health_goals_nba');
+    if (!allowNba || window.LumenSecurity?.isVaultLocked?.() || typeof evaluateNextBestAction !== 'function') {
         slot.innerHTML = '';
         return;
     }
@@ -109,6 +111,11 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
 const updateHealthTrend = () => {
     const trendEl = document.getElementById('health-trend-indicator');
     if (!trendEl) return;
+    trendEl.setAttribute('data-min-mode', 'intermediate');
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('health_pillars')) {
+        trendEl.innerHTML = '';
+        return;
+    }
 
     const currentMonthId = getMonthId(viewDate);
     const currSnap = computeBalancesUpTo(currentMonthId);
@@ -241,6 +248,7 @@ document.getElementById('widget-financial-health')?.addEventListener('click', ()
             circleEl.style.strokeDashoffset = 263.9 - (263.9 * (hData.isNeutral ? 0 : hData.scores.global) / 100);
         }, 120);
     }
+    window.syncHealthModalModeUI?.(hData);
     hModal.classList.remove('hidden');
 });
 
@@ -1443,6 +1451,206 @@ if (!window._lumenAnalyticsBackBound) {
         }
     }, true);
 }
+
+// ============================================================
+// SALUD FINANCIERA PROGRESIVA (2 / 3 / 4 PILARES) Y ANALÍTICA POR MODO (v2.3.1)
+// ============================================================
+(() => {
+    'use strict';
+
+    const getActiveModeRank = () => {
+        if (window.LumenModes?.getRank && window.LumenModes?.getMode) {
+            return window.LumenModes.getRank(window.LumenModes.getMode());
+        }
+        const raw = document.documentElement.getAttribute('data-lumen-mode') || 'expert';
+        return raw === 'essential' ? 1 : (raw === 'intermediate' ? 2 : 3);
+    };
+
+    const setMinMode = (el, minMode) => {
+        if (el && el.getAttribute('data-min-mode') !== minMode) {
+            el.setAttribute('data-min-mode', minMode);
+        }
+    };
+
+    // 1. Adaptar window.calculateFinancialHealth al modo activo (2 / 3 / 4 pilares) conservando rawScores
+    const baseCalcHealth = window.LumenEstadisticas?.calculateFinancialHealth || window.calculateFinancialHealth;
+    if (typeof baseCalcHealth === 'function' && !window.calculateFinancialHealth?._modeHealthWrapped) {
+        const wrappedCalcHealth = function (monthId, snap, opts = {}) {
+            const rawRes = baseCalcHealth.call(this, monthId, snap);
+            if (!rawRes || typeof rawRes !== 'object') return rawRes;
+
+            const rank = opts?.forceFullPillars ? 3 : getActiveModeRank();
+            const rawScores = { ...(rawRes.scores || {}) };
+            const activePillars = rank === 1
+                ? ['flow', 'liquidity']
+                : (rank === 2 ? ['flow', 'liquidity', 'debt'] : ['flow', 'liquidity', 'debt', 'networth']);
+
+            let modeGlobal = rawScores.global || 0;
+            if (!rawRes.isNeutral) {
+                const sum = activePillars.reduce((acc, key) => acc + (Number(rawScores[key]) || 0), 0);
+                modeGlobal = Math.round(sum / activePillars.length);
+            }
+
+            return {
+                ...rawRes,
+                activePillars,
+                rawScores,
+                scores: {
+                    ...rawScores,
+                    global: modeGlobal
+                }
+            };
+        };
+        wrappedCalcHealth._modeHealthWrapped = true;
+        window.calculateFinancialHealth = wrappedCalcHealth;
+    }
+
+    // 2. Simplificar jerga técnica en consejos de pilares cuando el usuario está en Modo Esencial
+    const baseShowHealthTip = window.showHealthTip;
+    if (typeof baseShowHealthTip === 'function' && !baseShowHealthTip._modeTipWrapped) {
+        const wrappedShowTip = function (pillar) {
+            const rank = getActiveModeRank();
+            let safePillar = pillar || 'flow';
+            if (rank === 1 && (safePillar === 'debt' || safePillar === 'networth')) {
+                safePillar = 'flow';
+            } else if (rank === 2 && safePillar === 'networth') {
+                safePillar = 'debt';
+            }
+
+            const out = baseShowHealthTip.call(this, safePillar);
+            window._lastActiveHealthPillar = safePillar;
+
+            if (rank === 1) {
+                const descEl = document.getElementById('health-tip-desc');
+                if (descEl && descEl.innerHTML) {
+                    descEl.innerHTML = descEl.innerHTML
+                        .replace(/\s*\(Cuentas\s*\+\s*Bolsillos,\s*sin\s*CxC\)/gi, ' (Cuentas y Bolsillos)')
+                        .replace(/\s*\(Presupuesto\/Real\s*\+\s*Cuotas\)/gi, '')
+                        .replace(/\s*\(Meta:\s*[^)]+\)/gi, '');
+                }
+            }
+            return out;
+        };
+        wrappedShowTip._modeTipWrapped = true;
+        window.showHealthTip = wrappedShowTip;
+    }
+
+    const findModalSectionHost = (innerEl, modalRoot) => {
+        if (!innerEl || !modalRoot) return null;
+        let cur = innerEl;
+        while (
+            cur.parentElement &&
+            cur.parentElement !== modalRoot &&
+            !cur.parentElement.classList?.contains('modal-content') &&
+            !cur.parentElement.classList?.contains('sim-sheet-body')
+        ) {
+            if (cur.parentElement.querySelector?.('#pillar-score-flow')) break;
+            cur = cur.parentElement;
+        }
+        return cur.querySelector?.('#pillar-score-flow') ? null : cur;
+    };
+
+    // 3. Sincronizar micro-pilares y tira de cupo en el widget de Inicio (#widget-financial-health)
+    const syncDashboardHealthWidgetModeUI = () => {
+        const rank = getActiveModeRank();
+        setMinMode(document.getElementById('open-annual-from-analytics-btn'), 'expert');
+
+        const widget = document.getElementById('widget-financial-health');
+        if (!widget) return;
+
+        setMinMode(widget.querySelector('#dash-health-capacity-strip'), 'expert');
+
+        const cells = Array.from(widget.querySelectorAll('.lw-pillar-item, .health-pillar-cell, .health-mini-pillar-cell'));
+        cells.forEach((cell) => {
+            const txt = (cell.textContent || '').trim().toLowerCase();
+            cell.style.gridColumn = '';
+            if (/patrimonio/.test(txt)) {
+                setMinMode(cell, 'expert');
+            } else if (/deuda/.test(txt)) {
+                setMinMode(cell, 'intermediate');
+                if (rank === 2) cell.style.gridColumn = '1 / -1';
+            }
+        });
+    };
+
+    // 4. Sincronizar #health-modal (pilares, tendencia, capacidad, NBA y formulario de metas)
+    const syncHealthModalModeUI = (hDataOverride = null) => {
+        syncDashboardHealthWidgetModeUI();
+        const hModal = document.getElementById('health-modal');
+        if (!hModal) return;
+
+        const rank = getActiveModeRank();
+        setMinMode(document.getElementById('health-trend-indicator'), 'intermediate');
+        setMinMode(document.getElementById('health-nba-slot'), 'expert');
+
+        const debtScoreEl = document.getElementById('pillar-score-debt');
+        const nwScoreEl = document.getElementById('pillar-score-networth');
+        const debtCard = debtScoreEl?.closest('.health-pillar-btn, button') || debtScoreEl?.parentElement;
+        const nwCard = nwScoreEl?.closest('.health-pillar-btn, button') || nwScoreEl?.parentElement;
+
+        if (debtCard) {
+            setMinMode(debtCard, 'intermediate');
+            debtCard.style.gridColumn = rank === 2 ? '1 / -1' : '';
+        }
+        if (nwCard) {
+            setMinMode(nwCard, 'expert');
+            nwCard.style.gridColumn = '';
+        }
+
+        const capHost = findModalSectionHost(document.getElementById('cap-usage-badge'), hModal);
+        if (capHost) setMinMode(capHost, 'expert');
+
+        const goalsForm = document.getElementById('health-goals-form');
+        setMinMode(goalsForm, 'expert');
+        const goalsHost = findModalSectionHost(goalsForm, hModal);
+        if (goalsHost) setMinMode(goalsHost, 'expert');
+
+        // Seleccionar automáticamente el pilar activo con mayor oportunidad de mejora
+        const hData = hDataOverride || (
+            !window.LumenSecurity?.isVaultLocked?.() && typeof window.calculateFinancialHealth === 'function'
+                ? window.calculateFinancialHealth(getMonthId(viewDate), computeBalancesUpTo(getMonthId(viewDate)))
+                : null
+        );
+        if (hData && typeof window.showHealthTip === 'function') {
+            const allowed = rank === 1
+                ? ['flow', 'liquidity']
+                : (rank === 2 ? ['flow', 'liquidity', 'debt'] : ['flow', 'liquidity', 'debt', 'networth']);
+            const prevPillar = window._lastActiveHealthPillar;
+            const chosen = (prevPillar && allowed.includes(prevPillar))
+                ? prevPillar
+                : allowed.slice().sort((a, b) => (Number(hData.scores?.[a]) || 0) - (Number(hData.scores?.[b]) || 0))[0];
+            window.showHealthTip(chosen || 'flow');
+        }
+    };
+
+    window.syncDashboardHealthWidgetModeUI = syncDashboardHealthWidgetModeUI;
+    window.syncHealthModalModeUI = syncHealthModalModeUI;
+
+    if (typeof window.updateDashboard === 'function' && !window.updateDashboard._healthModeWrapped) {
+        const origUpd = window.updateDashboard;
+        const wrappedUpd = function (...args) {
+            const res = origUpd.apply(this, args);
+            syncDashboardHealthWidgetModeUI();
+            return res;
+        };
+        wrappedUpd._healthModeWrapped = true;
+        window.updateDashboard = wrappedUpd;
+    }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        syncDashboardHealthWidgetModeUI();
+        const hModal = document.getElementById('health-modal');
+        if (hModal && !hModal.classList.contains('hidden')) {
+            document.getElementById('widget-financial-health')?.click();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => syncDashboardHealthWidgetModeUI(), { once: true });
+    } else {
+        syncDashboardHealthWidgetModeUI();
+    }
+})();
 
 globalThis.LumenViewAnalitica = Object.freeze({
     formatSvgAxisVal,

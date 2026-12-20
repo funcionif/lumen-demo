@@ -396,14 +396,24 @@ document.addEventListener('lumen:tx-modal-close', () => {
         } else if (action === 'lumi' && typeof window.openLumenAssistant === 'function') {
             window.openLumenAssistant();
         } else if (action === 'notifications') {
-            if (typeof window.openSubscriptionsFlow === 'function') {
-                window.openSubscriptionsFlow();
-            } else if (typeof attemptCloseModals === 'function' && attemptCloseModals()) {
-                document.getElementById('subscriptions-modal')?.classList.remove('hidden');
-                if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+        const allowRecurring = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring');
+        if (!allowRecurring) {
+            if (typeof window.openNotificationsCenter === 'function') window.openNotificationsCenter();
+        } else if (typeof window.openSubscriptionsFlow === 'function') {
+            window.openSubscriptionsFlow();
+        } else if (typeof attemptCloseModals === 'function' && attemptCloseModals()) {
+            document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+            if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+        }
+        } else if (action === 'projection') {
+            const allowProj = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('cash_projection_30d');
+            if (allowProj && typeof window.openCashProjectionFlow === 'function') {
+                window.openCashProjectionFlow('15d');
+            } else if (typeof window.hasLumenFeature === 'function' && window.hasLumenFeature('calendar_basic') && typeof window.openFullCalendarModal === 'function') {
+                window.openFullCalendarModal();
+            } else if (typeof window.switchMainTab === 'function') {
+                window.switchMainTab('home');
             }
-        } else if (action === 'projection' && typeof window.openCashProjectionFlow === 'function') {
-            window.openCashProjectionFlow('15d');
         } else if (action === 'widget_settings') {
             openWidgetPrivacySettings();
         }
@@ -505,7 +515,11 @@ document.addEventListener('lumen:tx-modal-close', () => {
             });
         };
 
-        (financeData.subscriptions || []).forEach(sub => {
+        const canRec = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring');
+        const canAssets = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('fixed_assets');
+        const canPending = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_pending');
+
+        (canRec ? (financeData.subscriptions || []) : []).forEach(sub => {
             if (!sub || sub.status !== 'active' || sub.type === 'income' || sub.isPatrimonialOnly || !sub.nextBillingDate) return;
             if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
             const [y, m, d] = String(sub.nextBillingDate).split('-').map(Number);
@@ -539,22 +553,22 @@ document.addEventListener('lumen:tx-modal-close', () => {
             pushUnique(`debt_${debt.id}`, cleanTxt(debt.name), 'Cuota de crédito', nextDue.dueDate, nextDue.diffDays);
         });
 
-        if (typeof getAllUpcomingAssetObligations === 'function') {
-            getAllUpcomingAssetObligations(30, startDay).forEach(entry => {
-                const dueIso = String(entry?.metrics?.nextDueDate || entry?.obligation?.dueDate || '');
-                const [y, m, d] = dueIso.split('-').map(Number);
-                if (!y || !m || !d) return;
-                const dueDt = new Date(y, m - 1, d, 12, 0, 0);
-                const obName = cleanTxt(entry.obligation?.name || 'Obligación');
-                const assetName = cleanTxt(entry.assetName || '');
-                const fullLabel = assetName ? `${obName} · ${assetName}` : obName;
-                const dupSubKey = `sub_${obName.toLowerCase()}_${toIso(dueDt)}`;
-                if (seenKeys.has(dupSubKey)) return;
-                pushUnique(`ob_${entry.assetId}_${obName.toLowerCase()}`, fullLabel, 'Obligación anual', dueDt, entry.metrics.daysToDue ?? calcDiff(dueDt));
-            });
-        }
+        if (canAssets && typeof getAllUpcomingAssetObligations === 'function') {
+        getAllUpcomingAssetObligations(30, startDay).forEach(entry => {
+            const dueIso = String(entry?.metrics?.nextDueDate || entry?.obligation?.dueDate || '');
+            const [y, m, d] = dueIso.split('-').map(Number);
+            if (!y || !m || !d) return;
+            const dueDt = new Date(y, m - 1, d, 12, 0, 0);
+            const obName = cleanTxt(entry.obligation?.name || 'Obligación');
+            const assetName = cleanTxt(entry.assetName || '');
+            const fullLabel = assetName ? `${obName} · ${assetName}` : obName;
+            const dupSubKey = `sub_${obName.toLowerCase()}_${toIso(dueDt)}`;
+            if (seenKeys.has(dupSubKey)) return;
+            pushUnique(`ob_${entry.assetId}_${obName.toLowerCase()}`, fullLabel, 'Obligación anual', dueDt, entry.metrics.daysToDue ?? calcDiff(dueDt));
+        });
+    }
 
-        (financeData.transactions || []).forEach(tx => {
+    (canPending ? (financeData.transactions || []) : []).forEach(tx => {
             if (!tx || tx.isDeleted || tx.status !== 'pending' || tx.type !== 'expense') return;
             const txDate = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(tx, startDay) : new Date(tx.id);
             const diff = calcDiff(txDate);
@@ -636,6 +650,7 @@ document.addEventListener('lumen:tx-modal-close', () => {
 
         const card = document.createElement('div');
         card.id = 'android-home-widgets-optin-card';
+        card.setAttribute('data-min-mode', 'intermediate');
         card.style.cssText = 'padding:14px; border-radius:16px; border:1px solid var(--border-color); background:var(--card-inner-bg); margin-top:12px;';
         card.innerHTML = `
             <label style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; cursor:pointer;">
@@ -690,6 +705,10 @@ document.addEventListener('lumen:tx-modal-close', () => {
 
     document.getElementById('menu-notifications-btn')?.addEventListener('click', () => {
         setTimeout(ensureAndroidWidgetOptInCard, 30);
+    });
+
+    window.addEventListener('lumen:mode-changed', () => {
+        window.syncAndroidHomeWidgets?.();
     });
 
     ['btn-wipe-data', 'btn-wipe-data-fallback', 'btn-clear-demo'].forEach(btnId => {

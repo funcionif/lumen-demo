@@ -2380,14 +2380,8 @@ window.openTripLeftoverModal = (pocket, remainingBalance, tripName) => {
         optionsHtml += `</optgroup>`;
     }
     accSelect.innerHTML = optionsHtml;
-    const leftoverTrigTxt = document.querySelector('#bento-trigger-trip-leftover-account-select .bento-trigger-text');
-    const syncLeftoverTriggerText = () => {
-        if (!leftoverTrigTxt) return;
-        const opt = accSelect.options[accSelect.selectedIndex];
-        leftoverTrigTxt.textContent = (opt && opt.value) ? opt.textContent : 'Elegir cuenta o bolsillo...';
-    };
-    syncLeftoverTriggerText();
-    accSelect.onchange = syncLeftoverTriggerText;
+    accSelect.value = '';
+    accSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
     keepBtn.onclick = () => {
         modal.classList.add('hidden');
@@ -2401,9 +2395,10 @@ window.openTripLeftoverModal = (pocket, remainingBalance, tripName) => {
         }
 
         const now = new Date();
+        const txId = typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime()) : now.getTime();
         const formattedDate = `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
         const newTx = {
-            id: now.getTime(),
+            id: txId,
             monthId: getMonthId(now),
             type: 'transfer',
             status: 'closed',
@@ -2425,8 +2420,10 @@ window.openTripLeftoverModal = (pocket, remainingBalance, tripName) => {
         localStorage.setItem('myFinances', JSON.stringify(financeData));
 
         modal.classList.add('hidden');
+        if (typeof renderAccountSelects === 'function') renderAccountSelects();
         if (typeof updateDashboard === 'function') updateDashboard();
         if (typeof renderPocketsView === 'function') renderPocketsView();
+        window.showLumenToast?.('Saldo sobrante transferido correctamente', 'success');
     };
 
     modal.classList.remove('hidden');
@@ -2476,12 +2473,13 @@ const _exportActiveLegFxGlobals = (legObj) => {
 };
 
 window.resolveDefaultTripModalCurrency = () => {
+    const allowMultileg = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('trip_multileg_group');
     const editId = document.getElementById('edit-id')?.value || '';
     const txType = (document.getElementById('type')?.value || document.getElementById('trans-type')?.value || 'expense').toLowerCase();
     const isExpense = txType === 'expense' || txType === 'gasto';
     const cfg = _getNormalizedActiveTrip();
 
-    if (editId || !cfg.active || !isExpense || !cfg.hasMultiLegs) {
+    if (!allowMultileg || editId || !cfg.active || !isExpense || !cfg.hasMultiLegs) {
         _exportActiveLegFxGlobals(null);
         return 'COP';
     }
@@ -2554,8 +2552,10 @@ const _syncTripTagsInTxModal = (cfg, legObj = null) => {
 };
 
 const _renderTxTripLegSelectorBar = (cfg, isExpense, isNonTripEdit) => {
+    const allowMultileg = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('trip_multileg_group');
     let legBar = document.getElementById('tx-trip-leg-selector-bar');
-    if (!cfg.active || !cfg.hasMultiLegs || !isExpense || isNonTripEdit) {
+    if (legBar) legBar.setAttribute('data-min-mode', 'expert');
+    if (!allowMultileg || !cfg.active || !cfg.hasMultiLegs || !isExpense || isNonTripEdit) {
         legBar?.classList.add('hidden');
         return;
     }
@@ -2763,8 +2763,13 @@ const syncSharedTripPayerUI = () => {
     const ordinarySharedWrap = document.getElementById('shared-expense-wrapper');
     let sharedBox = document.getElementById('tx-shared-trip-controls');
 
-    if (!cfg.active || !cfg.isShared || !isExpense || isNonTripEdit) {
-        if (sharedBox) sharedBox.classList.add('hidden');
+    const allowGroupTrip = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('trip_multileg_group');
+    const preserveCompanionEdit = Boolean(editedTx && editedTx.account === 'CxC_Gastos_Acompanante');
+    if ((!allowGroupTrip && !preserveCompanionEdit) || !cfg.active || !cfg.isShared || !isExpense || isNonTripEdit) {
+        if (sharedBox) {
+            sharedBox.setAttribute('data-min-mode', 'expert');
+            sharedBox.classList.add('hidden');
+        }
         if (isExpense) ordinarySharedWrap?.classList.remove('hidden');
         const accSelect = document.getElementById('account') || document.getElementById('trans-account');
         if (accSelect) {
@@ -3208,6 +3213,86 @@ document.addEventListener('submit', (e) => {
 }, false);
 
 
+
+(() => {
+    'use strict';
+
+    const syncTripModeSurfaceByMode = () => {
+        const allowGroup = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('trip_multileg_group');
+
+        // 1. Guía de bienvenida de Modo Viaje: marcar el 4.º punto ("Varios destinos y gastos en grupo") como Experto
+        document.querySelectorAll('#trip-onboarding-view .privacy-point-item').forEach((item) => {
+            if (/varios\s+destinos|gastos\s+en\s+grupo/i.test(item.textContent || '')) {
+                item.setAttribute('data-min-mode', 'expert');
+            }
+        });
+
+        // 2. Secciones avanzadas del formulario y cajas de balance grupal
+        ['trip-legs-section', 'trip-shared-section', 'trip-modal-shared-balance-box'].forEach((id) => {
+            document.getElementById(id)?.setAttribute('data-min-mode', 'expert');
+        });
+
+        if (!allowGroup) {
+            ['trip-leg-currency-modal', 'trip-advance-modal', 'trip-settlement-modal', 'trip-shared-welcome-modal'].forEach((id) => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+        }
+
+        // 3. Banner activo en Inicio: ocultar píldoras multi-tramo y acciones grupales fuera de Experto
+        const banner = document.getElementById('active-trip-banner');
+        if (banner) {
+            banner.setAttribute('data-min-mode', 'intermediate');
+            banner.querySelectorAll('.trip-banner-group-actions, .trip-banner-legs-strip, [data-trip-leg-filter]').forEach((el) => {
+                el.setAttribute('data-min-mode', 'expert');
+            });
+        }
+    };
+
+    if (typeof window.renderTripModeBanner === 'function' && !window.renderTripModeBanner._modeWrapped) {
+        const origBanner = window.renderTripModeBanner;
+        const wrappedBanner = function (...args) {
+            const res = origBanner.apply(this, args);
+            syncTripModeSurfaceByMode();
+            return res;
+        };
+        wrappedBanner._modeWrapped = true;
+        window.renderTripModeBanner = wrappedBanner;
+    }
+
+    if (typeof window.openTripAdvanceModal === 'function' && !window.openTripAdvanceModal._modeGuarded) {
+        const origAdv = window.openTripAdvanceModal;
+        const guardedAdv = function (...args) {
+            if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('trip_multileg_group')) return;
+            return origAdv.apply(this, args);
+        };
+        guardedAdv._modeGuarded = true;
+        window.openTripAdvanceModal = guardedAdv;
+    }
+
+    if (typeof window.openTripSettlementModal === 'function' && !window.openTripSettlementModal._modeGuarded) {
+        const origSettle = window.openTripSettlementModal;
+        const guardedSettle = function (...args) {
+            if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('trip_multileg_group')) return;
+            return origSettle.apply(this, args);
+        };
+        guardedSettle._modeGuarded = true;
+        window.openTripSettlementModal = guardedSettle;
+    }
+
+    window.addEventListener('lumen:mode-changed', () => {
+        syncTripModeSurfaceByMode();
+        if (typeof window.renderTripModeBanner === 'function') window.renderTripModeBanner();
+        if (!document.getElementById('transaction-modal')?.classList.contains('hidden')) {
+            syncSharedTripPayerUI();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncTripModeSurfaceByMode, { once: true });
+    } else {
+        syncTripModeSurfaceByMode();
+    }
+})();
 
 globalThis.LumenViewViajes = Object.freeze({
     renderTripModeBanner: window.renderTripModeBanner,
