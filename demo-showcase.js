@@ -1,5 +1,5 @@
 // ============================================================================
-// LUMEN - MODO VITRINA / DEMO INTERACTIVA WEB (v2.3.0 Editorial)
+// LUMEN - MODO VITRINA / DEMO INTERACTIVA WEB (v2.3.1 Editorial)
 // Cargar SOLO en el sitio web de demostración, justo después de demo-data.js
 // y ANTES de security.js, theme.js y core.js. NUNCA incluir en Android/iOS.
 // ============================================================================
@@ -8,7 +8,7 @@
 
     const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.funcionif.lumen';
     const PLAY_STORE_CTA_TEXT = 'Obtener Lumen ($29.900)';
-    const DEMO_APP_VERSION = '2.3.0';
+    const DEMO_APP_VERSION = '2.3.1';
 
     if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
         return;
@@ -73,7 +73,7 @@
         ramStore.set('myFinancesTheme', bundle.theme || 'lumen');
         ramStore.set('myFinancesColorMode', bundle.colorMode || 'auto');
 
-        // Aterrizar directo en el Dashboard v2.3.0 sin modales promocionales ni guías iniciales
+        // Aterrizar directo en el Dashboard v2.3.1 sin modales promocionales ni guías iniciales
         ramStore.set('myFinancesAutoRecapSeenMonth', currMonthId);
         ramStore.set('myFinancesRecapDismissedMonth', currMonthId);
         ramStore.set('myFinancesLastSeenVersion', DEMO_APP_VERSION);
@@ -442,7 +442,7 @@
                 <div class="lumen-demo-left">
                     <span class="lumen-demo-dot"></span>
                     <div class="lumen-demo-copy">
-                        <span class="lumen-demo-title">Modo Demo • v2.3.0</span>
+                        <span class="lumen-demo-title">Modo Demo • v2.3.1</span>
                         <span class="lumen-demo-sub">Datos ficticios en memoria</span>
                     </div>
                 </div>
