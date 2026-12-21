@@ -1762,7 +1762,7 @@ const initAuthUI = async (forceLock = false) => {
     if (!bioAvailable) {
         const wHint = document.getElementById('welcome-biometric-hint');
         const pHint = document.getElementById('profile-biometric-hint');
-        const warningText = 'Requiere HTTPS o PWA instalada';
+        const warningText = 'Requiere HTTPS o app instalada';
         if (wHint) { wHint.textContent = warningText; wHint.style.color = 'var(--negative)'; }
         if (pHint) { pHint.textContent = warningText; pHint.style.color = 'var(--negative)'; }
         const wCheck = document.getElementById('welcome-use-biometric');
