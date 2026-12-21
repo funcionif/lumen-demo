@@ -1657,11 +1657,16 @@ const unlockAppSuccess = (migratedRecoveryCode = null) => {
     if (typeof window.applyMotionPreferencesUI === 'function') window.applyMotionPreferencesUI();
     else if (financeData?.preferences?.disableAnimations) document.body.classList.add('no-animations');
     if (typeof applyThemeUI === 'function') applyThemeUI(localStorage.getItem('myFinancesTheme') || 'lumen');
-    if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
-    if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
-    if (typeof updateTrashBadge === 'function') updateTrashBadge();
-    if (typeof goToday === 'function') goToday();
-    else if (typeof updateDashboard === 'function') updateDashboard();
+    const alreadyHydratedByVault = Boolean(window._lumenHydratedByVault);
+    window._lumenHydratedByVault = false;
+    if (!alreadyHydratedByVault) {
+        if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
+        if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
+        if (typeof updateTrashBadge === 'function') updateTrashBadge();
+        if (typeof window._hydrateBootDataViews === 'function') window._hydrateBootDataViews();
+        if (typeof goToday === 'function') goToday();
+        else if (typeof updateDashboard === 'function') updateDashboard();
+    }
 
     if (migratedRecoveryCode) {
         presentRecoveryCodeModal(migratedRecoveryCode);
@@ -1746,16 +1751,20 @@ const initAuthUI = async (forceLock = false) => {
     const splashEl = document.getElementById('lumen-splash-screen');
     if (splashEl && !splashEl.dataset.dismissed) {
         splashEl.dataset.dismissed = '1';
-        const isStandaloneAndroid = /Android/i.test(navigator.userAgent || '') && (
-            window.Capacitor?.isNativePlatform?.() ||
-            window.matchMedia?.('(display-mode: standalone)')?.matches
+        const isAndroidApp = document.documentElement.classList.contains('is-android') || (
+            /Android/i.test(navigator.userAgent || '') && (
+                window.Capacitor?.isNativePlatform?.() ||
+                window.matchMedia?.('(display-mode: standalone)')?.matches
+            )
         );
-        const skipAnim = forceLock || isStandaloneAndroid || document.body.classList.contains('no-animations');
-        if (!skipAnim) {
+        const skipAnim = forceLock || isAndroidApp || document.body.classList.contains('no-animations');
+        if (skipAnim) {
+            splashEl.remove();
+        } else {
             await new Promise((resolve) => setTimeout(resolve, 950));
+            splashEl.classList.add('splash-hide');
+            setTimeout(() => splashEl.remove(), 380);
         }
-        splashEl.classList.add('splash-hide');
-        setTimeout(() => splashEl.remove(), skipAnim ? 130 : 380);
     }
 
     const bioAvailable = await isBiometricHardwareAvailable();
@@ -1859,6 +1868,7 @@ document.getElementById('welcome-form')?.addEventListener('submit', async (e) =>
         syncUserUI();
         localStorage.setItem('myFinancesCoachmarksDone', 'true');
         document.getElementById('auth-overlay')?.classList.add('hidden');
+        if (typeof window._hydrateBootDataViews === 'function') window._hydrateBootDataViews();
         updateDashboard();
 
         if (usePin && recoveryCode) {

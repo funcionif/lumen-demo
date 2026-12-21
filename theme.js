@@ -6,6 +6,9 @@
 // ============================================================
 (function () {
     'use strict';
+    if (window.Capacitor?.getPlatform?.() === 'android' || /Android/i.test(navigator.userAgent || '')) {
+        document.documentElement.classList.add('is-android');
+    }
 
     const STORAGE_HARMONY_KEY = 'myFinancesHarmonyV1';
     const STORAGE_MODE_KEY = 'myFinancesColorMode';

@@ -910,6 +910,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
             const inst = Math.max(1, parseInt(t.installments, 10) || 1);
             const paid = Math.max(0, (parseInt(t.paidInstallments, 10) || 0) - rollbackPaid);
+            if (paid >= inst) return null;
             const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (inst === 1 && oneQuotaZero);
             const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
             const rateType = t.rateType || 'monthly';
@@ -987,7 +988,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
                 _baseSchedQ: baseSchedQ
             };
         })
-        .filter(item => item.remainingInstallments > 0 && item.remCapital > 0.01)
+        .filter(item => item && item.remainingInstallments > 0 && item.remCapital > 0.01)
         .sort((a, b) => a.tx.id - b.tx.id);
 
     if (rawItems.length === 0) return rawItems;
@@ -1181,7 +1182,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
                 cxcWaiveInterest: Boolean(isCxcTarget && t.cxcWaiveInterest)
             };
         })
-        .filter(item => item.remainingInstallments > 0 && item.remCapital > 0)
+        .filter(item => item && item.remainingInstallments > 0 && item.remCapital > 0)
         .sort((a, b) => a.tx.id - b.tx.id);
 };
 
@@ -1351,19 +1352,27 @@ const getLiabilityDueCycleState = (acc, currentBal, targetPayDate, refDate = cur
     }
 
     // Si la fecha límite evaluada venció ANTES de que la cuenta fuera registrada en Lumen, no exigirla como atrasada
+    const targetPayEndMs = new Date(targetPayDate.getFullYear(), targetPayDate.getMonth(), targetPayDate.getDate(), 23, 59, 59, 999).getTime();
     let earliestMs = Infinity;
     const idTsMatch = String(acc?.id || '').match(/_(\d{12,14})$/);
     if (idTsMatch && Number(idTsMatch[1]) > 946684800000) earliestMs = Number(idTsMatch[1]);
-    (financeData.transactions || []).forEach(t => {
-        if (!t.isDeleted && (String(t.account) === String(acc.id) || String(t.toAccount) === String(acc.id))) {
-            const ms = getTxEffectiveDateObj(t, currentDate).getTime();
-            if (ms > 946684800000 && ms < earliestMs) earliestMs = ms;
+    if (earliestMs > targetPayEndMs) {
+        const accIdStr = String(acc.id);
+        const allTxs = financeData.transactions || [];
+        for (let i = 0; i < allTxs.length; i++) {
+            const t = allTxs[i];
+            if (!t.isDeleted && (String(t.account) === accIdStr || String(t.toAccount) === accIdStr)) {
+                const ms = getTxEffectiveDateObj(t, currentDate).getTime();
+                if (ms > 946684800000 && ms < earliestMs) {
+                    earliestMs = ms;
+                    if (earliestMs <= targetPayEndMs) break;
+                }
+            }
         }
-    });
-    if (Number.isFinite(earliestMs)) {
+    }
+    if (Number.isFinite(earliestMs) && earliestMs > targetPayEndMs) {
         const firstDay = new Date(earliestMs);
         const firstDayStartMs = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate(), 0, 0, 0, 0).getTime();
-        const targetPayEndMs = new Date(targetPayDate.getFullYear(), targetPayDate.getMonth(), targetPayDate.getDate(), 23, 59, 59, 999).getTime();
         if (targetPayEndMs < firstDayStartMs) {
             return { isPaid: true, isBeforeCreation: true, remainingQuota: 0, baseQuota: 0, paidAmount: 0, cutDateObj, payWinStartMs, payWinEndMs };
         }

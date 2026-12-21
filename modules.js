@@ -1647,15 +1647,24 @@ const mountMotionControlsInProfile = () => {
     `;
     switchRow.insertAdjacentElement('afterend', wrap);
 
-    const setLumenAnimationSpeed = (nextSpeed) => {
-        if (!Object.prototype.hasOwnProperty.call(LUMEN_ANIM_SPEED_SCALES, nextSpeed)) return false;
-        financeData.preferences = financeData.preferences || {};
-        financeData.preferences.animationSpeed = nextSpeed;
-        localStorage.setItem('myFinancesAnimSpeed', nextSpeed);
-        localStorage.setItem('myFinances', JSON.stringify(financeData));
-        window.applyMotionPreferencesUI();
-        return true;
-    };
+    let _lumenMotionPrefSaveTimer = null;
+const scheduleMotionPrefsSave = () => {
+    if (_lumenMotionPrefSaveTimer) clearTimeout(_lumenMotionPrefSaveTimer);
+    _lumenMotionPrefSaveTimer = setTimeout(() => {
+        _lumenMotionPrefSaveTimer = null;
+        try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+    }, 120);
+};
+
+const setLumenAnimationSpeed = (nextSpeed) => {
+    if (!Object.prototype.hasOwnProperty.call(LUMEN_ANIM_SPEED_SCALES, nextSpeed)) return false;
+    financeData.preferences = financeData.preferences || {};
+    financeData.preferences.animationSpeed = nextSpeed;
+    localStorage.setItem('myFinancesAnimSpeed', nextSpeed);
+    window.applyMotionPreferencesUI();
+    scheduleMotionPrefsSave();
+    return true;
+};
 
     const openAnimSpeedPreviewModal = () => {
         if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList.contains('no-animations')) return;
@@ -1793,8 +1802,8 @@ const mountMotionControlsInProfile = () => {
         if (!LUMEN_WAVE_DURATION_OPTIONS.includes(ms)) return;
         financeData.preferences = financeData.preferences || {};
         financeData.preferences.txConfirmWaveMs = ms;
-        localStorage.setItem('myFinances', JSON.stringify(financeData));
         window.applyMotionPreferencesUI();
+        scheduleMotionPrefsSave();
     });
 
     wrap.querySelector('#btn-test-tx-confirm-wave')?.addEventListener('click', (ev) => {
@@ -1868,8 +1877,10 @@ document.getElementById('profile-enable-animations')?.addEventListener('change',
     const isEnabled = e.target.checked;
     financeData.preferences = financeData.preferences || {};
     financeData.preferences.disableAnimations = !isEnabled;
-    localStorage.setItem('myFinances', JSON.stringify(financeData));
     window.applyMotionPreferencesUI();
+    setTimeout(() => {
+        try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+    }, 120);
 });
 
 function syncCurrencyPrefs() {
@@ -4032,14 +4043,6 @@ const setupProgressiveDisclosureForms = () => {
         bindSingleDirectDrawerInterceptor();
         syncDrawerModeAccordions();
     });
-    document.addEventListener('click', (ev) => {
-        if (ev.target.closest('#open-drawer-btn')) {
-            requestAnimationFrame(() => {
-                bindSingleDirectDrawerInterceptor();
-                syncDrawerModeAccordions();
-            });
-        }
-    }, true);
 })();
 
 const bootApp = () => {
@@ -4054,19 +4057,34 @@ const bootApp = () => {
     initDashboardDragAndControls();
     toggleLiquidityHint('new-account-liquidity', 'new-account-liquidity-hint');
     toggleLiquidityHint('account-include-liquidity', 'edit-account-liquidity-hint');
-    syncCycleStartDayUI();
-    updateCycleRangeBadge();
-    updateTrashBadge();
-    renderAccountSelects();
-    renderCategoryOptions('expense');
-    renderTaxParamsUI();
-    renderSalaryUI(false);
-    initAuthUI(false);
-    updateDashboard();
-    initMonthlyRecapEntryPoints();
     setupDrawerSerialHierarchy();
     setupProgressiveDisclosureForms();
     window.syncDrawerModeAccordions?.();
+
+    window._hydrateBootDataViews = () => {
+        renderAccountSelects();
+        renderCategoryOptions('expense');
+        renderTaxParamsUI();
+        renderSalaryUI(false);
+        initMonthlyRecapEntryPoints();
+    };
+
+    const startsLocked = Boolean(
+        !authData ||
+        authData.pinEnabled ||
+        window.LumenSecurity?.isVaultLocked?.()
+    );
+
+    initAuthUI(false);
+
+    if (!startsLocked) {
+        syncCycleStartDayUI();
+        updateCycleRangeBadge();
+        updateTrashBadge();
+        window._hydrateBootDataViews();
+        updateDashboard();
+    }
+
     // Segunda pasada en micro-turno para absorber campos inyectados al final de modules.js (ciclo/cuota pagada)
     setTimeout(() => {
         setupProgressiveDisclosureForms();

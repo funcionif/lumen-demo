@@ -1713,6 +1713,7 @@ document.addEventListener('lumen:tx-modal-close', () => {
 
     // 2. Cascada de tarjetas y reinicio de scroll al tope al abrir cualquier ventana
 const initModalCardCascades = () => {
+    const isAndroid = document.documentElement.classList.contains('is-android');
     const cascadeIds = new Set([
         'accounts-modal',
         'cards-modal',
@@ -1723,22 +1724,16 @@ const initModalCardCascades = () => {
         'profile-modal'
     ]);
 
-    const scrollSelector = [
-        '.modal-content',
-        '.sim-sheet-body',
-        '.bento-picker-scroll',
-        '.profile-menu-list',
-        '.profile-body',
-        '.tx-form-scroll',
-        '.full-cal-scroll',
-        '.budget-scroll-body',
-        '.trip-sett-body',
-        '.arr-items-scroll',
-        '.calibrator-list',
-        '.lumi-chat-scroll',
-        '#accounts-list-view',
-        '#account-detail-view'
-    ].join(', ');
+    const scrollSelector = '.sim-sheet-body, .modal-content, .bento-picker-scroll, .profile-menu-list, .profile-body:not(.hidden), .tx-form-scroll, .full-cal-scroll, .budget-scroll-body, .lumi-chat-scroll, #accounts-list-view, #account-detail-view';
+    const openModalsSet = new Set();
+
+    const syncOpenModalBodyFlag = () => {
+        if (openModalsSet.size > 0) {
+            document.body?.classList.add('has-open-modal');
+        } else {
+            document.body?.classList.toggle('has-open-modal', Boolean(document.querySelector('.modal:not(.hidden)')));
+        }
+    };
 
     const resetModalScrollToTop = (modalEl) => {
         if (!modalEl) return;
@@ -1749,18 +1744,13 @@ const initModalCardCascades = () => {
             }
         }
 
-        const applyZero = () => {
+        requestAnimationFrame(() => {
             if (modalEl.classList.contains('hidden')) return;
             if (modalEl.scrollTop > 0) modalEl.scrollTop = 0;
-            modalEl.querySelectorAll(scrollSelector).forEach((el) => {
-                if (el.scrollTop > 0) el.scrollTop = 0;
-            });
-        };
-
-        applyZero();
-        requestAnimationFrame(() => {
-            applyZero();
-            requestAnimationFrame(applyZero);
+            const targets = modalEl.querySelectorAll(scrollSelector);
+            for (let i = 0; i < targets.length; i++) {
+                if (targets[i].scrollTop > 0) targets[i].scrollTop = 0;
+            }
         });
     };
 
@@ -1768,8 +1758,9 @@ const initModalCardCascades = () => {
         if (!modalEl || modalEl.dataset.cascadeBound === '1') return;
         modalEl.dataset.cascadeBound = '1';
 
-        const supportsCascade = cascadeIds.has(modalEl.id);
+        const supportsCascade = !isAndroid && cascadeIds.has(modalEl.id);
         let wasHidden = modalEl.classList.contains('hidden');
+        if (!wasHidden) openModalsSet.add(modalEl);
         let clearTimer = null;
 
         new MutationObserver(() => {
@@ -1783,10 +1774,14 @@ const initModalCardCascades = () => {
             }
 
             if (nowHidden) {
+                openModalsSet.delete(modalEl);
+                syncOpenModalBodyFlag();
                 if (supportsCascade) modalEl.classList.remove('lumen-cascade-active');
                 return;
             }
 
+            openModalsSet.add(modalEl);
+            syncOpenModalBodyFlag();
             resetModalScrollToTop(modalEl);
 
             if (!supportsCascade || prefersReduced()) {
@@ -1794,30 +1789,52 @@ const initModalCardCascades = () => {
                 return;
             }
 
-            modalEl.classList.remove('lumen-cascade-active');
-            void modalEl.offsetWidth;
             modalEl.classList.add('lumen-cascade-active');
-
             clearTimer = setTimeout(() => {
                 modalEl.classList.remove('lumen-cascade-active');
                 clearTimer = null;
-            }, 620);
+            }, 460);
         }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
     };
 
     document.querySelectorAll('.modal').forEach(bindModalLifecycle);
+    syncOpenModalBodyFlag();
 
     if (document.body && document.body.dataset.modalLifecycleObs !== '1') {
         document.body.dataset.modalLifecycleObs = '1';
         new MutationObserver((muts) => {
+            let removedAny = false;
             muts.forEach((m) => {
                 m.addedNodes.forEach((n) => {
                     if (n && n.nodeType === 1 && n.classList?.contains('modal')) {
                         bindModalLifecycle(n);
+                        if (!n.classList.contains('hidden')) {
+                            openModalsSet.add(n);
+                            syncOpenModalBodyFlag();
+                        }
                     }
                 });
+                m.removedNodes.forEach((n) => {
+                    if (openModalsSet.delete(n)) removedAny = true;
+                });
             });
+            if (removedAny) syncOpenModalBodyFlag();
         }).observe(document.body, { childList: true });
+    }
+
+    if (!document.body?.dataset?.inputFocusFlagBound) {
+        document.body.dataset.inputFocusFlagBound = '1';
+        const isEditable = (el) => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'));
+        document.addEventListener('focusin', (ev) => {
+            if (isEditable(ev.target)) document.body?.classList.add('has-input-focus');
+        }, true);
+        document.addEventListener('focusout', () => {
+            requestAnimationFrame(() => {
+                if (!isEditable(document.activeElement)) {
+                    document.body?.classList.remove('has-input-focus');
+                }
+            });
+        }, true);
     }
 };
 
@@ -3137,55 +3154,41 @@ document.addEventListener('click', (e) => {
             });
         }
 
-    const syncAndroidStatusBarTheme = () => {
-        const bridge = window.AndroidNativeBridge;
-        if (!bridge || typeof bridge.setDarkStatusBar !== 'function') return;
+    let _lastAndroidStatusBarDark = null;
 
-        const rootCls = `${document.documentElement?.className || ''} ${document.body?.className || ''}`.toLowerCase();
-        const dataColorMode = `${document.documentElement?.getAttribute('data-color-mode') || ''} ${document.body?.getAttribute('data-color-mode') || ''}`.toLowerCase();
-        const storedMode = String(localStorage.getItem('myFinancesColorMode') || '').toLowerCase();
+const syncAndroidStatusBarTheme = (force = false) => {
+    const bridge = window.AndroidNativeBridge;
+    if (!bridge || typeof bridge.setDarkStatusBar !== 'function') return;
 
-        const prefersDarkOS = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        let isDark = /(dark|oled|black|night)/.test(`${rootCls} ${dataColorMode} ${storedMode}`)
-            || ((!storedMode || storedMode === 'auto') && !dataColorMode.includes('light') && prefersDarkOS);
-        if (storedMode === 'light' || dataColorMode.includes('light')) isDark = false;
+    const dataColorMode = String(document.documentElement?.getAttribute('data-color-mode') || '').toLowerCase();
+    const storedMode = String(localStorage.getItem('myFinancesColorMode') || '').toLowerCase();
+    const prefersDarkOS = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-        if (!isDark && document.body) {
-            const bg = getComputedStyle(document.body).backgroundColor;
-            const rgb = bg && bg.match(/\d+/g);
-            if (rgb && rgb.length >= 3) {
-                const r = Number(rgb[0]), g = Number(rgb[1]), b = Number(rgb[2]);
-                const alpha = rgb[3] !== undefined ? Number(rgb[3]) : 1;
-                if (alpha > 0.2) {
-                    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-                    isDark = brightness < 128;
-                }
-            }
-        }
-        bridge.setDarkStatusBar(isDark);
-    };
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', syncAndroidStatusBarTheme);
+    let isDark;
+    if (dataColorMode === 'light' || storedMode === 'light') {
+        isDark = false;
+    } else if (dataColorMode === 'dark' || dataColorMode === 'black' || storedMode === 'dark' || storedMode === 'black') {
+        isDark = true;
     } else {
-        syncAndroidStatusBarTheme();
+        isDark = prefersDarkOS;
     }
-    setTimeout(syncAndroidStatusBarTheme, 150);
 
-    const themeObserver = new MutationObserver(() => syncAndroidStatusBarTheme());
-    if (document.documentElement) {
-        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'style'] });
-    }
-    if (document.body) {
-        themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'style'] });
-    } else {
-        document.addEventListener('DOMContentLoaded', () => {
-            if (document.body) {
-                themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'style'] });
-            }
-        });
-    }
-    window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', syncAndroidStatusBarTheme);
+    if (!force && _lastAndroidStatusBarDark === isDark) return;
+    _lastAndroidStatusBarDark = isDark;
+    bridge.setDarkStatusBar(isDark);
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => syncAndroidStatusBarTheme(true));
+} else {
+    syncAndroidStatusBarTheme(true);
+}
+
+const themeObserver = new MutationObserver(() => syncAndroidStatusBarTheme(false));
+if (document.documentElement) {
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-color-mode'] });
+}
+window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => syncAndroidStatusBarTheme(false));
 }
 
 

@@ -9,6 +9,31 @@
 // ============================================================
 // FASE 4: RENDERIZADOR DE SIGUIENTE MEJOR ACCIÓN (#health-modal) Y MODAL CALIBRADOR POR MEDIANAS
 // ============================================================
+window.isHealthNbaEnabled = () => {
+    if (typeof financeData === 'undefined' || !financeData) return true;
+    return financeData.preferences?.showHealthNba !== false;
+};
+
+window.setHealthNbaEnabled = (enabled) => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    if (typeof financeData === 'undefined' || !financeData) return;
+    if (!financeData.preferences || typeof financeData.preferences !== 'object' || Array.isArray(financeData.preferences)) {
+        financeData.preferences = {};
+    }
+    const nextVal = Boolean(enabled);
+    financeData.preferences.showHealthNba = nextVal;
+    try {
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+    } catch (_) {}
+    const prefToggle = document.getElementById('health-nba-pref-toggle');
+    if (prefToggle) prefToggle.checked = nextVal;
+    if (typeof window.renderHealthNextBestAction === 'function') {
+        const mId = (typeof getMonthId === 'function' && typeof viewDate !== 'undefined') ? getMonthId(viewDate) : undefined;
+        const snap = (typeof computeBalancesUpTo === 'function' && mId) ? computeBalancesUpTo(mId) : null;
+        window.renderHealthNextBestAction(mId, snap);
+    }
+};
+
 window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverride = null) => {
     const hModal = document.getElementById('health-modal');
     if (!hModal) return;
@@ -28,6 +53,15 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
         }
 
         slot.addEventListener('click', (ev) => {
+            const dismissBtn = ev.target.closest('[data-nba-dismiss]');
+            if (dismissBtn) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (window.LumenSecurity?.isVaultLocked?.()) return;
+                window.setHealthNbaEnabled?.(false);
+                window.showLumenToast?.('Sugerencia oculta · Reactívala en Mi Perfil › Copiloto Lumi', 'info');
+                return;
+            }
             const cmdBtn = ev.target.closest('.lumi-action-btn[data-lumen-cmd]');
             if (!cmdBtn) return;
             if (window.LumenSecurity?.isVaultLocked?.()) {
@@ -42,8 +76,10 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
 
     slot.setAttribute('data-min-mode', 'expert');
     const allowNba = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('health_goals_nba');
-    if (!allowNba || window.LumenSecurity?.isVaultLocked?.() || typeof evaluateNextBestAction !== 'function') {
+    const userAllowsNba = typeof window.isHealthNbaEnabled === 'function' ? window.isHealthNbaEnabled() : (financeData?.preferences?.showHealthNba !== false);
+    if (!allowNba || !userAllowsNba || window.LumenSecurity?.isVaultLocked?.() || typeof evaluateNextBestAction !== 'function') {
         slot.innerHTML = '';
+        slot.classList.add('hidden');
         return;
     }
 
@@ -51,6 +87,7 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
     const act = nba?.primaryAction;
     if (!act) {
         slot.innerHTML = '';
+        slot.classList.add('hidden');
         return;
     }
 
@@ -91,11 +128,15 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
         ? `<div style="display:flex; align-items:center; gap:6px; margin-top:8px; padding:7px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.6875rem; font-weight:700; color:var(--text-main);">${typeof renderIcon === 'function' ? renderIcon('trending-up', 12) : ''}<span>${renderParts(act.impactParts)}</span></div>`
         : '';
 
+    slot.classList.remove('hidden');
     slot.innerHTML = `
-        <div class="card" style="padding:13px 14px; margin-bottom:12px; border-left:3.5px solid ${toneMeta.accent};">
+        <div class="card" style="padding:13px 14px; margin-bottom:4px; border-left:3.5px solid ${toneMeta.accent};">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;">
                 <span style="display:inline-flex; align-items:center; gap:5px; font-size:0.6562rem; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:${toneMeta.accent};">${typeof renderIcon === 'function' ? renderIcon(act.icon || 'layers', 13) : ''}<span>Siguiente mejor acción</span></span>
-                ${act.badge ? `<span class="widget-badge ${toneMeta.badgeCls}" style="font-size:0.5938rem; padding:2px 8px;">${esc(act.badge)}</span>` : ''}
+                <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+                    ${act.badge ? `<span class="widget-badge ${toneMeta.badgeCls}" style="font-size:0.5938rem; padding:2px 8px;">${esc(act.badge)}</span>` : ''}
+                    <button type="button" data-nba-dismiss="1" aria-label="Ocultar siguiente mejor acción" title="Ocultar sugerencia" style="width:22px; height:22px; border-radius:7px; border:1px solid var(--border-color, rgba(148,163,184,0.22)); background:var(--surface-subtle, rgba(148,163,184,0.1)); color:var(--text-muted); font-size:0.72rem; font-weight:700; line-height:1; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0;">✕</button>
+                </div>
             </div>
             <strong style="display:block; font-size:0.8438rem; font-weight:800; color:var(--text-main); margin-bottom:3px; line-height:1.35;">${renderParts(act.titleParts)}</strong>
             <div style="font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">${renderParts(act.bodyParts)}</div>
@@ -1584,6 +1625,7 @@ if (!window._lumenAnalyticsBackBound) {
         const rank = getActiveModeRank();
         setMinMode(document.getElementById('health-trend-indicator'), 'intermediate');
         setMinMode(document.getElementById('health-nba-slot'), 'expert');
+        setMinMode(document.getElementById('health-nba-pref-card'), 'expert');
 
         const debtScoreEl = document.getElementById('pillar-score-debt');
         const nwScoreEl = document.getElementById('pillar-score-networth');

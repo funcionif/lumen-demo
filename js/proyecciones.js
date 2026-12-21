@@ -647,10 +647,15 @@ const computeCalendarHeatmapData = (baseDate, mode = 'variable') => {
     const currMonthId = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
     const monthPrefix = `${viewMonthId}-`;
 
+    const monthStartMs = new Date(year, month, 1, 0, 0, 0, 0).getTime();
+    const monthEndMs = new Date(year, month + 1, 0, 23, 59, 59, 999).getTime();
     const dayActivity = {};
     financeData.transactions.forEach(t => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion')) return;
-        const dStr = new Date(t.id).toLocaleDateString('en-CA');
+        const txMs = Number(t.id);
+        if (!Number.isFinite(txMs) || txMs < monthStartMs || txMs > monthEndMs) return;
+        const dt = new Date(txMs);
+        const dStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         if (!dStr.startsWith(monthPrefix)) return;
 
         if (!dayActivity[dStr]) {

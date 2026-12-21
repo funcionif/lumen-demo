@@ -2339,6 +2339,395 @@ const isLumiVaultBlocked = () => Boolean(
     document.body?.classList.contains('app-locked')
 );
 
+// ============================================================
+// SUBVISTA MI PERFIL: COPILOTO LUMI (FUNCIONES OPCIONALES)
+// ============================================================
+(() => {
+    const LUMI_PREF_MAP = Object.freeze({
+        fab: { prop: 'showLumiFab', minRank: 1, toggleId: 'pref-lumi-show-fab' },
+        suggestions: { prop: 'showLumiSuggestions', minRank: 1, toggleId: 'pref-lumi-show-suggestions' },
+        liveTips: { prop: 'showLumiLiveTips', minRank: 1, toggleId: 'pref-lumi-live-tips' },
+        dailyPulse: { prop: 'showLumiDailyPulse', minRank: 2, toggleId: 'pref-lumi-daily-pulse' },
+        healthNba: { prop: 'showHealthNba', minRank: 3, toggleId: 'pref-lumi-health-nba' }
+    });
+
+    const getModeRank = () => {
+        const m = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
+        return m === 'essential' ? 1 : (m === 'intermediate' ? 2 : 3);
+    };
+
+    const ensureLumiPrefsStyle = () => {
+        if (document.getElementById('lumen-lumi-prefs-style')) return;
+        const st = document.createElement('style');
+        st.id = 'lumen-lumi-prefs-style';
+        st.textContent = `
+            } else if (key === 'liveTips') {
+                if (!nextVal) window.purgeAllLiveTipsDom?.();
+                else window.scheduleTxLiveTipsUpdate?.(true);
+            }
+            body.lumi-hide-suggestions #lumen-suggestions-wrap {
+                display: none !important;
+            }
+            body.lumi-hide-live-tips .lumi-quincena-tip,
+            body.lumi-hide-live-tips .lumi-tx-tip,
+            body.lumi-hide-live-tips [id*="lumi-tip"],
+            body.lumi-hide-live-tips [id*="quincena-tip"] {
+                display: none !important;
+            }
+        `;
+        document.head?.appendChild(st);
+    };
+
+    window.isLumiPrefEnabled = (key) => {
+        const meta = LUMI_PREF_MAP[key];
+        if (!meta) return true;
+        if (typeof financeData === 'undefined' || !financeData) return true;
+        return financeData.preferences?.[meta.prop] !== false;
+    };
+
+    const applyLumiBodyPrefClasses = () => {
+        ensureLumiPrefsStyle();
+        if (!document.body) return;
+        document.body.classList.toggle('lumi-hide-fab', !window.isLumiPrefEnabled('fab'));
+        document.body.classList.toggle('lumi-hide-suggestions', !window.isLumiPrefEnabled('suggestions'));
+        document.body.classList.toggle('lumi-hide-live-tips', !window.isLumiPrefEnabled('liveTips'));
+    };
+
+    window.syncLumiPrefsUI = () => {
+        applyLumiBodyPrefClasses();
+        const rank = getModeRank();
+        let activeCount = 0;
+        let totalAvailable = 0;
+
+        Object.keys(LUMI_PREF_MAP).forEach((key) => {
+            const meta = LUMI_PREF_MAP[key];
+            const enabled = window.isLumiPrefEnabled(key);
+            const inp = document.getElementById(meta.toggleId);
+            if (inp) inp.checked = enabled;
+
+            const row = document.querySelector(`[data-lumi-pref-row="${key}"]`);
+            if (row) row.classList.toggle('hidden', rank < meta.minRank);
+
+            if (rank >= meta.minRank) {
+                totalAvailable += 1;
+                if (enabled) activeCount += 1;
+            }
+        });
+
+        const pillEl = document.getElementById('menu-lumi-pill');
+        if (pillEl && totalAvailable > 0) {
+            pillEl.textContent = `${activeCount}/${totalAvailable}`;
+            pillEl.className = `profile-row-pill ${activeCount > 0 ? 'is-accent' : ''}`;
+        }
+
+        const subEl = document.getElementById('menu-lumi-sub');
+        if (subEl) {
+            const fabTxt = window.isLumiPrefEnabled('fab') ? 'Botón visible' : 'Botón oculto';
+            subEl.textContent = `${fabTxt} · ${activeCount} de ${totalAvailable} ayudas activas`;
+        }
+    };
+
+    window.setLumiPrefEnabled = (key, enabled, options = {}) => {
+        if (isLumiVaultBlocked()) return;
+        const meta = LUMI_PREF_MAP[key];
+        if (!meta || typeof financeData === 'undefined' || !financeData) return;
+
+        if (!financeData.preferences || typeof financeData.preferences !== 'object' || Array.isArray(financeData.preferences)) {
+            financeData.preferences = {};
+        }
+        const nextVal = Boolean(enabled);
+        financeData.preferences[meta.prop] = nextVal;
+        try {
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+        } catch (_) {}
+
+        window.syncLumiPrefsUI();
+
+        if (!options.silent) {
+            if (key === 'healthNba' && typeof window.renderHealthNextBestAction === 'function') {
+                const mId = (typeof getMonthId === 'function' && typeof viewDate !== 'undefined') ? getMonthId(viewDate) : undefined;
+                const snap = (typeof computeBalancesUpTo === 'function' && mId) ? computeBalancesUpTo(mId) : null;
+                window.renderHealthNextBestAction(mId, snap);
+            } else if (key === 'dailyPulse' && typeof window.updateDashboard === 'function') {
+                window.updateDashboard();
+            }
+        }
+    };
+
+    window.isHealthNbaEnabled = () => window.isLumiPrefEnabled('healthNba');
+    window.setHealthNbaEnabled = (enabled) => window.setLumiPrefEnabled('healthNba', enabled);
+
+    const wrapLiveTipGenerators = () => {
+        if (typeof window.buildLumiQuincenaTipHTML === 'function' && !window.buildLumiQuincenaTipHTML._lumiPrefWrapped) {
+            const origBuild = window.buildLumiQuincenaTipHTML;
+            const wrappedBuild = function (...args) {
+                if (!window.isLumiPrefEnabled('liveTips')) return '';
+                return origBuild.apply(this, args);
+            };
+            wrappedBuild._lumiPrefWrapped = true;
+            window.buildLumiQuincenaTipHTML = wrappedBuild;
+        }
+        [
+            'renderLumiDebtPaymentTipTx',
+            'renderLumiIncomeTipTx',
+            'renderLumiQuincenaTipSub',
+            'renderLumiQuincenaTipCat',
+            'renderLumiQuincenaTipDebt',
+            'renderLumiQuincenaTipCard'
+        ].forEach((fnName) => {
+            const origFn = window[fnName];
+            if (typeof origFn === 'function' && !origFn._lumiPrefWrapped) {
+                const wrappedFn = function (...args) {
+                    if (!window.isLumiPrefEnabled('liveTips')) return;
+                    return origFn.apply(this, args);
+                };
+                wrappedFn._lumiPrefWrapped = true;
+                window[fnName] = wrappedFn;
+            }
+        });
+    };
+    queueMicrotask(wrapLiveTipGenerators);
+
+    const ensureProfileLumiDOM = () => {
+        const profModal = document.getElementById('profile-modal');
+        const mainView = document.getElementById('profile-main-view');
+        const modalContent = profModal?.querySelector('.modal-content');
+        if (!profModal || !mainView || !modalContent) return;
+
+        if (!document.getElementById('menu-lumi-btn')) {
+            const anchor = document.getElementById('menu-widgets-btn')
+                || document.getElementById('menu-theme-btn')
+                || document.getElementById('menu-notifications-btn');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'profile-menu-btn';
+            btn.id = 'menu-lumi-btn';
+            btn.innerHTML = `
+                <div class="profile-row-main">
+                    <span class="profile-menu-icon" style="background:var(--accent-soft); color:var(--accent);">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                    </span>
+                    <div class="profile-menu-text">
+                        <strong>Copiloto Lumi</strong>
+                        <small id="menu-lumi-sub">Botón flotante, sugerencias y ayudas proactivas</small>
+                    </div>
+                </div>
+                <div class="profile-row-end">
+                    <span id="menu-lumi-pill" class="profile-row-pill is-accent">5/5</span>
+                    <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                </div>
+            `;
+            if (anchor && anchor.parentElement) {
+                anchor.insertAdjacentElement('afterend', btn);
+            } else {
+                mainView.querySelector('.profile-sec-items')?.appendChild(btn);
+            }
+        }
+
+        if (!document.getElementById('profile-lumi-view')) {
+            const view = document.createElement('div');
+            view.id = 'profile-lumi-view';
+            view.className = 'profile-body hidden';
+            view.innerHTML = `
+                <div class="card" style="padding:15px; margin-bottom:12px; border:1px solid var(--border-color); background:var(--surface-card);">
+                    <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:13px;">
+                        <span class="lumi-icon-container" style="width:38px; height:38px; border-radius:12px; flex-shrink:0; margin-top:1px;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                        </span>
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.9063rem; font-weight:800; color:var(--text-main); margin-bottom:3px; line-height:1.25;">Local y bajo tu control</strong>
+                            <small style="display:block; font-size:0.75rem; color:var(--text-muted); line-height:1.42;">Lumi analiza tus cifras en tu dispositivo, sin servidores externos. Elige qué ayudas automáticas quieres ver.</small>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-open-lumi-from-profile" class="btn btn-primary" style="width:100%; min-height:42px; padding:10px 14px; border-radius:12px; font-size:0.8125rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                        <span>Abrir chat con Lumi</span>
+                    </button>
+                    <button type="button" id="btn-reset-lumi-prefs" class="hidden" aria-hidden="true" tabindex="-1">Restaurar</button>
+                </div>
+
+                <div class="card" style="padding:14px; margin-bottom:12px;">
+                    <span style="display:block; font-size:0.6875rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:10px; padding-left:2px;">Acceso y conversación</span>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="switch-row" data-lumi-pref-row="fab" style="margin:0;">
+                            <div style="padding-right:12px; min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Botón flotante en pantalla</strong>
+                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Muestra el acceso directo de Lumi en la esquina inferior</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-show-fab" data-lumi-pref-key="fab" checked><span class="slider"></span></label>
+                        </div>
+
+                        <div class="switch-row" data-lumi-pref-row="suggestions" style="margin:0;">
+                            <div style="padding-right:12px; min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Preguntas sugeridas en el chat</strong>
+                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Muestra chips contextuales según el módulo abierto</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-show-suggestions" data-lumi-pref-key="suggestions" checked><span class="slider"></span></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="padding:14px; margin-bottom:6px;">
+                    <span style="display:block; font-size:0.6875rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:10px; padding-left:2px;">Sugerencias proactivas</span>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="switch-row" data-lumi-pref-row="liveTips" style="margin:0;">
+                            <div style="padding-right:12px; min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Tips en vivo en formularios</strong>
+                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Avisos de quincena, flujo y abonos al registrar o presupuestar</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-live-tips" data-lumi-pref-key="liveTips" checked><span class="slider"></span></label>
+                        </div>
+
+                        <div class="switch-row" data-lumi-pref-row="dailyPulse" data-min-mode="intermediate" style="margin:0;">
+                            <div style="padding-right:12px; min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Pulso del Día en Inicio</strong>
+                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Alertas tempranas de liquidez, vencimientos y sobrante mensual</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-daily-pulse" data-lumi-pref-key="dailyPulse" checked><span class="slider"></span></label>
+                        </div>
+
+                        <div class="switch-row" data-lumi-pref-row="healthNba" data-min-mode="expert" style="margin:0;">
+                            <div style="padding-right:12px; min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">«Siguiente mejor acción» en Salud Financiera</strong>
+                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>
+                        </div>
+                    </div>
+                </div>
+            `;
+            modalContent.appendChild(view);
+
+            const syncLumiHeaderTitle = () => {
+                if (!view.classList.contains('hidden')) {
+                    const titleEl = document.getElementById('profile-sheet-title');
+                    if (titleEl) titleEl.textContent = 'Copiloto Lumi';
+                }
+            };
+            new MutationObserver(() => {
+                requestAnimationFrame(syncLumiHeaderTitle);
+            }).observe(view, { attributes: true, attributeFilter: ['class'] });
+
+            view.addEventListener('change', (ev) => {
+                const inp = ev.target.closest('input[data-lumi-pref-key]');
+                if (!inp) return;
+                const key = inp.getAttribute('data-lumi-pref-key');
+                if (isLumiVaultBlocked()) {
+                    inp.checked = window.isLumiPrefEnabled(key);
+                    return;
+                }
+                window.setLumiPrefEnabled(key, Boolean(inp.checked));
+            });
+
+            view.querySelector('#btn-open-lumi-from-profile')?.addEventListener('click', () => {
+                if (isLumiVaultBlocked()) return;
+                profModal.classList.add('hidden');
+                window.openLumenAssistant?.();
+            });
+
+            view.querySelector('#btn-reset-lumi-prefs')?.addEventListener('click', () => {
+                if (isLumiVaultBlocked()) return;
+                Object.keys(LUMI_PREF_MAP).forEach((k) => window.setLumiPrefEnabled(k, true, { silent: true }));
+                if (typeof window.updateDashboard === 'function') window.updateDashboard();
+                if (typeof window.renderHealthNextBestAction === 'function') window.renderHealthNextBestAction();
+                window.showLumenToast?.('Opciones de Lumi restauradas', 'success');
+            });
+        }
+
+        const gearBtn = document.getElementById('btn-lumi-settings');
+        if (gearBtn && !gearBtn.dataset.lumiPrefsBound) {
+            gearBtn.dataset.lumiPrefsBound = '1';
+            gearBtn.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (isLumiVaultBlocked()) return;
+                if (typeof cancelPendingLumiReply === 'function') cancelPendingLumiReply(false);
+                document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+                window.openProfileLumiView?.();
+            });
+        }
+
+        if (typeof window.syncProfileMenuMeta === 'function' && !window.syncProfileMenuMeta._lumiMetaWrapped) {
+            const origMeta = window.syncProfileMenuMeta;
+            const wrappedMeta = function (...args) {
+                const res = origMeta.apply(this, args);
+                window.syncLumiPrefsUI?.();
+                return res;
+            };
+            wrappedMeta._lumiMetaWrapped = true;
+            window.syncProfileMenuMeta = wrappedMeta;
+        }
+
+        if (typeof window.updateDashboard === 'function' && !window.updateDashboard._lumiPrefsWrapped) {
+            const origUpd = window.updateDashboard;
+            const wrappedUpd = function (...args) {
+                applyLumiBodyPrefClasses();
+                return origUpd.apply(this, args);
+            };
+            wrappedUpd._lumiPrefsWrapped = true;
+            window.updateDashboard = wrappedUpd;
+        }
+
+        if (typeof window.startAppCoachmarks === 'function' && !window.startAppCoachmarks._lumiFabSafe) {
+            const origCoach = window.startAppCoachmarks;
+            const wrappedCoach = function (...args) {
+                document.body?.classList.add('lumi-coachmarks-running');
+                const release = () => document.body?.classList.remove('lumi-coachmarks-running');
+                setTimeout(() => {
+                    const ov = document.getElementById('coachmark-overlay');
+                    if (!ov || ov.classList.contains('hidden')) {
+                        release();
+                    } else {
+                        const obs = new MutationObserver(() => {
+                            if (ov.classList.contains('hidden')) {
+                                obs.disconnect();
+                                release();
+                            }
+                        });
+                        obs.observe(ov, { attributes: true, attributeFilter: ['class'] });
+                    }
+                }, 80);
+                return origCoach.apply(this, args);
+            };
+            wrappedCoach._lumiFabSafe = true;
+            window.startAppCoachmarks = wrappedCoach;
+        }
+
+        window.syncLumiPrefsUI();
+    };
+
+    window.openProfileLumiView = () => {
+        if (isLumiVaultBlocked()) return;
+        ensureProfileLumiDOM();
+        const profModal = document.getElementById('profile-modal');
+        const mainView = document.getElementById('profile-main-view');
+        const lumiView = document.getElementById('profile-lumi-view');
+        if (!profModal || !lumiView) return;
+
+        profModal.classList.remove('hidden');
+        mainView?.classList.add('hidden');
+        profModal.querySelectorAll('.profile-body').forEach((v) => v.classList.add('hidden'));
+        lumiView.classList.remove('hidden');
+        window.syncLumiPrefsUI();
+        window.syncProfileDynamicHeader?.();
+        requestAnimationFrame(() => {
+            const titleEl = document.getElementById('profile-sheet-title');
+            if (titleEl) titleEl.textContent = 'Copiloto Lumi';
+        });
+    };
+
+    window.addEventListener('lumen:mode-changed', () => {
+        ensureProfileLumiDOM();
+        window.syncLumiPrefsUI();
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(ensureProfileLumiDOM, 0), { once: true });
+    } else {
+        setTimeout(ensureProfileLumiDOM, 0);
+    }
+})();
+
 const renderLumiWelcomeCard = () => {
     const box = document.getElementById('lumen-assistant-response');
     if (!box) return;
@@ -2616,8 +3005,17 @@ const clearDailyPulseDom = () => {
     }
 };
 
+let _lumenDailyPulseTimer = null;
+let _lumenDailyPulseToken = 0;
+
 const renderDailyPulse = (viewMonthId, currSnap) => {
     clearDailyPulseDom();
+    const myToken = ++_lumenDailyPulseToken;
+    if (_lumenDailyPulseTimer) {
+        clearTimeout(_lumenDailyPulseTimer);
+        _lumenDailyPulseTimer = null;
+    }
+
     if (isLumiVaultBlocked() || typeof evaluateDailyPulse !== 'function') {
         window._lumenPulseBellSignals = [];
         window.syncNotificationBellBadge?.();
@@ -2630,26 +3028,39 @@ const renderDailyPulse = (viewMonthId, currSnap) => {
         return false;
     }
 
-    const urgentStripActive = Boolean(document.querySelector('#ios-alerts-container .urgent-alerts-strip'));
-    const pulse = evaluateDailyPulse({
-        monthId: viewMonthId,
-        snap: currSnap,
-        urgentStripActive
-    });
+    const runPulseEval = () => {
+        if (myToken !== _lumenDailyPulseToken || isLumiVaultBlocked()) return;
+        const urgentStripActive = Boolean(document.querySelector('#ios-alerts-container .urgent-alerts-strip'));
+        const pulse = evaluateDailyPulse({
+            monthId: viewMonthId,
+            snap: currSnap,
+            urgentStripActive
+        });
 
-    if (pulse && (pulse.status === 'ready' || pulse.status === 'empty')) {
-        const isExpert = typeof window.getLumenMode !== 'function' || window.getLumenMode() === 'expert';
-        const rawSignals = Array.isArray(pulse.bellSignals) ? pulse.bellSignals : [];
-        window._lumenPulseBellSignals = isExpert
-            ? rawSignals
-            : rawSignals.filter((sig) => {
-                const hay = `${sig?.id || ''} ${sig?.dismissKey || ''} ${sig?.title || ''} ${sig?.cmd || ''}`.toLowerCase();
-                return !/(4x1000|gmf|dian|uvt|cdt|cdat|cxc|receivable|payroll|nomina|asset)/.test(hay);
-            });
-        window.syncNotificationBellBadge?.();
-        if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
-            window.renderNotificationsCenter?.();
+        if (pulse && (pulse.status === 'ready' || pulse.status === 'empty')) {
+            const isExpert = typeof window.getLumenMode !== 'function' || window.getLumenMode() === 'expert';
+            const rawSignals = Array.isArray(pulse.bellSignals) ? pulse.bellSignals : [];
+            window._lumenPulseBellSignals = isExpert
+                ? rawSignals
+                : rawSignals.filter((sig) => {
+                    const hay = `${sig?.id || ''} ${sig?.dismissKey || ''} ${sig?.title || ''} ${sig?.cmd || ''}`.toLowerCase();
+                    return !/(4x1000|gmf|dian|uvt|cdt|cdat|cxc|receivable|payroll|nomina|asset)/.test(hay);
+                });
+            window.syncNotificationBellBadge?.();
+            if (!document.getElementById('notifications-center-modal')?.classList.contains('hidden')) {
+                window.renderNotificationsCenter?.();
+            }
         }
+    };
+
+    const notifModalOpen = !document.getElementById('notifications-center-modal')?.classList.contains('hidden');
+    if (notifModalOpen) {
+        runPulseEval();
+    } else {
+        _lumenDailyPulseTimer = setTimeout(() => {
+            _lumenDailyPulseTimer = null;
+            runPulseEval();
+        }, 180);
     }
     return false;
 };

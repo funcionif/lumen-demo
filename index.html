@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.1-r9"></script>
-    <script src="demo-data.js?v=2.3.1-r9"></script>
-    <script src="demo-showcase.js?v=2.3.1-r9"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.1-r9"></script>
-    <script src="security.js?v=2.3.1-r9"></script>
-    <script src="theme.js?v=2.3.1-r9"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/views.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.1-r9">
-    <link rel="stylesheet" href="css/components.css?v=2.3.1-r9">
+    <script src="demo-analytics.js?v=2.3.1-r10"></script>
+    <script src="demo-data.js?v=2.3.1-r10"></script>
+    <script src="demo-showcase.js?v=2.3.1-r10"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.1-r10"></script>
+    <script src="security.js?v=2.3.1-r10"></script>
+    <script src="theme.js?v=2.3.1-r10"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/views.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.1-r10">
+    <link rel="stylesheet" href="css/components.css?v=2.3.1-r10">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -106,13 +106,13 @@
             --sp-stroke: #00C49F;
         }
 
-        html:has(#lumen-splash-screen:not(.splash-hide)) {
+        html:not(.is-android):has(#lumen-splash-screen:not(.splash-hide)) {
         height: 100% !important;
         min-height: 100% !important;
         background: var(--sp-bg) !important;
         background-color: var(--sp-bg-solid) !important;
     }
-    body:has(#lumen-splash-screen:not(.splash-hide)) {
+    html:not(.is-android) body:has(#lumen-splash-screen:not(.splash-hide)) {
         position: static !important;
         height: 100% !important;
         min-height: 100% !important;
@@ -121,6 +121,9 @@
         overflow: hidden !important;
         background: var(--sp-bg) !important;
         background-color: var(--sp-bg-solid) !important;
+    }
+    html.is-android #lumen-splash-screen {
+        display: none !important;
     }
     #lumen-splash-screen {
         position: fixed;
@@ -8263,10 +8266,13 @@
                         <small id="lumi-assistant-subtitle" style="display: block; font-size: 0.7188rem; color: var(--accent-text, var(--accent)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tu copiloto financiero</small>
                     </div>
                 </div>
-                <div class="lumi-header-actions">
+                <div class="lumi-header-actions" style="display:flex; align-items:center; gap:6px;">
                     <button type="button" id="btn-clear-lumi-chat" class="mini-action-btn lumi-clear-btn hidden" title="Limpiar conversación" aria-label="Limpiar conversación">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         <span>Limpiar</span>
+                    </button>
+                    <button type="button" id="btn-lumi-settings" class="mini-action-btn" title="Opciones de Copiloto Lumi" aria-label="Opciones de Copiloto Lumi" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     </button>
                     <button type="button" id="close-lumen-assistant-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
                 </div>
@@ -8762,49 +8768,49 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.1-r9"></script>
-    <script src="core.js?v=2.3.1-r9"></script>
-    <script src="js/nomina-co.js?v=2.3.1-r9"></script>
-    <script src="js/creditos.js?v=2.3.1-r9"></script>
-    <script src="js/rotativos.js?v=2.3.1-r9"></script>
-    <script src="js/proyecciones.js?v=2.3.1-r9"></script>
-    <script src="js/estadisticas.js?v=2.3.1-r9"></script>
-    <script src="js/recurrentes.js?v=2.3.1-r9"></script>
-    <script src="js/cxc.js?v=2.3.1-r9"></script>
-    <script src="js/viajes.js?v=2.3.1-r9"></script>
-    <script src="js/banca-co.js?v=2.3.1-r9"></script>
-    <script src="js/onboarding.js?v=2.3.1-r9"></script>
-    <script src="js/calculations.js?v=2.3.1-r9"></script>
-    <script src="js/info.js?v=2.3.1-r9"></script>
-    <script src="ui.js?v=2.3.1-r9"></script>
-    <script src="app.js?v=2.3.1-r9"></script>
-    <script src="js/app-auth-modals.js?v=2.3.1-r9"></script>
-    <script src="js/app-dashboard.js?v=2.3.1-r9"></script>
-    <script src="js/app-history.js?v=2.3.1-r9"></script>
-    <script src="js/app-omnimodal.js?v=2.3.1-r9"></script>
-    <script src="js/app-native-fx.js?v=2.3.1-r9"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.1-r9"></script>
-    <script src="js/app-tx-packs.js?v=2.3.1-r9"></script>
-    <script src="js/view-nomina.js?v=2.3.1-r9"></script>
-    <script src="js/view-ahorro.js?v=2.3.1-r9"></script>
-    <script src="js/view-recurrentes.js?v=2.3.1-r9"></script>
-    <script src="js/view-presupuesto.js?v=2.3.1-r9"></script>
-    <script src="js/view-cuentas.js?v=2.3.1-r9"></script>
-    <script src="js/view-simuladores.js?v=2.3.1-r9"></script>
-    <script src="js/view-activos.js?v=2.3.1-r9"></script>
-    <script src="js/view-analitica.js?v=2.3.1-r9"></script>
-    <script src="modules.js?v=2.3.1-r9"></script>
-    <script src="js/view-viajes.js?v=2.3.1-r9"></script>
-    <script src="js/view-bento-ui.js?v=2.3.1-r9"></script>
-    <script src="js/view-transactions.js?v=2.3.1-r9"></script>
-    <script src="js/view-onboarding.js?v=2.3.1-r9"></script>
-    <script src="js/view-perfil.js?v=2.3.1-r9"></script>
-    <script src="js/telemetry.js?v=2.3.1-r9"></script>
-    <script src="js/assistant.js?v=2.3.1-r9"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.1-r9"></script>
-    <script src="js/jsqr.min.js?v=2.3.1-r9"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.1-r9"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.1-r9"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.1-r9"></script>
+    <script src="js/db.js?v=2.3.1-r10"></script>
+    <script src="core.js?v=2.3.1-r10"></script>
+    <script src="js/nomina-co.js?v=2.3.1-r10"></script>
+    <script src="js/creditos.js?v=2.3.1-r10"></script>
+    <script src="js/rotativos.js?v=2.3.1-r10"></script>
+    <script src="js/proyecciones.js?v=2.3.1-r10"></script>
+    <script src="js/estadisticas.js?v=2.3.1-r10"></script>
+    <script src="js/recurrentes.js?v=2.3.1-r10"></script>
+    <script src="js/cxc.js?v=2.3.1-r10"></script>
+    <script src="js/viajes.js?v=2.3.1-r10"></script>
+    <script src="js/banca-co.js?v=2.3.1-r10"></script>
+    <script src="js/onboarding.js?v=2.3.1-r10"></script>
+    <script src="js/calculations.js?v=2.3.1-r10"></script>
+    <script src="js/info.js?v=2.3.1-r10"></script>
+    <script src="ui.js?v=2.3.1-r10"></script>
+    <script src="app.js?v=2.3.1-r10"></script>
+    <script src="js/app-auth-modals.js?v=2.3.1-r10"></script>
+    <script src="js/app-dashboard.js?v=2.3.1-r10"></script>
+    <script src="js/app-history.js?v=2.3.1-r10"></script>
+    <script src="js/app-omnimodal.js?v=2.3.1-r10"></script>
+    <script src="js/app-native-fx.js?v=2.3.1-r10"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.1-r10"></script>
+    <script src="js/app-tx-packs.js?v=2.3.1-r10"></script>
+    <script src="js/view-nomina.js?v=2.3.1-r10"></script>
+    <script src="js/view-ahorro.js?v=2.3.1-r10"></script>
+    <script src="js/view-recurrentes.js?v=2.3.1-r10"></script>
+    <script src="js/view-presupuesto.js?v=2.3.1-r10"></script>
+    <script src="js/view-cuentas.js?v=2.3.1-r10"></script>
+    <script src="js/view-simuladores.js?v=2.3.1-r10"></script>
+    <script src="js/view-activos.js?v=2.3.1-r10"></script>
+    <script src="js/view-analitica.js?v=2.3.1-r10"></script>
+    <script src="modules.js?v=2.3.1-r10"></script>
+    <script src="js/view-viajes.js?v=2.3.1-r10"></script>
+    <script src="js/view-bento-ui.js?v=2.3.1-r10"></script>
+    <script src="js/view-transactions.js?v=2.3.1-r10"></script>
+    <script src="js/view-onboarding.js?v=2.3.1-r10"></script>
+    <script src="js/view-perfil.js?v=2.3.1-r10"></script>
+    <script src="js/telemetry.js?v=2.3.1-r10"></script>
+    <script src="js/assistant.js?v=2.3.1-r10"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.1-r10"></script>
+    <script src="js/jsqr.min.js?v=2.3.1-r10"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.1-r10"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.1-r10"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.1-r10"></script>
 </body>
 </html>

@@ -639,8 +639,12 @@ window.updateDashboard = () => {
     });
 
     // 3.5 SALUD FINANCIERA
+    window._lumenDashSnapCache = { monthId: viewMonthId, snap: currSnap };
+    window._lumenDashHealthCache = null;
     safeRenderWidget('financial-health', 'Salud Financiera', '[data-widget-id="financial-health"]', () => {
+        if (!isDashboardEditMode && typeof isDashboardWidgetEnabled === 'function' && !isDashboardWidgetEnabled('financial-health')) return;
         const healthData = calculateFinancialHealth(viewMonthId, currSnap);
+        window._lumenDashHealthCache = { monthId: viewMonthId, data: healthData };
         const hScoreEl = document.getElementById('health-score-val');
         const hBadgeEl = document.getElementById('health-score-badge');
         const hCircleEl = document.getElementById('health-ring-progress');
@@ -736,9 +740,18 @@ window.updateDashboard = () => {
     safeRenderWidget('smart-alerts', 'Alertas Inteligentes', null, () => renderSmartAlerts(viewMonthId, currSnap));
     let dailyPulseRendered = false;
     safeRenderWidget('daily-pulse', 'Pulso del Día', '#lumen-daily-pulse', () => {
+        const pulseHost = document.getElementById('lumen-daily-pulse');
+        if (typeof window.isLumiPrefEnabled === 'function' && !window.isLumiPrefEnabled('dailyPulse')) {
+            if (pulseHost) {
+                pulseHost.innerHTML = '';
+                pulseHost.classList.add('hidden');
+            }
+            window._lumenPulseBellSignals = [];
+            window.syncNotificationBellBadge?.();
+            return;
+        }
         if (typeof renderDailyPulse === 'function') {
             dailyPulseRendered = Boolean(renderDailyPulse(viewMonthId, currSnap));
-            const pulseHost = document.getElementById('lumen-daily-pulse');
             if (pulseHost && (pulseHost.querySelector('.is-calm') || document.querySelector('#ios-alerts-container .urgent-alerts-strip'))) {
                 pulseHost.classList.add('hidden');
             }
@@ -756,7 +769,17 @@ window.updateDashboard = () => {
     safeRenderWidget('upcoming-7d', 'Próximos 7 Días', '[data-widget-id="upcoming-7d"]', () => {
         if (typeof renderUpcoming7DaysWidget === 'function') renderUpcoming7DaysWidget(viewMonthId);
     });
-    safeRenderWidget('calendar', 'Calendario', '#quick-calendar-popover', () => renderCalendar(viewDate, 'calendar-days-grid'));
+    safeRenderWidget('calendar', 'Calendario', '#quick-calendar-popover', () => {
+        const qPop = document.getElementById('quick-calendar-popover');
+        if (qPop && qPop.classList.contains('hidden')) {
+            qPop.dataset.needsRender = '1';
+            const clearBtn = document.getElementById('clear-day-filter-btn');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !selectedCalendarDay);
+            return;
+        }
+        if (qPop) qPop.dataset.needsRender = '0';
+        renderCalendar(viewDate, 'calendar-days-grid');
+    });
     safeRenderWidget('balance-sheet', 'Hoja de Balance', '[data-widget-id="balance-sheet"]', () => renderBalanceSheet(currentBalances, currSnap.netWorth, currSnap));
     safeRenderWidget('credit-cards', 'Tarjetas de Crédito', '#dashboard-cards-widget', () => renderDashboardCardsSummary(currentBalances));
     safeRenderWidget('debts-summary', 'Préstamos Vigentes', '#dashboard-debts-widget', () => renderDashboardDebtsSummary(currentBalances));
@@ -1328,6 +1351,10 @@ if (popover) {
             e.stopPropagation();
             const willOpen = popover.classList.contains('hidden');
             if (willOpen) {
+                if (popover.dataset.needsRender !== '0') {
+                    popover.dataset.needsRender = '0';
+                    renderCalendar(viewDate, 'calendar-days-grid');
+                }
                 positionFloatingQuickCal();
                 popover.classList.remove('hidden');
             } else {
@@ -2762,7 +2789,10 @@ const renderExpandedAndExtraWidgets = (balances = currentBalances) => {
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const vMonthId = getMonthId(viewDate);
     const cMonthId = getMonthId(currentDate);
-    const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(vMonthId) : { bals: balances || {}, assetsTotal: 0, liabilitiesTotal: 0, allPocketsTotal: 0, pocketsTotal: 0, cxcTotal: 0, fixedAssetsTotal: 0, visibleFixedAssetsTotal: 0, netWorth: 0 };
+    const cachedSnap = window._lumenDashSnapCache;
+    const snap = (cachedSnap && cachedSnap.monthId === vMonthId && cachedSnap.snap)
+        ? cachedSnap.snap
+        : (typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(vMonthId) : { bals: balances || {}, assetsTotal: 0, liabilitiesTotal: 0, allPocketsTotal: 0, pocketsTotal: 0, cxcTotal: 0, fixedAssetsTotal: 0, visibleFixedAssetsTotal: 0, netWorth: 0 });
 
     // A. Enriquecer Metas de Ahorro (savings-goals · Barra segmentada + filas planas)
     if (isDashboardEditMode || isDashboardWidgetEnabled('savings-goals')) {
@@ -2863,7 +2893,10 @@ const renderExpandedAndExtraWidgets = (balances = currentBalances) => {
     if (isDashboardEditMode || isDashboardWidgetEnabled('financial-health')) {
         const pillarsBox = document.getElementById('dash-health-pillars-mini');
         const capStrip = document.getElementById('dash-health-capacity-strip');
-        const hData = typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(vMonthId, snap) : null;
+        const cachedHealth = window._lumenDashHealthCache;
+        const hData = (cachedHealth && cachedHealth.monthId === vMonthId && cachedHealth.data)
+            ? cachedHealth.data
+            : (typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(vMonthId, snap) : null);
         const capData = typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(vMonthId) : null;
 
         if (pillarsBox && hData) {

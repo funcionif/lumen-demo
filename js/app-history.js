@@ -987,6 +987,12 @@ window.confirmPendingTx = (id, event) => {
 };
 
 window.renderTransactionHistory = (monthId, snap, projectionData) => {
+    const movPage = document.getElementById('movements-page-view');
+    if (movPage && movPage.classList.contains('hidden') && (typeof activeMainTab === 'undefined' || activeMainTab !== 'movements')) {
+        window._pendingTxHistoryArgs = [monthId, snap, projectionData];
+        return;
+    }
+    window._pendingTxHistoryArgs = null;
     const listEl = document.getElementById('transaction-list');
     const titleEl = document.getElementById('history-section-title');
     const countBadge = document.getElementById('history-count-badge');

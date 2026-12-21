@@ -617,6 +617,12 @@ body.drawer-open { overflow: hidden !important; overscroll-behavior: none; }
     transition: transform calc(180ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.4, 0, 1, 1), visibility 0s linear calc(180ms * var(--lumen-anim-scale, 1));
 }
 
+html.is-android .side-drawer {
+    transition: transform calc(140ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+html.is-android .side-drawer.closed,
+html.is-android .side-drawer-backdrop.hidden,
 body.no-animations .side-drawer,
 body.no-animations .side-drawer.closed,
 body.no-animations .side-drawer-backdrop {
@@ -973,8 +979,8 @@ body.no-animations #lumen-scroll-top-btn {
     transition: none;
 }
 
-body:has(.modal:not(.hidden)) #lumen-scroll-top-btn,
-body:has(input:focus, textarea:focus, select:focus) #lumen-scroll-top-btn,
+body.has-open-modal #lumen-scroll-top-btn,
+body.has-input-focus #lumen-scroll-top-btn,
 body.drawer-open #lumen-scroll-top-btn,
 body.app-locked #lumen-scroll-top-btn {
     opacity: 0 !important;

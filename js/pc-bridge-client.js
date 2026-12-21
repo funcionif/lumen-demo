@@ -293,7 +293,7 @@
                 ${isWebRtc ? `
                 <div id="pc-webrtc-step-box" style="text-align:center; margin-bottom:10px;">
                     <p style="font-size:0.7812rem; color:var(--text-muted); line-height:1.42; margin:0 0 12px 0;">
-                        En tu <b>iPhone / iPad</b> abre <b>Menú › Lumen en PC</b> y escanea este QR (directo en tu misma red Wi-Fi, sin intermediarios ni servidores).
+                        En tu <b>iPhone / iPad</b> abre Lumen, entra a <b>Menú › Lumen en PC</b> y toca <b>Escanear QR del PC</b> (no uses la app Cámara de iOS).
                     </p>
                     <div id="pc-webrtc-qr-slot" style="min-height:168px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; padding:10px; border-radius:16px; background:var(--surface-subtle); border:1px solid var(--border-color);">
                         <small style="font-size:0.75rem; color:var(--text-muted);">Preparando código QR local...</small>
@@ -349,44 +349,122 @@
             const codeLead = ov.querySelector('#pc-bridge-code-lead');
             const pairForm = ov.querySelector('#pc-bridge-pair-form');
 
+            let connectWatchdog = null;
+            let isApplyingAnswer = false;
+            const clearConnectWatchdog = () => {
+                if (connectWatchdog) {
+                    clearTimeout(connectWatchdog);
+                    connectWatchdog = null;
+                }
+            };
+            const setStepButtonsDisabled = (disabled) => {
+                if (scanBtn) scanBtn.disabled = disabled;
+                if (pasteBtn) pasteBtn.disabled = disabled;
+                if (connBtn) connBtn.disabled = disabled;
+            };
+
+            const startFreshOffer = (noticeMsg = '') => {
+                clearConnectWatchdog();
+                isApplyingAnswer = false;
+                setStepButtonsDisabled(false);
+                if (answerIn) answerIn.value = '';
+                if (noticeMsg && stepErr) {
+                    stepErr.textContent = noticeMsg;
+                    stepErr.classList.remove('hidden');
+                } else {
+                    stepErr?.classList.add('hidden');
+                }
+                if (qrSlot) {
+                    qrSlot.innerHTML = `<small style="font-size:0.75rem; color:var(--text-muted);">Generando código QR local...</small>`;
+                }
+
+                window.LumenPcWebRtc.createClientOffer({
+                    onOpen: () => {
+                        clearConnectWatchdog();
+                        isApplyingAnswer = false;
+                        stepBox?.classList.add('hidden');
+                        codeLead?.classList.remove('hidden');
+                        pairForm?.classList.remove('hidden');
+                        inp?.focus?.();
+                    },
+                    onDisconnect: (reason) => {
+                        clearConnectWatchdog();
+                        if (!sessionTerminated) terminateClientSession(reason);
+                    },
+                    onRemoteRevision: () => { pollFromPhone(); },
+                    onAutoLocalAnswer: (ansTok) => { applyAnswerToken(ansTok); }
+                }).then((offerToken) => {
+                    if (offerOut) offerOut.value = offerToken;
+                    const qrBuilder = window.LumenPcWebRtc?.buildQrSvg || window.LumenPcCrypto?.buildQrSvg;
+                    const qrHtml = qrBuilder ? qrBuilder(offerToken, 176) : '';
+                    if (qrSlot) {
+                        qrSlot.innerHTML = qrHtml
+                            ? `<div style="display:flex; flex-direction:column; align-items:center; gap:5px;">${qrHtml}<small style="font-size:0.6562rem; font-weight:700; color:var(--text-muted);">1. Escanéalo dentro de Lumen (Menú › Lumen en PC)</small></div>`
+                            : `<small style="font-size:0.75rem; color:var(--text-muted);">Usa "Copiar oferta" o AirDrop abajo para enviar el enlace a tu iPhone.</small>`;
+                    }
+                }).catch((err) => {
+                    if (stepErr) { stepErr.textContent = err?.message || 'No se pudo iniciar WebRTC local.'; stepErr.classList.remove('hidden'); }
+                });
+            };
+
+            const showConnectingFeedback = () => {
+                setStepButtonsDisabled(true);
+                if (qrSlot) {
+                    qrSlot.innerHTML = `
+                        <div style="display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 8px;">
+                            <strong style="font-size:0.8438rem; color:var(--accent);">Conectando con tu iPhone por Wi-Fi...</strong>
+                            <small style="font-size:0.7188rem; color:var(--text-muted); line-height:1.4; max-width:290px;">
+                                Mantén Lumen abierta en pantalla en tu iPhone mientras se abre el túnel directo (1 a 8 s).
+                            </small>
+                            <button type="button" id="btn-pc-webrtc-reset-qr" class="mini-action-btn" style="margin-top:4px; padding:5px 11px; font-size:0.6875rem; font-weight:800;">↻ Cancelar y generar nuevo QR</button>
+                        </div>
+                    `;
+                    qrSlot.querySelector('#btn-pc-webrtc-reset-qr')?.addEventListener('click', () => {
+                        startFreshOffer('');
+                    });
+                }
+                clearConnectWatchdog();
+                connectWatchdog = setTimeout(() => {
+                    if (!window.LumenPcWebRtc?.isConnected?.()) {
+                        startFreshOffer('No hubo respuesta directa en la red local. Verifica que tu iPhone y este PC estén en el mismo Wi-Fi (sin VPN ni red de invitados) y escanea este nuevo QR.');
+                    }
+                }, 10000);
+            };
+
             const applyAnswerToken = async (rawAns) => {
+                if (isApplyingAnswer) return;
                 const clean = window.LumenPcWebRtc.extractCleanSignalToken(rawAns);
                 if (!clean) {
                     if (stepErr) { stepErr.textContent = 'Escanea o pega la respuesta generada en tu teléfono.'; stepErr.classList.remove('hidden'); }
                     return;
                 }
                 stepErr?.classList.add('hidden');
+                isApplyingAnswer = true;
                 try {
-                    await window.LumenPcWebRtc.acceptHostAnswer(clean);
+                    const res = await window.LumenPcWebRtc.acceptHostAnswer(clean);
+                    if (res?.status === 'already_open') {
+                        clearConnectWatchdog();
+                        stepBox?.classList.add('hidden');
+                        codeLead?.classList.remove('hidden');
+                        pairForm?.classList.remove('hidden');
+                        inp?.focus?.();
+                        return;
+                    }
+                    showConnectingFeedback();
                 } catch (err) {
-                    if (stepErr) { stepErr.textContent = err?.message || 'Respuesta inválida o cortada.'; stepErr.classList.remove('hidden'); }
+                    setStepButtonsDisabled(false);
+                    const msg = String(err?.message || '');
+                    if (err?.code === 'OFFER_ALREADY_USED' || /wrong state:\s*stable/i.test(msg)) {
+                        startFreshOffer('La oferta anterior ya había sido usada. Escanea este nuevo QR desde tu iPhone.');
+                        return;
+                    }
+                    if (stepErr) { stepErr.textContent = msg || 'Respuesta inválida o cortada.'; stepErr.classList.remove('hidden'); }
+                } finally {
+                    isApplyingAnswer = false;
                 }
             };
 
-            window.LumenPcWebRtc.createClientOffer({
-                onOpen: () => {
-                    stepBox?.classList.add('hidden');
-                    codeLead?.classList.remove('hidden');
-                    pairForm?.classList.remove('hidden');
-                    inp?.focus?.();
-                },
-                onDisconnect: (reason) => {
-                    if (!sessionTerminated) terminateClientSession(reason);
-                },
-                onRemoteRevision: () => { pollFromPhone(); },
-                onAutoLocalAnswer: (ansTok) => { applyAnswerToken(ansTok); }
-            }).then((offerToken) => {
-                if (offerOut) offerOut.value = offerToken;
-                const qrBuilder = window.LumenPcWebRtc?.buildQrSvg || window.LumenPcCrypto?.buildQrSvg;
-                const qrHtml = qrBuilder ? qrBuilder(offerToken, 176) : '';
-                if (qrSlot) {
-                    qrSlot.innerHTML = qrHtml
-                        ? `<div style="display:flex; flex-direction:column; align-items:center; gap:5px;">${qrHtml}<small style="font-size:0.6562rem; font-weight:700; color:var(--text-muted);">1. Escanea este QR desde tu iPhone</small></div>`
-                        : `<small style="font-size:0.75rem; color:var(--text-muted);">Usa "Copiar oferta" o AirDrop abajo para enviar el enlace a tu iPhone.</small>`;
-                }
-            }).catch((err) => {
-                if (stepErr) { stepErr.textContent = err?.message || 'No se pudo iniciar WebRTC local.'; stepErr.classList.remove('hidden'); }
-            });
+            startFreshOffer('');
 
             scanBtn?.addEventListener('click', () => {
                 window.LumenPcWebRtc.openQrCameraScanner({

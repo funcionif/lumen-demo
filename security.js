@@ -328,6 +328,7 @@
         'assistant.js',
         'pc-bridge-boot.js',
         'pc-bridge-crypto.js',
+        'jsqr.min.js',
         'pc-bridge-webrtc.js',
         'pc-bridge-host.js',
         'pc-bridge-client.js',
@@ -1529,16 +1530,20 @@
                 const [cy, cm] = getMonthId(currentDate).split('-').map(Number);
                 if (cy && cm) viewDate = new Date(cy, cm - 1, 1);
             }
+            window._lumenHydratedByVault = true;
             if (typeof syncCycleStartDayUI === 'function') syncCycleStartDayUI();
             if (typeof updateCycleRangeBadge === 'function') updateCycleRangeBadge();
             if (typeof updateTrashBadge === 'function') updateTrashBadge();
-            if (typeof renderTaxParamsUI === 'function') renderTaxParamsUI();
-            if (typeof renderSalaryUI === 'function') renderSalaryUI(false);
-            if (typeof renderAccountSelects === 'function') renderAccountSelects();
-            if (typeof renderCategoryOptions === 'function') renderCategoryOptions('expense');
             if (typeof syncUserUI === 'function') syncUserUI();
             if (typeof updateDashboard === 'function') updateDashboard();
             if (typeof window.renderPayrollQuincenaBanner === 'function') window.renderPayrollQuincenaBanner();
+            setTimeout(() => {
+                if (!vaultUnlocked) return;
+                if (typeof renderTaxParamsUI === 'function') renderTaxParamsUI();
+                if (typeof renderSalaryUI === 'function') renderSalaryUI(false);
+                if (typeof renderAccountSelects === 'function') renderAccountSelects();
+                if (typeof renderCategoryOptions === 'function') renderCategoryOptions('expense');
+            }, 120);
         } catch (err) {
             console.error('Error hidratando estado tras desbloqueo:', err);
         }

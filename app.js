@@ -31,6 +31,12 @@ window.switchMainTab = (tab = 'home', options = {}) => {
     document.getElementById('movements-page-view')?.classList.toggle('hidden', next !== 'movements');
     document.getElementById('budget-page-view')?.classList.toggle('hidden', next !== 'budget');
 
+    if (next === 'movements' && window._pendingTxHistoryArgs && typeof window.renderTransactionHistory === 'function') {
+        const pendingArgs = window._pendingTxHistoryArgs;
+        window._pendingTxHistoryArgs = null;
+        window.renderTransactionHistory(...pendingArgs);
+    }
+
     if (next === 'budget' && typeof renderBudgetView === 'function') {
         renderBudgetView();
     }
@@ -853,7 +859,7 @@ document.addEventListener('click', async (e) => {
             if (attemptCloseModals()) {
                 document.getElementById('profile-modal')?.classList.remove('hidden');
                 document.getElementById('profile-main-view')?.classList.add('hidden');
-                ['profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
+                ['profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-lumi-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
                 document.getElementById('profile-salary-view')?.classList.remove('hidden');
                 if (typeof renderSalaryUI === 'function') renderSalaryUI(true);
             }
@@ -998,11 +1004,12 @@ document.addEventListener('click', async (e) => {
             document.getElementById('profile-display-name-input')?.focus();
         });
     }
-    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-accounts-budget-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.();
+    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-accounts-budget-view', 'profile-lumi-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.();
     window.LumenViewPerfil?.syncAccountsBudgetUI?.(); window.syncProfileMenuMeta?.(); } }
         else if (id === 'menu-salary-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-salary-view')?.classList.remove('hidden'); renderSalaryUI(true); }
         else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn') { document.getElementById('profile-salary-view')?.classList.add('hidden'); document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); renderTaxParamsUI(); }
         else if (id === 'menu-accounts-budget-btn') { window.openProfileAccountsBudgetView?.(); }
+        else if (id === 'menu-lumi-btn') { window.openProfileLumiView?.(); }
         else if (id === 'menu-calc-options-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-calc-options-view')?.classList.remove('hidden'); window.LumenCalc?.renderCalcOptionsUI?.(); }
         else if (id === 'menu-theme-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-theme-view')?.classList.remove('hidden'); const sndEl = document.getElementById('pref-tx-sound-enabled'); if (sndEl) sndEl.checked = financeData.preferences?.txSoundEnabled !== false; }
         else if (id === 'menu-currency-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-currency-view')?.classList.remove('hidden'); syncCurrencyPrefs(); }
@@ -1183,6 +1190,11 @@ window.syncProfileMenuMeta = () => {
             title: 'Widgets de Resumen',
             actionLabel: 'Por defecto',
             actionSelector: '#btn-profile-widgets-reset'
+        },
+        'profile-lumi-view': {
+            title: 'Copiloto Lumi',
+            actionLabel: 'Restaurar',
+            actionSelector: '#btn-reset-lumi-prefs'
         },
         'profile-currency-view': {
             title: 'Moneda y Divisas'

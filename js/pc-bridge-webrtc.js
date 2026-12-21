@@ -27,13 +27,14 @@
     let listeners = { onOpen: null, onDisconnect: null, onRemoteRevision: null };
     let localBc = null;
     let latestLocalOfferOnBus = '';
+    let lastAcceptedAnswerToken = '';
 
     const pendingReqs = new Map();
     const rxBuffers = new Map();
 
     const isSupported = () => typeof RTCPeerConnection === 'function';
     const isQrCameraSupported = () => Boolean(
-        typeof BarcodeDetector === 'function'
+        (typeof BarcodeDetector === 'function' || typeof globalThis.jsQR === 'function')
         && navigator.mediaDevices
         && typeof navigator.mediaDevices.getUserMedia === 'function'
     );
@@ -103,19 +104,39 @@
             const setupCode = setupStr === 'active' ? 1 : (setupStr === 'passive' ? 2 : 0);
             const sctpPort = Math.min(65535, Math.max(1, parseInt(portM ? portM[1] : '5000', 10) || 5000));
 
-            const candChunks = [];
-            const candLines = sdp.split(/\r?\n/).filter((l) => l.startsWith('a=candidate:') && /\budp\b/i.test(l) && /\styp\s+host\b/i.test(l));
+            const scoredCands = [];
+            const seenEndpoints = new Set();
+            const candLines = sdp.split(/\r?\n/).filter((l) => l.startsWith('a=candidate:') && /\budp\b/i.test(l) && /\styp\s+(?:host|srflx)\b/i.test(l));
             for (const line of candLines) {
                 const parts = line.trim().split(/\s+/);
                 if (parts.length < 8) continue;
                 const addr = parts[4];
                 const port = parseInt(parts[5], 10);
                 if (!Number.isFinite(port) || port <= 0 || port > 65535) continue;
+                const epKey = `${addr.toLowerCase()}:${port}`;
+                if (seenEndpoints.has(epKey)) continue;
+                seenEndpoints.add(epKey);
 
                 const ip4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(addr);
                 if (ip4) {
-                    const b = new Uint8Array([1, Number(ip4[1]) & 255, Number(ip4[2]) & 255, Number(ip4[3]) & 255, Number(ip4[4]) & 255, (port >>> 8) & 255, port & 255]);
-                    if (Number(ip4[1]) !== 127) candChunks.unshift(b); else candChunks.push(b);
+                    const o1 = Number(ip4[1]) & 255;
+                    const o2 = Number(ip4[2]) & 255;
+                    const o3 = Number(ip4[3]) & 255;
+                    const o4 = Number(ip4[4]) & 255;
+                    if (o1 === 0 || o1 === 127) continue;
+                    if (o1 === 169 && o2 === 254) continue;
+                    if (o1 === 100 && o2 >= 64 && o2 <= 127) continue;
+
+                    let score = 60;
+                    if (o1 === 192 && o2 === 168) {
+                        score = (o3 === 56 || o3 === 137) ? 52 : 100;
+                    } else if (o1 === 10) {
+                        score = 85;
+                    } else if (o1 === 172 && o2 >= 16 && o2 <= 31) {
+                        score = (o4 === 1) ? 45 : 75;
+                    }
+                    const b = new Uint8Array([1, o1, o2, o3, o4, (port >>> 8) & 255, port & 255]);
+                    scoredCands.push({ score, idx: scoredCands.length, bytes: b });
                 } else {
                     const mdns = /^([0-9a-fA-F]{8})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{4})-([0-9a-fA-F]{12})\.local$/i.exec(addr);
                     if (mdns) {
@@ -125,11 +146,12 @@
                         for (let i = 0; i < 16; i++) b[1 + i] = parseInt(hex32.slice(i * 2, i * 2 + 2), 16);
                         b[17] = (port >>> 8) & 255;
                         b[18] = port & 255;
-                        candChunks.push(b);
+                        scoredCands.push({ score: 40, idx: scoredCands.length, bytes: b });
                     }
                 }
             }
-            const chosen = candChunks.slice(0, 2);
+            scoredCands.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+            const chosen = scoredCands.slice(0, 4).map((item) => item.bytes);
             if (chosen.length === 0) return '';
 
             const candLen = chosen.reduce((s, c) => s + c.length, 0);
@@ -205,7 +227,6 @@
             'c=IN IP4 0.0.0.0',
             `a=ice-ufrag:${ufrag}`,
             `a=ice-pwd:${pwd}`,
-            'a=ice-options:trickle',
             `a=fingerprint:sha-256 ${fpParts.join(':')}`,
             `a=setup:${setupStr}`,
             `a=mid:${mid}`,
@@ -331,8 +352,17 @@
                 if (stopped) return;
                 stopped = true;
                 if (rafId) cancelAnimationFrame(rafId);
-                try { stream?.getTracks?.().forEach((t) => t.stop()); } catch (_) {}
+                const activeStream = stream;
+                stream = null;
                 modal.remove();
+                const releaseTracks = () => {
+                    try { activeStream?.getTracks?.().forEach((t) => t.stop()); } catch (_) {}
+                };
+                if (ok) {
+                    setTimeout(releaseTracks, 1600);
+                } else {
+                    releaseTracks();
+                }
                 resolve(ok);
             };
 
@@ -341,31 +371,92 @@
 
             (async () => {
                 try {
-                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
-                    stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: preferFrontCamera ? 'user' : { ideal: 'environment' } },
+                    let detector = null;
+                    if (typeof BarcodeDetector === 'function') {
+                        try {
+                            detector = new BarcodeDetector({ formats: ['qr_code'] });
+                        } catch (_) {
+                            detector = null;
+                        }
+                    }
+                    const useJsQr = !detector && typeof globalThis.jsQR === 'function';
+                    if (!detector && !useJsQr) {
+                        throw new Error('NO_QR_ENGINE');
+                    }
+
+                    const primaryConstraints = {
+                        video: {
+                            facingMode: preferFrontCamera ? 'user' : { ideal: 'environment' },
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        },
                         audio: false
-                    });
+                    };
+                    try {
+                        stream = await navigator.mediaDevices.getUserMedia(primaryConstraints);
+                    } catch (_) {
+                        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    }
+
                     if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
                     const videoEl = modal.querySelector('#lumen-qr-video');
                     const stEl = modal.querySelector('#lumen-qr-scan-status');
                     if (videoEl) {
+                        videoEl.setAttribute('playsinline', '');
+                        videoEl.setAttribute('webkit-playsinline', '');
+                        videoEl.muted = true;
                         videoEl.srcObject = stream;
                         await videoEl.play().catch(() => {});
                     }
                     if (stEl) stEl.textContent = 'Buscando código QR de Lumen...';
 
+                    let scanCanvas = null;
+                    let scanCtx = null;
+                    let lastJsQrAt = 0;
+
                     const scanLoop = async () => {
                         if (stopped || !videoEl) return;
-                        if (videoEl.readyState >= 2) {
+                        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
                             try {
-                                const codes = await detector.detect(videoEl);
-                                for (const c of (codes || [])) {
-                                    const tok = extractCleanSignalToken(c?.rawValue || '');
-                                    if (/^LW[012]:/.test(tok)) {
-                                        onDetect?.(tok);
-                                        cleanup(true);
-                                        return;
+                                if (detector) {
+                                    const codes = await detector.detect(videoEl);
+                                    for (const c of (codes || [])) {
+                                        const tok = extractCleanSignalToken(c?.rawValue || '');
+                                        if (/^LW[012]:/.test(tok)) {
+                                            onDetect?.(tok);
+                                            cleanup(true);
+                                            return;
+                                        }
+                                    }
+                                } else if (useJsQr) {
+                                    const now = Date.now();
+                                    if (now - lastJsQrAt >= 130) {
+                                        lastJsQrAt = now;
+                                        const maxSide = 640;
+                                        const vw = videoEl.videoWidth;
+                                        const vh = videoEl.videoHeight;
+                                        const scale = Math.min(1, maxSide / Math.max(vw, vh));
+                                        const cw = Math.max(160, Math.round(vw * scale));
+                                        const ch = Math.max(160, Math.round(vh * scale));
+                                        if (!scanCanvas) scanCanvas = document.createElement('canvas');
+                                        if (scanCanvas.width !== cw || scanCanvas.height !== ch) {
+                                            scanCanvas.width = cw;
+                                            scanCanvas.height = ch;
+                                            scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+                                        }
+                                        if (scanCtx) {
+                                            scanCtx.drawImage(videoEl, 0, 0, cw, ch);
+                                            const imgData = scanCtx.getImageData(0, 0, cw, ch);
+                                            const hit = globalThis.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+                                            if (hit && hit.data) {
+                                                const tok = extractCleanSignalToken(hit.data);
+                                                if (/^LW[012]:/.test(tok)) {
+                                                    onDetect?.(tok);
+                                                    cleanup(true);
+                                                    return;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             } catch (_) {}
@@ -382,9 +473,13 @@
         });
     };
 
-    // Bus local para enlazar en 1 clic dos pestañas del mismo navegador sin copiar códigos
+    // Bus local solo para pruebas en localhost (desactivado en Demo y en receptor dedicado Lumen-PC)
     const ensureLocalBus = (onBusMsg) => {
         if (typeof BroadcastChannel !== 'function') return null;
+        if (globalThis.LUMEN_IS_WEB_DEMO) return null;
+        if (document.querySelector?.('meta[name="lumen-pc-webrtc"][content="1"]')) return null;
+        const host = globalThis.location?.hostname || '';
+        if (!/^(?:localhost|127\.0\.0\.1)$/i.test(host)) return null;
         try {
             if (!localBc) localBc = new BroadcastChannel(LOCAL_BC_NAME);
             if (onBusMsg) localBc.onmessage = (ev) => { onBusMsg(ev?.data || {}); };
@@ -598,7 +693,7 @@
         }
         try { if (dc) { dc.onopen = dc.onmessage = dc.onclose = dc.onerror = null; dc.close(); } } catch (_) {}
         try { if (pc) { pc.oniceconnectionstatechange = pc.ondatachannel = null; pc.close(); } } catch (_) {}
-        dc = null; pc = null; role = ''; lastRxAt = 0;
+        dc = null; pc = null; role = ''; lastRxAt = 0; lastAcceptedAnswerToken = '';
         rejectAllPending(reason || 'CHANNEL_CLOSED');
         releaseWakeLock();
     };
@@ -631,7 +726,7 @@
         const bc = ensureLocalBus((msg) => {
             if (msg?.op === 'host_probe' && role === 'client' && (!dc || dc.readyState !== 'open')) {
                 bc?.postMessage({ op: 'client_offer', offerToken: token });
-            } else if (msg?.op === 'host_answer' && msg.answerToken && role === 'client' && (!dc || dc.readyState !== 'open')) {
+            } else if (msg?.op === 'host_answer' && msg.answerToken && role === 'client' && pc && pc.signalingState === 'have-local-offer' && (!dc || dc.readyState !== 'open')) {
                 cbs.onAutoLocalAnswer?.(msg.answerToken);
             }
         });
@@ -641,10 +736,30 @@
     };
 
     const acceptHostAnswer = async (answerToken) => {
-        if (!pc || role !== 'client') throw new Error('No hay una oferta de conexión activa.');
-        const desc = await decodeSignalToken(answerToken);
-        if (desc.type !== 'answer') throw new Error('Escaneaste un código de oferta en lugar del código de respuesta del teléfono.');
+        if (!pc || role !== 'client') {
+            const err = new Error('La oferta de conexión expiró. Se generó un nuevo código QR.');
+            err.code = 'OFFER_ALREADY_USED';
+            throw err;
+        }
+        if (dc && dc.readyState === 'open') {
+            return { status: 'already_open' };
+        }
+        const clean = extractCleanSignalToken(answerToken);
+        const desc = await decodeSignalToken(clean);
+        if (desc.type !== 'answer') {
+            throw new Error('Escaneaste el código QR de oferta del PC en lugar del código QR de respuesta que muestra tu iPhone.');
+        }
+        if (pc.signalingState !== 'have-local-offer') {
+            if (clean && clean === lastAcceptedAnswerToken && pc.iceConnectionState !== 'failed' && pc.iceConnectionState !== 'closed') {
+                return { status: 'already_connecting' };
+            }
+            const err = new Error('Este código QR ya fue utilizado en un intento anterior. Escanea el nuevo QR desde tu iPhone.');
+            err.code = 'OFFER_ALREADY_USED';
+            throw err;
+        }
+        lastAcceptedAnswerToken = clean;
         await pc.setRemoteDescription(new RTCSessionDescription(desc));
+        return { status: 'connecting' };
     };
 
     const acceptClientOfferAsHost = async (offerToken, rpcHandlerFn, cbs = {}) => {

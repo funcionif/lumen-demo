@@ -6786,6 +6786,11 @@ window.renderUpcoming7DaysWidget = (viewMonthId) => {
         });
     }
 
+    if (!isDashboardEditMode && typeof isDashboardWidgetEnabled === 'function' && !isDashboardWidgetEnabled('upcoming-7d')) {
+        widget.classList.add('hidden');
+        return;
+    }
+
     const currMonthId = getMonthId(currentDate);
     if (viewMonthId !== currMonthId) {
         widget.classList.add('hidden');

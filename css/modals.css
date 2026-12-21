@@ -113,6 +113,9 @@
                 opacity calc(140ms * var(--lumen-anim-scale, 1)) ease-in;
 }
 
+html.is-android .modal,
+html.is-android .modal > .modal-content,
+html.is-android .modal > .bento-picker-sheet,
 body.no-animations .modal,
 body.no-animations .modal > .modal-content,
 body.no-animations .modal > .bento-picker-sheet,
