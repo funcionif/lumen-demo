@@ -904,7 +904,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
     const cardAmortMethod = window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(cardObj) : 'french';
     const oneQuotaZero = window.LumenCalc?.isOneInstallmentZeroInterest ? window.LumenCalc.isOneInstallmentZeroInterest(cardObj) : true;
 
-    return financeData.transactions
+    const rawItems = financeData.transactions
         .filter(t => !t.isDeleted && t.account === cardId && isCardChargeTx(t) && !t.isAdjustment && isTxClosed(t))
         .map(t => {
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
@@ -960,33 +960,120 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
             }
 
             const isDueInActiveCycle = cycleWin ? (nextPayFinal.getTime() <= cycleWin.activePayDate.getTime()) : true;
-        const isCxcTarget = t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_');
-        const remInstCard = Math.max(1, inst - paid);
-        const rawNextPrincipal = Math.min(remCapital, Math.max(0, round2(nextQuota - nextInterest)));
-        const equalCapQuota = round2(round2(t.amount) / inst);
-        const equalCapFinal = Math.max(0, round2(round2(t.amount) - round2(equalCapQuota * (inst - 1))));
-        const nextPrincipal = (isCxcTarget && t.cxcWaiveInterest)
-            ? Math.min(remCapital, remInstCard === 1 ? equalCapFinal : equalCapQuota)
-            : rawNextPrincipal;
+            const isCxcTarget = t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_');
+            const remInstCard = Math.max(1, inst - paid);
+            const rawNextPrincipal = Math.min(remCapital, Math.max(0, round2(nextQuota - nextInterest)));
+            const equalCapQuota = round2(round2(t.amount) / inst);
+            const equalCapFinal = Math.max(0, round2(round2(t.amount) - round2(equalCapQuota * (inst - 1))));
+            const nextPrincipal = (isCxcTarget && t.cxcWaiveInterest)
+                ? Math.min(remCapital, remInstCard === 1 ? equalCapFinal : equalCapQuota)
+                : rawNextPrincipal;
 
-        return {
-            tx: t, installments: inst, paidInstallments: paid,
-            remainingInstallments: Math.max(0, inst - paid),
-            rate, rateType, zeroInterest: !!t.zeroInterest || rate === 0,
-            nextPeriod: paid + 1,
-            nextQuota: round2(nextQuota),
-            nextPrincipal: round2(nextPrincipal),
-            nextInterest: round2(nextInterest),
-            remCapital,
-            firstCutEndMs, nextCutDate: nextCutFinal, nextPayDate: nextPayFinal, isDueInActiveCycle,
-            isBridgeCredit: Boolean(t.isBridgeCredit || isCxcTarget),
-            cxcAccountId: isCxcTarget ? String(t.toAccount) : '',
-            cxcRepaymentMode: isCxcTarget ? (t.cxcRepaymentMode || (t.isBridgeCredit ? 'direct_to_lender' : 'via_me')) : '',
-            cxcWaiveInterest: Boolean(isCxcTarget && t.cxcWaiveInterest)
-        };
-    })
-    .filter(item => item.remainingInstallments > 0 && item.remCapital > 0)
-    .sort((a, b) => a.tx.id - b.tx.id);
+            return {
+                tx: t, installments: inst, paidInstallments: paid,
+                remainingInstallments: Math.max(0, inst - paid),
+                rate, rateType, zeroInterest: !!t.zeroInterest || rate === 0,
+                nextPeriod: paid + 1,
+                nextQuota: round2(nextQuota),
+                nextPrincipal: round2(nextPrincipal),
+                nextInterest: round2(nextInterest),
+                remCapital,
+                firstCutEndMs, nextCutDate: nextCutFinal, nextPayDate: nextPayFinal, isDueInActiveCycle,
+                isBridgeCredit: Boolean(t.isBridgeCredit || isCxcTarget),
+                cxcAccountId: isCxcTarget ? String(t.toAccount) : '',
+                cxcRepaymentMode: isCxcTarget ? (t.cxcRepaymentMode || (t.isBridgeCredit ? 'direct_to_lender' : 'via_me')) : '',
+                cxcWaiveInterest: Boolean(isCxcTarget && t.cxcWaiveInterest),
+                _monthlyRate: amort.monthlyRate,
+                _baseSchedQ: baseSchedQ
+            };
+        })
+        .filter(item => item.remainingInstallments > 0 && item.remCapital > 0.01)
+        .sort((a, b) => a.tx.id - b.tx.id);
+
+    if (rawItems.length === 0) return rawItems;
+
+    const curMId = typeof getMonthId === 'function' ? getMonthId(currentDate) : '';
+    const viewMId = (typeof viewDate !== 'undefined' && viewDate && typeof getMonthId === 'function') ? getMonthId(viewDate) : curMId;
+    const refMId = (refDate && typeof getMonthId === 'function') ? getMonthId(refDate) : curMId;
+    let targetMId = viewMId >= curMId ? (refMId > curMId ? refMId : curMId) : (refMId > viewMId ? refMId : viewMId);
+    if (viewMId >= curMId) {
+        (financeData.transactions || []).forEach(t => {
+            if (!t.isDeleted && isTxClosed(t) && (String(t.account) === String(cardId) || String(t.toAccount) === String(cardId))) {
+                const tm = typeof getTxMonthId === 'function' ? getTxMonthId(t) : (t.monthId || '');
+                if (tm > targetMId) targetMId = tm;
+            }
+        });
+    }
+
+    const liveSnap = (targetMId && typeof computeBalancesUpTo === 'function')
+        ? computeBalancesUpTo(targetMId)
+        : { bals: (typeof currentBalances !== 'undefined' && currentBalances) ? currentBalances : {} };
+    let effectiveCardDebt = Math.max(0, round2(liveSnap.bals?.[cardId] || 0));
+
+    if (ignoreTransferTx && ignoreTransferTx.id !== undefined) {
+        const storedIgnore = (financeData.transactions || []).find(
+            t => !t.isDeleted && isTxClosed(t) && String(t.id) === String(ignoreTransferTx.id)
+        );
+        if (storedIgnore && storedIgnore.type === 'transfer' && String(storedIgnore.toAccount) === String(cardId)) {
+            const linkedCardCharges = (financeData.transactions || [])
+                .filter(c => !c.isDeleted && isTxClosed(c) && String(c.linkedToTransfer) === String(storedIgnore.id) && c.type === 'expense' && String(c.account) === String(cardId))
+                .reduce((s, c) => round2(s + round2(c.amount || 0)), 0);
+            effectiveCardDebt = Math.max(0, round2(effectiveCardDebt + round2(storedIgnore.amount || 0) - linkedCardCharges));
+        }
+    }
+
+    const totalRawRemCap = round2(rawItems.reduce((s, it) => s + round2(it.remCapital || 0), 0));
+    let unlinkedExcess = round2(totalRawRemCap - effectiveCardDebt);
+
+    if (unlinkedExcess > 0.05) {
+        const priorityOrder = [...rawItems].sort((a, b) => {
+            if (a.isBridgeCredit !== b.isBridgeCredit) return a.isBridgeCredit ? 1 : -1;
+            const aDue = a.isDueInActiveCycle !== false ? 0 : 1;
+            const bDue = b.isDueInActiveCycle !== false ? 0 : 1;
+            if (aDue !== bDue) return aDue - bDue;
+            return a.tx.id - b.tx.id;
+        });
+
+        for (const item of priorityOrder) {
+            if (unlinkedExcess <= 0.01) break;
+            const absorb = Math.min(item.remCapital, unlinkedExcess);
+            if (absorb <= 0) continue;
+
+            item.remCapital = Math.max(0, round2(item.remCapital - absorb));
+            unlinkedExcess = Math.max(0, round2(unlinkedExcess - absorb));
+
+            if (item.remCapital <= 0.01) {
+                item.remCapital = 0;
+                item.remainingInstallments = 0;
+                item.nextQuota = 0;
+                item.nextPrincipal = 0;
+                item.nextInterest = 0;
+            } else {
+                const monthlyRateDec = item._monthlyRate || 0;
+                const baseSchedQ = item._baseSchedQ || item.nextQuota;
+                const remCnt = Math.max(1, item.remainingInstallments);
+                const nextInt = round2(item.remCapital * monthlyRateDec);
+                const germanPrin = round2(item.remCapital / remCnt);
+                const effBaseQ = cardAmortMethod === 'german'
+                    ? round2(germanPrin + nextInt)
+                    : baseSchedQ;
+                const nextQ = Math.min(effBaseQ, round2(item.remCapital + nextInt));
+                const rawNextPrin = Math.min(item.remCapital, Math.max(0, round2(nextQ - nextInt)));
+                item.nextInterest = nextInt;
+                item.nextQuota = round2(nextQ);
+                item.nextPrincipal = (item.cxcWaiveInterest && item.cxcAccountId)
+                    ? Math.min(item.remCapital, item.nextPrincipal)
+                    : round2(rawNextPrin);
+            }
+        }
+    }
+
+    rawItems.forEach(it => {
+        delete it._monthlyRate;
+        delete it._baseSchedQ;
+    });
+
+    return rawItems.filter(item => item.remainingInstallments > 0 && item.remCapital > 0.01);
 };
 
 const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate = currentDate) => {

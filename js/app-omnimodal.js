@@ -1845,20 +1845,20 @@ window.openOmniModal = (config = {}) => {
         ? { expense: 'Editar Gasto', income: 'Editar Ingreso', transfer: 'Editar Transferencia' }
         : { expense: 'Nuevo Gasto', income: 'Nuevo Ingreso', transfer: 'Nueva Transferencia' };
     document.getElementById('modal-title').innerText = title || defaultTitles[type];
-    
+
     if (typeSelect) {
         typeSelect.value = type; 
         typeSelect.disabled = lockType;
         typeSelect.dispatchEvent(new Event('change'));
     }
-    
+
     if (lockType) {
         document.getElementById('quick-payroll-shortcut')?.classList.add('hidden');
     }
 
     const statusEl = document.getElementById('trans-status');
     if (statusEl) statusEl.value = status;
-    
+
     if (amount !== '') {
         document.getElementById('amount').value = formatNumberInput(amount);
         document.getElementById('amount').dispatchEvent(new Event('input'));
@@ -1892,7 +1892,7 @@ window.openOmniModal = (config = {}) => {
         else recGroup.classList.remove('hidden');
     }
     document.getElementById('group-recurrence-count')?.classList.add('hidden');
-    
+
     if (typeof syncTxModalActionButtons === 'function') {
         syncTxModalActionButtons(mode === 'edit');
     }
@@ -1932,10 +1932,10 @@ window.openOmniModal = (config = {}) => {
 window.openEditModal = (id) => {
     const tx = financeData.transactions.find(t => String(t.id) === String(id));
     if (!tx) return;
-    
+
     let catFull = '';
     if (tx.type !== 'transfer' && tx.category) catFull = `${tx.category}::${tx.subcategory || 'General'}`;
-    
+
     openOmniModal({
         mode: 'edit', txId: tx.id, type: tx.type, 
         amount: tx.amount, account: tx.account, toAccount: tx.toAccount,
@@ -1954,7 +1954,7 @@ window.openEditModal = (id) => {
             accSel.value = 'CxC_Gastos_Acompanante';
         }
     }
-    
+
     const budgetInput = document.getElementById('trans-budgeted-amount');
     if(budgetInput) budgetInput.value = tx.budgetedAmount ? formatNumberInput(tx.budgetedAmount) : '';
     userEditedBudgetField = !!tx.budgetedAmount;
@@ -1963,7 +1963,7 @@ window.openEditModal = (id) => {
     if (typeof window.syncEditSplitGroupBanner === 'function') {
         window.syncEditSplitGroupBanner(tx);
     }
-    
+
 const fmtRateVal = (r) => (r ? (typeof formatRateDisplay === 'function' ? formatRateDisplay(r) : formatNumberInput(r)) : '0');
 if (tx.type === 'expense') {
         if (tx.basePurchaseAmount > 0 && tx.fianzaAmount > 0) {
@@ -2476,9 +2476,9 @@ form?.addEventListener('submit', (e) => {
                 }
             }
         }
-        
+
         const accObj = (typeof getAccountObj === 'function') ? getAccountObj(account) : { category: 'asset' };
-        
+
         const resolveAccAmortMethod = (accRef) => (
             (accRef?.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
                 ? window.LumenCalc.resolveCardAmortMethod(accRef)
@@ -2534,7 +2534,7 @@ form?.addEventListener('submit', (e) => {
                 txData.totalWithInterest = amort.totalWithInterest;
             }
         }
-        
+
         let extraChargesAmt = 0;
         if (type === 'transfer') {
             txData.toAccount = toAccount;
@@ -2630,24 +2630,79 @@ form?.addEventListener('submit', (e) => {
                     if (cxcTargetAcc && !cxcTargetAcc.cxcDueDate) cxcTargetAcc.cxcDueDate = autoDueStr;
                 }
             }
-            
+
             const netDebtPayment = txData.amount;
             const toAccObj = (typeof getAccountObj === 'function') ? getAccountObj(toAccount) : null;
             if (toAccObj && (toAccObj.category === 'credit_card' || toAccObj.debtType === 'revolving' || (toAccObj.category === 'debt' && getPendingRevolvingPurchases(toAccount).length > 0))) {
                 const selectedChecks = Array.from(document.querySelectorAll('.transfer-alloc-check:checked'));
-                if (selectedChecks.length > 0) {
+                const allPendBefore = toAccObj.category === 'credit_card'
+                    ? (typeof getPendingCardPurchases === 'function' ? getPendingCardPurchases(toAccount, txDate) : [])
+                    : (typeof getPendingRevolvingPurchases === 'function' ? getPendingRevolvingPurchases(toAccount, null, txDate) : []);
+                const curMIdSub = typeof getMonthId === 'function' ? getMonthId(currentDate) : txData.monthId;
+                const snapTargetM = txData.monthId > curMIdSub ? txData.monthId : curMIdSub;
+                const preSnap = typeof computeBalancesUpTo === 'function'
+                    ? computeBalancesUpTo(snapTargetM)
+                    : { bals: (typeof currentBalances !== 'undefined' && currentBalances) ? currentBalances : {} };
+                const preTransferBal = Math.max(0, round2(preSnap.bals?.[toAccount] || 0));
+                const checkedQuotasSum = round2(selectedChecks.reduce((s, cb) => s + (parseFloat(cb.getAttribute('data-quota')) || 0), 0));
+                const leavesZeroDebt = step === 0 && instStatus === 'closed' && allPendBefore.length > 0 && preTransferBal > 0.01 && netDebtPayment >= round2(preTransferBal - 0.5);
+                const isRegularFinalInstallment = payMode === 'installments'
+                    && selectedChecks.length === allPendBefore.length
+                    && allPendBefore.every(p => p.remainingInstallments <= 1)
+                    && netDebtPayment <= round2(checkedQuotasSum + 1);
+
+                const sortPendPriority = (arr) => [...arr].sort((a, b) => {
+                    if (Boolean(a.isBridgeCredit) !== Boolean(b.isBridgeCredit)) return a.isBridgeCredit ? 1 : -1;
+                    const aDue = a.isDueInActiveCycle !== false ? 0 : 1;
+                    const bDue = b.isDueInActiveCycle !== false ? 0 : 1;
+                    if (aDue !== bDue) return aDue - bDue;
+                    return a.tx.id - b.tx.id;
+                });
+
+                if (leavesZeroDebt && !isRegularFinalInstallment) {
+                    txData.paymentMode = 'extraordinary';
+                    txData.extraStrategy = 'reduce_term';
+                    const fullAllocs = allPendBefore.map(p => ({
+                        kind: 'cc_tx',
+                        txId: p.tx.id,
+                        mode: 'extraordinary',
+                        strategy: 'reduce_term',
+                        amountApplied: round2(p.remCapital),
+                        closeFullItem: true
+                    }));
+                    if (toAccObj.category === 'debt' && toAccObj.debtType !== 'revolving') {
+                        const subCapSum = round2(allPendBefore.reduce((s, p) => s + round2(p.remCapital || 0), 0));
+                        const remFixedCap = Math.max(0, round2(netDebtPayment - subCapSum));
+                        if (remFixedCap > 0.01) {
+                            fullAllocs.unshift({ kind: 'debt_quota', debtId: toAccObj.id, mode: 'extraordinary', strategy: 'reduce_term', amountApplied: remFixedCap });
+                        }
+                    }
+                    txData.allocatedItems = fullAllocs;
+                } else if (selectedChecks.length > 0) {
                     if (payMode === 'extraordinary') {
                         let pool = netDebtPayment;
                         const allocs = [];
-                        selectedChecks.forEach((cb, idx) => {
+                        const usedTxIds = new Set();
+                        selectedChecks.forEach((cb) => {
                             if (pool <= 0) return;
                             const capMax = parseFloat(cb.getAttribute('data-cap')) || pool;
-                            const applied = idx === selectedChecks.length - 1 ? Math.min(capMax, pool) : Math.min(capMax, pool);
+                            const applied = Math.min(capMax, pool);
                             if (applied > 0) {
                                 allocs.push({ kind: 'cc_tx', txId: cb.value, mode: payMode, strategy: extraStrategy, amountApplied: round2(applied) });
+                                usedTxIds.add(String(cb.value));
                                 pool = round2(pool - applied);
                             }
                         });
+                        if (pool > 0.01 && allPendBefore.length > usedTxIds.size) {
+                            sortPendPriority(allPendBefore.filter(p => !usedTxIds.has(String(p.tx.id)))).forEach(p => {
+                                if (pool <= 0.01) return;
+                                const applied = Math.min(round2(p.remCapital || 0), pool);
+                                if (applied > 0) {
+                                    allocs.push({ kind: 'cc_tx', txId: p.tx.id, mode: payMode, strategy: extraStrategy, amountApplied: round2(applied) });
+                                    pool = round2(pool - applied);
+                                }
+                            });
+                        }
                         txData.allocatedItems = allocs;
                     } else {
                         txData.allocatedItems = selectedChecks
@@ -2663,6 +2718,18 @@ form?.addEventListener('submit', (e) => {
                                 kind: 'cc_tx', txId: cb.value, mode: payMode, amountApplied: parseFloat(cb.getAttribute('data-quota'))
                             }));
                     }
+                } else if (payMode === 'extraordinary' && allPendBefore.length > 0) {
+                    let pool = netDebtPayment;
+                    const allocs = [];
+                    sortPendPriority(allPendBefore).forEach(p => {
+                        if (pool <= 0.01) return;
+                        const applied = Math.min(round2(p.remCapital || 0), pool);
+                        if (applied > 0) {
+                            allocs.push({ kind: 'cc_tx', txId: p.tx.id, mode: 'extraordinary', strategy: extraStrategy, amountApplied: round2(applied) });
+                            pool = round2(pool - applied);
+                        }
+                    });
+                    txData.allocatedItems = allocs;
                 } else if (toAccObj.category === 'debt' && toAccObj.debtType !== 'revolving') {
                     txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: payMode, strategy: extraStrategy, amountApplied: netDebtPayment }];
                 }
@@ -2670,7 +2737,7 @@ form?.addEventListener('submit', (e) => {
                 txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: payMode, strategy: extraStrategy, amountApplied: netDebtPayment }];
             }
         }
-        
+
         if (instStatus === 'closed') {
             if (type === 'transfer') {
                 const netTransferAmt = txData.amount;
@@ -2725,7 +2792,7 @@ form?.addEventListener('submit', (e) => {
                         linkedToTransfer: txData.id
                     });
                 }
-                
+
                 if (typeof window.applyTransferAllocatedItems === 'function') {
                     window.applyTransferAllocatedItems(txData, baseDateObj);
                 }
@@ -2888,7 +2955,7 @@ form?.addEventListener('submit', (e) => {
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     if (typeof window.playLumenTxSound === 'function') window.playLumenTxSound(type);
     if (typeof viewDate !== 'undefined') viewDate = typeof toCycleViewDate === 'function' ? toCycleViewDate(baseDateObj, 0) : new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
-    
+
     if (typeof forceCloseAllModals === 'function') forceCloseAllModals(); 
     if (typeof updateDashboard === 'function') updateDashboard();
     if (prevPocketId) {
@@ -3739,7 +3806,7 @@ const updateCalculatorDisplay = () => {
 const openCalculatorFor = (inputId, btnEl) => {
     const panel = document.getElementById('tx-calculator-panel');
     if (!panel) return;
-    
+
     if (activeCalcInput && activeCalcInput.id === inputId && !panel.classList.contains('hidden')) {
         panel.classList.add('hidden');
         btnEl.classList.remove('active');
@@ -4020,7 +4087,7 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
     document.getElementById('cc-preview-quota').innerText = formatMoney(shownQuota);
     document.getElementById('cc-preview-interest').innerText = formatMoney(amort.totalInterest);
     document.getElementById('cc-preview-total').innerText = formatMoney(amort.totalWithInterest);
-    
+
     const txDateInput = document.getElementById('trans-date')?.value;
     let baseDate;
     if (txDateInput && txDateInput.includes('-')) {
@@ -4030,7 +4097,7 @@ const updateCCInstallmentsPreview = (syncMode = false) => {
         const now = new Date();
         baseDate = new Date(now.getFullYear(), now.getMonth(), 1);
     }
-    
+
     document.getElementById('tx-amortization-body').innerHTML = amort.schedule.map(r => {
         baseDate.setMonth(baseDate.getMonth() + 1);
         const mLabel = `${getShortMonthLabel(baseDate)} ${String(baseDate.getFullYear()).slice(-2)}`;
@@ -4144,8 +4211,13 @@ window.applyTransferAllocatedItems = (txData, baseDateObj = new Date()) => {
                 : { schedule: [], monthlyRate: 0, payment: 0 };
 
             if (item.mode === 'extraordinary') {
-                targetTx.extraPrincipalPaid = round2((targetTx.extraPrincipalPaid || 0) + (item.amountApplied || 0));
+                const prevExtra = round2(targetTx.extraPrincipalPaid || 0);
                 const rawRemCap = round2(amort.schedule.slice(paid).reduce((s, r) => s + r.principal, 0));
+                const appliedExtra = item.closeFullItem
+                    ? Math.max(0, round2(rawRemCap - prevExtra))
+                    : round2(item.amountApplied || 0);
+                item.amountApplied = appliedExtra;
+                targetTx.extraPrincipalPaid = round2(prevExtra + appliedExtra);
                 const newRemCap = Math.max(0, round2(rawRemCap - targetTx.extraPrincipalPaid));
 
                 if (newRemCap <= 0.01) {
@@ -4351,12 +4423,15 @@ const updateTransferAllocationUI = (opts = false) => {
     const payMode = document.getElementById('transfer-payment-mode')?.value || 'installments';
     const isExtraMode = payMode === 'extraordinary';
 
+    const explicitClear = Boolean(opts && typeof opts === 'object' && !(typeof Event !== 'undefined' && opts instanceof Event) && opts.preserveSelection === false && !opts.restoreFromTx);
+    const sameTargetAcc = box.dataset.allocToAcc === String(toAccId);
     const prevCheckedIds = new Set();
     if (options.restoreFromTx && Array.isArray(options.restoreFromTx.allocatedItems)) {
         options.restoreFromTx.allocatedItems.forEach(al => { if (al.kind === 'cc_tx') prevCheckedIds.add(String(al.txId)); });
-    } else if (options.preserveSelection) {
+    } else if (options.preserveSelection || (!explicitClear && !options.autoSelectBilled && sameTargetAcc)) {
         Array.from(list.querySelectorAll('.transfer-alloc-check:checked')).forEach(c => prevCheckedIds.add(String(c.value)));
     }
+    box.dataset.allocToAcc = String(toAccId);
 
     const dateVal = document.getElementById('trans-date')?.value || '';
     const refDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
@@ -4404,6 +4479,16 @@ const updateTransferAllocationUI = (opts = false) => {
                     prevCheckedIds.add(String(e.item.tx.id));
                 }
             });
+        }
+
+        if (prevCheckedIds.size === 0) {
+            const typedRawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
+            const typedExtra = parseMoneyInput(extraInput?.value || '0');
+            const typedNetCap = Math.max(0, round2(typedRawAmt - typedExtra));
+            const totalRemCap = round2(enriched.reduce((s, e) => s + round2(e.item.remCapital || 0), 0));
+            if ((isExtraMode && enriched.length === 1) || (totalRemCap > 0 && typedNetCap >= round2(totalRemCap - 0.5))) {
+                enriched.forEach(e => prevCheckedIds.add(String(e.item.tx.id)));
+            }
         }
 
         const groupsMap = new Map();
@@ -5083,7 +5168,7 @@ typeSelect?.addEventListener('change', () => {
             sharedSwitch.dispatchEvent(new Event('change')); 
         }
     }
-    
+
     const submitBtn = document.querySelector('#transaction-modal button[type="submit"]');
     const modalContent = document.querySelector('#transaction-modal .modal-content');
 
@@ -5468,7 +5553,7 @@ const renderSplitItems = () => {
     const container = document.getElementById('split-items-container');
     if (!container) return;
     container.innerHTML = '';
-    
+
     let assigned = 0;
     const assetsAcc = sortAlphabeticallyWithDefault(
         financeData.customAccounts.filter(a =>
@@ -5479,7 +5564,7 @@ const renderSplitItems = () => {
     const escSp = window.escapeHtml || ((s) => String(s ?? ''));
     const escSpA = window.escapeAttr || escSp;
     const accOptionsHtml = assetsAcc.map(a => `<option value="${escSpA(a.id)}">${escSp(stripLeadingEmoji(a.name))}${a.isDefault ? ' ★' : ''}</option>`).join('');
-    
+
     let catOptionsHtml = '';
     [...(financeData.categories[splitState.type] || [])].filter(c => !c.isArchived).sort((a, b) => a.name.localeCompare(b.name, 'es')).forEach(cat => {
         const cleanCat = escSp(cleanCatName(cat.name));
@@ -5520,7 +5605,7 @@ const renderSplitItems = () => {
                 </div>
             </div>`;
     });
-    
+
     setTimeout(() => {
         document.querySelectorAll('.split-cat-select').forEach(el => { el.value = splitState.items[el.getAttribute('data-index')].category; });
         document.querySelectorAll('.split-acc-select').forEach(el => { el.value = splitState.items[el.getAttribute('data-index')].account; });
@@ -7035,7 +7120,7 @@ document.getElementById('transaction-list')?.addEventListener('click', (e) => {
     if (confirmBtn && !isBatchSelectMode) {
         e.stopPropagation();
         const txId = confirmBtn.getAttribute('data-id');
-        
+
         if (String(txId).startsWith('v_sub_')) {
             if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(txId.replace('v_sub_', ''));
             return;
@@ -7104,7 +7189,7 @@ document.getElementById('transaction-list')?.addEventListener('click', (e) => {
             }
             return;
         }
-        
+
         confirmPendingTx(txId, e);
         return;
     }
@@ -7112,7 +7197,7 @@ document.getElementById('transaction-list')?.addEventListener('click', (e) => {
     const historyItem = e.target.closest('.history-item[data-action="edit-tx"]');
     if (historyItem) {
         const txId = String(historyItem.getAttribute('data-id'));
-        
+
         if (isBatchSelectMode) {
             if (selectedBatchIds.has(txId)) selectedBatchIds.delete(txId);
             else selectedBatchIds.add(txId);
@@ -8204,7 +8289,7 @@ function executeMasterRecalculation() {
         if (typeof window.openBentoAlertModal === 'function') {
             window.openBentoAlertModal(`¡Mantenimiento exitoso!\nSe revisó el historial y se ajustaron ${repairedCount} anomalías.`, { title: 'Sincronización Completa', buttonText: 'Entendido' });
         }
-        
+
         setTimeout(async () => {
             await window.LumenSecurity?.flushVault?.();
             await window.LumenDB?.flush?.();
