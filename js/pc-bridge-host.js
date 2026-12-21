@@ -50,16 +50,17 @@
     };
 
     const getWebRtcReceiverUrl = () => {
+        const publicUrl = 'https://funcionif.co/lumen-pc';
         try {
             const loc = window.location;
-            if (!loc || !/^https?:$/i.test(loc.protocol)) return 'https://funcionif.co/lumen/?pc=webrtc';
-            const u = new URL(loc.href);
-            u.search = '?pc=webrtc';
-            u.hash = '';
-            return u.toString();
-        } catch (_) {
-            return 'https://funcionif.co/lumen/?pc=webrtc';
-        }
+            if (loc && /^(?:localhost|127\.0\.0\.1)$/i.test(loc.hostname || '')) {
+                const u = new URL(loc.href);
+                u.search = '?pc=webrtc';
+                u.hash = '';
+                return u.toString();
+            }
+        } catch (_) {}
+        return publicUrl;
     };
 
     const generateSixDigitCode = () => {

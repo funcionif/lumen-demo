@@ -7,6 +7,7 @@
     'use strict';
     if (globalThis.__lumenPcBootInitialized) return;
     const isMetaClient = Boolean(document.querySelector('meta[name="lumen-pc-client"][content="1"]'));
+    const isMetaWebRtc = Boolean(document.querySelector('meta[name="lumen-pc-webrtc"][content="1"]'));
     const isDemoPage = Boolean(globalThis.LUMEN_IS_WEB_DEMO || document.querySelector('script[src*="demo-data.js"]'));
     let isWebRtcQuery = false;
     try {
@@ -15,7 +16,7 @@
             && new URLSearchParams(globalThis.location?.search || '').get('pc') === 'webrtc';
     } catch (_) {}
 
-    if (!isMetaClient && !isWebRtcQuery) return;
+    if (!isMetaClient && !isMetaWebRtc && !isWebRtcQuery) return;
 
     globalThis.__lumenPcBootInitialized = true;
     globalThis.LUMEN_IS_PC_CLIENT = true;
