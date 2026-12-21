@@ -201,6 +201,18 @@ const processAutoRecurringEntries = (refDate = currentDate) => {
                 prevSubscriptionBillingDate: dueIso
             };
 
+            const inheritedSubTags = Array.isArray(sub.tags)
+                ? Array.from(new Set(sub.tags.map(tg => String(tg || '').replace(/^#+/, '').trim().toLowerCase()).filter(Boolean)))
+                : [];
+            if (inheritedSubTags.length > 0) {
+                autoTx.tags = inheritedSubTags;
+            }
+            if (sub.merchant && String(sub.merchant).trim()) {
+                autoTx.merchant = typeof sanitizeMerchantName === 'function'
+                    ? sanitizeMerchantName(sub.merchant)
+                    : String(sub.merchant).trim().slice(0, 60);
+            }
+
             if (pk === 'prima_jun' || pk === 'prima_dec') {
                 autoTx.benefitType = 'prima';
             } else if (pk === 'intereses_ces') {

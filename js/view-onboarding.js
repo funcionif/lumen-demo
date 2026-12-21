@@ -289,7 +289,7 @@
         }
         if (customInp) {
             customInp.placeholder = isCustomWallet
-                ? 'Nombre de la billetera (Ej. RappiPay, Powwi)'
+                ? 'Nombre de la billetera (Ej. Billetera digital, Cuenta móvil)'
                 : 'Nombre de la entidad (Ej. Banco Popular)';
         }
         if (bankSubWrap) {
@@ -1620,6 +1620,7 @@
 // TUTORIAL INTERACTIVO POST-REGISTRO (COACHMARKS)
 // ==========================================
 window.startAppCoachmarks = (forceReplay = false) => {
+    if (!forceReplay && (globalThis.LUMEN_IS_PC_CLIENT || window.matchMedia?.('(min-width: 1024px)')?.matches)) return;
     if (!forceReplay && localStorage.getItem('myFinancesCoachmarksDone') === 'true') return;
     if (document.body.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) return;
     if (!forceReplay && typeof isAnyModalOpen === 'function' && isAnyModalOpen()) return;

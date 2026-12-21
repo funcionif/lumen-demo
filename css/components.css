@@ -146,11 +146,13 @@ html[data-color-mode="black"] #transaction-modal[data-tx-mode="transfer"] {
     min-height: 46px;
 }
 
-#transaction-modal .tx-essential-card .form-group:has(#description) {
+#transaction-modal .tx-essential-card .form-group:has(#description),
+#transaction-modal .tx-essential-card .form-group:has(#trans-merchant) {
     margin-bottom: 10px !important;
 }
 
-#transaction-modal .tx-essential-card #description {
+#transaction-modal .tx-essential-card #description,
+#transaction-modal .tx-essential-card #trans-merchant {
     background-color: var(--surface-subtle) !important;
     border: 1px solid var(--border-color) !important;
     border-radius: 12px !important;
@@ -593,4 +595,1509 @@ body.no-animations .tx-adv-chev {
     .tx-adv-chev {
         transition: none !important;
     }
+}
+
+/* ==========================================================================
+   PÍLDORA DIRECTA DE COMPROBANTE + OVERLAY DRAG & DROP + BENTO DESKTOP (>= 1024px)
+   ========================================================================== */
+.tx-inline-receipt-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 38px;
+    padding: 6px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.tx-inline-receipt-pill.has-receipt,
+.tx-inline-receipt-pill.is-open {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+#transaction-modal #tx-drawer-receipt.is-open {
+    display: block !important;
+}
+
+.desktop-primary-nav,
+.desktop-topbar-context {
+    display: none;
+}
+
+/* Capa Drag & Drop local para fotos de comprobantes, CSV y respaldos .lumen */
+.lumen-file-drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3150;
+    background-color: color-mix(in srgb, var(--bg-canvas) 82%, rgba(11, 15, 25, 0.55));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    pointer-events: none;
+}
+
+.lumen-file-drop-overlay.hidden {
+    display: none !important;
+}
+
+.lumen-file-drop-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 26px 22px;
+    border-radius: 24px;
+    background-color: var(--surface-card);
+    border: 2px dashed var(--accent);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 18px 42px rgba(11, 15, 25, 0.22);
+}
+
+.lumen-file-drop-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* === ANIMACION INDICADOR ELASTICO SEGMENTADO (MOVIL + PC) === */
+@keyframes lumenSectionMorphRight {
+    0% { opacity: 0.62; transform: translate3d(10px, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes lumenSectionMorphLeft {
+    0% { opacity: 0.62; transform: translate3d(-10px, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes lumenAmountFocusPulse {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.016); }
+    100% { transform: scale(1); }
+}
+
+@keyframes lumenRightDrawerIn {
+    0% { transform: translate3d(100%, 0, 0); opacity: 0.92; }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+
+.segmented-control.has-lumen-glider {
+    position: relative !important;
+    isolation: isolate;
+}
+
+.segmented-control.has-lumen-glider > .segmented-btn {
+    position: relative;
+    z-index: 2;
+    transition: color 180ms ease, transform 120ms ease !important;
+}
+
+.segmented-control.has-lumen-glider > .segmented-btn.active {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+}
+
+.lumen-seg-glider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background-color: var(--surface-card, #FFFFFF);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-color));
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    pointer-events: none;
+    will-change: transform, width, height;
+    transition:
+        transform calc(290ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1.22, 0.36, 1),
+        width calc(260ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1.15, 0.36, 1),
+        height calc(220ms * var(--lumen-anim-scale, 1)) ease,
+        opacity 150ms ease;
+}
+
+[data-theme="dark"] .lumen-seg-glider,
+[data-theme="amoled"] .lumen-seg-glider {
+    background-color: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--border-color));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+
+body:not(.no-animations) .lumen-morph-right {
+    animation: lumenSectionMorphRight calc(210ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body:not(.no-animations) .lumen-morph-left {
+    animation: lumenSectionMorphLeft calc(210ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body:not(.no-animations) .lumen-amount-pulse {
+    animation: lumenAmountFocusPulse calc(240ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Indicador elástico también en la cápsula inferior móvil */
+body:not(.no-animations) .bottom-nav .nav-sliding-pill {
+    transition:
+        transform calc(300ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1.24, 0.36, 1),
+        width calc(270ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1.16, 0.36, 1),
+        height calc(240ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1.16, 0.36, 1),
+        opacity 160ms ease !important;
+}
+
+/* Paleta de salto rápido Ctrl + K */
+.lumen-cmdk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.lumen-cmdk-item {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 130ms ease, border-color 130ms ease, transform 100ms ease;
+}
+
+.lumen-cmdk-item:hover,
+.lumen-cmdk-item.is-active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.lumen-cmdk-tag {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --lumen-desktop-sidebar-w: 292px;
+        --lumen-desktop-right-dock-w: 86px;
+    }
+
+    body:not(.app-locked):not(.app-bg-shield) {
+        padding-left: var(--lumen-desktop-sidebar-w);
+        padding-right: var(--lumen-desktop-right-dock-w);
+        padding-bottom: 2.5rem !important;
+    }
+
+    /* 1. Barra lateral izquierda fija */
+    body:not(.app-locked):not(.app-bg-shield) aside#side-drawer,
+    body:not(.app-locked):not(.app-bg-shield) aside#side-drawer.closed {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: var(--lumen-desktop-sidebar-w) !important;
+        max-width: var(--lumen-desktop-sidebar-w) !important;
+        height: 100dvh !important;
+        border-radius: 0 !important;
+        border-right: 1px solid var(--border-color) !important;
+        background-color: var(--surface-card) !important;
+        background-image: none !important;
+        box-shadow: none !important;
+        transform: translate3d(0, 0, 0) !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transition: none !important;
+        z-index: 920 !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-header {
+        background-color: var(--surface-card) !important;
+        background-image: none !important;
+        color: var(--text-main) !important;
+        padding: 16px 18px 14px 18px !important;
+        border-radius: 0 !important;
+        border-top-right-radius: 0 !important;
+        border-bottom: 1px solid var(--border-color) !important;
+        box-shadow: none !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-header .drawer-brand h2 {
+        color: var(--text-main) !important;
+        font-size: 1.2188rem !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-header .drawer-brand svg path {
+        stroke: var(--accent) !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-header #drawer-version-btn,
+    body:not(.app-locked) #side-drawer .drawer-version-pill {
+        background-color: var(--accent-soft) !important;
+        color: var(--accent-text, var(--accent)) !important;
+        border: 1px solid var(--accent-border) !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-scroll {
+        background-color: var(--surface-card) !important;
+        border-right: none !important;
+        border-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        padding: 12px 12px 16px 12px !important;
+        scrollbar-width: thin;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-item {
+        padding: 7px 10px !important;
+        min-height: 40px !important;
+        border-radius: 11px !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-icon-box {
+        width: 30px !important;
+        height: 30px !important;
+        border-radius: 9px !important;
+        flex-shrink: 0 !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-item-left {
+        gap: 9px !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-item-left > span:last-child {
+        font-size: 0.8125rem !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+
+    body:has(#pc-client-live-bar) #side-drawer #drawer-pc-bridge {
+        display: none !important;
+    }
+
+    body:not(.app-locked) #side-drawer .drawer-mode-footer {
+        border-bottom-right-radius: 0 !important;
+        border-right: none !important;
+        background-color: var(--surface-card) !important;
+    }
+
+    body:not(.app-locked) #side-drawer-backdrop,
+    body:not(.app-locked) #close-drawer-btn,
+    body:not(.app-locked) #open-drawer-btn,
+    body:not(.app-locked) .desktop-primary-nav {
+        display: none !important;
+    }
+
+    /* 2. Dock flotante lateral derecho */
+    body:not(.app-locked):not(.app-bg-shield) .bottom-nav.lumen-tab-bar {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        position: fixed !important;
+        left: auto !important;
+        right: 16px !important;
+        top: 50% !important;
+        bottom: auto !important;
+        transform: translate3d(0, -50%, 0) !important;
+        width: 58px !important;
+        max-width: 58px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        gap: 14px !important;
+        z-index: 950 !important;
+        pointer-events: none;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-capsule-group {
+        position: relative !important;
+        flex: 0 0 auto !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 58px !important;
+        height: auto !important;
+        padding: 6px !important;
+        gap: 6px !important;
+        border-radius: 999px !important;
+        overflow: visible !important;
+        background-color: color-mix(in srgb, var(--dock-bg, var(--surface-card)) 94%, transparent) !important;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid var(--dock-border, var(--border-color)) !important;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+        pointer-events: auto;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-sliding-pill {
+        border-radius: 50% !important;
+        will-change: transform, width, height !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-item {
+        position: relative !important;
+        width: 46px !important;
+        min-width: 46px !important;
+        height: 46px !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        border-radius: 50% !important;
+        overflow: visible !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-item-lumi {
+        margin-top: 4px !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-item-lumi::after {
+        content: "";
+        position: absolute;
+        top: -6px;
+        left: 10px;
+        right: 10px;
+        height: 1px;
+        background-color: var(--border-color);
+        pointer-events: none;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-fab-standalone {
+        position: relative !important;
+        width: 56px !important;
+        height: 56px !important;
+        border-radius: 50% !important;
+        overflow: visible !important;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18) !important;
+        pointer-events: auto;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-item .nav-item-label,
+    body:not(.app-locked) .bottom-nav .nav-item.active .nav-item-label,
+    body:not(.app-locked) .bottom-nav .nav-item-lumi::before,
+    body:not(.app-locked) .bottom-nav .nav-fab-standalone::before {
+        position: absolute !important;
+        right: calc(100% + 12px) !important;
+        top: 50% !important;
+        max-width: none !important;
+        width: max-content !important;
+        padding: 6px 12px !important;
+        border-radius: 10px !important;
+        background-color: var(--hero-bg, #0B0F19) !important;
+        color: var(--hero-ink, #F8FAFC) !important;
+        border: 1px solid var(--hero-border, rgba(255, 255, 255, 0.14)) !important;
+        box-shadow: 0 8px 22px rgba(11, 15, 25, 0.18) !important;
+        font-size: 0.75rem !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.1px !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        pointer-events: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        transform: translate3d(6px, -50%, 0) !important;
+        transition: opacity 150ms ease, transform 170ms cubic-bezier(0.22, 1, 0.36, 1), visibility 150ms ease !important;
+        z-index: 980 !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-item-lumi::before {
+        content: "Asistente Lumi";
+    }
+
+    body:not(.app-locked) .bottom-nav .nav-fab-standalone::before {
+        content: "Nuevo movimiento (N)";
+    }
+
+    body:not(.app-locked) .bottom-nav .lumi-dock-bubble {
+        bottom: auto !important;
+        top: 50% !important;
+        right: calc(100% + 14px) !important;
+        transform: translate3d(6px, -50%, 0) scale(0.96) !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .lumi-dock-bubble.is-visible {
+        transform: translate3d(0, -50%, 0) scale(1) !important;
+    }
+
+    body:not(.app-locked) .bottom-nav .lumi-dock-bubble::after {
+        top: 50% !important;
+        right: -6px !important;
+        transform: translateY(-50%) !important;
+        border-width: 6px 0 6px 6px !important;
+        border-color: transparent transparent transparent var(--hero-bg, #0B0F19) !important;
+    }
+
+    @media (hover: hover) {
+        body:not(.app-locked) .bottom-nav .nav-item:not(.active):hover {
+            background-color: var(--hover-bg);
+            color: var(--text-main);
+        }
+        body:not(.app-locked) .bottom-nav .nav-item:hover .nav-item-label,
+        body:not(.app-locked) .bottom-nav .nav-item:focus-visible .nav-item-label,
+        body:not(.app-locked) .bottom-nav .nav-item-lumi:not(:has(.lumi-dock-bubble.is-visible)):hover::before,
+        body:not(.app-locked) .bottom-nav .nav-item-lumi:not(:has(.lumi-dock-bubble.is-visible)):focus-visible::before,
+        body:not(.app-locked) .bottom-nav .nav-fab-standalone:hover::before,
+        body:not(.app-locked) .bottom-nav .nav-fab-standalone:focus-visible::before {
+            opacity: 1 !important;
+            visibility: visible !important;
+            transform: translate3d(0, -50%, 0) !important;
+        }
+        body:not(.app-locked) .bottom-nav .nav-fab-standalone:hover {
+            transform: translateY(-1px) scale(1.04);
+        }
+    }
+
+    /* 3. Cabecera superior alineada */
+    body:not(.app-locked) .top-bar {
+        left: var(--lumen-desktop-sidebar-w);
+        right: 0;
+        padding-left: 32px;
+        padding-right: calc(var(--lumen-desktop-right-dock-w) + 16px);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    body:not(.app-locked) .top-bar .top-bar-brand,
+    .desktop-shortcut-chip[data-desk-shortcut="new"] {
+        display: none !important;
+    }
+
+    .desktop-topbar-context {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    #desktop-active-view-label {
+        font-size: 1.0625rem;
+        font-weight: 800;
+        letter-spacing: -0.35px;
+        color: var(--text-main);
+    }
+
+    .desktop-shortcut-strip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .desktop-shortcut-chip {
+        appearance: none;
+        -webkit-appearance: none;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border-color);
+        background-color: var(--surface-subtle);
+        color: var(--text-muted);
+        font-size: 0.6875rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+    }
+
+    .desktop-shortcut-chip:hover {
+        color: var(--text-main);
+        border-color: var(--accent-border);
+    }
+
+    .desktop-shortcut-chip kbd {
+        font-family: inherit;
+        font-size: 0.625rem;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background-color: var(--surface-card);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+    }
+
+    /* 4. Lienzo Bento Desktop */
+    .top-bar-row-main,
+    main,
+    #home-hybrid-view,
+    #movements-page-view,
+    #budget-page-view,
+    #cards-page-view,
+    .container {
+        max-width: 1440px !important;
+        box-sizing: border-box !important;
+    }
+
+    main,
+    #home-hybrid-view,
+    #movements-page-view,
+    #budget-page-view,
+    #cards-page-view,
+    .container {
+        padding: 1.125rem 1.5rem 2.5rem 2rem;
+    }
+
+    body:not(.app-locked):not(.movements-view-active):not(.budget-view-active):not(.cards-view-active) main#home-main-view {
+        display: grid !important;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 18px;
+        align-items: stretch;
+    }
+
+    body:not(.app-locked) main#home-main-view > * {
+        grid-column: 1 / -1;
+        margin: 0 !important;
+        min-width: 0;
+        box-sizing: border-box !important;
+    }
+
+    body:not(.app-locked) main#home-main-view:has(> #active-trip-banner:not(.hidden)):has(> #ios-alerts-container:not(.hidden)) > #active-trip-banner {
+        grid-column: span 7;
+    }
+
+    body:not(.app-locked) main#home-main-view:has(> #active-trip-banner:not(.hidden)):has(> #ios-alerts-container:not(.hidden)) > #ios-alerts-container {
+        grid-column: span 5;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    body:not(.app-locked) main#home-main-view > section.lumen-hero-card {
+        grid-column: span 7;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 22px 24px !important;
+        border-radius: 22px !important;
+        min-height: 218px;
+    }
+
+    body:not(.app-locked) main#home-main-view > section.lumen-hero-card #net-worth-header {
+        font-size: 2.25rem !important;
+        letter-spacing: -0.9px !important;
+    }
+
+    body:not(.app-locked) main#home-main-view > section.lumen-hero-card .hero-flow-grid {
+        gap: 12px !important;
+    }
+
+    body:not(.app-locked) main#home-main-view > section.lumen-hero-card .hero-flow-item {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--hero-divider);
+        border-radius: 14px;
+        padding: 10px 14px;
+    }
+
+    body:not(.app-locked) main#home-main-view > section#home-weekly-spend-card {
+        grid-column: span 5;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 20px 22px !important;
+        border-radius: 22px !important;
+        min-height: 218px;
+    }
+
+    body:not(.app-locked) main#home-main-view > section#home-weekly-spend-card #home-weekly-bars-mount {
+        margin-top: auto;
+        padding-top: 10px;
+    }
+
+    body:not(.app-locked) main#home-main-view > section#home-weekly-spend-card .weekly-bars-grid {
+        min-height: 92px;
+    }
+
+    body:not(.app-locked) main#home-main-view > .section-head-row {
+        padding-top: 6px;
+    }
+
+    /* 5. Grilla de widgets 12 columnas exacta */
+    #dashboard-widgets-container {
+        gap: 18px !important;
+        align-items: stretch;
+        box-sizing: border-box !important;
+    }
+
+    #dashboard-widgets-container > * {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+    }
+
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="wide"],
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"] {
+        grid-column: span 6 !important;
+    }
+
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-triplet-half {
+        grid-column: span 4 !important;
+    }
+
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="wide"].is-solo-row,
+    #dashboard-widgets-container:not(.is-edit-mode) > [data-widget-size="half"].is-solo-row {
+        grid-column: span 12 !important;
+    }
+
+    #widget-balance-sheet #balance-sheet-list {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        align-items: start !important;
+    }
+
+    #widget-balance-sheet #balance-sheet-list > details[open],
+    #widget-balance-sheet #balance-sheet-list > #bs-historical-active-banner {
+        grid-column: 1 / -1 !important;
+    }
+
+    #dashboard-widgets-container .qs-checklist-items,
+    #dashboard-widgets-container .onboarding-steps-list {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    #dashboard-widgets-container > .dashboard-widget-card {
+        padding: 17px 18px !important;
+        border-radius: 20px !important;
+    }
+
+    @media (hover: hover) {
+        #dashboard-widgets-container > .dashboard-widget-card:hover,
+        #budget-categories-list > .budget-cat-card:hover {
+            border-color: color-mix(in srgb, var(--accent) 34%, var(--border-color));
+        }
+    }
+
+    #budget-page-view > .lumen-hero-card {
+        padding: 20px 24px !important;
+        border-radius: 22px !important;
+    }
+
+    #budget-categories-list:not(:has(.budget-cat-card.edit-mode)) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
+    }
+
+    #budget-categories-list > .budget-macro-header,
+    #budget-categories-list > .extra-widget-empty {
+        grid-column: 1 / -1;
+    }
+
+    #budget-categories-list > .budget-cat-card {
+        margin-bottom: 0 !important;
+    }
+
+    /* 6. SISTEMA UNIFICADO DE PANELES LATERALES DERECHOS EN PC:
+       Perfil, Lumi, Nuevo Movimiento (+) y todas las ventanas flotantes abren
+       a la derecha (donde ya está el cursor), dejando visible el tablero a la izquierda */
+    body:not(.app-locked) .modal {
+        inset: 0 !important;
+        padding: 0 !important;
+        justify-content: flex-end !important;
+        align-items: stretch !important;
+        background-color: rgba(11, 15, 25, 0.24) !important;
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+    }
+
+    body:not(.app-locked) .modal > .modal-content,
+    body:not(.app-locked) .modal > .bento-picker-sheet {
+        width: 480px !important;
+        max-width: min(480px, 92vw) !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        margin: 0 !important;
+        border-radius: 24px 0 0 24px !important;
+        border-top: none !important;
+        border-bottom: none !important;
+        border-right: none !important;
+        border-left: 1px solid var(--border-color) !important;
+        box-shadow: -18px 0 44px rgba(11, 15, 25, 0.20) !important;
+        box-sizing: border-box !important;
+    }
+
+    body:not(.app-locked) .modal > .modal-content:not(.sim-modal-shell):not(.bento-picker-sheet) {
+        overflow-y: auto !important;
+    }
+
+    /* Ancho ampliado para gestores de módulos y guías */
+    body:not(.app-locked) #accounts-modal > .modal-content,
+    body:not(.app-locked) #account-detail-modal > .modal-content,
+    body:not(.app-locked) #cards-modal > .modal-content,
+    body:not(.app-locked) #debts-modal > .modal-content,
+    body:not(.app-locked) #pockets-modal > .modal-content,
+    body:not(.app-locked) #subscriptions-modal > .modal-content,
+    body:not(.app-locked) #cdt-modal > .modal-content,
+    body:not(.app-locked) #assets-modal > .modal-content,
+    body:not(.app-locked) #receivables-modal > .modal-content,
+    body:not(.app-locked) #health-modal > .modal-content,
+    body:not(.app-locked) #cash-projection-modal > .modal-content,
+    body:not(.app-locked) #universal-info-modal > .modal-content,
+    body:not(.app-locked) #lumen-mode-matrix-modal > .modal-content {
+        width: 560px !important;
+        max-width: min(560px, 92vw) !important;
+    }
+
+    /* Ancho de estación analítica para Reportes/Gráficos y Control Anual (también a la derecha) */
+    body:not(.app-locked) #analytics-modal > .modal-content,
+    body:not(.app-locked) #annual-control-modal > .modal-content {
+        width: min(920px, calc(100vw - var(--lumen-desktop-sidebar-w) - 24px)) !important;
+        max-width: 94vw !important;
+    }
+
+    /* Diálogos breves de confirmación o contraseña: tarjeta compacta alineada a la derecha */
+    body:not(.app-locked) #bento-confirm-modal,
+    body:not(.app-locked) #bento-alert-modal,
+    body:not(.app-locked) #bento-backup-pass-modal,
+    body:not(.app-locked) #bento-copy-fallback-modal,
+    body:not(.app-locked) #safe-delete-modal,
+    body:not(.app-locked) #reset-app-confirm-modal,
+    body:not(.app-locked) #recovery-success-modal {
+        align-items: center !important;
+        padding: 24px 32px !important;
+    }
+
+    body:not(.app-locked) #bento-confirm-modal > .modal-content,
+    body:not(.app-locked) #bento-alert-modal > .modal-content,
+    body:not(.app-locked) #bento-backup-pass-modal > .modal-content,
+    body:not(.app-locked) #bento-copy-fallback-modal > .modal-content,
+    body:not(.app-locked) #safe-delete-modal > .modal-content,
+    body:not(.app-locked) #reset-app-confirm-modal > .modal-content,
+    body:not(.app-locked) #recovery-success-modal > .modal-content {
+        width: 420px !important;
+        max-width: min(420px, 90vw) !important;
+        height: auto !important;
+        max-height: min(84dvh, 640px) !important;
+        border-radius: 24px !important;
+        border: 1px solid var(--border-color) !important;
+        box-shadow: 0 22px 50px rgba(11, 15, 25, 0.26) !important;
+    }
+
+    body:not(.app-locked):not(.no-animations) .modal:not(.hidden) > .modal-content,
+    body:not(.app-locked):not(.no-animations) .modal:not(.hidden) > .bento-picker-sheet {
+        animation: lumenRightDrawerIn calc(230ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+    }
+
+    body:not(.app-locked):not(.no-animations) .modal.hidden > .modal-content,
+    body:not(.app-locked):not(.no-animations) .modal.hidden > .bento-picker-sheet {
+        transform: translate3d(100%, 0, 0) !important;
+        opacity: 0 !important;
+    }
+
+    body:not(.app-locked) .modal .bento-picker-handle {
+        display: none !important;
+    }
+
+    #analytics-widgets-container:not(.is-edit-mode) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px !important;
+        align-items: start;
+    }
+
+    #analytics-widgets-container:not(.is-edit-mode) > #analytics-balancesheet-card {
+        grid-column: 1 / -1;
+    }
+
+    #lumen-scroll-top-btn {
+        right: 25px !important;
+        bottom: 24px !important;
+    }
+
+    .floating-done-edit-btn {
+        left: calc(50% + ((var(--lumen-desktop-sidebar-w) - var(--lumen-desktop-right-dock-w)) / 2));
+        bottom: 26px !important;
+    }
+
+    .sw-toast,
+    .post-save-balance-toast {
+        left: var(--lumen-desktop-sidebar-w) !important;
+        right: var(--lumen-desktop-right-dock-w) !important;
+        bottom: 26px !important;
+    }
+}
+/* Selector manual de íconos vectoriales SVG (Categorías y Bolsillos) */
+.lumen-icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 6px;
+}
+
+@media (max-width: 380px) {
+    .lumen-icon-picker-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+.lumen-icon-pick-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.lumen-icon-pick-btn:active {
+    transform: scale(0.93);
+}
+
+.lumen-icon-pick-btn.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Sub-productos anidados (Bolsillos y CDTs) dentro de Agrupar por banco */
+.bank-nested-products {
+    margin-top: 2px;
+    padding-left: 12px;
+    border-left: 2px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.bank-nested-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.bank-nested-row:active {
+    background-color: var(--hover-bg);
+}
+
+/* === LUMEN_GUIDE_EDITORIAL_CSS_START === */
+.lvg-root {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 8px;
+}
+
+/* Barra superior ordenada en grilla uniforme (cero píldoras sueltas en 3 filas) */
+.lvg-nav-bar.segmented-control {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+@media (max-width: 370px) {
+    .lvg-nav-bar.segmented-control {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.lvg-nav-bar .segmented-btn {
+    min-height: 36px;
+    padding: 6px 4px;
+    font-size: 0.7344rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lvg-select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.lvg-scene-select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background-image: none !important;
+    width: 100%;
+    padding: 10px 38px 10px 13px;
+    border-radius: 13px;
+    border: 1.5px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-size: 0.8281rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.lvg-scene-select:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.lvg-select-chev {
+    position: absolute;
+    right: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    color: var(--text-muted);
+}
+
+.lvg-diagram-box {
+    border-radius: 18px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    padding: 14px 12px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.lvg-svg-canvas {
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+    display: block;
+    color: var(--text-main);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.lvg-svg-canvas.is-desktop-schema {
+    max-width: 420px;
+}
+
+.lvg-hotspot {
+    cursor: pointer;
+}
+
+.lvg-diagram-caption {
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+/* Lista ordenada de puntos numerados en tarjetas alineadas (reemplaza píldoras escalonadas) */
+.lvg-points-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+@media (min-width: 520px) {
+    .lvg-points-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.lvg-point-row {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 8px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.lvg-point-row:hover {
+    background-color: var(--hover-bg);
+}
+
+.lvg-point-row.is-active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.lvg-point-idx {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.lvg-point-row.is-active .lvg-point-idx {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.lvg-point-lbl {
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    min-width: 0;
+    flex: 1;
+}
+
+.lvg-point-row.is-active .lvg-point-lbl {
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+
+.lvg-detail-card {
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-color));
+    background-color: var(--surface-card);
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.lvg-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.lvg-detail-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.lvg-num-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.lvg-mode-tag {
+    font-size: 0.6562rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+}
+
+.lvg-detail-body {
+    font-size: 0.7812rem;
+    color: var(--text-main);
+    line-height: 1.52;
+    margin: 0;
+}
+
+.lvg-detail-where {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.46;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+    margin: 0;
+}
+
+.lvg-jump-btn {
+    align-self: flex-start;
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 7px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lvg-search-input {
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: 13px;
+    border: 1.5px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    box-sizing: border-box;
+}
+
+.lvg-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background-color: var(--surface-card);
+}
+
+.lvg-case-card,
+.lvg-manual-chapter {
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    padding: 11px 13px;
+}
+
+.lvg-case-card > summary,
+.lvg-manual-chapter > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.35;
+}
+
+.lvg-manual-chapter > summary {
+    color: var(--accent-text, var(--accent));
+}
+
+.lvg-case-card > summary::-webkit-details-marker,
+.lvg-manual-chapter > summary::-webkit-details-marker {
+    display: none;
+}
+
+.lvg-manual-items {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 0.7656rem;
+    line-height: 1.54;
+    color: var(--text-main);
+}
+
+.lvg-manual-items p {
+    margin: 0;
+}
+
+.lvg-check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    cursor: pointer;
+}
+
+.lvg-check-item.is-done {
+    background-color: color-mix(in srgb, var(--sem-income) 8%, var(--surface-card));
+    border-color: color-mix(in srgb, var(--sem-income) 32%, var(--border-color));
+}
+
+.lvg-check-item input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+
+.lvg-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.lvg-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--accent);
+    transition: width 220ms ease;
+}
+
+.lvg-glossary-card {
+    border-radius: 13px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.lvg-sticky-footer {
+    border-top: 1px solid var(--border-color);
+    background-color: var(--modal-bg, var(--surface-card));
+    padding: 11px 16px calc(11px + env(safe-area-inset-bottom, 0px)) 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.lvg-sticky-footer small {
+    font-size: 0.7188rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.lvg-done-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 8px 16px;
+    border-radius: 12px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+/* === LUMEN_GUIDE_EDITORIAL_CSS_END === */
+
+/* === SELECTOR DE PERIODO EXPORTAR A EXCEL (.CSV / .ZIP) === */
+.bento-picker-scroll {
+    min-height: 0 !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.bento-picker-scroll > * {
+    flex-shrink: 0;
+}
+
+#excel-period-picker-modal > .bento-picker-sheet {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: min(86dvh, 740px);
+    overflow: hidden !important;
+}
+
+#excel-period-picker-modal #excel-period-modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px)) 16px !important;
+}
+
+#excel-period-picker-modal #excel-period-modal-body > * {
+    flex-shrink: 0 !important;
+}
+
+.lumen-exp-period-list {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0 !important;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    overflow: hidden;
+}
+
+.lumen-exp-subpanel .form-group input[type="date"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 12px !important;
+    border-radius: 12px !important;
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
+    font-size: max(16px, 0.9375rem) !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    box-sizing: border-box !important;
+}
+
+.lumen-exp-subpanel .form-group input[type="date"]::-webkit-date-and-time-value {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    margin: 0;
+    text-align: left;
+}
+
+.lumen-exp-period-row {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    flex-shrink: 0;
+    padding: 12px 14px;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 130ms ease;
+}
+
+.lumen-exp-period-row:first-child {
+    border-radius: 15px 15px 0 0;
+}
+
+.lumen-exp-period-row:last-child {
+    border-bottom: none;
+    border-radius: 0 0 15px 15px;
+}
+
+.lumen-exp-period-row:hover {
+    background-color: var(--hover-bg);
+}
+
+.lumen-exp-period-row.is-open {
+    background-color: var(--accent-soft);
+}
+
+.lumen-exp-period-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.lumen-exp-period-copy strong {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+
+.lumen-exp-period-copy small {
+    font-size: 0.7188rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lumen-exp-count-pill {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.lumen-exp-count-pill.is-zero {
+    opacity: 0.5;
+    color: var(--text-muted);
+}
+
+.lumen-exp-subpanel {
+    padding: 12px 14px;
+    background-color: var(--surface-subtle);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.lumen-exp-months-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.lumen-exp-month-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 36px;
+    padding: 5px 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.lumen-exp-month-btn.active {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 800;
 }

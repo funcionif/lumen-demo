@@ -252,6 +252,23 @@ window.updateDashboard = () => {
         headerBalEl.innerHTML = formatMoneyHtml(headerLiquidTotal);
         headerBalEl.style.color = headerLiquidTotal < 0 ? 'var(--sem-danger)' : 'var(--hero-ink)';
         fitAmountTextSize(headerBalEl, headerLiquidTotal, 30, 19);
+
+        let secEl = document.getElementById('net-worth-header-secondary');
+        const secTxt = typeof formatSecondaryCurrency === 'function' ? formatSecondaryCurrency(headerLiquidTotal) : '';
+        if (secTxt) {
+            if (!secEl) {
+                secEl = document.createElement('small');
+                secEl.id = 'net-worth-header-secondary';
+                secEl.className = 'privacy-sensitive';
+                secEl.style.cssText = 'display:block; font-size:0.7188rem; font-weight:700; opacity:0.82; color:var(--hero-ink); margin-top:2px; font-variant-numeric:tabular-nums lining-nums;';
+                headerBalEl.insertAdjacentElement('afterend', secEl);
+            }
+            secEl.textContent = secTxt;
+            secEl.classList.remove('hidden');
+        } else if (secEl) {
+            secEl.textContent = '';
+            secEl.classList.add('hidden');
+        }
     }
 
     const headerLiqBtn = document.getElementById('header-liquidity-trigger');
@@ -2221,6 +2238,24 @@ const renderBalanceSheet = (balancesInput, netWorthInput, snapInput) => {
 
     totalEl.innerHTML = formatMoneyHtml(netWorth);
     totalEl.className = netWorth < 0 ? 'negative privacy-sensitive' : 'privacy-sensitive';
+    {
+        let bsSecEl = document.getElementById('bs-net-worth-secondary');
+        const bsSecTxt = typeof formatSecondaryCurrency === 'function' ? formatSecondaryCurrency(netWorth) : '';
+        if (bsSecTxt) {
+            if (!bsSecEl) {
+                bsSecEl = document.createElement('small');
+                bsSecEl.id = 'bs-net-worth-secondary';
+                bsSecEl.className = 'privacy-sensitive';
+                bsSecEl.style.cssText = 'display:block; font-size:0.6875rem; font-weight:700; color:var(--text-muted); margin-top:1px; font-variant-numeric:tabular-nums lining-nums;';
+                totalEl.insertAdjacentElement('afterend', bsSecEl);
+            }
+            bsSecEl.textContent = bsSecTxt;
+            bsSecEl.classList.remove('hidden');
+        } else if (bsSecEl) {
+            bsSecEl.textContent = '';
+            bsSecEl.classList.add('hidden');
+        }
+    }
 
     const totalAssets = round2(snap.assetsTotal + snap.cxcTotal + snap.visibleFixedAssetsTotal + snap.pocketsTotal);
     const totalLiabilities = round2(snap.liabilitiesTotal);
@@ -2259,9 +2294,10 @@ const renderBalanceSheet = (balancesInput, netWorthInput, snapInput) => {
     list.innerHTML = '';
     let hiddenCount = 0;
 
-    const assets = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_')));
+    const keepInBs = (a) => !a.isArchived || Math.abs(round2(balances[a.id] || 0)) >= 0.01;
+    const assets = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_') && keepInBs(a)));
     const cxcAccounts = financeData.customAccounts.filter(a => a.id.startsWith('CxC_'));
-    const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card'));
+    const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card' && keepInBs(a)));
     const debts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && balances[a.id] > 0));
 
     const iconKeyByCat = { asset: 'bank', credit_card: 'card', debt: 'scale', pocket: 'piggy' };
@@ -2618,7 +2654,11 @@ const renderDashboardDebtsSummary = (balances) => {
     const debtsDetails = document.createElement('details');
     debtsDetails.className = 'dash-collapse-list';
     debtsDetails.style.marginTop = '0';
-    if (wasDebtsOpen) debtsDetails.open = true;
+    const defaultOpenOnDesktop = Boolean(window.matchMedia?.('(min-width: 1024px)')?.matches) && list.dataset.userToggledDebts !== 'closed';
+    if (wasDebtsOpen || defaultOpenOnDesktop) debtsDetails.open = true;
+    debtsDetails.addEventListener('toggle', () => {
+        list.dataset.userToggledDebts = debtsDetails.open ? 'open' : 'closed';
+    });
     debtsDetails.addEventListener('click', (e) => e.stopPropagation());
     debtsDetails.innerHTML = `
         <summary class="dash-collapse-head">
@@ -5278,7 +5318,7 @@ const ensureProfileWidgetsManager = () => {
         }).observe(mainView, { attributes: true, attributeFilter: ['class'] });
 
         profModal.addEventListener('click', (ev) => {
-            const menuHit = ev.target.closest('#menu-salary-btn, #menu-tax-params-btn, #menu-calc-options-btn, #menu-theme-btn, #menu-currency-btn, #menu-notifications-btn, #menu-backup-btn, #menu-security-btn, [id^="back-from-"]');
+            const menuHit = ev.target.closest('#menu-salary-btn, #menu-tax-params-btn, #menu-accounts-budget-btn, #menu-calc-options-btn, #menu-theme-btn, #menu-currency-btn, #menu-notifications-btn, #menu-backup-btn, #menu-security-btn, [id^="back-from-"]');
             if (menuHit && menuHit.id !== 'back-from-widgets-btn') {
                 document.getElementById('profile-widgets-view')?.classList.add('hidden');
             }

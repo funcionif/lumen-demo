@@ -1222,3 +1222,335 @@ globalThis.LumenViewBentoUI = Object.freeze({
     openBentoCopyFallbackModal: window.openBentoCopyFallbackModal,
     openBentoMonthPicker: window.openBentoMonthPicker
 });
+
+// === LUMEN_ELASTIC_AND_CMDK_V1_START ===
+(function () {
+    'use strict';
+    if (globalThis.__lumenElasticAndCmdkInit) return;
+    globalThis.__lumenElasticAndCmdkInit = true;
+
+    const prefersNoAnim = () => Boolean(
+        document.body?.classList?.contains('no-animations')
+        || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    );
+
+    // 1. Indicador Elástico Deslizante (04 Segmentado + 06 Indicador elástico) en Móvil y PC
+    const syncSegmentedGlider = (segEl, animateStretch = false) => {
+        if (!segEl || !(segEl instanceof HTMLElement)) return;
+        const activeBtn = segEl.querySelector(':scope > .segmented-btn.active');
+        if (!activeBtn || segEl.offsetParent === null) return;
+
+        let glider = segEl.querySelector(':scope > .lumen-seg-glider');
+        const isFirst = !glider;
+        if (!glider) {
+            glider = document.createElement('span');
+            glider.className = 'lumen-seg-glider';
+            glider.setAttribute('aria-hidden', 'true');
+            segEl.prepend(glider);
+            segEl.classList.add('has-lumen-glider');
+        }
+
+        const x = activeBtn.offsetLeft;
+        const y = activeBtn.offsetTop;
+        const w = activeBtn.offsetWidth;
+        const h = activeBtn.offsetHeight;
+        if (w <= 0 || h <= 0) return;
+
+        const prevX = Number(glider.dataset.gx ?? x);
+        const dx = x - prevX;
+        glider.dataset.gx = String(x);
+
+        const br = getComputedStyle(activeBtn).borderRadius;
+        if (br && br !== '0px') glider.style.borderRadius = br;
+        glider.style.width = `${w}px`;
+        glider.style.height = `${h}px`;
+
+        if (isFirst || prefersNoAnim()) {
+            glider.style.transition = 'none';
+            glider.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(1)`;
+            void glider.offsetWidth;
+            glider.style.transition = '';
+            return;
+        }
+
+        if (animateStretch && Math.abs(dx) > 6) {
+            const stretch = Math.min(1.12, 1 + Math.min(Math.abs(dx), 180) / 1600);
+            glider.style.transformOrigin = dx > 0 ? 'right center' : 'left center';
+            glider.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(${stretch.toFixed(3)})`;
+            clearTimeout(glider._settleTimer);
+            glider._settleTimer = setTimeout(() => {
+                glider.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(1)`;
+            }, 135);
+        } else {
+            glider.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(1)`;
+        }
+    };
+
+    const refreshAllSegmentedGliders = () => {
+        document.querySelectorAll('.segmented-control').forEach((seg) => syncSegmentedGlider(seg, false));
+    };
+
+    const triggerDirectionalMorph = (panelEl, dir = 1) => {
+        if (!panelEl || prefersNoAnim()) return;
+        panelEl.classList.remove('lumen-morph-right', 'lumen-morph-left');
+        void panelEl.offsetWidth;
+        panelEl.classList.add(dir >= 0 ? 'lumen-morph-right' : 'lumen-morph-left');
+    };
+
+    document.addEventListener('click', (ev) => {
+        const segBtn = ev.target.closest('.segmented-control > .segmented-btn');
+        if (segBtn) {
+            const seg = segBtn.parentElement;
+            const btns = Array.from(seg.querySelectorAll(':scope > .segmented-btn'));
+            const prevActive = seg.querySelector(':scope > .segmented-btn.active');
+            const prevIdx = prevActive ? btns.indexOf(prevActive) : 0;
+            const nextIdx = btns.indexOf(segBtn);
+            const dir = nextIdx >= prevIdx ? 1 : -1;
+
+            requestAnimationFrame(() => {
+                syncSegmentedGlider(seg, true);
+                const hostSection = seg.closest('.modal-content, #budget-page-view, #movements-page-view, .pe-section');
+                const morphTarget = hostSection?.querySelector('#budget-categories-list, #history-list, .tx-hero-amount-box');
+                if (morphTarget) {
+                    if (morphTarget.classList.contains('tx-hero-amount-box')) {
+                        morphTarget.classList.remove('lumen-amount-pulse');
+                        void morphTarget.offsetWidth;
+                        morphTarget.classList.add('lumen-amount-pulse');
+                    } else {
+                        triggerDirectionalMorph(morphTarget, dir);
+                    }
+                }
+            });
+            return;
+        }
+
+        const navBtn = ev.target.closest('.bottom-nav .nav-item[data-target], .desktop-nav-tab[data-desk-nav]');
+        if (navBtn) {
+            const order = ['home', 'movements', 'budget'];
+            const nextKey = navBtn.getAttribute('data-target') || navBtn.getAttribute('data-desk-nav') || '';
+            const prevKey = document.body.classList.contains('movements-view-active')
+                ? 'movements'
+                : (document.body.classList.contains('budget-view-active') ? 'budget' : 'home');
+            const dir = order.indexOf(nextKey) >= order.indexOf(prevKey) ? 1 : -1;
+            requestAnimationFrame(() => {
+                const viewMap = {
+                    home: document.getElementById('home-main-view'),
+                    movements: document.getElementById('movements-page-view'),
+                    budget: document.getElementById('budget-page-view')
+                };
+                if (viewMap[nextKey]) triggerDirectionalMorph(viewMap[nextKey], dir);
+                refreshAllSegmentedGliders();
+            });
+        }
+    }, true);
+
+    const segObserver = new MutationObserver((mutations) => {
+        let needsSync = false;
+        for (const m of mutations) {
+            if (m.type === 'attributes' && m.target instanceof HTMLElement) {
+                if (m.target.classList.contains('segmented-btn')) {
+                    syncSegmentedGlider(m.target.parentElement, true);
+                    continue;
+                }
+                if (m.target.classList.contains('modal') && !m.target.classList.contains('hidden')) {
+                    needsSync = true;
+                }
+            } else if (m.type === 'childList') {
+                needsSync = true;
+            }
+        }
+        if (needsSync) requestAnimationFrame(refreshAllSegmentedGliders);
+    });
+
+    const bootGliders = () => {
+        refreshAllSegmentedGliders();
+        if (document.body) {
+            segObserver.observe(document.body, {
+                subtree: true,
+                childList: true,
+                attributes: true,
+                attributeFilter: ['class']
+            });
+        }
+        window.addEventListener('resize', () => requestAnimationFrame(refreshAllSegmentedGliders), { passive: true });
+    };
+
+    // 2. Idea Extra (Punto 6): Paleta de Acción Instantánea (Ctrl + K / Cmd + K) en PC
+    const buildCommandItems = () => {
+        const items = [
+            { label: 'Nuevo gasto rápido', tag: 'Acción · N', keywords: 'nuevo gasto registrar compra +', run: () => document.getElementById('fab-open-modal')?.click() },
+            { label: 'Ir a Tu Resumen', tag: 'Vista', keywords: 'inicio resumen dashboard liquidez', run: () => document.querySelector('.bottom-nav .nav-item[data-target="home"]')?.click() },
+            { label: 'Ir a Movimientos e Historial', tag: 'Vista', keywords: 'movimientos historial calendario diario semanal', run: () => document.querySelector('.bottom-nav .nav-item[data-target="movements"]')?.click() },
+            { label: 'Ir a Presupuesto del Mes', tag: 'Vista', keywords: 'presupuesto categorias topes ahorro', run: () => document.querySelector('.bottom-nav .nav-item[data-target="budget"]')?.click() },
+            { label: 'Preguntarle a Lumi (Copiloto)', tag: 'IA Local', keywords: 'lumi asistente copiloto ayuda', run: () => document.getElementById('nav-open-lumi-btn')?.click() },
+            { label: 'Abrir Mi Perfil y Configuración', tag: 'Ajustes', keywords: 'perfil tema modo respaldo excel pin', run: () => document.getElementById('open-profile-btn')?.click() },
+            { label: 'Alternar Modo Privacidad (****)', tag: 'Atajo · P', keywords: 'privacidad ocultar saldos ojo', run: () => document.getElementById('toggle-privacy-btn')?.click() },
+            { label: 'Abrir Guía Rápida y FAQ', tag: 'Ayuda', keywords: 'guia faq manual tutorial ayuda', run: () => window.openUniversalInfoModal?.('faq') }
+        ];
+
+        document.querySelectorAll('#side-drawer .drawer-item[id]').forEach((btn) => {
+            if (btn.classList.contains('hidden') || btn.offsetParent === null && window.innerWidth >= 1024) {
+                if (btn.hasAttribute('data-min-mode') && getComputedStyle(btn).display === 'none') return;
+            }
+            const txt = btn.querySelector('.drawer-item-left > span:last-child')?.textContent?.trim();
+            if (!txt || /Desconectar/i.test(txt)) return;
+            items.push({
+                label: txt,
+                tag: 'Módulo',
+                keywords: txt.toLowerCase(),
+                run: () => btn.click()
+            });
+        });
+
+        try {
+            const accs = Array.isArray(globalThis.financeData?.customAccounts) ? globalThis.financeData.customAccounts : [];
+            accs.filter((a) => a && !a.isArchived).slice(0, 20).forEach((acc) => {
+                const isCard = acc.category === 'credit_card';
+                const isDebt = acc.category === 'debt';
+                items.push({
+                    label: `${acc.name}`,
+                    tag: isCard ? 'Tarjeta' : (isDebt ? 'Crédito' : 'Cuenta'),
+                    keywords: `${acc.name} ${acc.bankGroup || ''} cuenta saldo`.toLowerCase(),
+                    run: () => {
+                        if (typeof window.openAccountDetail === 'function') {
+                            window.openAccountDetail(acc.id);
+                        }
+                    }
+                });
+            });
+        } catch (_) {}
+
+        return items;
+    };
+
+    const openLumenCommandPalette = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        let modal = document.getElementById('lumen-cmd-palette-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'lumen-cmd-palette-modal';
+            modal.className = 'modal hidden';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.style.zIndex = '2890';
+            modal.innerHTML = `
+                <div class="modal-content sim-modal-shell">
+                    <div class="sim-sheet-head">
+                        <div class="sim-sheet-head-copy">
+                            <h3>Salto Rápido</h3>
+                            <small>Módulos, cuentas, tarjetas y acciones en 1 tecla</small>
+                        </div>
+                        <button type="button" id="close-lumen-cmdk-btn" class="sim-close-x" aria-label="Cerrar">✕</button>
+                    </div>
+                    <div style="padding:12px 16px 8px 16px; border-bottom:1px solid var(--border-color);">
+                        <input type="search" id="lumen-cmdk-input" placeholder="Escribe una cuenta, módulo o acción (ej. Nómina, Tarjetas, Guía...)" autocomplete="off" style="width:100%; padding:11px 13px; border-radius:13px; border:1.5px solid var(--accent); background:var(--surface-subtle); color:var(--text-main); font-size:0.8438rem; font-weight:600;">
+                    </div>
+                    <div class="sim-sheet-body" id="lumen-cmdk-results" style="padding:12px 16px; gap:6px;"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('#close-lumen-cmdk-btn')?.addEventListener('click', () => modal.classList.add('hidden'));
+            modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.classList.add('hidden'); });
+        }
+
+        const inp = modal.querySelector('#lumen-cmdk-input');
+        const listEl = modal.querySelector('#lumen-cmdk-results');
+        const allItems = buildCommandItems();
+        let filtered = allItems;
+        let activeIdx = 0;
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
+        const renderList = () => {
+            if (!listEl) return;
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="extra-widget-empty">Sin coincidencias para esa búsqueda.</div>`;
+                return;
+            }
+            listEl.innerHTML = `<div class="lumen-cmdk-list">${filtered.slice(0, 18).map((it, idx) => `
+                <button type="button" class="lumen-cmdk-item${idx === activeIdx ? ' is-active' : ''}" data-cmdk-idx="${idx}">
+                    <strong style="font-size:0.8125rem; font-weight:700;">${esc(it.label)}</strong>
+                    <span class="lumen-cmdk-tag">${esc(it.tag)}</span>
+                </button>
+            `).join('')}</div>`;
+        };
+
+        const runIndex = (idx) => {
+            const target = filtered[idx];
+            if (!target) return;
+            modal.classList.add('hidden');
+            setTimeout(() => { try { target.run(); } catch (_) {} }, 20);
+        };
+
+        listEl.onclick = (ev) => {
+            const btn = ev.target.closest('[data-cmdk-idx]');
+            if (btn) runIndex(parseInt(btn.getAttribute('data-cmdk-idx'), 10) || 0);
+        };
+
+        inp.value = '';
+        inp.oninput = () => {
+            const q = inp.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            filtered = !q
+                ? allItems
+                : allItems.filter((it) => (`${it.label} ${it.tag} ${it.keywords}`).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
+            activeIdx = 0;
+            renderList();
+        };
+
+        inp.onkeydown = (ev) => {
+            const max = Math.min(18, filtered.length);
+            if (ev.key === 'ArrowDown' && max > 0) {
+                ev.preventDefault();
+                activeIdx = (activeIdx + 1) % max;
+                renderList();
+            } else if (ev.key === 'ArrowUp' && max > 0) {
+                ev.preventDefault();
+                activeIdx = (activeIdx - 1 + max) % max;
+                renderList();
+            } else if (ev.key === 'Enter' && max > 0) {
+                ev.preventDefault();
+                runIndex(activeIdx);
+            } else if (ev.key === 'Escape') {
+                ev.preventDefault();
+                modal.classList.add('hidden');
+            }
+        };
+
+        renderList();
+        modal.classList.remove('hidden');
+        setTimeout(() => inp?.focus(), 30);
+    };
+
+    window.openLumenCommandPalette = openLumenCommandPalette;
+
+    const injectCmdkChipInTopbar = () => {
+        const strip = document.querySelector('.desktop-shortcut-strip');
+        if (!strip || strip.querySelector('[data-desk-shortcut="cmdk"]')) return;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'desktop-shortcut-chip';
+        chip.setAttribute('data-desk-shortcut', 'cmdk');
+        chip.innerHTML = '<span>Ir a…</span><kbd>Ctrl K</kbd>';
+        chip.addEventListener('click', openLumenCommandPalette);
+        strip.prepend(chip);
+    };
+
+    document.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+            ev.preventDefault();
+            const m = document.getElementById('lumen-cmd-palette-modal');
+            if (m && !m.classList.contains('hidden')) m.classList.add('hidden');
+            else openLumenCommandPalette();
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            bootGliders();
+            setTimeout(injectCmdkChipInTopbar, 120);
+        }, { once: true });
+    } else {
+        bootGliders();
+        setTimeout(injectCmdkChipInTopbar, 120);
+    }
+})();
+// === LUMEN_ELASTIC_AND_CMDK_V1_END ===

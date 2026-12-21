@@ -2929,7 +2929,15 @@ const evaluateNextBestAction = (options = {}) => {
             ]
         }));
     } else if (!healthInfo.isNeutral && healthInfo.metrics.monthsReserve >= (healthInfo.goals.liquidity + 1) && safeInfo.safeToSpend >= 300000) {
-        const investable = roundCopStep(Math.min(safeInfo.safeToSpend * 0.60, (snap.assetsTotal || safeInfo.safeToSpend) * 0.45));
+        const nonRemuneratedLiquid = round2(
+            (financeData.customAccounts || []).reduce((sum, a) => {
+                if (!a || a.category !== 'asset' || a.isArchived || String(a.id).startsWith('CxC_') || a.excludeFromLiquidity === true) return sum;
+                if (a.isRemunerated && (Number(a.remuneratedRateEA) || 0) >= 5) return sum;
+                const b = round2(snap.bals?.[a.id] || 0);
+                return b > 0 ? round2(sum + b) : sum;
+            }, 0)
+        );
+        const investable = roundCopStep(Math.min(safeInfo.safeToSpend * 0.60, nonRemuneratedLiquid * 0.60));
         if (investable >= 200000) {
             const simCdt = calculateCDTReturns({ capital: investable, tasaEA: 9.5, plazoDias: 180 });
             candidates.push(buildNbaItem({
@@ -2941,7 +2949,7 @@ const evaluateNextBestAction = (options = {}) => {
                 badge: 'Capital ocioso',
                 titleParts: [_ltTxt('Pon a rentar '), _ltMoney(investable), _ltTxt(' de excedente líquido')],
                 bodyParts: [
-                    _ltTxt('Ya superaste tu meta de emergencia y tienes liquidez libre en cuentas operativas. Mover una fracción a un CDT o bolsillo remunerado acelera tu patrimonio.')
+                    _ltTxt('Ya superaste tu meta de emergencia y tienes liquidez sin rendimiento en cuentas operativas. Mover una fracción a una cuenta remunerada, CDT o bolsillo acelera tu patrimonio.')
                 ],
                 impactParts: [
                     _ltTxt('Genera aprox. +'),

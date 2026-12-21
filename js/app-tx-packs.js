@@ -227,7 +227,7 @@ const renderSmsImporterUI = () => {
         wrap.innerHTML = `
             <div id="tx-sms-importer-panel" class="glass-sub-box hidden" style="padding:10px 12px; margin-bottom:10px;">
                 <label style="font-size:0.625rem; margin-bottom:4px;">Pega el texto del SMS o alerta bancaria (100% local)</label>
-                <textarea id="tx-sms-raw-input" rows="2" placeholder="Ej. Bancolombia: Compra por $ 48.500 en EXITO COLOMBIA el 25/11/2026" style="width:100%; font-size:0.75rem; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:vertical;"></textarea>
+                <textarea id="tx-sms-raw-input" rows="2" placeholder="Ej. Tu Banco: Compra por $ 48.500 en SUPERMERCADO CENTRAL el 25/11/2026" style="width:100%; font-size:0.75rem; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:vertical;"></textarea>
                 <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:7px;">
                     <button type="button" id="btn-parse-sms-text" class="mini-action-btn" style="background:var(--accent-soft); color:var(--accent); border-color:var(--accent-border); font-weight:800; font-size:0.6875rem; padding:5px 11px;">
                         Extraer datos
@@ -274,9 +274,17 @@ const renderSmsImporterUI = () => {
             }
 
             if (parsed.merchant) {
+                const cleanSmsMerch = typeof sanitizeMerchantName === 'function'
+                    ? sanitizeMerchantName(parsed.merchant)
+                    : String(parsed.merchant).trim().slice(0, 60);
+                const merchInp = document.getElementById('trans-merchant');
+                if (merchInp && cleanSmsMerch) {
+                    merchInp.value = cleanSmsMerch;
+                    merchInp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
                 const descInp = document.getElementById('description');
                 if (descInp) {
-                    descInp.value = parsed.merchant;
+                    descInp.value = cleanSmsMerch || parsed.merchant;
                     descInp.dispatchEvent(new Event('input', { bubbles: true }));
                 }
             }
@@ -610,14 +618,16 @@ document.addEventListener('lumen:tx-modal-open', () => {
     document.getElementById('toggle-shared-calc-btn')?.addEventListener('click', () => setTimeout(syncCalcTip10State, 10));
 
     // --- 3. CHIPS DE CONCEPTOS FRECUENTES BAJO DESCRIPCIÓN ---
-    const SYSTEM_DESC_RE = /^(saldo inicial|ajuste\b|reconcil|conciliaci[oó]n|redondeo|ahorro de monedas|4x1000|intereses\s*\(|comisi[oó]n avance|cuota de manejo|venta activo:|gasto activo:)/i;
+    const SYSTEM_DESC_RE = /^(recurrente:\s*|demo\s*[\u00b7\u2022:\-]|saldo inicial|ajuste\b|reconcil|conciliaci[oó]n|redondeo|ahorro de monedas|4x1000|intereses\s*\(|comisi[oó]n avance|cuota de manejo|venta activo:|gasto activo:)/i;
 
     const getFrequentDescriptions = (targetType) => {
         if (typeof financeData === 'undefined' || !Array.isArray(financeData.transactions)) return [];
         const stats = new Map();
 
+        const acClearedAt = Number(financeData?.preferences?.autocompleteClearedAt || 0);
         financeData.transactions.forEach(t => {
-            if (!t || t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee || t.isInterestCharge || t.linkedToTransfer || t.parentId) return;
+            if (!t || t.acMuted || t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee || t.isInterestCharge || t.linkedToTransfer || t.parentId) return;
+            if (acClearedAt > 0 && Number(t.id || 0) > 0 && Number(t.id) <= acClearedAt) return;
             if (t.type !== targetType) return;
 
             let clean = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(t.description || '') : String(t.description || '');
@@ -668,7 +678,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const editId = document.getElementById('edit-id')?.value || '';
         const hasText = descInp.value.trim().length > 0;
 
-        if (editId || hasText) {
+        if (editId || hasText || financeData?.preferences?.autocompleteEnabled === false) {
             freqWrap.classList.add('hidden');
             return;
         }
@@ -1724,6 +1734,17 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(mId) : { bals: currentBalances || {} };
         const originBal = (accObj && accObj.category === 'asset') ? round2(snap.bals[accObj.id] || 0) : null;
 
+        // 0. Comprobante / Recibo (oculto solo en demo interactiva)
+        const receiptChip = document.getElementById('tx-chip-receipt');
+        if (receiptChip) {
+            const hideInDemo = Boolean(window.LUMEN_IS_WEB_DEMO);
+            receiptChip.classList.toggle('hidden', hideInDemo);
+            const hasReceipt = !hideInDemo && Boolean(window.LumenReceipts?.hasPendingReceipt?.());
+            receiptChip.classList.toggle('has-value', hasReceipt);
+            const rLbl = receiptChip.querySelector('.tx-chip-label');
+            if (rLbl) rLbl.textContent = hasReceipt ? 'Recibo ✓' : 'Recibo';
+        }
+
         // 1. Etiquetas
         const tagsChip = document.getElementById('tx-chip-tags');
         const tagsVal = (document.getElementById('trans-tags')?.value || '').trim();
@@ -1922,7 +1943,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
     };
 
     const resetTxRedesignDrawers = () => {
-        ['tx-drawer-datetime', 'tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
+        ['tx-drawer-datetime', 'tx-drawer-receipt', 'tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
             document.getElementById(id)?.classList.remove('is-open');
         });
         document.querySelectorAll('#tx-tools-tray .tx-tool-chip').forEach(c => c.classList.remove('is-open'));
@@ -1986,7 +2007,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
 
         const willOpen = !drawer.classList.contains('is-open');
         // Cerrar otros cajones opcionales para mantener el modal limpio
-        ['tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
+        ['tx-drawer-receipt', 'tx-drawer-tags', 'tx-drawer-coin', 'tx-drawer-shared', 'tx-drawer-recurrence'].forEach(id => {
             if (id !== drawerId) document.getElementById(id)?.classList.remove('is-open');
         });
         document.querySelectorAll('#tx-tools-tray .tx-tool-chip').forEach(c => {

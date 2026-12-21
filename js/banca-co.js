@@ -530,7 +530,12 @@ const getMonthlyGmfUsedOutflows = (accountId, monthId = null, excludeTxId = null
 
         if (t.type === 'expense' && t.account === accountId) {
             used = round2(used + round2(t.amount));
-        } else if (t.type === 'transfer' && t.account === accountId && !t.isSameBankTransfer) {
+        } else if (
+            t.type === 'transfer'
+            && t.account === accountId
+            && !t.isSameBankTransfer
+            && !areAccountsSameBankGroup(t.account, t.toAccount)
+        ) {
             used = round2(used + round2(t.amount));
         }
     });
@@ -543,7 +548,8 @@ const calculateTransactionGmf = ({ accountId, amount, type, toAccountId = '', is
         return { applies: false, gmfAmount: 0, taxableAmount: 0, remainingCapAfter: 0, monthlyCapCop: 0, usedThisMonth: 0, isExempt: true, needsSetup: false };
     }
 
-    if (type === 'transfer' && isSameBank) {
+    const autoSameBank = type === 'transfer' && (Boolean(isSameBank) || areAccountsSameBankGroup(accountId, toAccountId));
+    if (autoSameBank) {
         return { applies: false, gmfAmount: 0, taxableAmount: 0, remainingCapAfter: 0, monthlyCapCop: 0, usedThisMonth: 0, isExempt: true, needsSetup: false, sameBankExempt: true };
     }
 
@@ -624,7 +630,7 @@ const calculateInverseGmfAmount = ({
         return buildNonApplicable();
     }
 
-    if (type === 'transfer' && isSameBank) {
+    if (type === 'transfer' && (Boolean(isSameBank) || areAccountsSameBankGroup(accountId, toAccountId))) {
         return buildNonApplicable({ sameBankExempt: true });
     }
 
@@ -834,23 +840,217 @@ const hasAnyGmfConfiguredAccount = () => {
 
 
 
-    const api = Object.freeze({
-        getGmfAccountInfo,
-        getMonthlyGmfUsedOutflows,
-        calculateTransactionGmf,
-        calculateInverseGmfAmount,
-        evaluateAccountGmfMaxOutflow,
-        hasAnyGmfConfiguredAccount,
-        calculateCDTReturns,
-        evaluateCDTStatus,
-        getCDTPortfolioInsights,
-        isAccountMgmtFeeEligible,
-        getAccountMgmtFeeDueDate,
-        evaluateAccountMgmtFeeCycle,
-        chargeAccountMgmtFee,
-        processAutoAccountMgmtFees
+    // ============================================================
+// FASE 2: AGRUPACIÓN BANCARIA, CUENTAS REMUNERADAS (% E.A.) Y MONOGRAMAS
+// ============================================================
+const normalizeInstitutionGroup = (raw) => String(raw || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 42);
+
+const _instKey = (raw) => normalizeInstitutionGroup(raw)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+const INSTITUTION_BRAND_CATALOG = Object.freeze([
+    { key: 'bancolombia', re: /\bbancolombia\b/i, label: 'Bancolombia', initials: 'BC', bg: '#FDDA24', fg: '#111827' },
+    { key: 'nequi', re: /\bnequi\b/i, label: 'Nequi', initials: 'NQ', bg: '#200020', fg: '#DA0081' },
+    { key: 'nu', re: /\b(?:nu|nubank|cajita\s*nu)\b/i, label: 'Nu', initials: 'Nu', bg: '#820AD1', fg: '#FFFFFF' },
+    { key: 'davivienda', re: /\bdavivienda\b/i, label: 'Davivienda', initials: 'DV', bg: '#ED1C24', fg: '#FFFFFF' },
+    { key: 'daviplata', re: /\bdaviplata\b/i, label: 'Daviplata', initials: 'DP', bg: '#D91A21', fg: '#FFFFFF' },
+    { key: 'lulo', re: /\blulo(?:\s*bank)?\b/i, label: 'Lulo Bank', initials: 'LB', bg: '#111827', fg: '#C6FF00' },
+    { key: 'pibank', re: /\bpibank\b/i, label: 'Pibank', initials: 'Pi', bg: '#0F4C81', fg: '#FFFFFF' },
+    { key: 'uala', re: /\bual[aá]\b/i, label: 'Ualá', initials: 'UL', bg: '#0055FF', fg: '#FFFFFF' },
+    { key: 'rappipay', re: /\brappi(?:pay|cuenta|card)?\b/i, label: 'RappiPay', initials: 'RP', bg: '#FF441F', fg: '#FFFFFF' },
+    { key: 'bogota', re: /\bbanco\s+de\s+bogot[aá]\b|\bbogot[aá]\b/i, label: 'Banco de Bogotá', initials: 'BB', bg: '#0033A0', fg: '#FFFFFF' },
+    { key: 'bbva', re: /\bbbva\b/i, label: 'BBVA', initials: 'BB', bg: '#004481', fg: '#FFFFFF' },
+    { key: 'colpatria', re: /\b(?:scotiabank|colpatria)\b/i, label: 'Scotiabank Colpatria', initials: 'SC', bg: '#EC111A', fg: '#FFFFFF' },
+    { key: 'falabella', re: /\bfalabella\b/i, label: 'Banco Falabella', initials: 'BF', bg: '#379E28', fg: '#FFFFFF' },
+    { key: 'occidente', re: /\boccidente\b/i, label: 'Banco de Occidente', initials: 'BO', bg: '#005EB8', fg: '#FFFFFF' },
+    { key: 'avvillas', re: /\bav\s*villas\b/i, label: 'AV Villas', initials: 'AV', bg: '#E30613', fg: '#FFFFFF' },
+    { key: 'popular', re: /\bbanco\s+popular\b/i, label: 'Banco Popular', initials: 'BP', bg: '#007A33', fg: '#FFFFFF' },
+    { key: 'cajasocial', re: /\bcaja\s*social\b/i, label: 'Banco Caja Social', initials: 'CS', bg: '#0066B3', fg: '#FFFFFF' },
+    { key: 'itau', re: /\bita[uú]\b/i, label: 'Itaú', initials: 'IT', bg: '#EC7000', fg: '#FFFFFF' },
+    { key: 'bold', re: /\bbold\b/i, label: 'Bold', initials: 'BD', bg: '#121E6C', fg: '#FF4F64' },
+    { key: 'addi', re: /\baddi\b/i, label: 'Addi', initials: 'AD', bg: '#0057FF', fg: '#FFFFFF' },
+    { key: 'sistecredito', re: /\bsistecr[eé]dito\b/i, label: 'Sistecrédito', initials: 'ST', bg: '#00A859', fg: '#FFFFFF' },
+    { key: 'netflix', re: /\bnetflix\b/i, label: 'Netflix', initials: 'NF', bg: '#141414', fg: '#E50914' },
+    { key: 'spotify', re: /\bspotify\b/i, label: 'Spotify', initials: 'SP', bg: '#191414', fg: '#1DB954' },
+    { key: 'youtube', re: /\byoutube\b/i, label: 'YouTube', initials: 'YT', bg: '#FF0000', fg: '#FFFFFF' },
+    { key: 'icloud', re: /\b(?:icloud|apple)\b/i, label: 'Apple / iCloud', initials: 'AP', bg: '#1D1D1F', fg: '#FFFFFF' },
+    { key: 'prime', re: /\b(?:amazon|prime)\b/i, label: 'Prime', initials: 'PR', bg: '#00A8E1', fg: '#FFFFFF' },
+    { key: 'disney', re: /\bdisney\b/i, label: 'Disney+', initials: 'D+', bg: '#113CCF', fg: '#FFFFFF' },
+    { key: 'claro', re: /\bclaro\b/i, label: 'Claro', initials: 'CL', bg: '#DA291C', fg: '#FFFFFF' },
+    { key: 'movistar', re: /\bmovistar\b/i, label: 'Movistar', initials: 'MV', bg: '#019DF4', fg: '#FFFFFF' },
+    { key: 'tigo', re: /\btigo\b/i, label: 'Tigo', initials: 'TG', bg: '#00377B', fg: '#FFFFFF' }
+]);
+
+const resolveInstitutionBrandMeta = (nameOrGroup = '') => {
+    const clean = typeof stripLeadingEmoji === 'function'
+        ? stripLeadingEmoji(String(nameOrGroup || '')).trim()
+        : String(nameOrGroup || '').trim();
+    if (!clean) return null;
+    for (let i = 0; i < INSTITUTION_BRAND_CATALOG.length; i++) {
+        const item = INSTITUTION_BRAND_CATALOG[i];
+        if (item.re.test(clean)) return item;
+    }
+    return null;
+};
+
+const getAccountInstitutionGroup = (acc) => {
+    if (!acc || typeof acc !== 'object') return '';
+    const explicit = normalizeInstitutionGroup(acc.institutionGroup || '');
+    if (explicit) return explicit;
+    return '';
+};
+
+const areAccountsSameBankGroup = (fromAccId, toAccId) => {
+    if (!fromAccId || !toAccId || String(fromAccId) === String(toAccId)) return false;
+    const fromAcc = typeof getAccountObj === 'function' ? getAccountObj(fromAccId) : null;
+    const toAcc = typeof getAccountObj === 'function' ? getAccountObj(toAccId) : null;
+    if (!fromAcc || !toAcc) return false;
+    const gFrom = _instKey(getAccountInstitutionGroup(fromAcc));
+    if (!gFrom) return false;
+    const gTo = _instKey(getAccountInstitutionGroup(toAcc));
+    if (gTo && gFrom === gTo) return true;
+    // También cubre bolsillos vinculados a la misma entidad bancaria
+    if (toAcc.category === 'pocket') {
+        const pk = (financeData?.pockets || []).find((p) => String(p.id) === String(toAccId));
+        const gPk = _instKey(pk?.entity || '');
+        if (gPk && (gPk === gFrom || gPk.includes(gFrom) || gFrom.includes(gPk))) return true;
+    }
+    return false;
+};
+
+const isAccountRemuneratedEligible = (acc) => {
+    if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || String(acc.id).startsWith('CxC_')) return false;
+    if (acc.isArchived) return false;
+    const sub = acc.accountSubType || 'savings';
+    return sub === 'savings' || sub === 'wallet' || sub === 'checking';
+};
+
+const calculateRemuneratedAccountProjection = (acc, balanceCop = 0, options = {}) => {
+    const empty = {
+        enabled: false,
+        rateEA: 0,
+        compounding: 'daily',
+        withholdingPct: 7,
+        balance: 0,
+        dailyGross: 0,
+        dailyNet: 0,
+        monthlyGross: 0,
+        monthlyWithholding: 0,
+        monthlyNet: 0,
+        annualGross: 0,
+        annualNet: 0
+    };
+    if (!acc || !acc.isRemunerated || !isAccountRemuneratedEligible(acc)) return empty;
+
+    const rateEA = Math.max(0, Math.min(80, Number(acc.remuneratedRateEA) || 0));
+    const bal = Math.max(0, round2(balanceCop || 0));
+    if (rateEA <= 0) return { ...empty, enabled: true, rateEA: 0, balance: bal };
+
+    const compounding = ['daily', 'monthly', 'annual'].includes(acc.remuneratedCompounding)
+        ? acc.remuneratedCompounding
+        : 'daily';
+    const rawWithholding = acc.remuneratedWithholdingPct;
+    const withholdingPct = (rawWithholding !== undefined && rawWithholding !== null && rawWithholding !== '')
+        ? Math.max(0, Math.min(35, Number(rawWithholding) || 0))
+        : 7;
+
+    const eaDec = rateEA / 100;
+    const dailyRate = Math.pow(1 + eaDec, 1 / 365) - 1;
+    const monthlyRate = Math.pow(1 + eaDec, 1 / 12) - 1;
+
+    const dailyGross = round2(bal * dailyRate);
+    const monthlyGross = compounding === 'daily'
+        ? round2(bal * (Math.pow(1 + dailyRate, 30) - 1))
+        : (compounding === 'monthly'
+            ? round2(bal * monthlyRate)
+            : round2((bal * eaDec) / 12));
+    const annualGross = round2(bal * eaDec);
+
+    const taxRatio = withholdingPct / 100;
+    const dailyNet = round2(dailyGross * (1 - taxRatio));
+    const monthlyWithholding = round2(monthlyGross * taxRatio);
+    const monthlyNet = Math.max(0, round2(monthlyGross - monthlyWithholding));
+    const annualNet = Math.max(0, round2(annualGross * (1 - taxRatio)));
+
+    return {
+        enabled: true,
+        rateEA,
+        compounding,
+        withholdingPct,
+        balance: bal,
+        dailyGross,
+        dailyNet,
+        monthlyGross,
+        monthlyWithholding,
+        monthlyNet,
+        annualGross,
+        annualNet
+    };
+};
+
+const getRemuneratedPortfolioSummary = (balancesMap = null) => {
+    const bals = balancesMap || (typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(getMonthId(currentDate)).bals : {});
+    let totalBalance = 0;
+    let totalMonthlyGross = 0;
+    let totalMonthlyNet = 0;
+    let totalAnnualNet = 0;
+    let weightedRateSum = 0;
+    const items = [];
+
+    (financeData?.customAccounts || []).forEach((acc) => {
+        if (!acc || acc.isArchived || !acc.isRemunerated || !isAccountRemuneratedEligible(acc)) return;
+        const bal = Math.max(0, round2(bals?.[acc.id] || 0));
+        const proj = calculateRemuneratedAccountProjection(acc, bal);
+        if (!proj.enabled || proj.rateEA <= 0) return;
+        totalBalance = round2(totalBalance + bal);
+        totalMonthlyGross = round2(totalMonthlyGross + proj.monthlyGross);
+        totalMonthlyNet = round2(totalMonthlyNet + proj.monthlyNet);
+        totalAnnualNet = round2(totalAnnualNet + proj.annualNet);
+        weightedRateSum += bal * proj.rateEA;
+        items.push({ account: acc, ...proj });
     });
 
-    Object.assign(globalThis, api);
-    globalThis.LumenBancaCO = api;
+    return {
+        count: items.length,
+        totalBalance,
+        avgRateEA: totalBalance > 0 ? round2(weightedRateSum / totalBalance) : 0,
+        totalMonthlyGross,
+        totalMonthlyNet,
+        totalAnnualNet,
+        items
+    };
+};
+
+const api = Object.freeze({
+    getGmfAccountInfo,
+    getMonthlyGmfUsedOutflows,
+    calculateTransactionGmf,
+    calculateInverseGmfAmount,
+    evaluateAccountGmfMaxOutflow,
+    hasAnyGmfConfiguredAccount,
+    normalizeInstitutionGroup,
+    resolveInstitutionBrandMeta,
+    getAccountInstitutionGroup,
+    areAccountsSameBankGroup,
+    isAccountRemuneratedEligible,
+    calculateRemuneratedAccountProjection,
+    getRemuneratedPortfolioSummary,
+    calculateCDTReturns,
+    evaluateCDTStatus,
+    getCDTPortfolioInsights,
+    isAccountMgmtFeeEligible,
+    getAccountMgmtFeeDueDate,
+    evaluateAccountMgmtFeeCycle,
+    chargeAccountMgmtFee,
+    processAutoAccountMgmtFees
+});
+
+Object.assign(globalThis, api);
+globalThis.LumenBancaCO = api;
 })();

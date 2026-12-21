@@ -69,7 +69,7 @@
             err.code === 1014;
     };
 
-    const isDemoRamOnlyMode = () => Boolean(globalThis.LUMEN_IS_WEB_DEMO === true);
+    const isDemoRamOnlyMode = () => Boolean(globalThis.LUMEN_IS_WEB_DEMO === true || globalThis.LUMEN_IS_PC_CLIENT === true);
 
     const isEncryptedVaultMode = () => {
         try {
@@ -349,51 +349,177 @@
         return prevClear.call(this);
     };
 
-    // --- ADJUNTOS BINARIOS (BLINDAJE FAIL-CLOSED CON BÓVEDA CIFRADA) ---
-    const assertAttachmentAccessAllowed = (isWrite = false) => {
+    // --- ADJUNTOS BINARIOS (CIFRADO AES-256-GCM FAIL-CLOSED CON BÓVEDA ACTIVA) ---
+    const MAX_ATTACHMENT_BYTES = 1800 * 1024;
+
+    const assertAttachmentAccessAllowed = () => {
         if (isDemoRamOnlyMode()) {
             throw new Error('Adjuntos deshabilitados en modo demostración.');
         }
         if (globalThis.LumenSecurity?.isVaultLocked?.()) {
             throw new Error('Bóveda bloqueada: acceso a adjuntos denegado.');
         }
-        if (isWrite && isEncryptedVaultMode()) {
-            throw new Error('Adjuntos sin cifrar bloqueados mientras la bóveda AES-256-GCM está activa.');
-        }
     };
 
     const putAttachment = async (id, blob, meta = {}) => {
-        assertAttachmentAccessAllowed(true);
+        if (globalThis.LUMEN_IS_PC_CLIENT && globalThis.__lumenPcAttachmentBridge) {
+            return globalThis.__lumenPcAttachmentBridge.putAttachment(id, blob, meta);
+        }
+        assertAttachmentAccessAllowed();
         if (!id || !blob) throw new Error('Se requiere id y blob para guardar adjunto.');
-        await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.put({
+        if ((blob.size || 0) > MAX_ATTACHMENT_BYTES) {
+            throw new Error('El comprobante supera el tamaño máximo optimizado (1,8 MB).');
+        }
+
+        const mimeType = blob.type || meta.mimeType || 'image/jpeg';
+        const baseRec = {
             id: String(id),
-            blob,
-            mimeType: blob.type || meta.mimeType || 'application/octet-stream',
-            name: meta.name || String(id),
+            mimeType,
+            name: String(meta.name || id).slice(0, 120),
             txId: meta.txId ? String(meta.txId) : null,
             sizeBytes: blob.size || 0,
-            createdAt: Date.now()
+            createdAt: Number(meta.createdAt) || Date.now()
+        };
+
+        if (isEncryptedVaultMode()) {
+            if (typeof globalThis.LumenSecurity?.encryptAttachmentBytes !== 'function') {
+                throw new Error('Cifrado de adjuntos no disponible: escritura abortada (Fail-Closed).');
+            }
+            const ab = await blob.arrayBuffer();
+            const enc = await globalThis.LumenSecurity.encryptAttachmentBytes(new Uint8Array(ab));
+            await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.put({
+                ...baseRec,
+                _encrypted: true,
+                iv: enc.iv,
+                ct: enc.ct
+            }));
+            return true;
+        }
+
+        await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.put({
+            ...baseRec,
+            _encrypted: false,
+            blob
         }));
         return true;
     };
 
     const getAttachment = async (id) => {
-        assertAttachmentAccessAllowed(false);
-        return withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.get(String(id)));
+        if (globalThis.LUMEN_IS_PC_CLIENT && globalThis.__lumenPcAttachmentBridge) {
+            return globalThis.__lumenPcAttachmentBridge.getAttachment(id);
+        }
+        assertAttachmentAccessAllowed();
+        const rec = await withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.get(String(id)));
+        if (!rec) return null;
+        if (rec._encrypted) {
+            if (typeof globalThis.LumenSecurity?.decryptAttachmentBytes !== 'function') {
+                throw new Error('No se pudo descifrar el comprobante.');
+            }
+            const plainBytes = await globalThis.LumenSecurity.decryptAttachmentBytes(rec);
+            if (!plainBytes) return null;
+            const blob = new Blob([plainBytes], { type: rec.mimeType || 'image/jpeg' });
+            return {
+                id: rec.id,
+                blob,
+                mimeType: rec.mimeType || 'image/jpeg',
+                name: rec.name || rec.id,
+                txId: rec.txId || null,
+                sizeBytes: rec.sizeBytes || plainBytes.byteLength,
+                createdAt: rec.createdAt || 0,
+                _encrypted: true
+            };
+        }
+        return rec;
     };
 
     const deleteAttachment = async (id) => {
-        assertAttachmentAccessAllowed(false);
+        if (globalThis.LUMEN_IS_PC_CLIENT && globalThis.__lumenPcAttachmentBridge) {
+            return globalThis.__lumenPcAttachmentBridge.deleteAttachment(id);
+        }
+        assertAttachmentAccessAllowed();
         await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => s.delete(String(id)));
         return true;
     };
 
+    const deleteAttachmentsByTxId = async (txId) => {
+        if (globalThis.LUMEN_IS_PC_CLIENT && globalThis.__lumenPcAttachmentBridge) {
+            return globalThis.__lumenPcAttachmentBridge.deleteAttachmentsByTxId(txId);
+        }
+        if (!txId || isDemoRamOnlyMode() || globalThis.LumenSecurity?.isVaultLocked?.()) return 0;
+        const target = String(txId);
+        const rows = await withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.getAll()).catch(() => []);
+        const toDelete = (Array.isArray(rows) ? rows : []).filter((r) => r && String(r.txId) === target);
+        if (toDelete.length === 0) return 0;
+        await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => {
+            toDelete.forEach((r) => s.delete(String(r.id)));
+        });
+        return toDelete.length;
+    };
+
     const listAttachments = async () => {
-        assertAttachmentAccessAllowed(false);
+        if (globalThis.LUMEN_IS_PC_CLIENT && globalThis.__lumenPcAttachmentBridge) {
+            return globalThis.__lumenPcAttachmentBridge.listAttachments();
+        }
+        assertAttachmentAccessAllowed();
         const rows = await withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.getAll());
         return Array.isArray(rows)
-            ? rows.map(({ id, name, mimeType, txId, sizeBytes, createdAt }) => ({ id, name, mimeType, txId, sizeBytes, createdAt }))
+            ? rows.map(({ id, name, mimeType, txId, sizeBytes, createdAt, _encrypted }) => ({
+                id, name, mimeType, txId, sizeBytes, createdAt, _encrypted: Boolean(_encrypted)
+            }))
             : [];
+    };
+
+    const migrateAttachmentsEncryption = async (mode = 'encrypt') => {
+        if (isDemoRamOnlyMode()) return 0;
+        const rows = await withStore(STORE_ATTACHMENTS, 'readonly', (s) => s.getAll()).catch(() => []);
+        if (!Array.isArray(rows) || rows.length === 0) return 0;
+
+        const updatedRows = [];
+        if (mode === 'encrypt') {
+            if (typeof globalThis.LumenSecurity?.encryptAttachmentBytes !== 'function') return 0;
+            for (const r of rows) {
+                if (!r || r._encrypted || !r.blob) continue;
+                const ab = await r.blob.arrayBuffer();
+                const enc = await globalThis.LumenSecurity.encryptAttachmentBytes(new Uint8Array(ab));
+                updatedRows.push({
+                    id: String(r.id),
+                    mimeType: r.mimeType || r.blob.type || 'image/jpeg',
+                    name: String(r.name || r.id).slice(0, 120),
+                    txId: r.txId ? String(r.txId) : null,
+                    sizeBytes: r.sizeBytes || ab.byteLength,
+                    createdAt: Number(r.createdAt) || Date.now(),
+                    _encrypted: true,
+                    iv: enc.iv,
+                    ct: enc.ct
+                });
+            }
+        } else if (mode === 'decrypt') {
+            if (typeof globalThis.LumenSecurity?.decryptAttachmentBytes !== 'function') {
+                throw new Error('No se pudo descifrar los comprobantes almacenados.');
+            }
+            for (const r of rows) {
+                if (!r || !r._encrypted) continue;
+                const plainBytes = await globalThis.LumenSecurity.decryptAttachmentBytes(r);
+                if (!plainBytes) continue;
+                const mimeType = r.mimeType || 'image/jpeg';
+                updatedRows.push({
+                    id: String(r.id),
+                    mimeType,
+                    name: String(r.name || r.id).slice(0, 120),
+                    txId: r.txId ? String(r.txId) : null,
+                    sizeBytes: r.sizeBytes || plainBytes.byteLength,
+                    createdAt: Number(r.createdAt) || Date.now(),
+                    _encrypted: false,
+                    blob: new Blob([plainBytes], { type: mimeType })
+                });
+            }
+        }
+
+        if (updatedRows.length === 0) return 0;
+        await withStore(STORE_ATTACHMENTS, 'readwrite', (s) => {
+            updatedRows.forEach((nr) => s.put(nr));
+        });
+        return updatedRows.length;
     };
 
     // --- LIMPIEZA TOTAL (RESET DE FÁBRICA) ---
@@ -697,7 +823,9 @@
         putAttachment,
         getAttachment,
         deleteAttachment,
+        deleteAttachmentsByTxId,
         listAttachments,
+        migrateAttachmentsEncryption,
         getStorageReport
     });
 })();

@@ -2287,3 +2287,202 @@ details.pe-ia-guide[open] > summary > span:last-child {
     align-items: center;
     gap: 10px;
 }
+/* ==========================================================================
+   PULIDO VISUAL FINAL v2.3.1 — CONTRASTE MODO CLARO, CABECERAS, PÍLDORAS E ÍCONOS
+   ========================================================================== */
+
+/* 1. Contraste legible del acento en Modo Claro (mantiene #00C49F vivo en Oscuro/AMOLED y gráficos) */
+:root,
+html[data-color-mode="light"] {
+    --accent-text: #047857;
+    --sem-income-text: #047857;
+}
+html[data-color-mode="dark"],
+html[data-color-mode="black"] {
+    --accent-text: var(--accent);
+    --sem-income-text: var(--sem-income);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) {
+        --accent-text: var(--accent);
+        --sem-income-text: var(--sem-income);
+    }
+}
+
+/* Aplicar tono de texto de alto contraste sobre fondos suaves en Modo Claro */
+.widget-default-pill-btn,
+.widget-picker-open-full-btn,
+.btn-back,
+.bento-picker-new-cat-btn,
+.lumen-mode-compare-btn,
+.lumen-mode-includes-pill,
+.lumen-mode-seg-btn.active,
+.analytics-tags-more-sum,
+.sav-sim-horizon-pill,
+.widget-core-pill,
+#profile-salary-view .mini-action-btn,
+#profile-salary-view summary,
+#non-salary-section button,
+#non-salary-section small[style*="accent"],
+#non-salary-section strong[style*="accent"] {
+    color: var(--accent-text, var(--accent)) !important;
+}
+
+#dashboard-widgets-picker-panel .widget-default-pill-btn,
+#dashboard-widgets-picker-panel .widget-picker-open-full-btn {
+    color: var(--accent-text, var(--accent)) !important;
+    border-color: color-mix(in srgb, var(--accent-text, var(--accent)) 32%, var(--border-color)) !important;
+    font-weight: 800;
+}
+
+/* 2. Cabeceras de modales: evitar textos enormes recortados ("Personalización Vis...", "Nómina y Prestaci...") */
+.modal-header,
+.sim-sheet-head,
+#profile-modal .pw-head-bar {
+    gap: 8px !important;
+}
+
+.modal-header h2,
+.modal-header h3,
+.sim-sheet-head-copy h3,
+#profile-modal .modal-header h3 {
+    font-size: clamp(0.875rem, 3.8vw, 1rem) !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.25px !important;
+    white-space: normal !important;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.modal-header .mini-action-btn,
+.sim-sheet-head .mini-action-btn {
+    padding: 5px 9px !important;
+    font-size: 0.7188rem !important;
+    flex-shrink: 0;
+}
+
+/* 3. Separación limpia entre controles segmentados y tarjetas switch-row (Personalización Visual) */
+.segmented-control + .switch-row,
+.segmented-control + .pe-flat-row,
+#profile-theme-view .segmented-control {
+    margin-bottom: 12px !important;
+}
+.segmented-control + .switch-row {
+    margin-top: 12px !important;
+}
+
+/* 4. Presupuesto y Opciones: apilar fila "Escala" para que nunca se aplaste a "Es..." */
+#budget-bento-filter-modal .bento-picker-row:has([data-budget-scale]),
+#budget-bento-filter-modal [id*="scale"]:has(button + button) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+}
+
+#budget-bento-filter-modal .bento-picker-row:has([data-budget-scale]) > div:last-child,
+#budget-bento-filter-modal [data-budget-scale-group] {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+}
+
+#budget-bento-filter-modal [data-budget-scale] {
+    width: 100% !important;
+    padding: 7px 4px !important;
+    font-size: 0.7188rem !important;
+    text-align: center !important;
+    justify-content: center !important;
+}
+
+/* 5. Botón del ojo en "Widgets en Resumen" (quitar caja cuadrada por defecto del navegador) */
+.widget-standby-chip-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.widget-standby-eye {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.widget-standby-eye:active {
+    background-color: var(--hover-bg);
+    color: var(--text-main);
+}
+
+/* 6. Quitar el efecto de "paréntesis (" en borde izquierdo de píldoras redondeadas */
+.widget-badge,
+.period-badge,
+#profile-modal .profile-row-pill,
+.tx-alloc-smart-pill,
+.tx-adv-count-pill,
+.pe-choice-pill,
+.pw-status-pill,
+#budget-bento-filter-modal .profile-row-pill,
+#budget-bento-filter-modal .widget-badge {
+    border-radius: 999px !important;
+    border: 1px solid var(--border-color) !important;
+    border-left-width: 1px !important;
+    padding: 3px 9px !important;
+}
+
+.widget-badge.good,
+#profile-modal .profile-row-pill.is-good,
+.pw-status-pill.active {
+    color: var(--sem-income-text, var(--sem-income)) !important;
+    border-color: color-mix(in srgb, var(--sem-income) 30%, transparent) !important;
+}
+
+.widget-badge.warn {
+    border-color: color-mix(in srgb, var(--sem-alert) 30%, transparent) !important;
+}
+
+.widget-badge.danger {
+    border-color: color-mix(in srgb, var(--sem-danger) 30%, transparent) !important;
+}
+
+/* 7. Íconos funcionales con color estable (evita que cambien al cambiar tema o queden negros sueltos) */
+#budget-bento-filter-modal .bento-picker-icon,
+#budget-bento-filter-modal .profile-menu-icon,
+#budget-bento-filter-modal [class*="icon-box"] {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background-color: var(--surface-subtle) !important;
+    color: #475569 !important;
+}
+
+html[data-color-mode="dark"] #budget-bento-filter-modal .bento-picker-icon,
+html[data-color-mode="black"] #budget-bento-filter-modal .bento-picker-icon,
+html[data-color-mode="dark"] #budget-bento-filter-modal .profile-menu-icon,
+html[data-color-mode="black"] #budget-bento-filter-modal .profile-menu-icon {
+    color: #CBD5E1 !important;
+}
+
+.widget-picker-icon {
+    color: #0284C7 !important;
+    background-color: rgba(2, 132, 199, 0.10) !important;
+    border-color: rgba(2, 132, 199, 0.18) !important;
+}

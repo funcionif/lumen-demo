@@ -360,8 +360,13 @@
         const refundBox = document.getElementById('tx-refund-income-box');
         const recGroup = document.getElementById('group-recurrence');
         const recCountGroup = document.getElementById('group-recurrence-count');
+        const merchGroup = document.getElementById('group-tx-merchant');
+        const descGroup = document.getElementById('description')?.closest('.form-group');
+        const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
+        const deferIncomeWrap = document.getElementById('tx-defer-income-wrap');
 
         if (slotOrg) {
+            if (merchGroup) { if (alwaysShowMerch && descGroup && descGroup.parentElement) { if (descGroup.nextElementSibling !== merchGroup) descGroup.insertAdjacentElement('afterend', merchGroup); } else if (merchGroup.parentElement !== slotOrg) { slotOrg.insertBefore(merchGroup, slotOrg.firstChild); } }
             if (tagsGroup && tagsGroup.parentElement !== slotOrg) slotOrg.appendChild(tagsGroup);
             if (budgetGroup && budgetGroup.parentElement !== slotOrg) slotOrg.appendChild(budgetGroup);
         }
@@ -391,6 +396,7 @@
             if (sharedWrap && sharedWrap.parentElement !== slotDist) slotDist.appendChild(sharedWrap);
             if (coinWrap && coinWrap.parentElement !== slotDist) slotDist.appendChild(coinWrap);
             if (refundBox && refundBox.parentElement !== slotDist) slotDist.appendChild(refundBox);
+            if (deferIncomeWrap && deferIncomeWrap.parentElement !== slotDist) slotDist.appendChild(deferIncomeWrap);
         }
 
         if (slotAuto) {
@@ -458,7 +464,11 @@
             !budgetGroup.classList.contains('tx-budget-empty')
         );
         if (secOrg) {
-            secOrg.classList.toggle('hidden', !allowTags && !budgetVisible);
+            const merchGroup = document.getElementById('group-tx-merchant');
+        const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
+        if (merchGroup) merchGroup.classList.toggle('hidden', txType === 'transfer');
+        const allowMerchAdv = hasModeFeature('tx_merchant') && !alwaysShowMerch && txType !== 'transfer';
+        secOrg.classList.toggle('hidden', !allowTags && !allowMerchAdv && !budgetVisible);
         }
 
         if (drawer) {
@@ -472,6 +482,10 @@
 
     const getAdvancedActiveDetails = () => {
         const activeLabels = [];
+        const txType = getCurrentType();
+        const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
+        if (!alwaysShowMerch && txType !== 'transfer' && (hasModeFeature('tx_merchant') || isEditMode())) { const merchVal = (document.getElementById('trans-merchant')?.value || '').trim(); if (merchVal.length > 0) activeLabels.push(merchVal.length > 16 ? (merchVal.slice(0, 15) + '\u2026') : merchVal); }
+        if (txType === 'income' && document.getElementById('tx-defer-next-cycle-check')?.checked) activeLabels.push('Pr\u00f3x. ciclo');
         const allowTags = hasModeFeature('tags');
         const tagsVal = (document.getElementById('trans-tags')?.value || '').trim();
         if (tagsVal.length > 0 && (allowTags || isEditMode())) {
@@ -529,6 +543,7 @@
             const coinVisible = Boolean(document.getElementById('coin-round-wrapper') && !document.getElementById('coin-round-wrapper').classList.contains('hidden'));
             const sharedVisible = Boolean(document.getElementById('shared-expense-wrapper') && !document.getElementById('shared-expense-wrapper').classList.contains('hidden'));
             const parts = [];
+            if (hasModeFeature('tx_merchant') && !Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx)) parts.push('Comercio');
             if (allowTags) parts.push('Etiquetas');
             if (coinVisible) parts.push('Vuelto');
             if (sharedVisible) parts.push('Compartido');
@@ -537,7 +552,7 @@
             }
             subEl.textContent = parts.join(' · ');
         } else if (txType === 'income') {
-            const parts = ['Reembolso'];
+            const parts = []; if (hasModeFeature('tx_merchant') && !Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx)) parts.push('Comercio'); parts.push('Reembolso'); if (hasModeFeature('tx_defer_income')) parts.push('Pr\u00f3x. ciclo');
             if (allowTags) parts.push('Etiquetas');
             if (!isEditMode()) parts.push('Dividir', 'Repetir');
             subEl.textContent = parts.join(' · ');
@@ -562,7 +577,7 @@
 
     // --- 6. REFRESCO INTEGRAL AL ABRIR O CAMBIAR MODALIDAD ---
     const refreshSmartTransactionView = (isNewOpen = false) => {
-        wrapSegmentedUISync();
+        wrapSegmentedUISync(); /* bootEnsureAdv */ try { cleanModalChrome(); ensureAdvancedDisclosureDrawer(); } catch (_) {}
         cleanModalChrome();
         ensureAdvancedDisclosureDrawer();
         enhanceTransferAllocationCard();
@@ -634,7 +649,7 @@
             setTimeout(syncAdvancedSectionsByMode, 35);
         }
 
-        if (['trans-tags', 'is-shared-expense', 'tx-is-refund-check', 'trans-recurrence', 'is-coin-round'].includes(id)) {
+        if (['trans-tags', 'trans-merchant', 'tx-defer-next-cycle-check', 'is-shared-expense', 'tx-is-refund-check', 'trans-recurrence', 'is-coin-round'].includes(id)) {
             syncAdvancedSmartSummary();
         }
     }, true);
@@ -649,7 +664,7 @@
                 syncAdvancedSmartSummary();
             }, 30);
         }
-        if (id === 'trans-tags' || id === 'coin-round-amount') {
+        if (id === 'trans-tags' || id === 'trans-merchant' || id === 'coin-round-amount') {
             syncAdvancedSmartSummary();
         }
     }, true);
@@ -705,7 +720,7 @@
     });
 
     const boot = () => {
-        wrapSegmentedUISync();
+        wrapSegmentedUISync(); /* bootEnsureAdv */ try { cleanModalChrome(); ensureAdvancedDisclosureDrawer(); } catch (_) {}
         installObservers();
     };
 

@@ -474,22 +474,130 @@ let financeData = loadInitialFinanceData() || {
     preferences: { disableAnimations: false }
 };
 
-if (!financeData.preferences) financeData.preferences = {};
-if (financeData.preferences.disableAnimations === undefined) financeData.preferences.disableAnimations = false;
-if (financeData.preferences.decimals === undefined) financeData.preferences.decimals = 2;
-if (financeData.preferences.showCurrencySymbol === undefined) financeData.preferences.showCurrencySymbol = true;
-if (financeData.preferences.negativeFormat === undefined) financeData.preferences.negativeFormat = 'minus';
-if (financeData.preferences.rememberAccount === undefined) financeData.preferences.rememberAccount = true;
-if (financeData.preferences.rememberCategory === undefined) financeData.preferences.rememberCategory = true;
-if (financeData.preferences.showProjections === undefined) financeData.preferences.showProjections = true;
-if (financeData.preferences.monthStartDay === undefined) financeData.preferences.monthStartDay = 1;
-if (!financeData.preferences.calcOptions || typeof financeData.preferences.calcOptions !== 'object') {
-    financeData.preferences.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cdtYearBase: 360 };
-} else {
-    if (financeData.preferences.calcOptions.cardAmortMethod !== 'french') financeData.preferences.calcOptions.cardAmortMethod = 'german';
-    if (financeData.preferences.calcOptions.oneInstallmentZeroInterest === undefined) financeData.preferences.calcOptions.oneInstallmentZeroInterest = true;
-    if (Number(financeData.preferences.calcOptions.cdtYearBase) !== 365) financeData.preferences.calcOptions.cdtYearBase = 360;
-}
+const normalizeLumenPreferences = (prefsObj) => {
+    const p = (prefsObj && typeof prefsObj === 'object' && !Array.isArray(prefsObj)) ? prefsObj : {};
+    if (p.disableAnimations === undefined) p.disableAnimations = false;
+    if (p.decimals === undefined) p.decimals = 2;
+    if (p.showCurrencySymbol === undefined) p.showCurrencySymbol = true;
+    if (p.negativeFormat === undefined) p.negativeFormat = 'minus';
+    if (p.rememberAccount === undefined) p.rememberAccount = true;
+    if (p.rememberCategory === undefined) p.rememberCategory = true;
+    if (p.showProjections === undefined) p.showProjections = true;
+    if (p.monthStartDay === undefined) p.monthStartDay = 1;
+
+    // Preferencias de entrada rápida, autocompletado, formatos y vistas (v2.3.1)
+    if (p.autocompleteEnabled === undefined) p.autocompleteEnabled = true;
+    const clearedMs = Number(p.autocompleteClearedAt);
+    p.autocompleteClearedAt = Number.isFinite(clearedMs) && clearedMs > 0 ? Math.floor(clearedMs) : 0;
+    if (p.quickEntryFocus !== 'amount') p.quickEntryFocus = 'default';
+    if (!['expense', 'income', 'transfer'].includes(p.fabDefaultType)) p.fabDefaultType = 'expense';
+    if (p.csvDelimiter !== ',') p.csvDelimiter = ';';
+    if (!['', 'USD', 'EUR'].includes(p.secondaryCurrency)) p.secondaryCurrency = '';
+    if (!['daily', 'calendar', 'weekly', 'monthly', 'total'].includes(p.defaultMovementsView)) p.defaultMovementsView = 'daily';
+    if (!['daily', 'weekly', 'monthly', 'annual'].includes(p.budgetDisplayScale)) p.budgetDisplayScale = 'monthly';
+    if (!['none', 'zero_based', 'rule_50_30_20', 'pay_yourself_first', 'biweekly_halves', 'bare_bones_layers'].includes(p.budgetRuleMode)) p.budgetRuleMode = 'none';
+    p.bareBonesFloorAmount = Math.max(0, Math.round((Number(p.bareBonesFloorAmount) || 0) * 100) / 100);
+    if (p.cardExpenseViewMode !== 'payment') p.cardExpenseViewMode = 'purchase';
+    if (p.carryOverBalance === undefined) p.carryOverBalance = false;
+
+    if (!p.calcOptions || typeof p.calcOptions !== 'object') {
+        p.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cdtYearBase: 360 };
+    } else {
+        if (p.calcOptions.cardAmortMethod !== 'french') p.calcOptions.cardAmortMethod = 'german';
+        if (p.calcOptions.oneInstallmentZeroInterest === undefined) p.calcOptions.oneInstallmentZeroInterest = true;
+        if (Number(p.calcOptions.cdtYearBase) !== 365) p.calcOptions.cdtYearBase = 360;
+    }
+    return p;
+};
+
+const sanitizeMerchantName = (raw) => String(raw || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+
+const getRecentMerchantsCatalog = (limit = 40, dataObj = financeData) => {
+    const prefs = dataObj?.preferences || {};
+    if (prefs.autocompleteEnabled === false) return [];
+    const clearedAt = Number(prefs.autocompleteClearedAt || 0);
+    const txs = Array.isArray(dataObj?.transactions) ? dataObj.transactions : [];
+    const byKey = new Map();
+
+    for (let i = 0; i < txs.length; i++) {
+        const tx = txs[i];
+        if (!tx || tx.acMuted || tx.isDeleted || tx.isAdjustment) continue;
+        const txMs = Number(tx.id || 0);
+        if (clearedAt > 0 && txMs > 0 && txMs <= clearedAt) continue;
+        const clean = sanitizeMerchantName(tx.merchant || '');
+        if (!clean) continue;
+        const key = clean.toLocaleLowerCase('es-CO');
+        let entry = byKey.get(key);
+        if (!entry) {
+            entry = { name: clean, key, count: 0, lastUsed: 0 };
+            byKey.set(key, entry);
+        }
+        entry.count += 1;
+        if (txMs >= entry.lastUsed) {
+            entry.lastUsed = txMs;
+            entry.name = clean;
+        }
+    }
+
+    return Array.from(byKey.values())
+        .sort((a, b) => (b.count - a.count) || (b.lastUsed - a.lastUsed))
+        .slice(0, Math.max(1, Number(limit) || 40));
+};
+
+const predictTxDefaultsFromMerchant = (merchantRaw, txType = 'expense', dataObj = financeData) => {
+    const prefs = dataObj?.preferences || {};
+    if (prefs.autocompleteEnabled === false) return null;
+    const clean = sanitizeMerchantName(merchantRaw);
+    if (clean.length < 2) return null;
+    const targetKey = clean.toLocaleLowerCase('es-CO');
+    const clearedAt = Number(prefs.autocompleteClearedAt || 0);
+    const txs = Array.isArray(dataObj?.transactions) ? dataObj.transactions : [];
+
+    const catMap = new Map();
+    const accMap = new Map();
+    let hits = 0;
+
+    for (let i = 0; i < txs.length; i++) {
+        const tx = txs[i];
+        if (!tx || tx.acMuted || tx.isDeleted || tx.isAdjustment || tx.type !== txType) continue;
+        const txMs = Number(tx.id || 0);
+        if (clearedAt > 0 && txMs > 0 && txMs <= clearedAt) continue;
+        const m = sanitizeMerchantName(tx.merchant || '');
+        if (!m || m.toLocaleLowerCase('es-CO') !== targetKey) continue;
+
+        hits += 1;
+        if (tx.category) {
+            const cKey = `${tx.category}::${tx.subcategory || 'General'}`;
+            catMap.set(cKey, (catMap.get(cKey) || 0) + 1);
+        }
+        if (tx.account && !String(tx.account).startsWith('CxC_')) {
+            accMap.set(tx.account, (accMap.get(tx.account) || 0) + 1);
+        }
+    }
+
+    if (hits === 0) return null;
+    const topCatEntry = Array.from(catMap.entries()).sort((a, b) => b[1] - a[1])[0];
+    const topAccEntry = Array.from(accMap.entries()).sort((a, b) => b[1] - a[1])[0];
+    const [category = '', subcategory = 'General'] = topCatEntry ? topCatEntry[0].split('::') : ['', 'General'];
+    return {
+        merchant: clean,
+        category,
+        subcategory,
+        account: topAccEntry ? topAccEntry[0] : '',
+        hits
+    };
+};
+
+globalThis.normalizeLumenPreferences = normalizeLumenPreferences;
+globalThis.sanitizeMerchantName = sanitizeMerchantName;
+globalThis.getRecentMerchantsCatalog = getRecentMerchantsCatalog;
+globalThis.predictTxDefaultsFromMerchant = predictTxDefaultsFromMerchant;
+
+financeData.preferences = normalizeLumenPreferences(financeData.preferences);
 if (!financeData.tripMode) financeData.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
 if (!financeData.exchangeRates) financeData.exchangeRates = { USD: 4150, EUR: 4420 };
 
@@ -593,11 +701,14 @@ const LUMEN_UI_MODES = Object.freeze({
 const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     // Nivel 1 — Esencial
     accounts_basic: 'essential',
+    accounts_reconcile_stamp: 'essential',
     cards_basic: 'essential',
     debts_basic: 'essential',
     pockets_basic: 'essential',
     expenses_basic: 'essential',
+    tx_attachments: 'essential',
     budget_basic: 'essential',
+    budget_savings_goal: 'essential',
     health_basic: 'essential',
     trash: 'essential',
     backup_core: 'essential',
@@ -605,6 +716,9 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
 
     // Nivel 2 — Intermedio
     accounts_dual_reconcile: 'intermediate',
+    accounts_groups: 'intermediate',
+    accounts_archived: 'intermediate',
+    accounts_exclude_stats: 'intermediate',
     cards_intermediate: 'intermediate',
     debts_intermediate: 'intermediate',
     recurring: 'intermediate',
@@ -612,6 +726,8 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     pockets_ladder: 'intermediate',
     calendar_basic: 'intermediate',
     budget_subcategories: 'intermediate',
+    budget_percent_income: 'intermediate',
+    budget_scales_annual: 'intermediate',
     budget_rollover: 'intermediate',
     budget_rebalance: 'intermediate',
     advisors_basic: 'intermediate',
@@ -620,6 +736,8 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     trip_basic: 'intermediate',
     tx_templates: 'intermediate',
     tx_pending: 'intermediate',
+    tx_merchant: 'intermediate',
+    tx_entry_prefs: 'intermediate',
     tx_advanced_drawer: 'intermediate',
     tx_split_shared_repeat: 'intermediate',
     history_pending_batch: 'intermediate',
@@ -628,10 +746,12 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     profile_navbar_custom: 'intermediate',
     daily_pulse: 'intermediate',
     surplus_banner: 'intermediate',
+    pc_bridge: 'intermediate',
 
     // Nivel 3 — Experto
     gmf_tax: 'expert',
     accounts_mgmt_fee: 'expert',
+    accounts_remunerated: 'expert',
     cards_expert: 'expert',
     debts_revolving_bnpl: 'expert',
     debts_education: 'expert',
@@ -657,6 +777,11 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     trip_multileg_group: 'expert',
     tx_sms_importer: 'expert',
     tx_multicurrency: 'expert',
+    tx_defer_income: 'expert',
+    transfer_as_expense_cfg: 'expert',
+    card_view_mode_toggle: 'expert',
+    balance_carryover: 'expert',
+    lumen_pack_share: 'expert',
     tags: 'expert',
     profile_salary_full: 'expert',
     profile_tax_params: 'expert',
@@ -918,15 +1043,18 @@ globalThis.setLumenMode = setLumenMode;
 
 window.reloadFinanceDataFromStorage = () => {
     if (globalThis.LumenSecurity?.isVaultLocked?.()) return false;
+    try {
+        const freshAuth = JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
+        if (freshAuth && typeof freshAuth === 'object') {
+            authData = freshAuth;
+        }
+    } catch (_) {}
     const recovered = loadInitialFinanceData();
     if (!recovered || typeof recovered !== 'object') return false;
     const fallbackCategories = financeData?.categories;
     financeData = recovered;
     if (!financeData.categories && fallbackCategories) financeData.categories = fallbackCategories;
-    if (!financeData.preferences || typeof financeData.preferences !== 'object') financeData.preferences = {};
-    if (!financeData.preferences.calcOptions || typeof financeData.preferences.calcOptions !== 'object') {
-        financeData.preferences.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cdtYearBase: 360 };
-    }
+    financeData.preferences = normalizeLumenPreferences(financeData.preferences);
     if (!Array.isArray(financeData.transactions)) financeData.transactions = [];
     if (!Array.isArray(financeData.customAccounts) || financeData.customAccounts.length === 0) {
         financeData.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
@@ -949,7 +1077,7 @@ window.reloadFinanceDataFromStorage = () => {
     }
     ensureLumenUiModePreference({ persist: true });
     if (typeof globalThis.applyLumenMode === 'function') {
-        try { globalThis.applyLumenMode(getLumenMode(), { source: 'vault_reload', silent: true }); } catch (_) {}
+        try { globalThis.applyLumenMode(getLumenMode(), { source: 'vault_reload', silent: !globalThis.LUMEN_IS_PC_CLIENT }); } catch (_) {}
     }
     if (typeof syncCxcRealizedIncomes === 'function') { try { syncCxcRealizedIncomes(); } catch (_) {} }
     if (typeof window.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
@@ -1425,14 +1553,14 @@ const setDefaultAccount = (accountId, toggleIfAlreadyDefault = false) => {
 
 const getDefaultAccountId = (onlyAssets = false) => {
     if (onlyAssets) {
-        const defAsset = financeData.customAccounts.find(a => a.category === 'asset' && a.isDefault && !a.id.startsWith('CxC_'));
+        const defAsset = financeData.customAccounts.find(a => a.category === 'asset' && !a.isArchived && a.isDefault && !a.id.startsWith('CxC_'));
         if (defAsset) return defAsset.id;
-        const firstAsset = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_')))[0];
+        const firstAsset = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && !a.isArchived && !a.id.startsWith('CxC_')))[0];
         return firstAsset ? firstAsset.id : 'Efectivo';
     }
-    const defAny = financeData.customAccounts.find(a => a.isDefault);
+    const defAny = financeData.customAccounts.find(a => !a.isArchived && a.isDefault);
     if (defAny) return defAny.id;
-    const firstAcc = sortAlphabeticallyWithDefault(financeData.customAccounts)[0];
+    const firstAcc = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => !a.isArchived))[0];
     return firstAcc ? firstAcc.id : 'Efectivo';
 };
 
@@ -1494,25 +1622,38 @@ const getCategoryBudgetStatus = (catObj, subObj = null, monthIndex = null, year 
     // Sumar Suscripciones Reservadas no asignadas a subcategoría (solo dentro del horizonte de 1 año)
     const reservedSubs = isBeyondHorizon ? 0 : calcUnassignedReservedSubsForMonth(mIdx);
 
-    // 1. Calcular Límite Base propio del mes actual (Categoría padre o Subcategoría individual)
-    let ownBaseLimit = 0;
-    if (!isBeyondHorizon) {
+    const allowPctBudget = !isIncomeCat
+        && !subObj
+        && Number(catObj?.pctOfIncome) > 0
+        && (typeof hasLumenFeature !== 'function' || hasLumenFeature('budget_percent_income'));
+
+    const resolveOwnBaseForMonthIdx = (targetMIdx) => {
         if (subObj) {
             if (subObj.isMonthly && Array.isArray(subObj.months)) {
-                ownBaseLimit = round2(subObj.months[mIdx] || 0);
-            } else if (subObj.limit > 0 && isPeriodMatching(subObj.frequency || 'monthly', subObj.startMonth || 0, mIdx)) {
-                ownBaseLimit = round2(subObj.limit);
+                return round2(subObj.months[targetMIdx] || 0);
             }
-        } else {
-            const cfg = resolveCategoryYearBudget(catObj.name, y);
-            if (cfg) {
-                if (typeof cfg === 'number') ownBaseLimit = round2(cfg);
-                else if (cfg.isMonthly && Array.isArray(cfg.months)) ownBaseLimit = round2(cfg.months[mIdx] || 0);
-                else ownBaseLimit = round2(cfg.general || 0);
+            if (subObj.limit > 0 && isPeriodMatching(subObj.frequency || 'monthly', subObj.startMonth || 0, targetMIdx)) {
+                return round2(subObj.limit);
+            }
+            return 0;
+        }
+        if (allowPctBudget && typeof getReferenceMonthlyIncomeForBudget === 'function') {
+            const refInc = getReferenceMonthlyIncomeForBudget(y, targetMIdx);
+            if (refInc > 0) {
+                return round2((refInc * Number(catObj.pctOfIncome)) / 100);
             }
         }
-    }
+        const cfg = resolveCategoryYearBudget(catObj.name, y);
+        if (cfg) {
+            if (typeof cfg === 'number') return round2(cfg);
+            if (cfg.isMonthly && Array.isArray(cfg.months)) return round2(cfg.months[targetMIdx] || 0);
+            return round2(cfg.general || 0);
+        }
+        return 0;
+    };
 
+    // 1. Calcular Límite Base propio del mes actual (Categoría padre o Subcategoría individual)
+    let ownBaseLimit = isBeyondHorizon ? 0 : resolveOwnBaseForMonthIdx(mIdx);
     ownBaseLimit = round2(ownBaseLimit + reservedSubs);
 
     // 2. Calcular Arrastre (Rollover) propio mes a mes dentro del año fiscal (Enero -> mIdx - 1)
@@ -1528,19 +1669,7 @@ const getCategoryBudgetStatus = (catObj, subObj = null, monthIndex = null, year 
             const tempMonthId = `${y}-${String(i + 1).padStart(2, '0')}`;
             
             // Tope base del mes i
-            let mLimit = 0;
-            if (subObj) {
-                if (subObj.isMonthly && Array.isArray(subObj.months)) mLimit = round2(subObj.months[i] || 0);
-                else if (subObj.limit > 0 && isPeriodMatching(subObj.frequency || 'monthly', subObj.startMonth || 0, i)) mLimit = round2(subObj.limit);
-            } else {
-                const cfg = resolveCategoryYearBudget(catObj.name, y);
-                if (cfg) {
-                    if (typeof cfg === 'number') mLimit = round2(cfg);
-                    else if (cfg.isMonthly && Array.isArray(cfg.months)) mLimit = round2(cfg.months[i] || 0);
-                    else mLimit = round2(cfg.general || 0);
-                }
-            }
-            
+            let mLimit = resolveOwnBaseForMonthIdx(i);
             const mSubs = calcUnassignedReservedSubsForMonth(i);
             mLimit = round2(mLimit + mSubs);
 
@@ -2404,7 +2533,7 @@ const searchArchivedTransactions = async ({ query = '', year = 'all', type = 'al
 
         const accName = stripLeadingEmoji(getAccountObj(t.account).name || '');
         const tagsStr = Array.isArray(t.tags) ? t.tags.map(tg => `#${tg}`).join(' ') : '';
-        const haystack = `${t.description || ''} ${t.category || ''} ${t.subcategory || ''} ${accName} ${tagsStr} ${t.date || ''} ${t.amount || ''}`.toLowerCase();
+        const haystack = `${t.description || ''} ${t.merchant || ''} ${t.category || ''} ${t.subcategory || ''} ${accName} ${tagsStr} ${t.date || ''} ${t.amount || ''}`.toLowerCase();
         return haystack.includes(q);
     }).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
@@ -2492,17 +2621,120 @@ const getAllUpcomingAssetObligations = (daysWindow = 60, refDate = currentDate) 
 };
 
 // --- 7. FLUJO MENSUAL, FECHA EFECTIVA Y REVERSIÓN DE TRANSFERENCIAS ---
-const getMonthlyFlow = (targetMonthId, includePending = false) => {
+const isTransferCountedAsFlowExpense = (t) => {
+    if (!t || t.type !== 'transfer' || t.isDeleted || t.isAdjustment) return false;
+    if (typeof hasLumenFeature === 'function' && !hasLumenFeature('transfer_as_expense_cfg')) return false;
+    const fromAcc = typeof getAccountObj === 'function' ? getAccountObj(t.account) : null;
+    const toAcc = (t.toAccount && typeof getAccountObj === 'function') ? getAccountObj(t.toAccount) : null;
+    if (!fromAcc || !toAcc) return false;
+    const fromIsLiquid = fromAcc.category === 'asset' && !String(fromAcc.id).startsWith('CxC_') && fromAcc.excludeFromLiquidity !== true;
+    const toIsConfiguredIlliquid = toAcc.category === 'asset' && !String(toAcc.id).startsWith('CxC_') && toAcc.excludeFromLiquidity === true && toAcc.transferAsExpense === true;
+    return Boolean(fromIsLiquid && toIsConfiguredIlliquid);
+};
+
+const isTransferCountedAsFlowIncome = (t) => {
+    if (!t || t.type !== 'transfer' || t.isDeleted || t.isAdjustment) return false;
+    if (typeof hasLumenFeature === 'function' && !hasLumenFeature('transfer_as_expense_cfg')) return false;
+    const fromAcc = typeof getAccountObj === 'function' ? getAccountObj(t.account) : null;
+    const toAcc = (t.toAccount && typeof getAccountObj === 'function') ? getAccountObj(t.toAccount) : null;
+    if (!fromAcc || !toAcc) return false;
+    const fromIsConfiguredIlliquid = fromAcc.category === 'asset' && !String(fromAcc.id).startsWith('CxC_') && fromAcc.excludeFromLiquidity === true && fromAcc.transferAsExpense === true;
+    const toIsLiquid = toAcc.category === 'asset' && !String(toAcc.id).startsWith('CxC_') && toAcc.excludeFromLiquidity !== true;
+    return Boolean(fromIsConfiguredIlliquid && toIsLiquid);
+};
+globalThis.isTransferCountedAsFlowIncome = isTransferCountedAsFlowIncome;
+
+const formatForeignCurrency = (amount, currCode = 'USD') => {
+    const code = String(currCode || 'USD').trim().toUpperCase();
+    const sym = code === 'EUR' ? '€ ' : (code === 'USD' ? 'US$ ' : `${code} `);
+    if (typeof isPrivacyMode !== 'undefined' && isPrivacyMode) return `${sym}••••`;
+    const val = round2(Number(amount) || 0);
+    const absFmt = Math.abs(val).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${val < 0 ? '-' : ''}${sym}${absFmt}`;
+};
+
+const computeNativeAccountBalance = (acc, targetMonthId = null) => {
+    const code = String(acc?.currency || 'COP').trim().toUpperCase();
+    if (!acc || code === 'COP') {
+        const copBal = round2((typeof currentBalances !== 'undefined' ? currentBalances[acc?.id] : 0) || 0);
+        return { currency: 'COP', nativeBalance: copBal, copEquivalent: copBal, rateUsed: 1 };
+    }
+    const fallbackRate = Number(financeData?.exchangeRates?.[code]) || (code === 'EUR' ? 4420 : 4150);
+    const isLiab = typeof isLiabilityCategory === 'function' ? isLiabilityCategory(acc.category) : false;
+    const accIdStr = String(acc.id);
+    let nativeBal = 0;
+
+    (financeData?.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || !isTxClosed(t)) return;
+        if (t.isSharedTrip && t.paidBy === 'companion') return;
+        if (targetMonthId && getTxMonthId(t) > targetMonthId) return;
+        const fromMatch = String(t.account) === accIdStr;
+        const toMatch = Boolean(t.toAccount && String(t.toAccount) === accIdStr);
+        if (!fromMatch && !toMatch) return;
+
+        let txNative = 0;
+        if (String(t.originalCurrency || '').toUpperCase() === code && Number(t.originalAmount) > 0) {
+            txNative = round2(t.originalAmount);
+        } else {
+            const effRate = (Number(t.exchangeRateApplied) > 0) ? Number(t.exchangeRateApplied) : fallbackRate;
+            txNative = effRate > 0 ? round2(round2(t.amount) / effRate) : 0;
+        }
+
+        if (t.type === 'income' && fromMatch) {
+            nativeBal = isLiab ? round2(nativeBal - txNative) : round2(nativeBal + txNative);
+        } else if (t.type === 'expense' && fromMatch) {
+            nativeBal = isLiab ? round2(nativeBal + txNative) : round2(nativeBal - txNative);
+        } else if (t.type === 'transfer') {
+            if (fromMatch) nativeBal = isLiab ? round2(nativeBal + txNative) : round2(nativeBal - txNative);
+            if (toMatch) nativeBal = isLiab ? round2(nativeBal - txNative) : round2(nativeBal + txNative);
+        }
+    });
+
+    return {
+        currency: code,
+        nativeBalance: round2(nativeBal),
+        copEquivalent: round2(nativeBal * fallbackRate),
+        rateUsed: fallbackRate
+    };
+};
+
+globalThis.formatForeignCurrency = formatForeignCurrency;
+globalThis.computeNativeAccountBalance = computeNativeAccountBalance;
+
+const getMonthlyFlow = (targetMonthId, includePending = false, flowOpts = null) => {
     let inc = 0, exp = 0, refunds = 0;
+    const useCardPaymentCashMode = Boolean(
+        flowOpts
+        && flowOpts.cardMode === 'payment'
+        && (typeof hasLumenFeature !== 'function' || hasLumenFeature('card_view_mode_toggle'))
+    );
 
     financeData.transactions.forEach(t => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || t.isAdjustment) return;
-        if (getTxMonthId(t) !== targetMonthId) return;
+        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
+        const effectiveFlowMonthId = (t.type === 'income' && !t.isRefund && typeof getTxBudgetMonthId === 'function')
+            ? getTxBudgetMonthId(t)
+            : getTxMonthId(t);
+        if (effectiveFlowMonthId !== targetMonthId) return;
 
         if (t.type === 'transfer') {
             if (isTxClosed(t)) {
                 const realized = round2(t.realizedIncomeAmt || 0);
                 if (realized > 0) inc = round2(inc + realized);
+            }
+            if (includePending || isTxClosed(t)) {
+                const trVal = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+                if (isTransferCountedAsFlowExpense(t)) {
+                    exp = round2(exp + trVal);
+                } else if (isTransferCountedAsFlowIncome(t)) {
+                    inc = round2(inc + trVal);
+                } else if (useCardPaymentCashMode && t.toAccount) {
+                    const toAccObj = getAccountObj(t.toAccount);
+                    const fromAccObj = getAccountObj(t.account);
+                    if (toAccObj?.category === 'credit_card' && fromAccObj?.category === 'asset') {
+                        exp = round2(exp + trVal + round2(t.extraCharges || 0));
+                    }
+                }
             }
             return;
         }
@@ -2518,6 +2750,7 @@ const getMonthlyFlow = (targetMonthId, includePending = false) => {
                 }
             } else if (t.type === 'expense') {
                 if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+                if (useCardPaymentCashMode && getAccountObj(t.account)?.category === 'credit_card') return;
                 exp = round2(exp + val);
             }
         }
@@ -2738,6 +2971,389 @@ const getTxMonthId = (t) => {
     }
     return t?.monthId || getMonthId(new Date());
 };
+
+const getNextMonthId = (monthId) => {
+    const [y, m] = String(monthId || '').split('-').map(Number);
+    if (!y || !m) return getMonthId(new Date());
+    const nextY = m >= 12 ? y + 1 : y;
+    const nextM = m >= 12 ? 1 : m + 1;
+    return `${nextY}-${String(nextM).padStart(2, '0')}`;
+};
+
+const getTxBudgetMonthId = (t) => {
+    if (
+        t
+        && t.type === 'income'
+        && !t.isAdjustment
+        && !t.isRefund
+        && t.deferToNextCycle
+        && /^\d{4}-\d{2}$/.test(String(t.budgetMonthId || ''))
+    ) {
+        return String(t.budgetMonthId);
+    }
+    return getTxMonthId(t);
+};
+
+const formatSecondaryCurrency = (amountCop) => {
+    const sec = financeData?.preferences?.secondaryCurrency || '';
+    if (sec !== 'USD' && sec !== 'EUR') return '';
+    if (typeof globalThis.hasLumenFeature === 'function' && !globalThis.hasLumenFeature('tx_multicurrency')) return '';
+    if (typeof isPrivacyMode !== 'undefined' && isPrivacyMode) return '≈ ••••';
+    const rate = Number(financeData?.exchangeRates?.[sec]) || (sec === 'USD' ? 4150 : 4420);
+    if (!Number.isFinite(rate) || rate <= 0) return '';
+    const val = round2((Number(amountCop) || 0) / rate);
+    const sym = sec === 'EUR' ? '€ ' : 'US$ ';
+    const absFmt = Math.abs(val).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `≈ ${val < 0 ? '-' : ''}${sym}${absFmt}`;
+};
+
+const isAccountArchived = (acc) => Boolean(acc && acc.isArchived === true && String(acc.id) !== 'Efectivo');
+
+const isTxExcludedFromGlobalStats = (t) => {
+    if (!t) return false;
+    const acc = typeof getAccountObj === 'function' ? getAccountObj(t.account) : null;
+    if (t.type === 'transfer') {
+        const toAcc = (t.toAccount && typeof getAccountObj === 'function') ? getAccountObj(t.toAccount) : null;
+        return Boolean(acc?.excludeFromStats && (!toAcc || toAcc.excludeFromStats));
+    }
+    return Boolean(acc && acc.excludeFromStats === true);
+};
+
+globalThis.getNextMonthId = getNextMonthId;
+globalThis.getTxBudgetMonthId = getTxBudgetMonthId;
+globalThis.formatSecondaryCurrency = formatSecondaryCurrency;
+const getReferenceMonthlyIncomeForBudget = (year = currentDate.getFullYear(), monthIndex = currentDate.getMonth()) => {
+    const yr = parseInt(year, 10) || currentDate.getFullYear();
+    const mIdx = Math.max(0, Math.min(11, parseInt(monthIndex, 10) || 0));
+    const targetMonthId = `${yr}-${String(mIdx + 1).padStart(2, '0')}`;
+
+    // 1. Ingresos reales o programados del mes
+    let txInc = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || t.type !== 'income') return;
+        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
+        if ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_')) return;
+        if (typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
+        const effM = typeof getTxBudgetMonthId === 'function' ? getTxBudgetMonthId(t) : getTxMonthId(t);
+        if (effM !== targetMonthId) return;
+        const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+        txInc = round2(txInc + val);
+    });
+
+    // 2. Meta planeada en categorías de ingreso
+    let plannedInc = 0;
+    (financeData.categories?.income || []).forEach((c) => {
+        if (!c || c.isArchived) return;
+        plannedInc = round2(plannedInc + getCategoryLimitForMonth(c, mIdx, yr));
+    });
+
+    // 3. Ingresos recurrentes activos
+    let recInc = 0;
+    (financeData.subscriptions || []).forEach((s) => {
+        if (!s || s.status !== 'active' || s.type !== 'income' || s.isPatrimonialOnly) return;
+        const mEq = typeof getRecurringMonthlyEquiv === 'function' ? getRecurringMonthlyEquiv(s) : round2(s.amount || 0);
+        recInc = round2(recInc + mEq);
+    });
+
+    // 4. Salario neto configurado en Mi Perfil
+    let salNet = 0;
+    try {
+        const salCfg = typeof safeJsonParse === 'function'
+            ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null)
+            : JSON.parse(localStorage.getItem('myFinancesSalary') || 'null');
+        if (salCfg && Number(salCfg.basicSalary) > 0) {
+            salNet = typeof calculateLaborMetrics === 'function'
+                ? round2(calculateLaborMetrics(salCfg, new Date(yr, mIdx, 15, 12, 0, 0)).grossNet || salCfg.basicSalary)
+                : round2(salCfg.basicSalary);
+        }
+    } catch (_) {}
+
+    return Math.max(txInc, plannedInc, recInc, salNet, 0);
+};
+
+const evaluateMonthlySavingsGoal = (monthId = getMonthId(viewDate)) => {
+    const [yStr, mStr] = String(monthId || getMonthId(currentDate)).split('-');
+    const yr = parseInt(yStr, 10) || currentDate.getFullYear();
+    const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
+    const prefs = financeData?.preferences || {};
+    const fixedGoal = Math.max(0, round2(prefs.monthlySavingsGoal || 0));
+    const pctGoal = Math.max(0, Math.min(90, Number(prefs.monthlySavingsGoalPct) || 0));
+    const refIncome = getReferenceMonthlyIncomeForBudget(yr, mIdx);
+    const targetAmount = pctGoal > 0 && refIncome > 0
+        ? round2((refIncome * pctGoal) / 100)
+        : fixedGoal;
+
+    const flow = getMonthlyFlow(monthId, false);
+    let pocketSavedNet = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || t.isAdjustment || !isTxClosed(t) || getTxMonthId(t) !== monthId) return;
+        if (t.type === 'transfer') {
+            const fromObj = getAccountObj(t.account);
+            const toObj = t.toAccount ? getAccountObj(t.toAccount) : null;
+            if (toObj?.category === 'pocket' && fromObj?.category !== 'pocket') {
+                pocketSavedNet = round2(pocketSavedNet + round2(t.amount));
+            } else if (fromObj?.category === 'pocket' && toObj?.category !== 'pocket') {
+                pocketSavedNet = round2(pocketSavedNet - round2(t.amount));
+            }
+        }
+    });
+    pocketSavedNet = Math.max(0, pocketSavedNet);
+
+    const achieved = Math.max(0, flow.net, pocketSavedNet);
+    const pct = targetAmount > 0 ? Math.min(100, Math.max(0, Math.round((achieved / targetAmount) * 100))) : 0;
+    const rawPct = targetAmount > 0 ? Math.max(0, Math.round((achieved / targetAmount) * 100)) : 0;
+
+    return {
+        configured: targetAmount > 0,
+        targetAmount,
+        fixedGoal,
+        pctGoal,
+        refIncome,
+        flowNet: flow.net,
+        pocketSavedNet,
+        achieved,
+        remaining: Math.max(0, round2(targetAmount - achieved)),
+        pct,
+        rawPct
+    };
+};
+
+const computeCumulativeCarryOverBefore = (targetMonthId, flowOpts = null) => {
+    const months = new Set();
+    (financeData.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated) return;
+        const m = (t.type === 'income' && !t.isRefund && typeof getTxBudgetMonthId === 'function')
+            ? getTxBudgetMonthId(t)
+            : getTxMonthId(t);
+        if (m && m < targetMonthId) months.add(m);
+    });
+    let accNet = 0;
+    Array.from(months).sort().forEach((mId) => {
+        const fl = getMonthlyFlow(mId, false, flowOpts);
+        accNet = round2(accNet + fl.net);
+    });
+    return accNet;
+};
+
+const promoteSubcategoryToCategory = (catName, subName, type = 'expense') => {
+    const cleanType = type === 'income' ? 'income' : 'expense';
+    const list = financeData.categories?.[cleanType];
+    if (!Array.isArray(list)) return { ok: false, reason: 'Lista de categorías no disponible.' };
+    const catObj = list.find((c) => c && c.name === catName);
+    const subIdx = catObj?.subcategories?.findIndex((s) => s && s.name === subName) ?? -1;
+    if (!catObj || subIdx === -1) return { ok: false, reason: 'No se encontró la subcategoría.' };
+
+    const subObj = catObj.subcategories[subIdx];
+    const targetName = String(subObj.name || '').trim();
+    if (!targetName) return { ok: false, reason: 'Nombre inválido.' };
+    if (list.some((c) => c && c.name.toLowerCase() === targetName.toLowerCase())) {
+        return { ok: false, reason: `Ya existe una categoría principal llamada "${targetName}".` };
+    }
+
+    list.push({
+        name: targetName,
+        icon: subObj.icon || (typeof inferCategoryIcon === 'function' ? inferCategoryIcon(targetName, cleanType) : 'layers'),
+        isArchived: Boolean(subObj.isArchived),
+        isFixed: Boolean(subObj.isFixed),
+        rollover: subObj.rollover || 'none',
+        subcategories: []
+    });
+
+    if (!financeData.categoryBudgets) financeData.categoryBudgets = {};
+    if (subObj.isMonthly && Array.isArray(subObj.months)) {
+        financeData.categoryBudgets[targetName] = {
+            isMonthly: true,
+            general: round2(subObj.limit || 0),
+            months: subObj.months.map((v) => round2(v || 0))
+        };
+    } else if (round2(subObj.limit || 0) > 0) {
+        financeData.categoryBudgets[targetName] = round2(subObj.limit);
+    }
+
+    let migratedCount = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t) return;
+        if (t.type === cleanType && t.category === catName && t.subcategory === subName) {
+            t.category = targetName;
+            t.subcategory = 'General';
+            migratedCount += 1;
+        }
+        if (cleanType === 'expense' && t.refundCategory === catName && t.refundSubcategory === subName) {
+            t.refundCategory = targetName;
+            t.refundSubcategory = 'General';
+        }
+    });
+    (financeData.subscriptions || []).forEach((s) => {
+        if (!s) return;
+        const sType = s.type === 'income' ? 'income' : 'expense';
+        const baseCat = String(s.category || '').split('::')[0];
+        if (sType === cleanType && baseCat === catName && s.subcategory === subName) {
+            s.category = targetName;
+            s.subcategory = 'General';
+        }
+    });
+    (financeData.templates || []).forEach((tp) => {
+        if (tp && tp.type === cleanType && tp.category === catName && tp.subcategory === subName) {
+            tp.category = targetName;
+            tp.subcategory = 'General';
+        }
+    });
+
+    catObj.subcategories.splice(subIdx, 1);
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    return { ok: true, newCategoryName: targetName, migratedCount };
+};
+
+const moveSubcategoryToAnotherCategory = (fromCatName, subName, toCatName, type = 'expense') => {
+    const cleanType = type === 'income' ? 'income' : 'expense';
+    const list = financeData.categories?.[cleanType];
+    if (!Array.isArray(list) || !fromCatName || !toCatName || fromCatName === toCatName) {
+        return { ok: false, reason: 'Selecciona una categoría destino diferente.' };
+    }
+    const fromCat = list.find((c) => c && c.name === fromCatName);
+    const toCat = list.find((c) => c && c.name === toCatName);
+    const subIdx = fromCat?.subcategories?.findIndex((s) => s && s.name === subName) ?? -1;
+    if (!fromCat || !toCat || subIdx === -1) return { ok: false, reason: 'No se encontró la subcategoría o el destino.' };
+
+    if (!Array.isArray(toCat.subcategories)) toCat.subcategories = [];
+    if (toCat.subcategories.some((s) => s && s.name.toLowerCase() === String(subName).toLowerCase())) {
+        return { ok: false, reason: `"${toCatName}" ya tiene una subcategoría llamada "${subName}".` };
+    }
+
+    const [subObj] = fromCat.subcategories.splice(subIdx, 1);
+    toCat.subcategories.push(subObj);
+
+    let migratedCount = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t) return;
+        if (t.type === cleanType && t.category === fromCatName && t.subcategory === subName) {
+            t.category = toCatName;
+            migratedCount += 1;
+        }
+        if (cleanType === 'expense' && t.refundCategory === fromCatName && t.refundSubcategory === subName) {
+            t.refundCategory = toCatName;
+        }
+    });
+    (financeData.subscriptions || []).forEach((s) => {
+        if (!s) return;
+        const sType = s.type === 'income' ? 'income' : 'expense';
+        const baseCat = String(s.category || '').split('::')[0];
+        if (sType === cleanType && baseCat === fromCatName && s.subcategory === subName) {
+            s.category = toCatName;
+        }
+    });
+    (financeData.templates || []).forEach((tp) => {
+        if (tp && tp.type === cleanType && tp.category === fromCatName && tp.subcategory === subName) {
+            tp.category = toCatName;
+        }
+    });
+
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    return { ok: true, toCatName, migratedCount };
+};
+
+const demoteCategoryToSubcategory = (sourceCatName, targetParentCatName, type = 'expense') => {
+    const cleanType = type === 'income' ? 'income' : 'expense';
+    const list = financeData.categories?.[cleanType];
+    if (!Array.isArray(list) || !sourceCatName || !targetParentCatName || sourceCatName === targetParentCatName) {
+        return { ok: false, reason: 'Selecciona una categoría padre válida.' };
+    }
+    const srcIdx = list.findIndex((c) => c && c.name === sourceCatName);
+    const dstCat = list.find((c) => c && c.name === targetParentCatName);
+    if (srcIdx === -1 || !dstCat) return { ok: false, reason: 'No se encontró la categoría seleccionada.' };
+
+    const srcCat = list[srcIdx];
+    const subLabel = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(srcCat.name).trim() : srcCat.name.trim();
+    if (!Array.isArray(dstCat.subcategories)) dstCat.subcategories = [];
+    if (dstCat.subcategories.some((s) => s && s.name.toLowerCase() === subLabel.toLowerCase())) {
+        return { ok: false, reason: `"${targetParentCatName}" ya tiene la subcategoría "${subLabel}".` };
+    }
+
+    const rawBud = typeof resolveCategoryYearBudget === 'function'
+        ? resolveCategoryYearBudget(sourceCatName, currentDate.getFullYear())
+        : financeData.categoryBudgets?.[sourceCatName];
+    let limitVal = 0;
+    let isMonthly = false;
+    let monthsArr = [];
+    if (typeof rawBud === 'number') {
+        limitVal = round2(rawBud);
+    } else if (rawBud && typeof rawBud === 'object') {
+        if (rawBud.isMonthly && Array.isArray(rawBud.months)) {
+            isMonthly = true;
+            monthsArr = rawBud.months.map((v) => round2(v || 0));
+            limitVal = round2(rawBud.general || monthsArr[currentDate.getMonth()] || 0);
+        } else {
+            limitVal = round2(rawBud.general || 0);
+        }
+    } else if (Number(srcCat.pctOfIncome) > 0) {
+        limitVal = round2((getReferenceMonthlyIncomeForBudget(currentDate.getFullYear(), currentDate.getMonth()) * Number(srcCat.pctOfIncome)) / 100);
+    }
+
+    dstCat.subcategories.push({
+        name: subLabel,
+        icon: srcCat.icon || (typeof inferCategoryIcon === 'function' ? inferCategoryIcon(subLabel, cleanType) : 'layers'),
+        limit: limitVal,
+        isArchived: Boolean(srcCat.isArchived),
+        isFixed: Boolean(srcCat.isFixed),
+        frequency: 'monthly',
+        startMonth: 0,
+        rollover: srcCat.rollover || 'none',
+        isMonthly,
+        months: monthsArr
+    });
+
+    // Conservar también cualquier subcategoría hija que tuviera la categoría origen
+    (srcCat.subcategories || []).forEach((child) => {
+        if (!child || !child.name) return;
+        if (!dstCat.subcategories.some((s) => s.name.toLowerCase() === child.name.toLowerCase())) {
+            dstCat.subcategories.push(child);
+        }
+    });
+
+    let migratedCount = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t) return;
+        if (t.type === cleanType && t.category === sourceCatName) {
+            t.category = targetParentCatName;
+            if (!t.subcategory || t.subcategory === 'General') t.subcategory = subLabel;
+            migratedCount += 1;
+        }
+        if (cleanType === 'expense' && t.refundCategory === sourceCatName) {
+            t.refundCategory = targetParentCatName;
+            if (!t.refundSubcategory || t.refundSubcategory === 'General') t.refundSubcategory = subLabel;
+        }
+    });
+    (financeData.subscriptions || []).forEach((s) => {
+        if (!s) return;
+        const sType = s.type === 'income' ? 'income' : 'expense';
+        const baseCat = String(s.category || '').split('::')[0];
+        if (sType === cleanType && baseCat === sourceCatName) {
+            s.category = targetParentCatName;
+            if (!s.subcategory || s.subcategory === 'General') s.subcategory = subLabel;
+        }
+    });
+    (financeData.templates || []).forEach((tp) => {
+        if (tp && tp.type === cleanType && tp.category === sourceCatName) {
+            tp.category = targetParentCatName;
+            if (!tp.subcategory || tp.subcategory === 'General') tp.subcategory = subLabel;
+        }
+    });
+
+    if (financeData.categoryBudgets) delete financeData.categoryBudgets[sourceCatName];
+    list.splice(srcIdx, 1);
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    return { ok: true, subLabel, targetParentCatName, migratedCount };
+};
+
+globalThis.isAccountArchived = isAccountArchived;
+globalThis.isTxExcludedFromGlobalStats = isTxExcludedFromGlobalStats;
+globalThis.isTransferCountedAsFlowExpense = isTransferCountedAsFlowExpense;
+globalThis.getReferenceMonthlyIncomeForBudget = getReferenceMonthlyIncomeForBudget;
+globalThis.evaluateMonthlySavingsGoal = evaluateMonthlySavingsGoal;
+globalThis.computeCumulativeCarryOverBefore = computeCumulativeCarryOverBefore;
+globalThis.promoteSubcategoryToCategory = promoteSubcategoryToCategory;
+globalThis.moveSubcategoryToAnotherCategory = moveSubcategoryToAnotherCategory;
+globalThis.demoteCategoryToSubcategory = demoteCategoryToSubcategory;
 
 const getCycleRangeText = (monthId) => {
     const startDay = getMonthStartDay();
@@ -3678,3 +4294,375 @@ const decryptTextPayloadAesGcm = async (rawEnvelopeText, password) => {
 // ==========================================
 // FIN DE ARCHIVO: core.js
 // ==========================================
+
+// --- LIMPIEZA TOTAL DE SUGERENCIAS DE AUTOCOMPLETADO (PASADAS Y FUTURAS) ---
+const clearLumenAutocompleteMemory = () => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return false;
+    const nowClearMs = Date.now();
+    if (!financeData.preferences || typeof financeData.preferences !== 'object') {
+        financeData.preferences = {};
+    }
+    financeData.preferences.autocompleteClearedAt = nowClearMs;
+    if (Array.isArray(financeData.transactions)) {
+        for (let i = 0; i < financeData.transactions.length; i++) {
+            const tx = financeData.transactions[i];
+            if (tx && Number(tx.id || 0) >= nowClearMs) {
+                tx.acMuted = true;
+            }
+        }
+    }
+    delete financeData.preferences.lastAccount;
+    delete financeData.preferences.lastCategory;
+    try { localStorage.removeItem('lumen_tx_last_acc_by_type_v1'); } catch (_) {}
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+    if (typeof document !== 'undefined') {
+        ['tx-freq-desc-chips', 'tx-recent-merchants-chips'].forEach((cid) => {
+            const el = document.getElementById(cid);
+            if (el) {
+                el.innerHTML = '';
+                el.classList.add('hidden');
+            }
+        });
+    }
+    globalThis.LumenViewPerfil?.syncAccountsBudgetUI?.();
+    return true;
+};
+globalThis.clearLumenAutocompleteMemory = clearLumenAutocompleteMemory;
+
+// ============================================================
+// MOTOR PURO: 5 REGLAS DE PRESUPUESTO OPCIONALES (v2.3.1)
+// ============================================================
+const LUMEN_BUDGET_RULE_KEYS = Object.freeze([
+    'none',
+    'zero_based',
+    'rule_50_30_20',
+    'pay_yourself_first',
+    'biweekly_halves',
+    'bare_bones_layers'
+]);
+
+const LUMEN_BUDGET_RULES_CATALOG = Object.freeze([
+    Object.freeze({
+        id: 'zero_based',
+        number: 1,
+        shortLabel: 'Base Cero',
+        title: 'Presupuesto Base Cero',
+        tag: 'Control total',
+        tone: 'blue',
+        whatIs: 'Cada unidad de dinero que ingresa en el mes recibe una tarea concreta (gastos fijos, variables, deudas o ahorro) hasta que Ingreso \u2212 Asignado = 0. Quedar en cero no es gastarlo todo, sino no dejar dinero suelto sin prop\u00f3sito.',
+        howItWorks: 'Lumen suma los topes de tus categor\u00edas m\u00e1s tu Meta de Ahorro del mes y los compara con tu ingreso mensual. Te muestra cu\u00e1nto tienes Por asignar para llegar a 0 (o si asignaste de m\u00e1s) y te permite cubrir sobregiros moviendo cupo libre entre categor\u00edas.',
+        buildExample: (fmt) => 'Si tu ingreso del mes es ' + fmt(4000000) + ', asignas ' + fmt(2500000) + ' a necesidades, ' + fmt(900000) + ' a variables y ' + fmt(600000) + ' a ahorro \u2192 quedan ' + fmt(0) + ' por asignar. Si en mercado necesitas ' + fmt(100000) + ' extra, los pasas desde ocio y tu plan sigue cuadrado en ' + fmt(0) + '.'
+    }),
+    Object.freeze({
+        id: 'rule_50_30_20',
+        number: 2,
+        shortLabel: '50 / 30 / 20',
+        title: 'Regla 50 / 30 / 20',
+        tag: 'Equilibrio',
+        tone: 'purple',
+        whatIs: 'Divide tu ingreso neto mensual en tres bloques equilibrados: 50% para Necesidades b\u00e1sicas, 30% para Gustos o estilo de vida y 20% para Ahorro o pago acelerado de deudas.',
+        howItWorks: 'Lumen agrupa autom\u00e1ticamente tus categor\u00edas entre Necesidades (fijos, vivienda, alimentaci\u00f3n, salud, transporte, obligaciones) y Gustos (ocio, compras, restaurantes, suscripciones), suma tu ahorro del mes y mide cada bloque frente al 50%, 30% y 20% de tu ingreso.',
+        buildExample: (fmt) => 'Con un ingreso de ' + fmt(4000000) + ': tu techo saludable es ' + fmt(2000000) + ' en necesidades (50%), ' + fmt(1200000) + ' en gustos (30%) y ' + fmt(800000) + ' destinados a ahorro, bolsillos o abono extra a capital (20%).'
+    }),
+    Object.freeze({
+        id: 'pay_yourself_first',
+        number: 3,
+        shortLabel: 'P\u00e1gate 1\u00b0',
+        title: 'P\u00e1gate a Ti Primero (80 / 20)',
+        tag: 'Minimalista',
+        tone: 'green',
+        whatIs: 'El \u00abanti-presupuesto\u00bb ideal para quien no quiere vigilar veinte categor\u00edas: aseguras primero tu ahorro, reservas tus obligaciones fijas y todo lo dem\u00e1s queda en una sola Bolsa Libre.',
+        howItWorks: 'Lumen toma tu ingreso mensual, descuenta primero tu Meta de Ahorro (o el 20% sugerido si no has fijado una) y tus gastos fijos/recurrentes, y te muestra cu\u00e1nto te queda en tu Bolsa Libre total y por d\u00eda frente a tus gastos variables.',
+        buildExample: (fmt) => 'De ' + fmt(4000000) + ' apartas al inicio ' + fmt(800000) + ' de ahorro (20%) y reservas ' + fmt(1700000) + ' de pagos fijos. Te quedan ' + fmt(1500000) + ' libres (' + fmt(50000) + '/d\u00eda) para gastar con tranquilidad sin controlar micro-topes.'
+    }),
+    Object.freeze({
+        id: 'biweekly_halves',
+        number: 4,
+        shortLabel: 'Quincenas',
+        title: 'Por Quincenas (Mitades 50 / 50)',
+        tag: 'N\u00f3mina 1Q / 2Q',
+        tone: 'amber',
+        whatIs: 'Divide el presupuesto mensual en 1ra Quincena (d\u00edas 1 al 15) y 2da Quincena (d\u00edas 16 al cierre) para evitar que una quincena quede asfixiada por pagos grandes y la otra se descontrole.',
+        howItWorks: 'Parte tu tope mensual en dos mitades iguales (1Q y 2Q), mide el gasto real ejecutado en cada tramo seg\u00fan la fecha de tus movimientos y te indica cu\u00e1nto reservar en cada quincena para cubrir el 50% de tus obligaciones fijas.',
+        buildExample: (fmt) => 'Con un presupuesto mensual de ' + fmt(3200000) + ', cuentas con ' + fmt(1600000) + ' en la 1Q y ' + fmt(1600000) + ' en la 2Q. Si tu vivienda cuesta ' + fmt(1400000) + ', reservas ' + fmt(700000) + ' en cada quincena para mantener liquidez pareja.'
+    }),
+    Object.freeze({
+        id: 'bare_bones_layers',
+        number: 5,
+        shortLabel: 'Piso y Capas',
+        title: 'Piso y Capas (Ingreso Variable)',
+        tag: 'Independientes',
+        tone: 'teal',
+        whatIs: 'Dise\u00f1ado para independientes, freelancers o ingresos variables: aseguras primero un Piso Vital (lo m\u00ednimo indispensable para operar el mes) y desbloqueas 3 capas a medida que cobras dinero real.',
+        howItWorks: 'Lumen calcula tu Piso Vital (autom\u00e1ticamente con tus categor\u00edas fijas/b\u00e1sicas o con el monto piso que elijas) y lo cruza contra tus ingresos realmente cobrados en el mes: Capa 1 cubre el Piso Vital; Capa 2 desbloquea gastos variables; Capa 3 reparte el excedente (70% reserva para meses lentos y 30% libre).',
+        buildExample: (fmt) => 'Defines un Piso Vital de ' + fmt(2400000) + ' y un plan total de ' + fmt(3400000) + ': tus primeros ' + fmt(2400000) + ' cobrados aseguran b\u00e1sicos (Capa 1); al cobrar ' + fmt(3400000) + ' habilitas ' + fmt(1000000) + ' para variables (Capa 2); si cobras ' + fmt(4400000) + ', del mill\u00f3n extra blindas ' + fmt(700000) + ' a reserva (70%) y ' + fmt(300000) + ' libres (30%).'
+    })
+]);
+
+const getBudgetRulesCatalog = () => LUMEN_BUDGET_RULES_CATALOG;
+
+const isEssentialNeedCategory = (catObj) => {
+    if (!catObj) return false;
+    if (catObj.isFixed === true) return true;
+    const raw = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(catObj.name || '') : String(catObj.name || '');
+    const norm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (/restaurante|ocio|entretenimiento|streaming|viaje|vacacion|regalo|antojo|bar\b|licor|juego|hobby|belleza|moda/.test(norm)) {
+        return false;
+    }
+    if (/vivienda|arriendo|alquiler|hipoteca|servicio|hogar|luz|energia|agua|acueducto|gas\b|internet|alimenta|mercado|supermercado|comida|salud|medicina|farmacia|transporte|movilidad|gasolina|peaje|educacion|colegio|universidad|impuesto|cuota|deuda|prestamo|credito|seguro|obligacion/.test(norm)) {
+        return true;
+    }
+    if (typeof resolveCategoryMacroGroup === 'function') {
+        const grp = resolveCategoryMacroGroup(catObj, 'expense');
+        if (grp && ['comida', 'hogar', 'transporte', 'financieros'].includes(grp.id)) return true;
+    }
+    return false;
+};
+
+const evaluateActiveBudgetRule = (monthId = null) => {
+    const refD = (typeof viewDate !== 'undefined' && viewDate) ? viewDate : (typeof currentDate !== 'undefined' ? currentDate : new Date());
+    const targetMonthId = /^\d{4}-\d{2}$/.test(String(monthId || '')) ? String(monthId) : getMonthId(refD);
+    const [yStr, mStr] = targetMonthId.split('-');
+    const yr = parseInt(yStr, 10) || refD.getFullYear();
+    const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
+    const daysInMonth = new Date(yr, mIdx + 1, 0).getDate();
+
+    const prefs = financeData?.preferences || {};
+    const rawMode = String(prefs.budgetRuleMode || 'none').trim();
+    const mode = LUMEN_BUDGET_RULE_KEYS.includes(rawMode) ? rawMode : 'none';
+    const ruleMeta = LUMEN_BUDGET_RULES_CATALOG.find((r) => r.id === mode) || null;
+
+    const agile = typeof getBudgetAgilePrefs === 'function'
+        ? getBudgetAgilePrefs()
+        : { deductPendingFromBudget: false, useGlobalMonthlyBudget: false, globalMonthlyAmount: 0 };
+    const includePendingExp = Boolean(agile.deductPendingFromBudget);
+
+    const refIncome = typeof getReferenceMonthlyIncomeForBudget === 'function'
+        ? round2(getReferenceMonthlyIncomeForBudget(yr, mIdx))
+        : 0;
+    const flowClosed = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(targetMonthId, false) : { inc: 0, exp: 0, net: 0 };
+    const flowProjected = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(targetMonthId, true) : flowClosed;
+    const collectedIncome = Math.max(0, round2(flowClosed.inc || 0));
+    const pendingIncome = Math.max(0, round2((flowProjected.inc || 0) - collectedIncome));
+
+    const savingsEval = typeof evaluateMonthlySavingsGoal === 'function'
+        ? evaluateMonthlySavingsGoal(targetMonthId)
+        : { configured: false, targetAmount: 0, achieved: 0, pct: 0 };
+    const budgetSum = typeof computeGlobalExpenseBudgetSummary === 'function'
+        ? computeGlobalExpenseBudgetSummary(targetMonthId)
+        : { effectiveLimit: 0, categoryLimitTotal: 0, effectiveSpent: 0, closedSpent: 0, pendingSpent: 0 };
+
+    const activeExpCats = (financeData?.categories?.expense || []).filter((c) => c && !c.isArchived);
+    const catMap = new Map();
+    let strictFixedLimit = 0;
+    let needsLimit = 0;
+    let wantsLimit = 0;
+
+    activeExpCats.forEach((c) => {
+        const lim = typeof getCategoryLimitForMonth === 'function' ? round2(getCategoryLimitForMonth(c, mIdx, yr)) : 0;
+        const isNeed = isEssentialNeedCategory(c);
+        const isFix = Boolean(c.isFixed);
+        catMap.set(c.name, { isNeed, isFix, lim });
+        if (isFix) strictFixedLimit = round2(strictFixedLimit + lim);
+        if (isNeed) needsLimit = round2(needsLimit + lim);
+        else wantsLimit = round2(wantsLimit + lim);
+    });
+
+    let recFixedEquiv = 0;
+    (financeData?.subscriptions || []).forEach((s) => {
+        if (!s || s.status !== 'active' || s.type === 'income') return;
+        const eq = typeof getRecurringMonthlyEquiv === 'function' ? round2(getRecurringMonthlyEquiv(s)) : round2(s.amount || 0);
+        recFixedEquiv = round2(recFixedEquiv + eq);
+    });
+
+    let needsSpent = 0;
+    let wantsSpent = 0;
+    let strictFixedSpent = 0;
+    let spent1Q = 0;
+    let spent2Q = 0;
+    let unallocatedRefunds = 0;
+
+    (financeData?.transactions || []).forEach((t) => {
+        if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion')) return;
+        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
+        if (getTxMonthId(t) !== targetMonthId) return;
+        const validStatus = isTxClosed(t) || (includePendingExp && t.status === 'pending');
+        if (!validStatus) return;
+
+        const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount || 0) : round2(t.amount || 0);
+        if (val <= 0) return;
+
+        const dtObj = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, refD) : refD;
+        const dayNum = dtObj instanceof Date && !isNaN(dtObj.getTime()) ? dtObj.getDate() : 1;
+        const isFirstHalf = dayNum <= 15;
+
+        if (t.type === 'expense') {
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+            const cInfo = catMap.get(t.category);
+            const isNeedTx = cInfo ? cInfo.isNeed : isEssentialNeedCategory({ name: t.category || '' });
+            if (cInfo?.isFix) strictFixedSpent = round2(strictFixedSpent + val);
+            if (isNeedTx) needsSpent = round2(needsSpent + val);
+            else wantsSpent = round2(wantsSpent + val);
+
+            if (isFirstHalf) spent1Q = round2(spent1Q + val);
+            else spent2Q = round2(spent2Q + val);
+        } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
+            if (t.refundCategory) {
+                const cInfo = catMap.get(t.refundCategory);
+                const isNeedRef = cInfo ? cInfo.isNeed : isEssentialNeedCategory({ name: t.refundCategory });
+                if (cInfo?.isFix) strictFixedSpent = Math.max(0, round2(strictFixedSpent - val));
+                if (isNeedRef) needsSpent = Math.max(0, round2(needsSpent - val));
+                else wantsSpent = Math.max(0, round2(wantsSpent - val));
+            } else {
+                unallocatedRefunds = round2(unallocatedRefunds + val);
+            }
+            if (isFirstHalf) spent1Q = Math.max(0, round2(spent1Q - val));
+            else spent2Q = Math.max(0, round2(spent2Q - val));
+        }
+    });
+
+    if (unallocatedRefunds > 0) {
+        const deductWants = Math.min(wantsSpent, unallocatedRefunds);
+        wantsSpent = round2(wantsSpent - deductWants);
+        const remRef = round2(unallocatedRefunds - deductWants);
+        if (remRef > 0) needsSpent = Math.max(0, round2(needsSpent - remRef));
+    }
+
+    const effectivePlanLimit = round2(budgetSum.effectiveLimit || 0);
+    const effectiveTotalSpent = round2(budgetSum.effectiveSpent || 0);
+    const currRealMonthId = getMonthId(typeof currentDate !== 'undefined' ? currentDate : new Date());
+    const todayDay = (typeof currentDate !== 'undefined' ? currentDate : new Date()).getDate();
+    const daysLeft = targetMonthId === currRealMonthId ? Math.max(1, daysInMonth - todayDay + 1) : daysInMonth;
+
+    // 1. Base Cero
+    const zbExpensesPlanned = effectivePlanLimit;
+    const zbSavingsPlanned = round2(savingsEval.targetAmount || 0);
+    const zbTotalAssigned = round2(zbExpensesPlanned + zbSavingsPlanned);
+    const zbUnassigned = round2(refIncome - zbTotalAssigned);
+
+    // 2. 50 / 30 / 20
+    const target50 = round2(refIncome * 0.50);
+    const target30 = round2(refIncome * 0.30);
+    const target20 = round2(refIncome * 0.20);
+    const pctNeedsReal = refIncome > 0 ? Math.round((needsSpent / refIncome) * 100) : 0;
+    const pctWantsReal = refIncome > 0 ? Math.round((wantsSpent / refIncome) * 100) : 0;
+    const pctSaveReal = refIncome > 0 ? Math.round(((savingsEval.achieved || 0) / refIncome) * 100) : 0;
+
+    // 3. Pagate Primero (80 / 20)
+    const pyfSavingsTarget = savingsEval.configured ? round2(savingsEval.targetAmount) : round2(refIncome * 0.20);
+    const pyfFixedReserve = Math.max(strictFixedLimit, recFixedEquiv, strictFixedSpent);
+    const pyfVariableSpent = Math.max(0, round2(effectiveTotalSpent - strictFixedSpent));
+    const pyfFreePoolTotal = Math.max(0, round2(refIncome - pyfSavingsTarget - pyfFixedReserve));
+    const pyfFreeRemaining = round2(pyfFreePoolTotal - pyfVariableSpent);
+    const pyfFreeDaily = pyfFreeRemaining > 0 ? round2(pyfFreeRemaining / daysLeft) : 0;
+
+    // 4. Por Quincenas (Mitades 50 / 50)
+    const baseForHalves = effectivePlanLimit > 0
+        ? effectivePlanLimit
+        : Math.max(0, round2(refIncome - (savingsEval.targetAmount || 0)));
+    const halfBudget = round2(baseForHalves / 2);
+    const rem1Q = round2(halfBudget - spent1Q);
+    const rem2Q = round2(halfBudget - spent2Q);
+    const activeHalf = (targetMonthId === currRealMonthId && todayDay > 15) ? '2Q' : '1Q';
+    const halfFixedReserve = round2(Math.max(strictFixedLimit, recFixedEquiv) / 2);
+
+    // 5. Piso y Capas (Bare-Bones / Ingreso Variable)
+    const customFloor = Math.max(0, round2(prefs.bareBonesFloorAmount || 0));
+    const autoFloor = needsLimit > 0
+        ? needsLimit
+        : (strictFixedLimit > 0 ? strictFixedLimit : (recFixedEquiv > 0 ? recFixedEquiv : round2(effectivePlanLimit * 0.60)));
+    const floorAmount = customFloor > 0 ? customFloor : autoFloor;
+    const totalLayersCap = Math.max(floorAmount, effectivePlanLimit);
+    const layer2Span = Math.max(0, round2(totalLayersCap - floorAmount));
+    const layer1Covered = Math.min(collectedIncome, floorAmount);
+    const layer1Pct = floorAmount > 0 ? Math.min(100, Math.round((layer1Covered / floorAmount) * 100)) : 100;
+    const missingForFloor = Math.max(0, round2(floorAmount - collectedIncome));
+    const layer2Covered = collectedIncome > floorAmount ? Math.min(round2(collectedIncome - floorAmount), layer2Span) : 0;
+    const layer2Pct = layer2Span > 0
+        ? Math.min(100, Math.round((layer2Covered / layer2Span) * 100))
+        : (collectedIncome >= floorAmount && floorAmount > 0 ? 100 : 0);
+    const layer3Surplus = Math.max(0, round2(collectedIncome - totalLayersCap));
+    const layer3Reserve70 = round2(layer3Surplus * 0.70);
+    const layer3Free30 = Math.max(0, round2(layer3Surplus - layer3Reserve70));
+    let activeLayer = 1;
+    if (floorAmount > 0 && collectedIncome >= floorAmount) {
+        activeLayer = (totalLayersCap > 0 && collectedIncome > totalLayersCap) ? 3 : 2;
+    }
+
+    return {
+        mode,
+        active: mode !== 'none' && Boolean(ruleMeta),
+        ruleMeta,
+        monthId: targetMonthId,
+        daysInMonth,
+        daysLeft,
+        refIncome,
+        collectedIncome,
+        pendingIncome,
+        effectivePlanLimit,
+        effectiveTotalSpent,
+        zeroBased: {
+            expensesPlanned: zbExpensesPlanned,
+            savingsPlanned: zbSavingsPlanned,
+            totalAssigned: zbTotalAssigned,
+            unassigned: zbUnassigned,
+            isBalanced: refIncome > 0 && Math.abs(zbUnassigned) < 1,
+            assignedPct: refIncome > 0 ? Math.min(100, Math.round((zbTotalAssigned / refIncome) * 100)) : 0
+        },
+        rule503020: {
+            target50,
+            target30,
+            target20,
+            needsSpent,
+            wantsSpent,
+            savingsAchieved: round2(savingsEval.achieved || 0),
+            needsLimit,
+            wantsLimit,
+            pctNeedsReal,
+            pctWantsReal,
+            pctSaveReal
+        },
+        payFirst: {
+            savingsTarget: pyfSavingsTarget,
+            savingsConfigured: Boolean(savingsEval.configured),
+            savingsAchieved: round2(savingsEval.achieved || 0),
+            fixedReserve: pyfFixedReserve,
+            variableSpent: pyfVariableSpent,
+            freePoolTotal: pyfFreePoolTotal,
+            freeRemaining: pyfFreeRemaining,
+            freeDaily: pyfFreeDaily
+        },
+        biweekly: {
+            halfBudget,
+            spent1Q,
+            spent2Q,
+            rem1Q,
+            rem2Q,
+            activeHalf,
+            halfFixedReserve
+        },
+        bareBones: {
+            isCustomFloor: customFloor > 0,
+            customFloor,
+            autoFloor,
+            floorAmount,
+            totalLayersCap,
+            layer1Covered,
+            layer1Pct,
+            missingForFloor,
+            layer2Span,
+            layer2Covered,
+            layer2Pct,
+            layer3Surplus,
+            layer3Reserve70,
+            layer3Free30,
+            activeLayer
+        }
+    };
+};
+
+globalThis.LUMEN_BUDGET_RULES_CATALOG = LUMEN_BUDGET_RULES_CATALOG;
+globalThis.getBudgetRulesCatalog = getBudgetRulesCatalog;
+globalThis.isEssentialNeedCategory = isEssentialNeedCategory;
+globalThis.evaluateActiveBudgetRule = evaluateActiveBudgetRule;

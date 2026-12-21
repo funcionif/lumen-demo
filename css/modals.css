@@ -1807,26 +1807,51 @@ html.is-android .acc-list-item {
    ========================================== */
 #print-report-container { display: none; }
 
+@page {
+    size: A4 portrait;
+    margin: 12mm 14mm;
+}
+
 @media print {
-    html, body { background: #FFFFFF !important; color: #0B0F19 !important; padding: 0 !important; margin: 0 !important; }
+    html, body {
+        background: #FFFFFF !important;
+        color: #0B0F19 !important;
+        padding: 0 !important;
+        padding-left: 0 !important;
+        margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        color-scheme: light !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
     body > *:not(#print-report-container) { display: none !important; }
-    #print-report-container { display: block !important; width: 100%; padding: 12px; }
-    .print-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0B0F19; padding-bottom: 14px; margin-bottom: 20px; }
+    #print-report-container {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 4px 0 !important;
+        font-variant-numeric: tabular-nums lining-nums;
+    }
+    .print-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0B0F19; padding-bottom: 12px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
     .print-brand { display: flex; align-items: center; gap: 10px; }
-    .print-meta { text-align: right; font-size: 9.5pt; color: #334155; }
-    .print-section { margin-bottom: 18px; }
-    .print-section-title { font-size: 11pt; font-weight: 800; border-bottom: 1px solid #0B0F19; padding-bottom: 4px; margin-bottom: 10px; text-transform: uppercase; break-after: avoid; }
-    .print-kpi-grid { display: flex; gap: 10px; margin-bottom: 18px; break-inside: avoid; }
-    .print-kpi-box { flex: 1; padding: 10px 12px; background: #F8FAFC !important; border: 1px solid #E2E8F0 !important; border-radius: 8px; }
-    .print-kpi-box small { display: block; font-size: 7.5pt; color: #64748B !important; text-transform: uppercase; font-weight: 700; margin-bottom: 3px; }
-    .print-kpi-box strong { display: block; font-size: 11.5pt; font-weight: 800; color: #0F172A !important; }
-    .print-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 18px; }
-    .print-table th { background: #0F172A !important; color: #FFFFFF !important; padding: 8px 10px; text-align: left; font-weight: 700; font-size: 8.5pt; text-transform: uppercase; }
-    .print-table td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0 !important; color: #1E293B !important; }
+    .print-meta { text-align: right; font-size: 9pt; color: #334155 !important; }
+    .print-section { margin-bottom: 16px; }
+    .print-section-title { font-size: 10.5pt; font-weight: 800; border-bottom: 1px solid #0B0F19; padding-bottom: 4px; margin-bottom: 10px; text-transform: uppercase; break-after: avoid; page-break-after: avoid; }
+    .print-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 16px; break-inside: avoid; page-break-inside: avoid; }
+    .print-kpi-box { padding: 9px 11px; background: #F8FAFC !important; border: 1px solid #CBD5E1 !important; border-radius: 8px; break-inside: avoid; page-break-inside: avoid; }
+    .print-kpi-box small { display: block; font-size: 7.2pt; color: #475569 !important; text-transform: uppercase; font-weight: 700; margin-bottom: 3px; }
+    .print-kpi-box strong { display: block; font-size: 11pt; font-weight: 800; color: #0F172A !important; }
+    .print-table { width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 16px; }
+    .print-table thead { display: table-header-group; }
+    .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .print-table th { background: #0F172A !important; color: #FFFFFF !important; padding: 7px 9px; text-align: left; font-weight: 700; font-size: 8pt; text-transform: uppercase; }
+    .print-table td { padding: 7px 9px; border-bottom: 1px solid #E2E8F0 !important; color: #1E293B !important; }
     .print-text-right { text-align: right !important; white-space: nowrap; }
-    .print-positive { color: #059669 !important; font-weight: 700; }
-    .print-negative { color: #DC2626 !important; font-weight: 700; }
-    .print-footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #CBD5E1 !important; text-align: center; font-size: 8pt; color: #64748B !important; }
+    .print-positive { color: #047857 !important; font-weight: 700; }
+    .print-negative { color: #B91C1C !important; font-weight: 700; }
+    .print-footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #CBD5E1 !important; text-align: center; font-size: 7.8pt; color: #64748B !important; break-inside: avoid; }
 }
 .bento-picker-scroll > .hbf-group-card,
 .bento-picker-scroll > .bento-picker-island {

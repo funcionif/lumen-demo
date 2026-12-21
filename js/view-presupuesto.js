@@ -867,8 +867,14 @@ const renderBudgetView = () => {
     let categories = [...(financeData.categories[currentBudgetType] || [])];
     if (!showArchived) categories = categories.filter(c => !c.isArchived);
 
+    const resolveBudTxMonthId = (t) => (
+        t && t.type === 'income' && !t.isRefund && typeof getTxBudgetMonthId === 'function'
+            ? getTxBudgetMonthId(t)
+            : getTxMonthId(t)
+    );
+
     const monthTransactions = financeData.transactions.filter(t => {
-        if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || getTxMonthId(t) !== viewMonthId || t.type !== currentBudgetType || t.isAdjustment || !isTxClosed(t)) return false;
+        if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || resolveBudTxMonthId(t) !== viewMonthId || t.type !== currentBudgetType || t.isAdjustment || !isTxClosed(t)) return false;
         if (currentBudgetType === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return false;
         if (currentBudgetType === 'income' && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return false;
         if (currentBudgetType === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return false;
@@ -891,7 +897,7 @@ const renderBudgetView = () => {
     if (agilePrefs.deductPendingFromBudget) {
         const pendingRefByCat = {}, pendingRefBySubcat = {};
         financeData.transactions.forEach(t => {
-            if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || getTxMonthId(t) !== viewMonthId || t.isAdjustment || t.status !== 'pending') return;
+            if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || resolveBudTxMonthId(t) !== viewMonthId || t.isAdjustment || t.status !== 'pending') return;
             if (t.type === currentBudgetType) {
                 if (currentBudgetType === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
                 if (currentBudgetType === 'income' && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return;
@@ -1011,7 +1017,10 @@ const renderBudgetView = () => {
         const calCount = (currentBudgetType === 'expense' && typeof getCachedBudgetCalibrationCount === 'function')
             ? getCachedBudgetCalibrationCount(getMonthId(viewDate))
             : 0;
-        const activeOptsCount = (isGlobalOn ? 1 : 0) + (isPendingOn ? 1 : 0) + (isMacroOn ? 1 : 0);
+        const curScaleForCount = (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_scales_annual')) ? (financeData?.preferences?.budgetDisplayScale || 'monthly') : 'monthly';
+        const goalCardProbe = document.getElementById('budget-savings-goal-card');
+        const hasActiveGoalForCount = Boolean(goalCardProbe && (goalCardProbe.textContent || '').trim().length > 0 && !/fija un objetivo/i.test(goalCardProbe.textContent || ''));
+        const hasActiveRuleForCount = (financeData?.preferences?.budgetRuleMode || "none") !== "none"; const activeOptsCount = (isGlobalOn ? 1 : 0) + (isPendingOn ? 1 : 0) + (isMacroOn ? 1 : 0) + (curScaleForCount !== "monthly" ? 1 : 0) + (hasActiveGoalForCount ? 1 : 0) + (hasActiveRuleForCount ? 1 : 0);
 
         const openBudgetBentoSheet = (focusBlock = 'view') => {
             if (window.LumenSecurity?.isVaultLocked?.()) return;
@@ -1039,6 +1048,19 @@ const renderBudgetView = () => {
                 modalEl.addEventListener('click', (ev) => {
                     if (ev.target === modalEl || ev.target.closest('#close-budget-bento-sheet-btn')) {
                         modalEl.classList.add('hidden');
+                        return;
+                    }
+                    if (ev.target.closest('[data-bbf-open-budget-rules]')) { modalEl.classList.add('hidden'); window.openBudgetRulesGuideModal?.(); return; } if (ev.target.closest('[data-bbf-open-savings-goal]')) {
+                        modalEl.classList.add('hidden');
+                        window.openSavingsGoalModal?.();
+                        return;
+                    }
+                    const scBtn = ev.target.closest('[data-bbf-scale]');
+                    if (scBtn) {
+                        const nextSc = scBtn.getAttribute('data-bbf-scale') || 'monthly';
+                        window.setBudgetDisplayScale?.(nextSc);
+                        paintSheet();
+                        return;
                     }
                 });
             }
@@ -1102,6 +1124,59 @@ const renderBudgetView = () => {
                             </button>
                         </div>
                     </div>
+
+                    ${currentBudgetType === 'expense' ? (() => {
+                        const allowScales = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_scales_annual');
+                        const liveScale = allowScales ? (financeData?.preferences?.budgetDisplayScale || 'monthly') : 'monthly';
+                        const gCard = document.getElementById('budget-savings-goal-card');
+                        const goalConfigured = Boolean(gCard && (gCard.textContent || '').trim().length > 0 && !/fija un objetivo/i.test(gCard.textContent || ''));
+                        const scaleLabels = { monthly: 'Mensual', daily: 'Diaria', weekly: 'Semanal', annual: 'Anual' };
+                        return `
+                        <div class="hbf-section-block" id="bbf-sec-goal-scale">
+                            <div class="hbf-section-head"><span>REGLA, META Y ESCALA</span></div>
+                            <div class="hbf-group-card">
+                                                                <button type="button" class="hbf-option-row${(financeData?.preferences?.budgetRuleMode || 'none') !== 'none' ? ' is-active' : ''}" data-bbf-open-budget-rules="1">
+                                    <span class="hbf-opt-left">
+                                        <span class="hbf-opt-icon">${typeof renderIcon === 'function' ? renderIcon('sliders', 14) : '\u2699'}</span>
+                                        <span class="bbf-opt-stack">
+                                            <span class="hbf-opt-label">Regla o m\u00e9todo de presupuesto</span>
+                                            <small class="bbf-opt-sub">${typeof window.getActiveBudgetRuleSubtitle === 'function' ? window.getActiveBudgetRuleSubtitle() : 'Opcional \u00b7 Base Cero, 50/30/20, Piso y Capas...'}</small>
+                                        </span>
+                                    </span>
+                                    <span class="hbf-opt-right">
+                                        <span class="history-bento-count-pill">${typeof window.getActiveBudgetRuleShortLabel === 'function' ? window.getActiveBudgetRuleShortLabel() : 'Libre'}</span>
+                                        ${svgChevR}
+                                    </span>
+                                </button>
+                                <button type="button" class="hbf-option-row${goalConfigured ? ' is-active' : ''}" data-bbf-open-savings-goal="1">
+                                    <span class="hbf-opt-left">
+                                        <span class="hbf-opt-icon">${typeof renderIcon === 'function' ? renderIcon('target', 14) : '\u25ce'}</span>
+                                        <span class="bbf-opt-stack">
+                                            <span class="hbf-opt-label">Meta de ahorro del mes</span>
+                                            <small class="bbf-opt-sub">${goalConfigured ? 'Meta activa \u00b7 Toca para editar o desactivar' : 'Opcional \u00b7 Oculta en vista principal hasta configurarla'}</small>
+                                        </span>
+                                    </span>
+                                    <span class="hbf-opt-right">
+                                        <span class="history-bento-count-pill">${goalConfigured ? 'Activa' : 'Configurar'}</span>
+                                        ${svgChevR}
+                                    </span>
+                                </button>
+                                ${allowScales ? `
+                                <div class="hbf-option-row" style="cursor:default; flex-wrap:wrap; gap:8px;">
+                                    <span class="hbf-opt-left">
+                                        <span class="hbf-opt-icon">${typeof renderIcon === 'function' ? renderIcon('calendar', 14) : '\u25a6'}</span>
+                                        <span class="bbf-opt-stack">
+                                            <span class="hbf-opt-label">Escala de lectura</span>
+                                            <small class="bbf-opt-sub">Actual: ${scaleLabels[liveScale] || 'Mensual'}</small>
+                                        </span>
+                                    </span>
+                                    <span class="filter-pills-row" style="margin:0; padding:0; gap:4px;">
+                                        ${['monthly', 'daily', 'weekly', 'annual'].map((scKey) => `<button type="button" class="pill-btn${liveScale === scKey ? ' active' : ''}" data-bbf-scale="${scKey}" style="padding:3px 9px; font-size:0.6562rem; height:26px;">${scaleLabels[scKey]}</button>`).join('')}
+                                    </span>
+                                </div>` : ''}
+                            </div>
+                        </div>`;
+                    })() : ''}
 
                     <div class="hbf-section-block" id="bbf-sec-options">
                         <div class="hbf-section-head bbf-section-head-split">
@@ -1393,6 +1468,7 @@ const renderBudgetView = () => {
             });
         }
     };
+    window.openLumenBudgetOptionsSheet = () => openBudgetBentoSheet('options');
     syncBudgetBentoControls();
 
     // Opciones rápidas de presupuesto (respaldo oculto para conservar FAQ y eventos nativos)
@@ -1886,6 +1962,7 @@ const renderBudgetView = () => {
     });
 
     listContainer.innerHTML = budgetParts.join('');
+    queueMicrotask(() => window._syncBudgetPhase3Overlay?.());
 
     if (currentBudgetType === 'expense' && unabsorbedGlobalRefund > 0) {
         globalSpent = Math.max(0, round2(globalSpent - unabsorbedGlobalRefund));
@@ -2413,6 +2490,16 @@ document.getElementById('cat-months-form')?.addEventListener('submit', (e) => {
         return;
     }
 
+    if (currentBudgetType === 'expense') {
+        const rawEditPct = String(document.getElementById('cat-edit-pct-income')?.value || '').trim().replace(',', '.');
+        const parsedEditPct = parseFloat(rawEditPct);
+        if (!isMonthly && Number.isFinite(parsedEditPct) && parsedEditPct > 0) {
+            catObj.pctOfIncome = Math.min(100, round2(parsedEditPct));
+        } else {
+            delete catObj.pctOfIncome;
+        }
+    }
+
     if (oldCatName !== newCatName) {
         catObj.name = newCatName;
         financeData.transactions.forEach(t => {
@@ -2862,10 +2949,58 @@ window.deleteSubcategory = (catName, subName, type) => {
     }
 };
 
+const LUMEN_SELECTABLE_ICONS = Object.freeze([
+    'utensils', 'home', 'car', 'shopping-bag', 'film', 'stethoscope', 'briefcase', 'piggy',
+    'target', 'wallet', 'bank', 'card', 'coins', 'receipt', 'calendar', 'repeat',
+    'trending-up', 'shield', 'laptop', 'diamond', 'heart-pulse', 'scale', 'file-text', 'layers'
+]);
+
+window.LUMEN_SELECTABLE_ICONS = LUMEN_SELECTABLE_ICONS;
+
+window.mountLumenIconPicker = (containerId, hiddenInputId, initialIcon = '', onPick = null) => {
+    const grid = document.getElementById(containerId);
+    const hidden = document.getElementById(hiddenInputId);
+    if (!grid) return;
+
+    const cleanInitial = LUMEN_SELECTABLE_ICONS.includes(initialIcon) ? initialIcon : '';
+    if (hidden) hidden.value = cleanInitial;
+
+    const escA = window.escapeAttr || ((s) => String(s ?? ''));
+    grid.innerHTML = LUMEN_SELECTABLE_ICONS.map((ic) => {
+        const isSel = ic === cleanInitial;
+        return `<button type="button" class="lumen-icon-pick-btn${isSel ? ' active' : ''}" data-pick-icon="${escA(ic)}" role="radio" aria-checked="${isSel ? 'true' : 'false'}" title="${escA(ic)}" aria-label="Ícono ${escA(ic)}">${typeof renderIcon === 'function' ? renderIcon(ic, 16) : ''}</button>`;
+    }).join('');
+
+    if (grid.dataset.iconPickBound !== '1') {
+        grid.dataset.iconPickBound = '1';
+        grid.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-pick-icon]');
+            if (!btn) return;
+            const chosen = btn.getAttribute('data-pick-icon') || '';
+            const wasActive = btn.classList.contains('active');
+            const nextVal = (wasActive && !onPick) ? '' : chosen;
+            if (hidden) hidden.value = nextVal;
+            grid.querySelectorAll('[data-pick-icon]').forEach((b) => {
+                const act = b.getAttribute('data-pick-icon') === nextVal;
+                b.classList.toggle('active', act);
+                b.setAttribute('aria-checked', act ? 'true' : 'false');
+            });
+            if (typeof onPick === 'function') onPick(nextVal);
+        });
+    }
+};
+
+window.mountLumenIconPicker('new-cat-icon-picker', 'new-cat-icon', '');
+
 document.getElementById('add-category-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const nameInput = document.getElementById('new-cat-name').value.trim();
     const limitInput = parseMoneyInput(document.getElementById('new-cat-limit').value);
+    const iconInput = String(document.getElementById('new-cat-icon')?.value || '').trim();
+    const rawPctStr = String(document.getElementById('new-cat-pct-income')?.value || '').trim().replace(',', '.');
+    const pctInput = (currentBudgetType === 'expense' && Number.isFinite(parseFloat(rawPctStr)) && parseFloat(rawPctStr) > 0)
+        ? Math.min(100, round2(parseFloat(rawPctStr)))
+        : 0;
     const rolloverEl = document.getElementById('new-cat-rollover');
     const rollover = rolloverEl ? rolloverEl.value : 'none';
     const isFixed = !!document.getElementById('new-cat-is-fixed')?.checked;
@@ -2876,17 +3011,569 @@ document.getElementById('add-category-form')?.addEventListener('submit', (e) => 
         return;
     }
 
-    financeData.categories[currentBudgetType].push({ name: nameInput, isFixed, rollover, subcategories: [] });
-    if (limitInput > 0) financeData.categoryBudgets[nameInput] = limitInput;
+    financeData.categories[currentBudgetType].push({
+        name: nameInput,
+        ...(iconInput ? { icon: iconInput } : {}),
+        isFixed,
+        rollover,
+        ...(pctInput > 0 ? { pctOfIncome: pctInput } : {}),
+        subcategories: []
+    });
+    if (limitInput > 0 && pctInput <= 0) financeData.categoryBudgets[nameInput] = limitInput;
 
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     document.getElementById('add-category-form').reset();
+    window.mountLumenIconPicker?.('new-cat-icon-picker', 'new-cat-icon', '');
     document.getElementById('new-cat-rollover-hint')?.classList.add('hidden');
+    const prevEl = document.getElementById('new-cat-pct-preview');
+    if (prevEl) prevEl.textContent = 'Si ingresas un %, el tope se ajustará cada mes según tus ingresos.';
     e.target.closest('details')?.removeAttribute('open');
     hasUnsavedChanges = false;
     renderCategoryOptions(document.getElementById('type')?.value || 'expense');
     renderBudgetView();
 });
+
+// ============================================================
+// FASE 3: ESCALAS DE PRESUPUESTO, META DE AHORRO Y REORGANIZACIÓN
+// ============================================================
+(() => {
+    const getActiveBudgetScale = () => {
+        const allow = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_scales_annual');
+        if (!allow) return 'monthly';
+        const raw = financeData?.preferences?.budgetDisplayScale || 'monthly';
+        return ['monthly', 'daily', 'weekly', 'annual'].includes(raw) ? raw : 'monthly';
+    };
+
+    window.setBudgetDisplayScale = (scaleKey) => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const next = ['monthly', 'daily', 'weekly', 'annual'].includes(scaleKey) ? scaleKey : 'monthly';
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.budgetDisplayScale = next;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        renderBudgetView();
+    };
+
+    const renderSavingsGoalBanner = (viewMonthId) => {
+        const box = document.getElementById('budget-savings-goal-card');
+        if (!box) return;
+        if (window.LumenSecurity?.isVaultLocked?.() || currentBudgetType !== 'expense' || typeof evaluateMonthlySavingsGoal !== 'function') {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        const info = evaluateMonthlySavingsGoal(viewMonthId);
+        if (!info.configured) {
+            box.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main);">Meta de ahorro del mes</strong>
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">Fija un objetivo en pesos o % de tus ingresos para medir tu avance real</small>
+                    </div>
+                    <button type="button" class="mini-action-btn" data-lumen-cmd="openSavingsGoalModal" data-lumen-args="[]" style="padding:5px 10px; font-size:0.6875rem; color:var(--accent); font-weight:800; flex-shrink:0;">Configurar</button>
+                </div>
+            `;
+            return;
+        }
+
+        const pctBadge = info.pctGoal > 0 ? ` · ${String(info.pctGoal).replace('.', ',')}% ing.` : '';
+        const barColor = info.rawPct >= 100 ? 'var(--sem-income)' : 'var(--accent)';
+        const statusSub = info.remaining <= 0
+            ? `¡Meta alcanzada! (${info.rawPct}% cumplido)`
+            : `Faltan <b class="privacy-sensitive">${formatMoneyHtml(info.remaining)}</b> para llegar a tu meta (${info.rawPct}%)`;
+
+        box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:7px;">
+                <div style="min-width:0; flex:1;">
+                    <span style="display:block; font-size:0.6562rem; font-weight:800; text-transform:uppercase; letter-spacing:0.35px; color:var(--text-muted);">Meta de ahorro${pctBadge}</span>
+                    <strong class="privacy-sensitive" style="font-size:0.9375rem; font-weight:800; color:var(--text-main);">${formatMoneyHtml(info.achieved)} <small style="font-size:0.7188rem; font-weight:600; color:var(--text-muted);">de ${formatMoneyHtml(info.targetAmount)}</small></strong>
+                </div>
+                <button type="button" class="mini-action-btn" data-lumen-cmd="openSavingsGoalModal" data-lumen-args="[]" style="padding:4px 9px; font-size:0.6875rem; flex-shrink:0;">Editar</button>
+            </div>
+            <div style="height:6px; width:100%; border-radius:999px; background:var(--surface-subtle); overflow:hidden; margin-bottom:6px;">
+                <div style="height:100%; width:${info.pct}%; background:${barColor}; border-radius:999px;"></div>
+            </div>
+            <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">${statusSub}</small>
+        `;
+    };
+
+    window.openSavingsGoalModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        let modalEl = document.getElementById('budget-savings-goal-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'budget-savings-goal-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.style.cssText = 'z-index: 2665; align-items:center; justify-content:center; padding:16px;';
+            modalEl.innerHTML = `
+                <div class="modal-content" style="width:100%; max-width:400px; border-radius:24px; padding:20px 18px; background:var(--modal-bg); border:1px solid var(--border-color);">
+                    <div class="modal-header" style="margin-bottom:10px;">
+                        <div>
+                            <h3 style="margin:0; font-size:1.0312rem; font-weight:800;">Meta de Ahorro Mensual</h3>
+                            <small style="font-size:0.6875rem; color:var(--text-muted);">Se compara contra tu ahorro en bolsillos o flujo neto del mes</small>
+                        </div>
+                        <button type="button" id="close-savings-goal-modal-btn" class="sim-close-x" aria-label="Cerrar">✕</button>
+                    </div>
+                    <form id="savings-goal-config-form" class="data-form">
+                        <div class="form-group">
+                            <label for="savings-goal-fixed-input">Meta fija en pesos ($ / mes)</label>
+                            <input type="text" id="savings-goal-fixed-input" class="money-input" inputmode="decimal" placeholder="Ej. 500.000">
+                        </div>
+                        <div class="form-group" data-min-mode="intermediate">
+                            <label for="savings-goal-pct-input">O definir como % de tus ingresos mensuales</label>
+                            <input type="text" id="savings-goal-pct-input" data-no-lumen-calc="1" inputmode="decimal" maxlength="5" placeholder="Ej. 20">
+                            <small id="savings-goal-pct-hint" style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:4px;"></small>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1.35fr; gap:8px; margin-top:10px;">
+                            <button type="button" id="btn-clear-savings-goal" class="btn btn-secondary" style="min-height:40px; font-size:0.75rem;">Quitar meta</button>
+                            <button type="submit" class="btn btn-primary" style="min-height:40px; font-size:0.75rem;">Guardar meta</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+            modalEl.querySelector('#close-savings-goal-modal-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+            modalEl.addEventListener('click', (ev) => { if (ev.target === modalEl) modalEl.classList.add('hidden'); });
+
+            modalEl.querySelector('#btn-clear-savings-goal')?.addEventListener('click', () => {
+                if (!financeData.preferences) financeData.preferences = {};
+                financeData.preferences.monthlySavingsGoal = 0;
+                financeData.preferences.monthlySavingsGoalPct = 0;
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+                modalEl.classList.add('hidden');
+                renderBudgetView();
+                updateDashboard();
+            });
+
+            modalEl.querySelector('#savings-goal-config-form')?.addEventListener('submit', (ev) => {
+                ev.preventDefault();
+                const fixedVal = Math.max(0, parseMoneyInput(modalEl.querySelector('#savings-goal-fixed-input')?.value));
+                const rawPct = String(modalEl.querySelector('#savings-goal-pct-input')?.value || '').trim().replace(',', '.');
+                const pctVal = Number.isFinite(parseFloat(rawPct)) && parseFloat(rawPct) > 0 ? Math.min(90, round2(parseFloat(rawPct))) : 0;
+                if (!financeData.preferences) financeData.preferences = {};
+                financeData.preferences.monthlySavingsGoal = pctVal > 0 ? 0 : fixedVal;
+                financeData.preferences.monthlySavingsGoalPct = pctVal;
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+                modalEl.classList.add('hidden');
+                renderBudgetView();
+                updateDashboard();
+                window.showLumenToast?.('Meta de ahorro actualizada', 'success');
+            });
+        }
+
+        const prefs = financeData?.preferences || {};
+        const fixInp = modalEl.querySelector('#savings-goal-fixed-input');
+        const pctInp = modalEl.querySelector('#savings-goal-pct-input');
+        const hintEl = modalEl.querySelector('#savings-goal-pct-hint');
+        const refInc = typeof getReferenceMonthlyIncomeForBudget === 'function'
+            ? getReferenceMonthlyIncomeForBudget(viewDate.getFullYear(), viewDate.getMonth())
+            : 0;
+        if (fixInp) fixInp.value = prefs.monthlySavingsGoal > 0 ? formatNumberInput(prefs.monthlySavingsGoal) : '';
+        if (pctInp) pctInp.value = prefs.monthlySavingsGoalPct > 0 ? String(prefs.monthlySavingsGoalPct).replace('.', ',') : '';
+        if (hintEl) {
+            hintEl.textContent = refInc > 0
+                ? `Si usas %, tiene prioridad sobre el valor fijo (ingreso ref. del mes: ${formatMoney(refInc)}).`
+                : 'Si usas %, se calculará automáticamente sobre los ingresos del mes.';
+        }
+        modalEl.classList.remove('hidden');
+    };
+
+    const computeCategoryStatsForScale = (catObj, scale, vYr, mIdx, viewMonthId, daysInM, deductPending) => {
+        const isInc = currentBudgetType === 'income';
+        const notExcl = (t) => !(typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t));
+        const resMonth = (t) => (t.type === 'income' && !t.isRefund && typeof getTxBudgetMonthId === 'function')
+            ? getTxBudgetMonthId(t)
+            : getTxMonthId(t);
+
+        if (scale === 'annual') {
+            let annLim = 0;
+            for (let m = 0; m < 12; m++) {
+                annLim = round2(annLim + getCategoryLimitForMonth(catObj, m, vYr));
+            }
+            let rawAmt = 0;
+            let refAmt = 0;
+            const yrPrefix = `${vYr}-`;
+            (financeData.transactions || []).forEach((t) => {
+                if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || !notExcl(t)) return;
+                if (!deductPending && !isTxClosed(t)) return;
+                const mStr = resMonth(t);
+                if (!String(mStr || '').startsWith(yrPrefix)) return;
+                const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount || 0) : round2(t.amount || 0);
+                if (t.type === currentBudgetType && t.category === catObj.name) {
+                    if (isInc && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return;
+                    if (isInc && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
+                    if (!isInc && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+                    rawAmt = round2(rawAmt + val);
+                } else if (!isInc && t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name) {
+                    refAmt = round2(refAmt + val);
+                }
+            });
+            return { limit: annLim, spent: Math.max(0, round2(rawAmt - refAmt)) };
+        }
+
+        const factor = scale === 'daily' ? (1 / daysInM) : (scale === 'weekly' ? (7 / daysInM) : 1);
+        const mLim = getCategoryLimitForMonth(catObj, mIdx, vYr);
+        let mRaw = 0;
+        let mRef = 0;
+        (financeData.transactions || []).forEach((t) => {
+            if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || !notExcl(t)) return;
+            if (!deductPending && !isTxClosed(t)) return;
+            if (resMonth(t) !== viewMonthId) return;
+            const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount || 0) : round2(t.amount || 0);
+            if (t.type === currentBudgetType && t.category === catObj.name) {
+                if (isInc && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return;
+                if (isInc && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
+                if (!isInc && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+                mRaw = round2(mRaw + val);
+            } else if (!isInc && t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name) {
+                mRef = round2(mRef + val);
+            }
+        });
+        const netM = Math.max(0, round2(mRaw - mRef));
+        return { limit: round2(mLim * factor), spent: round2(netM * factor) };
+    };
+
+    window._syncBudgetPhase3Overlay = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const viewMonthId = getMonthId(viewDate);
+        renderSavingsGoalBanner(viewMonthId);
+
+        const scaleBar = document.getElementById('budget-scale-switcher-bar');
+        const activeScale = getActiveBudgetScale();
+        if (scaleBar) {
+            scaleBar.querySelectorAll('[data-bud-scale]').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-bud-scale') === activeScale);
+            });
+        }
+
+        const listContainer = document.getElementById('budget-categories-list');
+        if (!listContainer) return;
+
+        // Pintar insignia de "% ing." en tarjetas de categoría que usen presupuesto porcentual
+        listContainer.querySelectorAll('article.budget-cat-card').forEach((cardEl) => {
+            const cfgBtn = cardEl.querySelector('[data-lumen-cmd="openMonthlyBudgetConfig"]');
+            if (!cfgBtn) return;
+            let args = null;
+            try { args = JSON.parse(cfgBtn.getAttribute('data-lumen-args') || '[]'); } catch (_) { args = null; }
+            const catName = Array.isArray(args) ? args[0] : '';
+            const catObj = (financeData.categories?.[currentBudgetType] || []).find((c) => c && c.name === catName);
+            const titleRow = cardEl.querySelector('.budget-cat-title-row');
+            if (titleRow && catObj) {
+                titleRow.querySelector('.budget-cat-pct-inc-pill')?.remove();
+                if (currentBudgetType === 'expense' && Number(catObj.pctOfIncome) > 0) {
+                    const pill = document.createElement('span');
+                    pill.className = 'widget-badge neutral budget-cat-pct-inc-pill';
+                    pill.setAttribute('data-min-mode', 'intermediate');
+                    pill.style.cssText = 'font-size:0.5938rem; padding:1px 6px;';
+                    pill.textContent = `${String(catObj.pctOfIncome).replace('.', ',')}% ing.`;
+                    titleRow.appendChild(pill);
+                }
+            }
+        });
+
+        if (activeScale === 'monthly') return;
+
+        const [vYr, vMo] = viewMonthId.split('-').map(Number);
+        const mIdx = (vMo || 1) - 1;
+        const daysInM = new Date(vYr, vMo, 0).getDate() || 30;
+        const agile = typeof getBudgetAgilePrefs === 'function' ? getBudgetAgilePrefs() : { deductPendingFromBudget: false, useGlobalMonthlyBudget: false, globalMonthlyAmount: 0 };
+        const scaleUnit = activeScale === 'daily' ? '/día' : (activeScale === 'weekly' ? '/sem' : `/año ${vYr}`);
+        const scaleAdj = activeScale === 'daily' ? 'diario' : (activeScale === 'weekly' ? 'semanal' : `anual ${vYr}`);
+
+        let sumLim = 0;
+        let sumSpent = 0;
+
+        listContainer.querySelectorAll('article.budget-cat-card').forEach((cardEl) => {
+            const cfgBtn = cardEl.querySelector('[data-lumen-cmd="openMonthlyBudgetConfig"]');
+            if (!cfgBtn) return;
+            let args = null;
+            try { args = JSON.parse(cfgBtn.getAttribute('data-lumen-args') || '[]'); } catch (_) { args = null; }
+            const catName = Array.isArray(args) ? args[0] : '';
+            const catObj = (financeData.categories?.[currentBudgetType] || []).find((c) => c && c.name === catName);
+            if (!catObj) return;
+
+            const st = computeCategoryStatsForScale(catObj, activeScale, vYr, mIdx, viewMonthId, daysInM, agile.deductPendingFromBudget);
+            if (!catObj.isArchived) {
+                sumLim = round2(sumLim + st.limit);
+                sumSpent = round2(sumSpent + st.spent);
+            }
+
+            const metaEl = cardEl.querySelector('.budget-cat-meta');
+            const statusEl = cardEl.querySelector('.budget-cat-status');
+            const fillEl = cardEl.querySelector('.budget-cat-bar-fill');
+            if (metaEl) {
+                metaEl.textContent = st.limit > 0
+                    ? `${formatMoney(st.spent)} de ${formatMoney(st.limit)} ${scaleUnit}`
+                    : `${formatMoney(st.spent)} ${scaleUnit} · Sin tope`;
+            }
+            if (statusEl) {
+                if (st.limit > 0) {
+                    const diff = round2(st.limit - st.spent);
+                    if (currentBudgetType === 'expense') {
+                        statusEl.innerHTML = diff >= 0
+                            ? `Quedan <b>${formatMoneyHtml(diff)}</b>`
+                            : `<span style="color:var(--sem-danger); font-weight:800;">Excedido ${formatMoneyHtml(Math.abs(diff))}</span>`;
+                    } else {
+                        statusEl.innerHTML = diff <= 0
+                            ? `<span style="color:var(--sem-income); font-weight:800;">+${formatMoneyHtml(Math.abs(diff))} sobre meta</span>`
+                            : `Faltan <b>${formatMoneyHtml(diff)}</b>`;
+                    }
+                }
+            }
+            if (fillEl && st.limit > 0) {
+                const p = Math.min(100, Math.max(0, (st.spent / st.limit) * 100));
+                fillEl.style.width = `${p.toFixed(1)}%`;
+            }
+        });
+
+        const isGlobalOn = currentBudgetType === 'expense' && agile.useGlobalMonthlyBudget && agile.globalMonthlyAmount > 0;
+        const factor = activeScale === 'daily' ? (1 / daysInM) : (activeScale === 'weekly' ? (7 / daysInM) : 12);
+        const effLim = isGlobalOn ? round2(agile.globalMonthlyAmount * factor) : sumLim;
+        const rem = round2(effLim - sumSpent);
+        const rawPct = effLim > 0 ? Math.round((sumSpent / effLim) * 100) : 0;
+
+        const kickerEl = document.getElementById('budget-hero-kicker');
+        const availEl = document.getElementById('budget-hero-available');
+        const actLbl = document.getElementById('budget-actual-label');
+        const planLbl = document.getElementById('budget-planned-label');
+        const actVal = document.getElementById('budget-total-actual');
+        const planVal = document.getElementById('budget-total-planned');
+        const pctNote = document.getElementById('budget-hero-pct-note');
+        const progEl = document.getElementById('budget-global-progress');
+
+        if (kickerEl) {
+            kickerEl.textContent = currentBudgetType === 'expense'
+                ? (effLim > 0 ? (rem >= 0 ? `Disponible ${scaleAdj}` : `Excedido (${scaleAdj})`) : `Gasto ${scaleAdj}`)
+                : `Ingresos (${scaleAdj})`;
+        }
+        if (availEl) {
+            const heroNum = effLim > 0 ? Math.abs(rem) : sumSpent;
+            availEl.innerHTML = formatMoneyHtml(heroNum);
+            availEl.style.color = (currentBudgetType === 'expense' && effLim > 0 && rem < 0) ? 'var(--sem-danger)' : 'var(--hero-ink)';
+            if (typeof fitAmountTextSize === 'function') fitAmountTextSize(availEl, heroNum, 30, 19);
+        }
+        if (actLbl) actLbl.textContent = currentBudgetType === 'expense' ? `Gastado (${scaleUnit})` : `Recibido (${scaleUnit})`;
+        if (planLbl) planLbl.textContent = currentBudgetType === 'expense' ? `Tope (${scaleUnit})` : `Meta (${scaleUnit})`;
+        if (actVal) actVal.innerHTML = formatMoneyHtml(sumSpent);
+        if (planVal) planVal.innerHTML = formatMoneyHtml(effLim);
+        if (pctNote) pctNote.textContent = effLim > 0 ? `${rawPct}% ejecutado` : 'Sin tope definido';
+        if (progEl) progEl.style.width = `${effLim > 0 ? Math.min(100, Math.max(0, rawPct)) : 0}%`;
+    };
+
+    // Previews en vivo para inputs de "% sobre ingresos"
+    const bindPctPreview = (inpId, prevId) => {
+        document.getElementById(inpId)?.addEventListener('input', (ev) => {
+            const prev = document.getElementById(prevId);
+            if (!prev) return;
+            const val = parseFloat(String(ev.target.value || '').trim().replace(',', '.'));
+            if (!Number.isFinite(val) || val <= 0) {
+                prev.textContent = inpId.includes('edit')
+                    ? 'Vacío = usa monto fijo en pesos.'
+                    : 'Si ingresas un %, el tope se ajustará cada mes según tus ingresos.';
+                return;
+            }
+            const clamped = Math.min(100, round2(val));
+            const refInc = typeof getReferenceMonthlyIncomeForBudget === 'function'
+                ? getReferenceMonthlyIncomeForBudget(viewDate.getFullYear(), viewDate.getMonth())
+                : 0;
+            prev.textContent = refInc > 0
+                ? `≈ ${formatMoney(round2((refInc * clamped) / 100))} / mes (sobre ${formatMoney(refInc)})`
+                : `${String(clamped).replace('.', ',')}% de los ingresos de cada mes`;
+        });
+    };
+    bindPctPreview('new-cat-pct-income', 'new-cat-pct-preview');
+    bindPctPreview('cat-edit-pct-income', 'cat-edit-pct-preview');
+
+    // Hidratar % de ingresos y botón demote al abrir #cat-months-modal
+    const catMonthsModal = document.getElementById('cat-months-modal');
+    if (catMonthsModal && !catMonthsModal.dataset.phase3Obs) {
+        catMonthsModal.dataset.phase3Obs = '1';
+        new MutationObserver(() => {
+            if (catMonthsModal.classList.contains('hidden')) return;
+            const catName = document.getElementById('cat-months-target-name')?.value || '';
+            const catObj = (financeData.categories?.[currentBudgetType] || []).find((c) => c && c.name === catName);
+            const pctGrp = document.getElementById('cat-edit-pct-income-group');
+            const pctInp = document.getElementById('cat-edit-pct-income');
+            if (pctGrp) pctGrp.classList.toggle('hidden', currentBudgetType !== 'expense');
+            if (pctInp) {
+                pctInp.value = (currentBudgetType === 'expense' && Number(catObj?.pctOfIncome) > 0)
+                    ? String(catObj.pctOfIncome).replace('.', ',')
+                    : '';
+                pctInp.dispatchEvent(new Event('input'));
+            }
+            const demoteBox = document.getElementById('cat-demote-reorg-box');
+            const otherCount = (financeData.categories?.[currentBudgetType] || []).filter((c) => c && c.name !== catName && !c.isArchived).length;
+            if (demoteBox) demoteBox.classList.toggle('hidden', otherCount === 0);
+        }).observe(catMonthsModal, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // Selector Bento reutilizable para elegir categoría destino (Mover subcat o Convertir cat -> subcat)
+    const openCategoryTargetPicker = ({ title, subtitle, excludeCatName, type, onPick }) => {
+        const candidates = (financeData.categories?.[type] || []).filter((c) => c && !c.isArchived && c.name !== excludeCatName);
+        if (candidates.length === 0) {
+            window.showLumenToast?.('No hay otras categorías activas disponibles como destino', 'info');
+            return;
+        }
+        let modalEl = document.getElementById('budget-reorg-picker-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'budget-reorg-picker-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.style.cssText = 'z-index: 2670;';
+            document.body.appendChild(modalEl);
+            modalEl.addEventListener('click', (ev) => { if (ev.target === modalEl) modalEl.classList.add('hidden'); });
+        }
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        modalEl.innerHTML = `
+            <div class="bento-picker-sheet">
+                <div class="bento-picker-handle" aria-hidden="true"></div>
+                <div class="bento-picker-header">
+                    <div>
+                        <strong style="display:block; font-size:1rem; font-weight:800; color:var(--text-main);">${esc(title)}</strong>
+                        <small style="font-size:0.7188rem; color:var(--text-muted);">${esc(subtitle)}</small>
+                    </div>
+                    <button type="button" id="close-reorg-picker-btn" class="btn-close-modal">Cancelar</button>
+                </div>
+                <div class="bento-picker-scroll" style="display:flex; flex-direction:column; gap:7px; padding-bottom:10px;">
+                    ${candidates.map((c) => `
+                        <button type="button" class="btn btn-secondary" data-reorg-pick-cat="${escA(c.name)}" style="justify-content:space-between; width:100%; text-align:left; font-weight:700;">
+                            <span>${esc(cleanCatName(c.name))}</span>
+                            <span style="color:var(--accent);">Elegir ›</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+        modalEl.querySelector('#close-reorg-picker-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+        modalEl.querySelectorAll('[data-reorg-pick-cat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const chosen = btn.getAttribute('data-reorg-pick-cat') || '';
+                modalEl.classList.add('hidden');
+                if (chosen) onPick(chosen);
+            });
+        });
+        modalEl.classList.remove('hidden');
+    };
+
+    const refreshAllAfterReorg = () => {
+        hasUnsavedChanges = false;
+        document.getElementById('subcat-months-modal')?.classList.add('hidden');
+        document.getElementById('cat-months-modal')?.classList.add('hidden');
+        renderCategoryOptions(document.getElementById('type')?.value || 'expense');
+        renderBudgetView();
+        if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+        updateDashboard();
+    };
+
+    window.promoteSubcategoryToCategory = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof promoteSubcategoryToCategory !== 'function') return;
+        const catName = document.getElementById('subcat-months-cat-name')?.value || '';
+        const subName = document.getElementById('subcat-months-target-name')?.value || '';
+        const bType = document.getElementById('subcat-months-modal')?.dataset?.subcatType || currentBudgetType;
+        if (!catName || !subName) return;
+
+        const run = () => {
+            const res = promoteSubcategoryToCategory(catName, subName, bType);
+            if (!res.ok) {
+                window.showLumenToast?.(res.reason || 'No se pudo convertir la subcategoría', 'warning');
+                return;
+            }
+            refreshAllAfterReorg();
+            window.showLumenToast?.(`"${res.newCategoryName}" ahora es categoría principal (${res.migratedCount} mov. migrados)`, 'success');
+        };
+
+        if (typeof window.openBentoConfirmModal === 'function') {
+            window.openBentoConfirmModal({
+                title: `Convertir "${subName}" en categoría`,
+                subtitle: `Sale de ${cleanCatName(catName)}`,
+                message: 'Se creará como categoría principal independiente conservando su presupuesto y migrando automáticamente sus movimientos, recurrentes y plantillas.',
+                confirmText: 'Sí, convertir',
+                cancelText: 'Cancelar',
+                danger: false,
+                onConfirm: run
+            });
+        } else {
+            run();
+        }
+    };
+
+    window.moveSubcategoryModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof moveSubcategoryToAnotherCategory !== 'function') return;
+        const catName = document.getElementById('subcat-months-cat-name')?.value || '';
+        const subName = document.getElementById('subcat-months-target-name')?.value || '';
+        const bType = document.getElementById('subcat-months-modal')?.dataset?.subcatType || currentBudgetType;
+        if (!catName || !subName) return;
+
+        openCategoryTargetPicker({
+            title: `Mover "${subName}"`,
+            subtitle: 'Elige la nueva categoría padre (migra movimientos y recurrentes)',
+            excludeCatName: catName,
+            type: bType,
+            onPick: (targetCat) => {
+                const res = moveSubcategoryToAnotherCategory(catName, subName, targetCat, bType);
+                if (!res.ok) {
+                    window.showLumenToast?.(res.reason || 'No se pudo mover la subcategoría', 'warning');
+                    return;
+                }
+                refreshAllAfterReorg();
+                window.showLumenToast?.(`"${subName}" movida a ${cleanCatName(targetCat)} (${res.migratedCount} mov. migrados)`, 'success');
+            }
+        });
+    };
+
+    window.demoteCategoryToSubcategory = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof demoteCategoryToSubcategory !== 'function') return;
+        const srcCatName = document.getElementById('cat-months-target-name')?.value || '';
+        if (!srcCatName) return;
+
+        openCategoryTargetPicker({
+            title: `Convertir "${cleanCatName(srcCatName)}" en subcategoría`,
+            subtitle: 'Elige dentro de qué categoría principal quedará agrupada',
+            excludeCatName: srcCatName,
+            type: currentBudgetType,
+            onPick: (parentCat) => {
+                const res = demoteCategoryToSubcategory(srcCatName, parentCat, currentBudgetType);
+                if (!res.ok) {
+                    window.showLumenToast?.(res.reason || 'No se pudo convertir la categoría', 'warning');
+                    return;
+                }
+                refreshAllAfterReorg();
+                window.showLumenToast?.(`Ahora es "${cleanCatName(parentCat)} › ${res.subLabel}" (${res.migratedCount} mov. migrados)`, 'success');
+            }
+        });
+    };
+
+    window.toggleArchiveSubcategory = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const catName = document.getElementById('subcat-months-cat-name')?.value || '';
+        const subName = document.getElementById('subcat-months-target-name')?.value || '';
+        const bType = document.getElementById('subcat-months-modal')?.dataset?.subcatType || currentBudgetType;
+        const catObj = (financeData.categories?.[bType] || []).find((c) => c && c.name === catName);
+        const subObj = catObj?.subcategories?.find((s) => s && s.name === subName);
+        if (!subObj) return;
+
+        subObj.isArchived = !subObj.isArchived;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        refreshAllAfterReorg();
+        window.showLumenToast?.(
+            subObj.isArchived
+                ? `Subcategoría "${subName}" archivada (puedes restaurarla desde Editar tope 12M)`
+                : `Subcategoría "${subName}" restaurada`,
+            'success'
+        );
+    };
+
+    window.addEventListener('lumen:vault-locked', () => {
+        document.getElementById('budget-savings-goal-modal')?.remove();
+        document.getElementById('budget-reorg-picker-modal')?.remove();
+        const sgCard = document.getElementById('budget-savings-goal-card');
+        if (sgCard) sgCard.innerHTML = '';
+    });
+})();
 
 window.openSubcatMonthsConfig = (catName, subName, type = 'expense') => {
     const modalEl = document.getElementById('subcat-months-modal');
@@ -2897,6 +3584,13 @@ window.openSubcatMonthsConfig = (catName, subName, type = 'expense') => {
     if (!catObj) return;
     const subObj = catObj.subcategories.find(s => s.name === subName);
     if (!subObj) return;
+    modalEl.dataset.subcatType = type;
+    const archSubBtn = document.getElementById('btn-subcat-toggle-archive');
+    if (archSubBtn) {
+        archSubBtn.textContent = subObj.isArchived
+            ? 'Restaurar subcategoría activa'
+            : 'Archivar subcategoría temporalmente';
+    }
 
     document.getElementById('subcat-months-cat-name').value = catName;
     document.getElementById('subcat-months-target-name').value = subName;
@@ -3548,3 +4242,1260 @@ globalThis.LumenViewPresupuesto = Object.freeze({
     renderBudgetRebalanceBanner,
     openBudgetCalibratorModal: window.openBudgetCalibratorModal
 });
+// ============================================================
+// MINIMALISMO EN PRESUPUESTO: OCULTAR META VACÍA Y ESCALA MENSUAL
+// ============================================================
+(() => {
+    'use strict';
+    let _syncingMinimalBudget = false;
+    const syncMinimalBudgetSurface = () => {
+        if (_syncingMinimalBudget || typeof financeData === "undefined" || !financeData) return;
+        _syncingMinimalBudget = true;
+        try {
+            const scaleBar = document.getElementById('budget-scale-switcher-bar');
+            if (scaleBar) {
+                const allowScales = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_scales_annual');
+                const curScale = allowScales ? (financeData?.preferences?.budgetDisplayScale || 'monthly') : 'monthly';
+                const showScaleBar = allowScales && curScale !== 'monthly';
+                scaleBar.classList.toggle('hidden', !showScaleBar);
+                scaleBar.style.display = showScaleBar ? 'flex' : 'none';
+            }
+
+            const goalCard = document.getElementById('budget-savings-goal-card');
+            if (goalCard) {
+                const rawTxt = (goalCard.textContent || '').trim();
+                const isUnconfigured = !rawTxt || /fija un objetivo/i.test(rawTxt);
+                const isIncomeTab = Boolean(document.getElementById('tab-budget-income')?.classList.contains('active'));
+                const showGoal = !isUnconfigured && !isIncomeTab;
+                goalCard.classList.toggle('hidden', !showGoal);
+                goalCard.style.display = showGoal ? '' : 'none'; if (typeof window.renderActiveBudgetRuleCard === 'function') window.renderActiveBudgetRuleCard();
+            }
+        } finally {
+            _syncingMinimalBudget = false;
+        }
+    };
+
+    const wrapFn = (fnName) => {
+        const orig = window[fnName];
+        if (typeof orig === 'function' && !orig._minimalBudgetWrapped) {
+            const wrapped = function (...args) {
+                const res = orig.apply(this, args);
+                syncMinimalBudgetSurface();
+                if (fnName === 'openSavingsGoalModal') {
+                    requestAnimationFrame(() => {
+                        document.querySelectorAll('.modal:not(.hidden)').forEach((m) => {
+                            if (m.id !== 'profile-modal') m.style.zIndex = '2760';
+                        });
+                    });
+                }
+                window.LumenViewPerfil?.syncAccountsBudgetUI?.();
+                return res;
+            };
+            wrapped._minimalBudgetWrapped = true;
+            window[fnName] = wrapped;
+        }
+    };
+
+    const bootMinimalBudget = () => {
+        ['renderBudgetView', 'setBudgetDisplayScale', 'openSavingsGoalModal'].forEach(wrapFn);
+        const goalCard = document.getElementById('budget-savings-goal-card');
+        if (goalCard && !goalCard.dataset.minGoalObs) {
+            goalCard.dataset.minGoalObs = '1';
+            new MutationObserver(() => {
+                syncMinimalBudgetSurface();
+                window.LumenViewPerfil?.syncAccountsBudgetUI?.();
+            }).observe(goalCard, { childList: true, subtree: true });
+        }
+        syncMinimalBudgetSurface();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootMinimalBudget, { once: true });
+    } else {
+        bootMinimalBudget();
+    }
+    window.syncMinimalBudgetSurface = syncMinimalBudgetSurface;
+})();
+// ============================================================
+// UI: 5 REGLAS DE PRESUPUESTO OPCIONALES + GUÍA CON EJEMPLOS
+// ============================================================
+(() => {
+    'use strict';
+
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+
+    const fmtMoney = (v) => (typeof window.formatMoney === 'function'
+        ? window.formatMoney(Number(v) || 0)
+        : ('$ ' + Math.round(Number(v) || 0).toLocaleString('es-CO')));
+
+    const fmtComp = (v) => (typeof window.formatCompact === 'function'
+        ? window.formatCompact(Number(v) || 0)
+        : fmtMoney(v));
+
+    const fmtPriv = (v, compact = false) => '<span class="privacy-sensitive">' + esc(compact ? fmtComp(v) : fmtMoney(v)) + '</span>';
+
+    window.getActiveBudgetRuleShortLabel = () => {
+        const mode = financeData?.preferences?.budgetRuleMode || 'none';
+        if (mode === 'none' || typeof window.getBudgetRulesCatalog !== 'function') return 'Libre';
+        const hit = window.getBudgetRulesCatalog().find((r) => r.id === mode);
+        return hit ? hit.shortLabel : 'Libre';
+    };
+
+    window.getActiveBudgetRuleSubtitle = () => {
+        const mode = financeData?.preferences?.budgetRuleMode || 'none';
+        if (mode === 'none' || typeof window.getBudgetRulesCatalog !== 'function') {
+            return 'Opcional \u00b7 Base Cero, 50/30/20, Piso y Capas...';
+        }
+        const hit = window.getBudgetRulesCatalog().find((r) => r.id === mode);
+        return hit ? ('Activa: ' + hit.title + ' \u00b7 Toca para ver o cambiar') : 'Opcional';
+    };
+
+    window.setBudgetRuleMode = (modeKey, { silent = false } = {}) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return false;
+        const allowed = ['none', 'zero_based', 'rule_50_30_20', 'pay_yourself_first', 'biweekly_halves', 'bare_bones_layers'];
+        const nextMode = allowed.includes(modeKey) ? modeKey : 'none';
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.budgetRuleMode = nextMode;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+        if (typeof window.renderBudgetView === 'function') window.renderBudgetView();
+        else window.renderActiveBudgetRuleCard?.();
+        window.updateDashboard?.();
+        window.LumenViewPerfil?.syncAccountsBudgetUI?.();
+
+        if (!silent && typeof window.showLumenToast === 'function') {
+            if (nextMode === 'none') {
+                window.showLumenToast('Presupuesto en modo libre (sin regla fija)', 'info');
+            } else {
+                const hit = (window.getBudgetRulesCatalog?.() || []).find((r) => r.id === nextMode);
+                window.showLumenToast('Regla activada: ' + (hit ? hit.title : nextMode), 'success');
+            }
+        }
+        return true;
+    };
+
+    window.setBareBonesFloorAmount = (rawAmt, { silent = false } = {}) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return false;
+        const cleanVal = Math.max(0, Math.round((Number(rawAmt) || 0) * 100) / 100);
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.bareBonesFloorAmount = cleanVal;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+        if (typeof window.renderBudgetView === 'function') window.renderBudgetView();
+        else window.renderActiveBudgetRuleCard?.();
+        window.LumenViewPerfil?.syncAccountsBudgetUI?.();
+
+        if (!silent && typeof window.showLumenToast === 'function') {
+            window.showLumenToast(
+                cleanVal > 0 ? ('Piso vital fijado en ' + fmtMoney(cleanVal)) : 'Piso vital en c\u00e1lculo autom\u00e1tico por gastos b\u00e1sicos',
+                'success'
+            );
+        }
+        return true;
+    };
+
+    const ensureRuleCardDom = () => {
+        const pageEl = document.getElementById('budget-page-view');
+        if (!pageEl) return null;
+        let card = document.getElementById('budget-active-rule-card');
+        if (!card) {
+            card = document.createElement('div');
+            card.id = 'budget-active-rule-card';
+            card.className = 'lumen-brule-card hidden';
+            const goalCard = document.getElementById('budget-savings-goal-card');
+            if (goalCard && goalCard.parentElement === pageEl) {
+                goalCard.insertAdjacentElement('afterend', card);
+            } else {
+                const hero = pageEl.querySelector('.lumen-hero-card');
+                if (hero) hero.insertAdjacentElement('afterend', card);
+                else pageEl.prepend(card);
+            }
+
+            card.addEventListener('click', (ev) => {
+                const guideBtn = ev.target.closest('[data-brule-open-guide]');
+                if (guideBtn) {
+                    const rId = guideBtn.getAttribute('data-brule-open-guide') || '';
+                    window.openBudgetRulesGuideModal?.(rId);
+                    return;
+                }
+                if (ev.target.closest('[data-brule-open-goal]')) {
+                    window.openSavingsGoalModal?.();
+                    return;
+                }
+                if (ev.target.closest('[data-brule-open-income]')) {
+                    if (typeof window.openOmniModal === 'function') {
+                        window.openOmniModal({ type: 'income' });
+                    }
+                    return;
+                }
+            });
+        }
+        return card;
+    };
+
+    window.renderActiveBudgetRuleCard = () => {
+        if (typeof financeData === 'undefined' || !financeData) return;
+        const card = ensureRuleCardDom();
+        if (!card) return;
+
+        const isLocked = Boolean(window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked'));
+        const isIncomeTab = Boolean(document.getElementById('tab-budget-income')?.classList.contains('active'));
+        const curMode = financeData?.preferences?.budgetRuleMode || 'none';
+
+        if (isLocked || isIncomeTab || curMode === 'none' || typeof window.evaluateActiveBudgetRule !== 'function') {
+            card.classList.add('hidden');
+            card.style.display = 'none';
+            if (isLocked) card.innerHTML = '';
+            return;
+        }
+
+        const refD = (typeof viewDate !== 'undefined' && viewDate) ? viewDate : new Date();
+        const mId = typeof window.getMonthId === 'function' ? window.getMonthId(refD) : '';
+        const ev = window.evaluateActiveBudgetRule(mId);
+        if (!ev || !ev.active || !ev.ruleMeta) {
+            card.classList.add('hidden');
+            card.style.display = 'none';
+            return;
+        }
+
+        const meta = ev.ruleMeta;
+        card.className = 'lumen-brule-card is-' + (meta.tone || 'blue');
+        card.style.display = 'flex';
+
+        const headActions =
+            '<div class="lumen-brule-head-actions">' +
+                '<button type="button" class="lumen-brule-help-btn" data-brule-open-guide="' + esc(meta.id) + '" title="Qu\u00e9 es, c\u00f3mo funciona y ejemplo" aria-label="Ver explicaci\u00f3n y ejemplo">?</button>' +
+                '<button type="button" class="mini-action-btn" data-brule-open-guide="' + esc(meta.id) + '" style="padding:3px 9px; font-size:0.6562rem; font-weight:700;">Regla \u25be</button>' +
+            '</div>';
+
+        let statusTag = '';
+        let bodyHtml = '';
+        let footHtml = '';
+
+        if (ev.mode === 'zero_based') {
+            const zb = ev.zeroBased;
+            if (ev.refIncome <= 0) {
+                statusTag = 'Falta ingreso base';
+                bodyHtml = '<div style="font-size:0.75rem; color:var(--text-muted); line-height:1.4;">Registra tu ingreso del mes o configura tu salario para repartir cada unidad hasta llegar a <b>' + esc(fmtMoney(0)) + '</b>.</div>';
+                footHtml = '<span>Asignado actual: ' + fmtPriv(zb.totalAssigned, true) + '</span><button type="button" class="mini-action-btn" data-brule-open-income="1" style="padding:3px 9px; font-size:0.6562rem; font-weight:800; color:#3b82f6;">+ Ingreso</button>';
+            } else {
+                if (zb.isBalanced) {
+                    statusTag = '\u00a1En Base Cero! (' + esc(fmtMoney(0)) + ')';
+                } else if (zb.unassigned > 0) {
+                    statusTag = 'Por asignar: ' + esc(fmtComp(zb.unassigned));
+                } else {
+                    statusTag = 'Sobreasignado: ' + esc(fmtComp(Math.abs(zb.unassigned)));
+                }
+                const barColor = zb.isBalanced ? 'var(--sem-income)' : (zb.unassigned < 0 ? 'var(--sem-danger)' : '#3b82f6');
+                bodyHtml =
+                    '<div class="lumen-brule-grid-3">' +
+                        '<div class="lumen-brule-cell"><small>Ingreso mes</small><strong>' + fmtPriv(ev.refIncome, true) + '</strong></div>' +
+                        '<div class="lumen-brule-cell"><small>Topes gastos</small><strong>' + fmtPriv(zb.expensesPlanned, true) + '</strong></div>' +
+                        '<div class="lumen-brule-cell"><small>Meta ahorro</small><strong>' + fmtPriv(zb.savingsPlanned, true) + '</strong></div>' +
+                    '</div>' +
+                    '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + zb.assignedPct + '%; background-color:' + barColor + ';"></div></div>';
+                footHtml = zb.isBalanced
+                    ? '<span style="color:var(--sem-income); font-weight:700;">\u2713 Cada moneda de tu ingreso tiene destino asignado.</span>'
+                    : (zb.unassigned > 0
+                        ? '<span>Asigna <b>' + fmtPriv(zb.unassigned) + '</b> en categor\u00edas o en tu Meta de ahorro.</span><button type="button" class="mini-action-btn" data-brule-open-goal="1" style="padding:3px 8px; font-size:0.625rem; font-weight:800;">Meta ahorro</button>'
+                        : '<span style="color:var(--sem-danger);">Reduce <b>' + fmtPriv(Math.abs(zb.unassigned)) + '</b> en topes para cuadrar en 0.</span>');
+            }
+        } else if (ev.mode === 'rule_50_30_20') {
+            const r5 = ev.rule503020;
+            if (ev.refIncome <= 0) {
+                statusTag = 'Falta ingreso base';
+                bodyHtml = '<div style="font-size:0.75rem; color:var(--text-muted); line-height:1.4;">Registra un ingreso o salario para calcular tus techos del <b>50%</b> necesidades, <b>30%</b> gustos y <b>20%</b> ahorro.</div>';
+                footHtml = '<span>Gasto actual: ' + fmtPriv(ev.effectiveTotalSpent, true) + '</span><button type="button" class="mini-action-btn" data-brule-open-income="1" style="padding:3px 9px; font-size:0.6562rem; font-weight:800; color:#8b5cf6;">+ Ingreso</button>';
+            } else {
+                statusTag = 'Real: ' + r5.pctNeedsReal + '% / ' + r5.pctWantsReal + '% / ' + r5.pctSaveReal + '%';
+                const p50 = r5.target50 > 0 ? Math.min(100, Math.round((r5.needsSpent / r5.target50) * 100)) : 0;
+                const p30 = r5.target30 > 0 ? Math.min(100, Math.round((r5.wantsSpent / r5.target30) * 100)) : 0;
+                const p20 = r5.target20 > 0 ? Math.min(100, Math.round((r5.savingsAchieved / r5.target20) * 100)) : 0;
+                bodyHtml =
+                    '<div class="lumen-brule-grid-3">' +
+                        '<div class="lumen-brule-cell"><small>50% B\u00e1sicos</small><strong>' + fmtPriv(r5.needsSpent, true) + '</strong><span class="brule-sub">de ' + fmtPriv(r5.target50, true) + '</span><div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + p50 + '%; background-color:' + (r5.needsSpent > r5.target50 ? 'var(--sem-danger)' : '#3b82f6') + ';"></div></div></div>' +
+                        '<div class="lumen-brule-cell"><small>30% Gustos</small><strong>' + fmtPriv(r5.wantsSpent, true) + '</strong><span class="brule-sub">de ' + fmtPriv(r5.target30, true) + '</span><div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + p30 + '%; background-color:' + (r5.wantsSpent > r5.target30 ? 'var(--sem-alert)' : '#8b5cf6') + ';"></div></div></div>' +
+                        '<div class="lumen-brule-cell"><small>20% Ahorro</small><strong>' + fmtPriv(r5.savingsAchieved, true) + '</strong><span class="brule-sub">meta ' + fmtPriv(r5.target20, true) + '</span><div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + p20 + '%; background-color:var(--sem-income);"></div></div></div>' +
+                    '</div>';
+                footHtml = (r5.needsSpent <= r5.target50 && r5.wantsSpent <= r5.target30)
+                    ? '<span>Tus necesidades y gustos van dentro de los techos 50/30/20.</span>'
+                    : '<span style="color:var(--sem-alert);">' + (r5.needsSpent > r5.target50 ? 'Tus b\u00e1sicos superan el 50% sugerido.' : 'Tus gustos superan el 30% sugerido.') + '</span>';
+            }
+        } else if (ev.mode === 'pay_yourself_first') {
+            const pf = ev.payFirst;
+            if (ev.refIncome <= 0) {
+                statusTag = 'Falta ingreso base';
+                bodyHtml = '<div style="font-size:0.75rem; color:var(--text-muted); line-height:1.4;">Registra tu ingreso para descontar tu ahorro + pagos fijos y calcular tu <b>Bolsa Libre</b>.</div>';
+                footHtml = '<span>Modo minimalista 80/20</span><button type="button" class="mini-action-btn" data-brule-open-income="1" style="padding:3px 9px; font-size:0.6562rem; font-weight:800; color:var(--sem-income);">+ Ingreso</button>';
+            } else {
+                statusTag = pf.freeRemaining >= 0 ? ('Libre: ' + esc(fmtComp(pf.freeRemaining))) : ('Excedido: ' + esc(fmtComp(Math.abs(pf.freeRemaining))));
+                const usedPct = pf.freePoolTotal > 0 ? Math.min(100, Math.round((pf.variableSpent / pf.freePoolTotal) * 100)) : 0;
+                bodyHtml =
+                    '<div class="lumen-brule-grid-3">' +
+                        '<div class="lumen-brule-cell"><small>1\u00b0 Ahorro</small><strong style="color:var(--sem-income);">' + fmtPriv(pf.savingsTarget, true) + '</strong><span class="brule-sub">logrado ' + fmtPriv(pf.savingsAchieved, true) + '</span></div>' +
+                        '<div class="lumen-brule-cell"><small>2\u00b0 Fijos mes</small><strong>' + fmtPriv(pf.fixedReserve, true) + '</strong><span class="brule-sub">protegidos</span></div>' +
+                        '<div class="lumen-brule-cell is-focus"><small>3\u00b0 Bolsa libre</small><strong>' + fmtPriv(Math.max(0, pf.freeRemaining), true) + '</strong><span class="brule-sub">' + fmtPriv(pf.freeDaily, true) + '/d\u00eda</span></div>' +
+                    '</div>' +
+                    '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + usedPct + '%; background-color:' + (pf.freeRemaining < 0 ? 'var(--sem-danger)' : 'var(--sem-income)') + ';"></div></div>';
+                footHtml = '<span>Gastado variable: <b>' + fmtPriv(pf.variableSpent, true) + '</b> de ' + fmtPriv(pf.freePoolTotal, true) + ' libres.</span>' +
+                    (!pf.savingsConfigured ? '<button type="button" class="mini-action-btn" data-brule-open-goal="1" style="padding:3px 8px; font-size:0.625rem; font-weight:800;">Ajustar %</button>' : '');
+            }
+        } else if (ev.mode === 'biweekly_halves') {
+            const bw = ev.biweekly;
+            statusTag = 'Tramo activo: ' + bw.activeHalf;
+            const p1 = bw.halfBudget > 0 ? Math.min(100, Math.round((bw.spent1Q / bw.halfBudget) * 100)) : 0;
+            const p2 = bw.halfBudget > 0 ? Math.min(100, Math.round((bw.spent2Q / bw.halfBudget) * 100)) : 0;
+            bodyHtml =
+                '<div class="lumen-brule-grid-2">' +
+                    '<div class="lumen-brule-cell' + (bw.activeHalf === '1Q' ? ' is-focus' : '') + '">' +
+                        '<small>1ra Quincena (1\u201315)</small>' +
+                        '<strong style="color:' + (bw.rem1Q < 0 ? 'var(--sem-danger)' : 'var(--text-main)') + ';">' + (bw.rem1Q >= 0 ? 'Quedan ' : 'Exceso ') + fmtPriv(Math.abs(bw.rem1Q), true) + '</strong>' +
+                        '<span class="brule-sub">Gastado ' + fmtPriv(bw.spent1Q, true) + ' de ' + fmtPriv(bw.halfBudget, true) + '</span>' +
+                        '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + p1 + '%; background-color:' + (bw.rem1Q < 0 ? 'var(--sem-danger)' : '#d97706') + ';"></div></div>' +
+                    '</div>' +
+                    '<div class="lumen-brule-cell' + (bw.activeHalf === '2Q' ? ' is-focus' : '') + '">' +
+                        '<small>2da Quincena (16\u2013fin)</small>' +
+                        '<strong style="color:' + (bw.rem2Q < 0 ? 'var(--sem-danger)' : 'var(--text-main)') + ';">' + (bw.rem2Q >= 0 ? 'Quedan ' : 'Exceso ') + fmtPriv(Math.abs(bw.rem2Q), true) + '</strong>' +
+                        '<span class="brule-sub">Gastado ' + fmtPriv(bw.spent2Q, true) + ' de ' + fmtPriv(bw.halfBudget, true) + '</span>' +
+                        '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + p2 + '%; background-color:' + (bw.rem2Q < 0 ? 'var(--sem-danger)' : '#d97706') + ';"></div></div>' +
+                    '</div>' +
+                '</div>';
+            footHtml = '<span>Reserva 50% de gastos fijos por quincena: <b>' + fmtPriv(bw.halfFixedReserve, true) + '</b></span>';
+        } else if (ev.mode === 'bare_bones_layers') {
+            const bb = ev.bareBones;
+            const stageNames = { 1: 'Capa 1 \u00b7 Piso Vital', 2: 'Capa 2 \u00b7 Variables', 3: 'Capa 3 \u00b7 Excedente' };
+            statusTag = stageNames[bb.activeLayer] || 'Capa 1';
+            bodyHtml =
+                '<div class="lumen-brule-grid-3">' +
+                    '<div class="lumen-brule-cell' + (bb.activeLayer === 1 ? ' is-focus' : '') + '">' +
+                        '<small>1. Piso Vital</small>' +
+                        '<strong>' + fmtPriv(bb.floorAmount, true) + '</strong>' +
+                        '<span class="brule-sub">' + bb.layer1Pct + '% cubierto</span>' +
+                        '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + bb.layer1Pct + '%; background-color:#0d9488;"></div></div>' +
+                    '</div>' +
+                    '<div class="lumen-brule-cell' + (bb.activeLayer === 2 ? ' is-focus' : '') + '">' +
+                        '<small>2. Variables</small>' +
+                        '<strong>' + fmtPriv(bb.layer2Covered, true) + '</strong>' +
+                        '<span class="brule-sub">' + (bb.activeLayer >= 2 ? ('de ' + fmtPriv(bb.layer2Span, true)) : 'En espera') + '</span>' +
+                        '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + bb.layer2Pct + '%; background-color:#3b82f6;"></div></div>' +
+                    '</div>' +
+                    '<div class="lumen-brule-cell' + (bb.activeLayer === 3 ? ' is-focus' : '') + '">' +
+                        '<small>3. Excedente</small>' +
+                        '<strong style="color:' + (bb.layer3Surplus > 0 ? 'var(--sem-income)' : 'var(--text-main)') + ';">' + fmtPriv(bb.layer3Surplus, true) + '</strong>' +
+                        '<span class="brule-sub">' + (bb.layer3Surplus > 0 ? ('70% ' + fmtPriv(bb.layer3Reserve70, true)) : '70/30 reserva') + '</span>' +
+                        '<div class="lumen-brule-mini-track"><div class="lumen-brule-mini-fill" style="width:' + (bb.layer3Surplus > 0 ? 100 : 0) + '%; background-color:var(--sem-income);"></div></div>' +
+                    '</div>' +
+                '</div>';
+            const pendNote = ev.pendingIncome > 0 ? (' (+' + fmtPriv(ev.pendingIncome, true) + ' por cobrar)') : '';
+            footHtml = bb.missingForFloor > 0
+                ? '<span>Cobrado: <b>' + fmtPriv(ev.collectedIncome, true) + '</b>' + pendNote + ' \u00b7 Faltan <b>' + fmtPriv(bb.missingForFloor, true) + '</b> para cubrir el piso.</span>'
+                : (bb.layer3Surplus > 0
+                    ? '<span style="color:var(--sem-income);">Piso y plan cubiertos \u2713 \u00b7 Blinda <b>' + fmtPriv(bb.layer3Reserve70, true) + '</b> (70%) y disfruta <b>' + fmtPriv(bb.layer3Free30, true) + '</b> (30%).</span>'
+                    : '<span>Piso vital cubierto \u2713 con <b>' + fmtPriv(ev.collectedIncome, true) + '</b> cobrados' + pendNote + '.</span>');
+        }
+
+        card.innerHTML =
+            '<div class="lumen-brule-head">' +
+                '<div class="lumen-brule-head-left">' +
+                    '<span class="lumen-brule-pill">' + esc(meta.shortLabel) + '</span>' +
+                    '<span class="lumen-brule-status-tag">' + statusTag + '</span>' +
+                '</div>' +
+                headActions +
+            '</div>' +
+            bodyHtml +
+            '<div class="lumen-brule-foot">' + footHtml + '</div>';
+    };
+
+    window.openBudgetRulesGuideModal = (focusRuleId = '') => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const catalog = typeof window.getBudgetRulesCatalog === 'function' ? window.getBudgetRulesCatalog() : [];
+        if (catalog.length === 0) return;
+
+        let modalEl = document.getElementById('budget-rules-guide-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'budget-rules-guide-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.innerHTML =
+                '<div class="modal-content sim-modal-shell">' +
+                    '<div class="sim-sheet-head">' +
+                        '<div class="sim-sheet-head-copy">' +
+                            '<h3>Reglas de Presupuesto</h3>' +
+                            '<small>5 m\u00e9todos opcionales \u00b7 Qu\u00e9 son, c\u00f3mo funcionan y ejemplos</small>' +
+                        '</div>' +
+                        '<button type="button" id="close-budget-rules-guide-btn" class="sim-close-x" aria-label="Cerrar">\u2715</button>' +
+                    '</div>' +
+                    '<div class="sim-sheet-body" id="budget-rules-guide-body" style="gap:12px;"></div>' +
+                '</div>';
+            document.body.appendChild(modalEl);
+
+            modalEl.addEventListener('click', (ev) => {
+                if (ev.target === modalEl || ev.target.closest('#close-budget-rules-guide-btn')) {
+                    modalEl.classList.add('hidden');
+                    return;
+                }
+                const selBtn = ev.target.closest('[data-brule-apply]');
+                if (selBtn) {
+                    const chosen = selBtn.getAttribute('data-brule-apply') || 'none';
+                    if (chosen === 'bare_bones_layers') {
+                        const floorInp = modalEl.querySelector('#brule-modal-floor-input');
+                        if (floorInp && floorInp.value.trim()) {
+                            const parsed = typeof window.parseMoneyInput === 'function'
+                                ? window.parseMoneyInput(floorInp.value)
+                                : (parseFloat(floorInp.value.replace(/\./g, '').replace(',', '.')) || 0);
+                            window.setBareBonesFloorAmount?.(parsed, { silent: true });
+                        }
+                    }
+                    window.setBudgetRuleMode?.(chosen);
+                    paintGuideBody();
+                    return;
+                }
+                if (ev.target.closest('#btn-brule-modal-save-floor')) {
+                    const floorInp = modalEl.querySelector('#brule-modal-floor-input');
+                    const parsed = typeof window.parseMoneyInput === 'function'
+                        ? window.parseMoneyInput(floorInp?.value || '0')
+                        : (parseFloat(String(floorInp?.value || '0').replace(/\./g, '').replace(',', '.')) || 0);
+                    window.setBareBonesFloorAmount?.(parsed);
+                    paintGuideBody();
+                    return;
+                }
+                if (ev.target.closest('#btn-brule-modal-auto-floor')) {
+                    window.setBareBonesFloorAmount?.(0);
+                    paintGuideBody();
+                }
+            });
+        }
+
+        const toneStyles = {
+            blue: 'background:rgba(59,130,246,0.14); color:#3b82f6;',
+            purple: 'background:rgba(139,92,246,0.14); color:#8b5cf6;',
+            green: 'background:var(--sem-income-soft); color:var(--sem-income);',
+            amber: 'background:var(--sem-alert-soft); color:#d97706;',
+            teal: 'background:rgba(13,148,136,0.14); color:#0d9488;'
+        };
+
+        const paintGuideBody = () => {
+            const bodyEl = modalEl.querySelector('#budget-rules-guide-body');
+            if (!bodyEl) return;
+            const curMode = financeData?.preferences?.budgetRuleMode || 'none';
+            const customFloor = Math.max(0, Number(financeData?.preferences?.bareBonesFloorAmount) || 0);
+            const evSnap = typeof window.evaluateActiveBudgetRule === 'function' ? window.evaluateActiveBudgetRule() : null;
+            const autoFloorVal = evSnap?.bareBones?.autoFloor || 0;
+
+            const freeCardHtml =
+                '<div class="brule-guide-card' + (curMode === 'none' ? ' is-selected' : '') + '" data-brule-card="none">' +
+                    '<div class="brule-guide-top">' +
+                        '<div class="brule-guide-title-wrap">' +
+                            '<span class="brule-guide-num" style="background:var(--surface-subtle); color:var(--text-muted);">\u2713</span>' +
+                            '<div><strong style="display:block; font-size:0.875rem; color:var(--text-main);">Modo Libre (Predeterminado)</strong><small style="font-size:0.6875rem; color:var(--text-muted);">Interfaz minimalista sin tarjetas gu\u00eda adicionales</small></div>' +
+                        '</div>' +
+                        (curMode === 'none'
+                            ? '<span class="pe-choice-pill">Activo</span>'
+                            : '<button type="button" class="mini-action-btn" data-brule-apply="none" style="padding:5px 11px; font-size:0.6875rem; font-weight:800;">Usar Libre</button>') +
+                    '</div>' +
+                '</div>';
+
+            const cardsHtml = catalog.map((r) => {
+                const isSel = curMode === r.id;
+                const exText = typeof r.buildExample === 'function' ? r.buildExample(fmtMoney) : '';
+                const floorExtraHtml = r.id === 'bare_bones_layers'
+                    ? '<div style="padding:9px 10px; border-radius:11px; background:var(--surface-subtle); border:1px solid var(--border-color); display:flex; flex-direction:column; gap:6px;">' +
+                        '<small style="font-size:0.6875rem; font-weight:700; color:var(--text-main);">Piso vital mensual (opcional \u00b7 vac\u00edo = autom\u00e1tico: ' + esc(fmtMoney(autoFloorVal)) + ')</small>' +
+                        '<div style="display:flex; gap:6px; align-items:center;">' +
+                            '<input type="text" id="brule-modal-floor-input" class="money-input modal-input" inputmode="decimal" value="' + (customFloor > 0 ? esc(typeof window.formatNumberInput === 'function' ? window.formatNumberInput(customFloor) : String(Math.round(customFloor))) : '') + '" placeholder="Autom\u00e1tico (' + esc(fmtComp(autoFloorVal)) + ')" style="flex:1; min-width:0; min-height:34px; padding:5px 9px; font-size:0.8125rem; font-weight:700; border-radius:9px;">' +
+                            '<button type="button" id="btn-brule-modal-save-floor" class="mini-action-btn" style="padding:5px 10px; font-size:0.6875rem; font-weight:800; color:#0d9488;">Fijar</button>' +
+                            (customFloor > 0 ? '<button type="button" id="btn-brule-modal-auto-floor" class="mini-action-btn" style="padding:5px 9px; font-size:0.6875rem;">Auto</button>' : '') +
+                        '</div>' +
+                      '</div>'
+                    : '';
+
+                return (
+                    '<div class="brule-guide-card' + (isSel ? ' is-selected' : '') + '" data-brule-card="' + esc(r.id) + '">' +
+                        '<div class="brule-guide-top">' +
+                            '<div class="brule-guide-title-wrap">' +
+                                '<span class="brule-guide-num" style="' + (toneStyles[r.tone] || toneStyles.blue) + '">' + r.number + '</span>' +
+                                '<div><strong style="display:block; font-size:0.875rem; color:var(--text-main);">' + esc(r.title) + '</strong></div>' +
+                            '</div>' +
+                            '<span class="pe-choice-pill">' + esc(r.tag) + '</span>' +
+                        '</div>' +
+                        '<div class="brule-guide-block"><b>\u00bfQu\u00e9 es?</b> ' + esc(r.whatIs) + '</div>' +
+                        '<div class="brule-guide-block"><b>\u00bfC\u00f3mo funciona?</b> ' + esc(r.howItWorks) + '</div>' +
+                        '<div class="brule-guide-example"><b>Ejemplo:</b> ' + esc(exText) + '</div>' +
+                        floorExtraHtml +
+                        '<div style="display:flex; justify-content:flex-end; gap:8px; padding-top:2px;">' +
+                            (isSel
+                                ? '<button type="button" class="mini-action-btn" data-brule-apply="none" style="padding:6px 12px; font-size:0.7188rem; font-weight:800;">\u2713 Regla activa \u00b7 Desactivar</button>'
+                                : '<button type="button" class="btn btn-primary" data-brule-apply="' + esc(r.id) + '" style="width:auto; min-height:36px; padding:6px 14px; font-size:0.75rem; border-radius:10px;">Activar ' + esc(r.shortLabel) + '</button>') +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+
+            bodyEl.innerHTML = freeCardHtml + cardsHtml;
+        };
+
+        paintGuideBody();
+        modalEl.classList.remove('hidden');
+
+        requestAnimationFrame(() => {
+            const bodyEl = modalEl.querySelector('#budget-rules-guide-body');
+            if (focusRuleId && focusRuleId !== 'none') {
+                const targetCard = bodyEl?.querySelector('[data-brule-card="' + focusRuleId + '"]');
+                if (targetCard) {
+                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+            }
+            if (bodyEl) bodyEl.scrollTop = 0;
+        });
+    };
+
+    window.addEventListener('lumen:vault-locked', () => {
+        const gModal = document.getElementById('budget-rules-guide-modal');
+        if (gModal) {
+            gModal.classList.add('hidden');
+            const b = gModal.querySelector('#budget-rules-guide-body');
+            if (b) b.innerHTML = '';
+        }
+        const rCard = document.getElementById('budget-active-rule-card');
+        if (rCard) {
+            rCard.classList.add('hidden');
+            rCard.innerHTML = '';
+        }
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => window.renderActiveBudgetRuleCard?.(), { once: true });
+    } else {
+        window.renderActiveBudgetRuleCard?.();
+    }
+})();
+// ============================================================
+// LIMPIEZA DE FORMULARIOS DE CATEGORÍA (GASTOS VS. INGRESOS)
+// ============================================================
+(() => {
+    'use strict';
+
+    const normalizePctFieldBox = (rootEl) => {
+        if (!rootEl) return;
+        rootEl.querySelectorAll('input[id*="pct-income"]').forEach((inp) => {
+            inp.style.removeProperty('max-width');
+            const flexParent = inp.parentElement;
+            if (flexParent && flexParent.tagName === 'DIV' && !flexParent.classList.contains('form-group')) {
+                const st = flexParent.getAttribute('style') || '';
+                if (/display\s*:\s*flex/i.test(st)) {
+                    flexParent.style.cssText = 'display:flex; flex-direction:column; align-items:stretch; gap:4px;';
+                    const sm = flexParent.querySelector('small');
+                    if (sm) {
+                        sm.style.fontWeight = '500';
+                        sm.style.lineHeight = '1.35';
+                    }
+                }
+            }
+        });
+    };
+
+    const syncAddCategoryTypeVisibility = () => {
+        const isInc = (typeof currentBudgetType !== 'undefined' && currentBudgetType === 'income')
+            || Boolean(document.getElementById('tab-budget-income')?.classList.contains('active'));
+        const pctGrp = document.getElementById('new-cat-pct-income-group');
+        if (pctGrp) {
+            pctGrp.classList.toggle('hidden', isInc);
+            if (isInc) {
+                const pctInp = document.getElementById('new-cat-pct-income');
+                if (pctInp && pctInp.value) {
+                    pctInp.value = '';
+                    pctInp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+        }
+        normalizePctFieldBox(document.getElementById('add-category-form'));
+    };
+
+    const wrapOpenMonthlyBudgetConfig = () => {
+        const origOpen = window.openMonthlyBudgetConfig;
+        if (typeof origOpen === 'function' && !origOpen._cleanPctWrapped) {
+            const wrapped = function (catName, type = 'expense') {
+                const res = origOpen.apply(this, arguments);
+                const modalEl = document.getElementById('cat-months-modal');
+                if (modalEl) {
+                    const isIncEdit = type === 'income';
+                    normalizePctFieldBox(modalEl);
+                    modalEl.querySelectorAll('input[id*="pct-income"]').forEach((inp) => {
+                        const grp = inp.closest('.form-group, .glass-sub-box') || inp.parentElement;
+                        if (grp) grp.classList.toggle('hidden', isIncEdit);
+                        if (isIncEdit && inp.value) inp.value = '';
+                    });
+                }
+                return res;
+            };
+            wrapped._cleanPctWrapped = true;
+            window.openMonthlyBudgetConfig = wrapped;
+        }
+    };
+
+    const bootCatFormCleanup = () => {
+        syncAddCategoryTypeVisibility();
+        wrapOpenMonthlyBudgetConfig();
+
+        const origRender = window.renderBudgetView;
+        if (typeof origRender === 'function' && !origRender._catFormCleanWrapped) {
+            const wrappedRender = function (...args) {
+                const res = origRender.apply(this, args);
+                syncAddCategoryTypeVisibility();
+                return res;
+            };
+            wrappedRender._catFormCleanWrapped = true;
+            window.renderBudgetView = wrappedRender;
+        }
+
+        document.addEventListener('click', (ev) => {
+            if (ev.target?.closest?.('#tab-budget-expense, #tab-budget-income, [data-bbf-type], #budget-page-view summary, #new-cat-icon-picker')) {
+                setTimeout(() => {
+                    syncAddCategoryTypeVisibility();
+                    document.getElementById('add-category-form')?.dispatchEvent(new Event('change', { bubbles: true }));
+                }, 15);
+            }
+        }, true);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootCatFormCleanup, { once: true });
+    } else {
+        bootCatFormCleanup();
+    }
+})();
+// ============================================================
+// VISTA «AHORROS» EN PRESUPUESTO + TOPE COMPLEMENTARIO % DE INGRESOS
+// ============================================================
+(() => {
+    'use strict';
+
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(s) : String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+    const escA = (s) => (window.escapeAttr ? window.escapeAttr(s) : esc(s));
+
+    const fmtMoney = (v) => (typeof window.formatMoney === 'function'
+        ? window.formatMoney(Number(v) || 0)
+        : ('$ ' + Math.round(Number(v) || 0).toLocaleString('es-CO')));
+    const fmtMoneyHtml = (v) => (typeof window.formatMoneyHtml === 'function'
+        ? window.formatMoneyHtml(Number(v) || 0)
+        : esc(fmtMoney(v)));
+    const fmtComp = (v) => (typeof window.formatCompact === 'function'
+        ? window.formatCompact(Number(v) || 0)
+        : fmtMoney(v));
+
+    window._lumenBudgetSavingsViewActive = false;
+
+    const getRefMonthIncomeNow = () => {
+        const refD = (typeof viewDate !== 'undefined' && viewDate) ? viewDate : new Date();
+        if (typeof window.getReferenceMonthlyIncomeForBudget === 'function') {
+            return Number(window.getReferenceMonthlyIncomeForBudget(refD.getFullYear(), refD.getMonth())) || 0;
+        }
+        return 0;
+    };
+
+    const computePocketMonthContribution = (pocketId, monthId) => {
+        if (!pocketId || !monthId || typeof financeData === 'undefined') return 0;
+        let net = 0;
+        (financeData.transactions || []).forEach((t) => {
+            if (!t || t.isDeleted || t.isAdjustment) return;
+            const closed = typeof window.isTxClosed === 'function' ? window.isTxClosed(t) : (t.status !== 'pending');
+            if (!closed) return;
+            const txM = typeof window.getTxMonthId === 'function' ? window.getTxMonthId(t) : (t.monthId || '');
+            if (txM !== monthId) return;
+            const amt = Math.max(0, Number(t.amount) || 0);
+            if (t.type === 'transfer') {
+                if (String(t.toAccount || '') === String(pocketId) && String(t.account || '') !== String(pocketId)) {
+                    net += amt;
+                } else if (String(t.account || '') === String(pocketId) && String(t.toAccount || '') !== String(pocketId)) {
+                    net -= amt;
+                }
+            } else if (t.type === 'income' && String(t.account || '') === String(pocketId)) {
+                net += amt;
+            } else if (t.type === 'expense' && String(t.account || '') === String(pocketId)) {
+                net -= amt;
+            }
+        });
+        return Math.max(0, Math.round(net * 100) / 100);
+    };
+
+    // --- 1. RENDERIZAR VISTA «AHORROS» EN PRESUPUESTO ---
+    const syncSavingsBudgetView = () => {
+        const pageEl = document.getElementById('budget-page-view');
+        if (!pageEl || typeof financeData === 'undefined' || !financeData) return;
+
+        const isLocked = Boolean(window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked'));
+        const savingsActive = Boolean(window._lumenBudgetSavingsViewActive) && !isLocked;
+
+        const filtersBar = document.getElementById('budget-bento-filters-bar');
+        if (filtersBar && savingsActive) {
+            const firstTrigger = filtersBar.querySelector('button');
+            if (firstTrigger) {
+                const pocketsCnt = Array.isArray(financeData.pockets) ? financeData.pockets.length : 0;
+                const strongEl = firstTrigger.querySelector('strong');
+                const countPill = firstTrigger.querySelector('.history-bento-count-pill');
+                if (strongEl) strongEl.textContent = 'Ahorros';
+                if (countPill) countPill.textContent = String(pocketsCnt);
+            }
+        }
+
+        const addCatDetails = document.getElementById('add-category-form')?.closest('details');
+        const listContainer = document.getElementById('budget-categories-list');
+        const rebBanner = document.getElementById('budget-rebalance-banner');
+        const ruleCard = document.getElementById('budget-active-rule-card');
+        const goalCard = document.getElementById('budget-savings-goal-card');
+
+        let savPanel = document.getElementById('budget-savings-view-panel');
+
+        if (!savingsActive) {
+            if (savPanel) savPanel.classList.add('hidden');
+            if (addCatDetails) addCatDetails.classList.remove('hidden');
+            if (listContainer) listContainer.classList.remove('hidden');
+            return;
+        }
+
+        if (addCatDetails) addCatDetails.classList.add('hidden');
+        if (listContainer) listContainer.classList.add('hidden');
+        if (rebBanner) rebBanner.classList.add('hidden');
+        if (ruleCard) { ruleCard.classList.add('hidden'); ruleCard.style.display = 'none'; }
+        if (goalCard) { goalCard.classList.add('hidden'); goalCard.style.display = 'none'; }
+
+        if (!savPanel) {
+            savPanel = document.createElement('div');
+            savPanel.id = 'budget-savings-view-panel';
+            savPanel.style.cssText = 'display:flex; flex-direction:column; gap:10px; margin-top:4px;';
+            if (listContainer && listContainer.parentElement === pageEl) {
+                listContainer.insertAdjacentElement('beforebegin', savPanel);
+            } else {
+                pageEl.appendChild(savPanel);
+            }
+
+            savPanel.addEventListener('click', (ev) => {
+                if (ev.target.closest('[data-bsav-open-goal]')) {
+                    window.openSavingsGoalModal?.();
+                    return;
+                }
+                if (ev.target.closest('[data-bsav-open-pockets]')) {
+                    if (typeof window.openSavingsSection === 'function') {
+                        window.openSavingsSection('pockets');
+                    } else {
+                        document.getElementById('drawer-pockets')?.click();
+                    }
+                    return;
+                }
+                const depBtn = ev.target.closest('[data-bsav-deposit-pocket]');
+                if (depBtn) {
+                    const pId = depBtn.getAttribute('data-bsav-deposit-pocket') || '';
+                    if (pId && typeof window.openPocketAction === 'function') {
+                        window.openPocketAction(pId, 'deposit');
+                    }
+                }
+            });
+        }
+
+        savPanel.classList.remove('hidden');
+
+        const refD = (typeof viewDate !== 'undefined' && viewDate) ? viewDate : new Date();
+        const curRealD = (typeof currentDate !== 'undefined' && currentDate) ? currentDate : new Date();
+        const viewMId = typeof window.getMonthId === 'function' ? window.getMonthId(refD) : '';
+        const realMId = typeof window.getMonthId === 'function' ? window.getMonthId(curRealD) : '';
+        const [yrNum, moNum] = String(viewMId).split('-').map(Number);
+        const daysInM = (yrNum && moNum) ? new Date(yrNum, moNum, 0).getDate() : 30;
+        const daysLeft = viewMId === realMId ? Math.max(1, daysInM - curRealD.getDate() + 1) : daysInM;
+
+        const goalInfo = typeof window.evaluateMonthlySavingsGoal === 'function'
+            ? window.evaluateMonthlySavingsGoal(viewMId)
+            : { configured: false, targetAmount: 0, pctGoal: 0, fixedGoal: 0, refIncome: 0, pocketSavedNet: 0, flowNet: 0, achieved: 0, remaining: 0, pct: 0, rawPct: 0 };
+
+        const pockets = Array.isArray(financeData.pockets) ? financeData.pockets : [];
+        let sumPocketMonthlyQuotas = 0;
+        const pocketRowsData = pockets.map((p) => {
+            const m = typeof window.computePocketMetrics === 'function'
+                ? window.computePocketMetrics(p)
+                : { balance: (Number(p.principal) || 0) + (Number(p.yields) || 0), goal: Number(p.goal) || 0, activeQuota: Number(p.customQuota) || 0, remaining: 0 };
+            if (m.activeQuota > 0) sumPocketMonthlyQuotas += m.activeQuota;
+            const savedThisMonth = computePocketMonthContribution(p.id, viewMId);
+            return { pocket: p, metrics: m, savedThisMonth };
+        });
+
+        const effectiveTarget = goalInfo.configured
+            ? goalInfo.targetAmount
+            : Math.round(sumPocketMonthlyQuotas * 100) / 100;
+        const achieved = Math.max(0, Number(goalInfo.achieved) || 0);
+        const remToGoal = Math.max(0, Math.round((effectiveTarget - achieved) * 100) / 100);
+        const rawPct = effectiveTarget > 0 ? Math.round((achieved / effectiveTarget) * 100) : (achieved > 0 ? 100 : 0);
+        const clampedPct = Math.min(100, Math.max(0, rawPct));
+
+        const kickerEl = document.getElementById('budget-hero-kicker');
+        const availHeroEl = document.getElementById('budget-hero-available');
+        const dailyMarginEl = document.getElementById('budget-hero-daily-margin');
+        const actualLblEl = document.getElementById('budget-actual-label');
+        const totalActualEl = document.getElementById('budget-total-actual');
+        const plannedLblEl = document.getElementById('budget-planned-label');
+        const totalPlannedEl = document.getElementById('budget-total-planned');
+        const pctNoteEl = document.getElementById('budget-hero-pct-note');
+        const globalBar = document.getElementById('budget-global-progress');
+
+        if (kickerEl) {
+            kickerEl.textContent = effectiveTarget > 0
+                ? (remToGoal <= 0 ? '\u00a1Meta de ahorro cumplida!' : 'Por ahorrar este mes')
+                : 'Ahorrado en el mes';
+        }
+        if (availHeroEl) {
+            const heroNum = effectiveTarget > 0 ? (remToGoal > 0 ? remToGoal : achieved) : achieved;
+            availHeroEl.innerHTML = fmtMoneyHtml(heroNum);
+            availHeroEl.style.color = 'var(--hero-ink)';
+            if (typeof window.fitAmountTextSize === 'function') window.fitAmountTextSize(availHeroEl, heroNum, 30, 19);
+        }
+        if (dailyMarginEl) {
+            if (effectiveTarget > 0 && remToGoal > 0) {
+                dailyMarginEl.textContent = fmtMoney(Math.round((remToGoal / daysLeft) * 100) / 100) + ' / d\u00eda para lograr la meta (' + daysLeft + 'd)';
+            } else if (effectiveTarget > 0) {
+                dailyMarginEl.textContent = 'Superaste tu objetivo mensual de ahorro';
+            } else {
+                dailyMarginEl.textContent = 'Fija una meta en $ o % de tus ingresos';
+            }
+        }
+        if (globalBar) {
+            globalBar.style.width = clampedPct + '%';
+            globalBar.style.backgroundColor = 'var(--hero-accent, #00C49F)';
+        }
+        if (actualLblEl) actualLblEl.textContent = 'Ahorrado a hoy';
+        if (totalActualEl) totalActualEl.innerHTML = fmtMoneyHtml(achieved);
+        if (plannedLblEl) {
+            plannedLblEl.textContent = goalInfo.configured
+                ? (goalInfo.pctGoal > 0 ? ('Meta (' + goalInfo.pctGoal + '% ing.)') : 'Meta mensual')
+                : (sumPocketMonthlyQuotas > 0 ? 'Cuotas bolsillos' : 'Meta mensual');
+        }
+        if (totalPlannedEl) totalPlannedEl.innerHTML = fmtMoneyHtml(effectiveTarget);
+        if (pctNoteEl) pctNoteEl.textContent = effectiveTarget > 0 ? (rawPct + '% cumplido') : 'Sin tope fijo';
+
+        const stripEm = typeof window.stripLeadingEmoji === 'function' ? window.stripLeadingEmoji : ((s) => String(s || ''));
+        const rIcon = typeof window.renderIcon === 'function' ? window.renderIcon : (() => '');
+
+        const goalBadge = goalInfo.configured
+            ? (goalInfo.pctGoal > 0 ? (goalInfo.pctGoal + '% de tus ingresos') : 'Monto mensual fijo')
+            : 'Opcional \u00b7 Sin configurar';
+
+        const pocketsHtml = pocketRowsData.length === 0
+            ? '<div class="sim-empty-state" style="padding:18px 12px;">' +
+                '<strong style="font-size:0.8125rem;">A\u00fan no tienes bolsillos de ahorro</strong>' +
+                '<small>Crea bolsillos por objetivo (emergencias, viaje, inversi\u00f3n) para asignarles un aporte mensual sin mezclar tus ahorros con tus gastos.</small>' +
+                '<button type="button" class="btn btn-primary" data-bsav-open-pockets="1" style="width:auto; min-height:36px; padding:6px 14px; font-size:0.75rem; margin-top:4px;">+ Crear bolsillo</button>' +
+              '</div>'
+            : pocketRowsData.map(({ pocket: p, metrics: m, savedThisMonth }) => {
+                const cleanNm = stripEm(p.name || 'Bolsillo');
+                const tokens = window.LumenTheme?.resolveEntityTokens
+                    ? window.LumenTheme.resolveEntityTokens(p, p.id)
+                    : { softBg: 'var(--accent-soft)', fgOnCard: 'var(--accent)' };
+                const monthTarget = m.activeQuota > 0 ? m.activeQuota : 0;
+                const monthPct = monthTarget > 0 ? Math.min(100, Math.round((savedThisMonth / monthTarget) * 100)) : (savedThisMonth > 0 ? 100 : 0);
+                const goalPct = m.goal > 0 ? Math.min(100, Math.round((m.balance / m.goal) * 100)) : 0;
+
+                return (
+                    '<div class="card bento-card" style="margin:0; padding:13px 14px; border-radius:17px; display:flex; flex-direction:column; gap:9px;">' +
+                        '<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">' +
+                            '<div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">' +
+                                '<span class="entity-icon-box" style="--entity-soft:' + escA(tokens.softBg) + '; --entity-fg:' + escA(tokens.fgOnCard) + ';">' + rIcon(p.icon || 'piggy', 18) + '</span>' +
+                                '<div style="min-width:0; flex:1;">' +
+                                    '<strong style="display:block; font-size:0.875rem; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(cleanNm) + '</strong>' +
+                                    '<small style="display:block; font-size:0.6875rem; color:var(--text-muted);">Acumulado: <b class="privacy-sensitive" style="color:var(--sem-income);">' + fmtMoneyHtml(m.balance) + '</b>' + (m.goal > 0 ? (' de <span class="privacy-sensitive">' + esc(fmtComp(m.goal)) + '</span> (' + goalPct + '%)') : '') + '</small>' +
+                                '</div>' +
+                            '</div>' +
+                            '<button type="button" class="mini-action-btn" data-bsav-deposit-pocket="' + escA(p.id) + '" style="padding:5px 11px; font-size:0.6875rem; font-weight:800; color:var(--sem-income); border-color:color-mix(in srgb, var(--sem-income) 32%, var(--border-color)); background:var(--sem-income-soft); flex-shrink:0;">+ Abonar</button>' +
+                        '</div>' +
+                        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.7188rem; color:var(--text-muted);">' +
+                            '<span>Aportado este mes: <b class="privacy-sensitive" style="color:var(--text-main);">' + fmtMoneyHtml(savedThisMonth) + '</b></span>' +
+                            '<span>' + (monthTarget > 0 ? ('Cuota mes: <b class="privacy-sensitive" style="color:var(--text-main);">' + fmtMoneyHtml(monthTarget) + '</b>') : 'Aporte libre') + '</span>' +
+                        '</div>' +
+                        (monthTarget > 0
+                            ? '<div class="lumen-brule-mini-track" style="margin-top:0;"><div class="lumen-brule-mini-fill" style="width:' + monthPct + '%; background-color:var(--sem-income);"></div></div>'
+                            : '') +
+                    '</div>'
+                );
+            }).join('');
+
+        savPanel.innerHTML =
+            '<div class="card bento-card" style="margin:0; padding:14px 15px; border-radius:18px; border-left:3.5px solid var(--sem-income); display:flex; flex-direction:column; gap:10px;">' +
+                '<div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">' +
+                    '<div style="min-width:0; flex:1;">' +
+                        '<span style="display:inline-block; font-size:0.625rem; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--sem-income); margin-bottom:2px;">' + esc(goalBadge) + '</span>' +
+                        '<strong style="display:block; font-size:0.9375rem; font-weight:800; color:var(--text-main);">Meta de ahorro del mes</strong>' +
+                        '<small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38; margin-top:2px;">Presupuesta tu ahorro en monto fijo ($) o como % de tus ingresos sin mezclarlo con tus gastos.</small>' +
+                    '</div>' +
+                    '<button type="button" class="btn btn-primary" data-bsav-open-goal="1" style="width:auto; min-height:34px; padding:5px 12px; font-size:0.7188rem; border-radius:10px; flex-shrink:0;">' + (goalInfo.configured ? 'Editar meta' : 'Fijar meta') + '</button>' +
+                '</div>' +
+                '<div class="lumen-brule-grid-2">' +
+                    '<div class="lumen-brule-cell"><small>Traslados a bolsillos</small><strong style="color:var(--sem-income);" class="privacy-sensitive">' + fmtMoneyHtml(goalInfo.pocketSavedNet || 0) + '</strong></div>' +
+                    '<div class="lumen-brule-cell"><small>Balance neto del mes</small><strong style="color:' + ((goalInfo.flowNet || 0) >= 0 ? 'var(--sem-income)' : 'var(--sem-danger)') + ';" class="privacy-sensitive">' + fmtMoneyHtml(goalInfo.flowNet || 0) + '</strong></div>' +
+                '</div>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 2px 0 2px;">' +
+                '<strong style="font-size:0.875rem; font-weight:800; color:var(--text-main);">Plan mensual por Bolsillos (' + pocketRowsData.length + ')</strong>' +
+                '<button type="button" class="section-link-btn" data-bsav-open-pockets="1">Abrir Bolsillos \u203a</button>' +
+            '</div>' +
+            pocketsHtml;
+    };
+
+    const injectSavingsOptionIntoSheet = () => {
+        const secView = document.getElementById('bbf-sec-view');
+        const groupCard = secView?.querySelector('.hbf-group-card');
+        if (!groupCard || groupCard.querySelector('[data-bbf-type="savings"]')) return;
+
+        const archRow = groupCard.querySelector('[data-bbf-toggle="archived"]');
+        const pocketsCnt = Array.isArray(financeData?.pockets) ? financeData.pockets.length : 0;
+        const savActive = Boolean(window._lumenBudgetSavingsViewActive);
+        const rIcon = typeof window.renderIcon === 'function' ? window.renderIcon : (() => '\u25ce');
+        const svgCheck = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+        if (savActive) {
+            groupCard.querySelectorAll('[data-bbf-type="expense"], [data-bbf-type="income"]').forEach((b) => {
+                b.classList.remove('is-active');
+                b.querySelector('.hbf-opt-check')?.remove();
+            });
+        }
+
+        const savBtn = document.createElement('button');
+        savBtn.type = 'button';
+        savBtn.className = 'hbf-option-row' + (savActive ? ' is-active' : '');
+        savBtn.setAttribute('data-bbf-type', 'savings');
+        savBtn.innerHTML =
+            '<span class="hbf-opt-left">' +
+                '<span class="hbf-opt-icon is-inc">' + rIcon('piggy', 15) + '</span>' +
+                '<span class="bbf-opt-stack">' +
+                    '<span class="hbf-opt-label">Ahorros</span>' +
+                    '<small class="bbf-opt-sub">Meta mensual en $ o % y cuotas de bolsillos</small>' +
+                '</span>' +
+            '</span>' +
+            '<span class="hbf-opt-right">' +
+                '<span class="history-bento-count-pill">' + pocketsCnt + '</span>' +
+                (savActive ? ('<span class="hbf-opt-check" aria-hidden="true">' + svgCheck + '</span>') : '') +
+            '</span>';
+
+        if (archRow) groupCard.insertBefore(savBtn, archRow);
+        else groupCard.appendChild(savBtn);
+    };
+
+    // --- 2. MODO DUAL COMPLEMENTARIO ($ FIJO | % SOBRE INGRESOS) AL CREAR Y EDITAR CATEGORÍA ---
+    const mountAddCategoryDualLimitToggle = () => {
+        const limitGrp = document.getElementById('new-cat-limit-group');
+        const pctGrp = document.getElementById('new-cat-pct-income-group');
+        if (!limitGrp || !pctGrp) return;
+        pctGrp.classList.add('hidden');
+
+        const allowPct = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_percent_income');
+        const isInc = (typeof currentBudgetType !== 'undefined' && currentBudgetType === 'income')
+            || Boolean(document.getElementById('tab-budget-income')?.classList.contains('active'));
+
+        let switchBar = document.getElementById('new-cat-limit-mode-pills');
+        if (!switchBar) {
+            const lbl = limitGrp.querySelector('label');
+            if (lbl) {
+                const headWrap = document.createElement('div');
+                headWrap.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px;';
+                lbl.parentElement.insertBefore(headWrap, lbl);
+                headWrap.appendChild(lbl);
+
+                switchBar = document.createElement('div');
+                switchBar.id = 'new-cat-limit-mode-pills';
+                switchBar.style.cssText = 'display:inline-flex; gap:3px; padding:2px; border-radius:8px; background:var(--surface-subtle); border:1px solid var(--border-color); flex-shrink:0;';
+                switchBar.innerHTML =
+                    '<button type="button" data-newcat-lmode="fixed" class="active" style="appearance:none; border:none; padding:2px 8px; border-radius:6px; font-size:0.6562rem; font-weight:800; cursor:pointer; background:var(--surface-card); color:var(--text-main);">$ Fijo</button>' +
+                    '<button type="button" data-newcat-lmode="pct" style="appearance:none; border:none; padding:2px 8px; border-radius:6px; font-size:0.6562rem; font-weight:800; cursor:pointer; background:transparent; color:var(--text-muted);">% Ingreso</button>';
+                headWrap.appendChild(switchBar);
+
+                let inlinePctBox = document.getElementById('new-cat-inline-pct-wrap');
+                if (!inlinePctBox) {
+                    inlinePctBox = document.createElement('div');
+                    inlinePctBox.id = 'new-cat-inline-pct-wrap';
+                    inlinePctBox.className = 'hidden';
+                    inlinePctBox.innerHTML =
+                        '<input type="text" id="new-cat-pct-fast-proxy" data-no-lumen-calc="1" inputmode="decimal" maxlength="6" placeholder="Ej. 25 (% m\u00e1ximo sobre tus ingresos del mes)">' +
+                        '<small id="new-cat-pct-fast-hint" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:4px; line-height:1.35;">Complemento opcional: calcula el tope autom\u00e1ticamente seg\u00fan tu ingreso mensual.</small>';
+                    limitGrp.appendChild(inlinePctBox);
+
+                    const realPctInp = document.getElementById('new-cat-pct-income');
+                    const proxyInp = inlinePctBox.querySelector('#new-cat-pct-fast-proxy');
+                    const hintEl = inlinePctBox.querySelector('#new-cat-pct-fast-hint');
+
+                    const updateFastHint = () => {
+                        const rawV = parseFloat(String(proxyInp.value || '').replace(',', '.')) || 0;
+                        const cleanPct = rawV > 0 ? Math.min(100, Math.round(rawV * 100) / 100) : 0;
+                        if (realPctInp) {
+                            realPctInp.value = cleanPct > 0 ? String(cleanPct).replace('.', ',') : '';
+                            realPctInp.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                        const refInc = getRefMonthIncomeNow();
+                        if (hintEl) {
+                            if (cleanPct > 0 && refInc > 0) {
+                                hintEl.innerHTML = '<b style="color:var(--accent);">' + String(cleanPct).replace('.', ',') + '%</b> equivale este mes a <b class="privacy-sensitive" style="color:var(--text-main);">' + fmtMoneyHtml(Math.round(refInc * cleanPct) / 100) + '</b>';
+                            } else {
+                                hintEl.textContent = 'Complemento opcional: calcula el tope autom\u00e1ticamente seg\u00fan tu ingreso mensual.';
+                            }
+                        }
+                    };
+                    proxyInp?.addEventListener('input', updateFastHint);
+
+                    document.getElementById('add-category-form')?.addEventListener('reset', () => {
+                        if (proxyInp) proxyInp.value = '';
+                        setNewCatMode('fixed');
+                    });
+                }
+
+                const setNewCatMode = (mode) => {
+                    const usePct = mode === 'pct' && !isInc && allowPct;
+                    const moneyInp = document.getElementById('new-cat-limit');
+                    const fastWrap = document.getElementById('new-cat-inline-pct-wrap');
+                    const realPct = document.getElementById('new-cat-pct-income');
+                    const fastInp = document.getElementById('new-cat-pct-fast-proxy');
+                    if (moneyInp) moneyInp.classList.toggle('hidden', usePct);
+                    if (fastWrap) fastWrap.classList.toggle('hidden', !usePct);
+                    if (!usePct) {
+                        if (realPct) realPct.value = '';
+                        if (fastInp) fastInp.value = '';
+                    } else if (moneyInp) {
+                        moneyInp.value = '';
+                    }
+                    switchBar.querySelectorAll('[data-newcat-lmode]').forEach((b) => {
+                        const act = (b.getAttribute('data-newcat-lmode') === (usePct ? 'pct' : 'fixed'));
+                        b.classList.toggle('active', act);
+                        b.style.background = act ? 'var(--surface-card)' : 'transparent';
+                        b.style.color = act ? 'var(--text-main)' : 'var(--text-muted)';
+                    });
+                };
+                switchBar._setMode = setNewCatMode;
+
+                switchBar.addEventListener('click', (ev) => {
+                    const btn = ev.target.closest('[data-newcat-lmode]');
+                    if (!btn) return;
+                    setNewCatMode(btn.getAttribute('data-newcat-lmode') || 'fixed');
+                });
+            }
+        }
+
+        if (switchBar) {
+            const hideToggle = isInc || !allowPct;
+            switchBar.classList.toggle('hidden', hideToggle);
+            switchBar.style.display = hideToggle ? 'none' : 'inline-flex';
+            if (hideToggle && typeof switchBar._setMode === 'function') {
+                switchBar._setMode('fixed');
+            }
+        }
+    };
+
+    const enhanceEditCategoryModalWithPct = (catName, type) => {
+        const modalEl = document.getElementById('cat-months-modal');
+        const genBox = document.getElementById('cat-general-limit-box');
+        const budgetCard = genBox?.closest('.glass-sub-box');
+        if (!modalEl || !budgetCard || typeof financeData === 'undefined') return;
+
+        modalEl.dataset.editingCatType = type;
+        modalEl.dataset.editingCatName = catName;
+
+        const allowPct = type === 'expense' && (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_percent_income'));
+        let pctWrap = document.getElementById('cat-edit-pct-complement-box');
+
+        if (!pctWrap) {
+            pctWrap = document.createElement('div');
+            pctWrap.id = 'cat-edit-pct-complement-box';
+            pctWrap.style.cssText = 'margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border-color);';
+            pctWrap.innerHTML =
+                '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px;">' +
+                    '<span style="font-size:0.6875rem; font-weight:800; color:var(--text-main);">Modo de tope en esta categor\u00eda</span>' +
+                    '<span class="pe-choice-pill">Complemento</span>' +
+                '</div>' +
+                '<div class="segmented-control" id="cat-edit-mode-segmented" style="margin-bottom:0;">' +
+                    '<button type="button" class="segmented-btn active" data-catedit-mode="fixed" style="font-size:0.7188rem; padding:6px;">Monto fijo ($)</button>' +
+                    '<button type="button" class="segmented-btn" data-catedit-mode="pct" style="font-size:0.7188rem; padding:6px;">% sobre ingresos</button>' +
+                '</div>' +
+                '<div id="cat-edit-pct-fields" class="hidden" style="margin-top:9px;">' +
+                    '<label for="cat-edit-pct-income-input" style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Porcentaje m\u00e1ximo sobre tus ingresos del mes (%)</label>' +
+                    '<input type="text" id="cat-edit-pct-income-input" data-no-lumen-calc="1" inputmode="decimal" maxlength="6" placeholder="Ej. 25 (para 25% de tus ingresos)">' +
+                    '<small id="cat-edit-pct-live-equiv" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:5px; line-height:1.35;"></small>' +
+                '</div>';
+            budgetCard.insertBefore(pctWrap, budgetCard.firstChild);
+
+            const applyEditModeUI = (mode) => {
+                const usePct = mode === 'pct';
+                pctWrap.dataset.activeMode = usePct ? 'pct' : 'fixed';
+                pctWrap.querySelectorAll('[data-catedit-mode]').forEach((b) => {
+                    b.classList.toggle('active', b.getAttribute('data-catedit-mode') === (usePct ? 'pct' : 'fixed'));
+                });
+                document.getElementById('cat-edit-pct-fields')?.classList.toggle('hidden', !usePct);
+                Array.from(budgetCard.children).forEach((ch) => {
+                    if (ch === pctWrap) return;
+                    if (usePct) {
+                        ch.dataset.prevHiddenByPct = ch.classList.contains('hidden') ? '1' : '0';
+                        ch.classList.add('hidden');
+                    } else if (ch.dataset.prevHiddenByPct !== undefined) {
+                        if (ch.dataset.prevHiddenByPct === '0') ch.classList.remove('hidden');
+                        delete ch.dataset.prevHiddenByPct;
+                    }
+                });
+            };
+            pctWrap._applyEditModeUI = applyEditModeUI;
+
+            const refreshEditPctEquiv = () => {
+                const inp = document.getElementById('cat-edit-pct-income-input');
+                const hint = document.getElementById('cat-edit-pct-live-equiv');
+                if (!inp || !hint) return;
+                const val = parseFloat(String(inp.value || '').replace(',', '.')) || 0;
+                const cleanP = val > 0 ? Math.min(100, Math.round(val * 100) / 100) : 0;
+                const refInc = getRefMonthIncomeNow();
+                if (cleanP > 0 && refInc > 0) {
+                    hint.innerHTML = '<b style="color:var(--accent);">' + String(cleanP).replace('.', ',') + '%</b> de tu ingreso mensual equivale hoy a <b class="privacy-sensitive" style="color:var(--text-main);">' + fmtMoneyHtml(Math.round(refInc * cleanP) / 100) + '</b> (las dem\u00e1s categor\u00edas conservan su presupuesto normal).';
+                } else {
+                    hint.textContent = 'Ej. Vivienda = 25% m\u00e1ximo sobre el ingreso del mes. Convive con tus dem\u00e1s categor\u00edas en monto fijo.';
+                }
+            };
+            pctWrap._refreshEditPctEquiv = refreshEditPctEquiv;
+
+            pctWrap.querySelector('#cat-edit-mode-segmented')?.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-catedit-mode]');
+                if (!btn) return;
+                applyEditModeUI(btn.getAttribute('data-catedit-mode') || 'fixed');
+                refreshEditPctEquiv();
+            });
+            pctWrap.querySelector('#cat-edit-pct-income-input')?.addEventListener('input', refreshEditPctEquiv);
+        }
+
+        if (!allowPct) {
+            pctWrap.classList.add('hidden');
+            pctWrap._applyEditModeUI?.('fixed');
+            return;
+        }
+
+        pctWrap.classList.remove('hidden');
+        const catObj = (financeData.categories?.expense || []).find((c) => c && c.name === catName);
+        const curPct = Number(catObj?.pctOfIncome) || 0;
+        const pctInp = document.getElementById('cat-edit-pct-income-input');
+        if (pctInp) pctInp.value = curPct > 0 ? String(curPct).replace('.', ',') : '';
+        pctWrap._applyEditModeUI?.(curPct > 0 ? 'pct' : 'fixed');
+        pctWrap._refreshEditPctEquiv?.();
+    };
+
+    document.getElementById('cat-months-form')?.addEventListener('submit', () => {
+        const modalEl = document.getElementById('cat-months-modal');
+        const pctWrap = document.getElementById('cat-edit-pct-complement-box');
+        if (!modalEl || !pctWrap || modalEl.dataset.editingCatType !== 'expense') return;
+
+        const targetName = (document.getElementById('cat-edit-name-input')?.value || '').trim()
+            || document.getElementById('cat-months-target-name')?.value || '';
+        setTimeout(() => {
+            const catObj = (financeData?.categories?.expense || []).find((c) => c && c.name === targetName);
+            if (!catObj) return;
+            const isPctMode = !pctWrap.classList.contains('hidden') && pctWrap.dataset.activeMode === 'pct';
+            const rawVal = parseFloat(String(document.getElementById('cat-edit-pct-income-input')?.value || '').replace(',', '.')) || 0;
+            if (isPctMode && rawVal > 0) {
+                catObj.pctOfIncome = Math.min(100, Math.round(rawVal * 100) / 100);
+            } else {
+                delete catObj.pctOfIncome;
+            }
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            window.renderBudgetView?.();
+            window.updateDashboard?.();
+        }, 10);
+    });
+
+    const decoratePctBadgesOnCards = () => {
+        if (window._lumenBudgetSavingsViewActive || typeof financeData === 'undefined') return;
+        const listEl = document.getElementById('budget-categories-list');
+        if (!listEl) return;
+        listEl.querySelectorAll('article.budget-cat-card').forEach((card) => {
+            if (card.querySelector('.lumen-cat-pct-badge')) return;
+            const cfgBtn = card.querySelector('[data-lumen-cmd="openMonthlyBudgetConfig"]');
+            if (!cfgBtn) return;
+            let args = null;
+            try { args = JSON.parse(cfgBtn.getAttribute('data-lumen-args') || '[]'); } catch (_) {}
+            if (!Array.isArray(args) || args[1] === 'income') return;
+            const catObj = (financeData.categories?.expense || []).find((c) => c && c.name === args[0]);
+            const pct = Number(catObj?.pctOfIncome) || 0;
+            if (pct <= 0) return;
+            const titleHost = card.querySelector('h4, strong');
+            if (titleHost) {
+                const pill = document.createElement('span');
+                pill.className = 'widget-badge lumen-cat-pct-badge';
+                pill.style.cssText = 'font-size:0.5938rem; padding:1px 7px; margin-left:6px; vertical-align:middle;';
+                pill.textContent = String(pct).replace('.', ',') + '% ing.';
+                titleHost.appendChild(pill);
+            }
+        });
+    };
+
+    const bootSavingsAndPctComplement = () => {
+        const origRender = window.renderBudgetView;
+        if (typeof origRender === 'function' && !origRender._savingsAndPctWrapped) {
+            const wrapped = function (...args) {
+                const res = origRender.apply(this, args);
+                mountAddCategoryDualLimitToggle();
+                decoratePctBadgesOnCards();
+                syncSavingsBudgetView();
+                return res;
+            };
+            wrapped._savingsAndPctWrapped = true;
+            window.renderBudgetView = wrapped;
+        }
+
+        const origOpenCat = window.openMonthlyBudgetConfig;
+        if (typeof origOpenCat === 'function' && !origOpenCat._pctComplementWrapped) {
+            const wrappedOpen = function (catName, type = 'expense') {
+                const res = origOpenCat.apply(this, arguments);
+                enhanceEditCategoryModalWithPct(catName, type);
+                return res;
+            };
+            wrappedOpen._pctComplementWrapped = true;
+            window.openMonthlyBudgetConfig = wrappedOpen;
+        }
+
+        document.addEventListener('click', (ev) => {
+            const bbfBtn = ev.target.closest?.('[data-bbf-type]');
+            if (bbfBtn) {
+                const chosenType = bbfBtn.getAttribute('data-bbf-type') || 'expense';
+                if (chosenType === 'savings') {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    window._lumenBudgetSavingsViewActive = true;
+                    document.getElementById('budget-bento-filter-modal')?.classList.add('hidden');
+                    window.renderBudgetView?.();
+                    return;
+                }
+                if (window._lumenBudgetSavingsViewActive) {
+                    window._lumenBudgetSavingsViewActive = false;
+                }
+            }
+            if (ev.target.closest?.('#tab-budget-expense, #tab-budget-income')) {
+                window._lumenBudgetSavingsViewActive = false;
+            }
+            if (ev.target.closest?.('#budget-bento-filters-bar button')) {
+                requestAnimationFrame(injectSavingsOptionIntoSheet);
+            }
+        }, true);
+
+        const bodyObs = new MutationObserver(() => {
+            if (document.getElementById('bbf-sec-view')) {
+                injectSavingsOptionIntoSheet();
+            }
+        });
+        if (document.body) bodyObs.observe(document.body, { childList: true, subtree: true });
+
+        window.addEventListener('lumen:vault-locked', () => {
+            window._lumenBudgetSavingsViewActive = false;
+            const sp = document.getElementById('budget-savings-view-panel');
+            if (sp) { sp.classList.add('hidden'); sp.innerHTML = ''; }
+        });
+
+        mountAddCategoryDualLimitToggle();
+        decoratePctBadgesOnCards();
+        syncSavingsBudgetView();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootSavingsAndPctComplement, { once: true });
+    } else {
+        bootSavingsAndPctComplement();
+    }
+})();

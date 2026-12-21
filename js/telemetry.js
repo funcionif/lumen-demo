@@ -90,6 +90,7 @@
     const isTelemetryEnabled = () => {
         if (IS_DEMO) return true;
         if (globalThis.LumenSecurity?.isVaultLocked?.()) return false;
+        if (typeof globalThis.hasAcceptedLumenLegalV231 === 'function' && !globalThis.hasAcceptedLumenLegalV231()) return false;
         return getOptInPref();
     };
 

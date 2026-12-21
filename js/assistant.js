@@ -2184,15 +2184,15 @@
                     : '';
 
                 return {
-                    title: 'Prestar Tarjeta, Cupo (Addi) o Crédito',
-                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo (Addi)</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>. Ahí defines cuotas, fianza, si paga directo o te transfiere y (en TC con intereses) si cobras <b>solo el capital</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu TC o Addi, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te pasan la plata a tu cuenta bancaria, suma a tu tope de Consignaciones.')}`
+                    title: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo / BNPL</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>. Ahí defines cuotas, fianza, si paga directo o te transfiere y (en TC con intereses) si cobras <b>solo el capital</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu Tarjeta o Cupo, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te pasan la plata a tu cuenta bancaria, suma a tu tope de Consignaciones.')}`
                 };
             }
         },
         // H-31: Radar BNPL (Addi / Sistecrédito)
         {
             id: 'H-31',
-            label: 'Radar Addi / Sistecrédito (BNPL)',
+            label: 'Radar de Cupos Rotativos y BNPL',
             family: 'deudas',
             phrases: ['cuanto debo en addi', 'cuanto debo en sistecredito', 'como voy con addi', 'como voy con sistecredito', 'saldo en addi', 'saldo en sistecredito'],
             keywords: ['addi', 'sistecredito', 'bnpl', 'microcredito'],
@@ -2226,7 +2226,7 @@
                     const sumTx = r2(bnplTxs.reduce((s, t) => s + r2(t.amount), 0));
                     msg += `En este periodo registras <b>${plural(bnplTxs.length, 'movimiento asociado', 'movimientos asociados')}</b> por <b>${fmt(sumTx)}</b>.`;
                 }
-                if (!msg) return { title: 'Sin registros Addi / Sistecrédito', answer: 'No encontré cuentas ni compras activas con Addi o Sistecrédito en este periodo.' };
+                if (!msg) return { title: 'Sin registros en Cupos / BNPL', answer: 'No encontré cuentas ni compras activas en cupos rotativos o BNPL en este periodo.' };
                 return {
                     title: 'Radar de compras a cuotas sin tarjeta',
                     answer: `<span style="color:var(--accent);">${SVG.card}</span> ${msg}${renderTip('Aunque estas plataformas dividen compras pequeñas, juntar varias al tiempo puede apretar tu flujo quincenal.')}`
@@ -3608,8 +3608,8 @@
                 : '';
 
             return {
-                title: 'Prestar Tarjeta, Cupo (Addi) o Crédito',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo (Addi)</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>. Ahí defines cuotas, fianza, si paga directo o te transfiere y (en TC con intereses) si cobras <b>solo el capital</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu TC/Addi, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te pasan la plata a tu cuenta bancaria, suma a tu tope de Consignaciones.')}`
+                title: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo / BNPL</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>. Ahí defines cuotas, fianza, si paga directo o te transfiere y (en TC con intereses) si cobras <b>solo el capital</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu Tarjeta o Cupo, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te pasan la plata a tu cuenta bancaria, suma a tu tope de Consignaciones.')}`
             };
         }
 
@@ -3626,7 +3626,7 @@
                 const movLbl = bnplTxs.length === 1 ? '1 movimiento asociado' : `${bnplTxs.length} movimientos asociados`;
                 msg += `Este mes registras <b>${movLbl}</b> por <b>${fmt(sumTx)}</b>.`;
             }
-            if (!msg) return { title: 'Sin registros Addi / Sistecredito', answer: 'No encontré cuentas ni compras activas con Addi o Sistecredito este mes.' };
+            if (!msg) return { title: 'Sin registros en Cupos / BNPL', answer: 'No encontré cuentas ni compras activas en cupos rotativos o BNPL en este periodo.' };
             return {
                 title: 'Radar de compras a cuotas sin tarjeta',
                 answer: `<span style="color:var(--accent);">${SVG.card}</span> ${msg}${renderTip('Aunque estas plataformas dividen compras pequeñas, juntar varias al tiempo puede apretar tu flujo quincenal.')}`
@@ -5251,7 +5251,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             found = pool.filter((t) => Math.abs(r2(t.amount) - ctx.extAmt) <= tol);
         } else if (searchTokens.length > 0) {
             found = pool.filter((t) => {
-                const hay = normalizeText(`${t.description || ''} ${t.category || ''} ${t.subcategory || ''}`);
+                const tagsTxt = Array.isArray(t.tags) ? t.tags.join(' ') : '';
+                const hay = normalizeText(`${t.description || ''} ${t.merchant || ''} ${t.category || ''} ${t.subcategory || ''} ${tagsTxt}`);
                 return searchTokens.every((tok) => hay.includes(tok));
             });
         } else if (ctx.entities?.horizonteTemporal) {
@@ -5269,9 +5270,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             : (isRecentCreditSale ? 'una venta por cobrar' : (isRecentCxcCol ? 'un cobro a favor' : (recent.type === 'income' ? 'un ingreso' : (recent.type === 'transfer' ? 'una transferencia' : 'un gasto'))));
         const catLabel = cleanLabel(isRecentCxcCol ? (recent.realizedCategory || 'Cobro a favor') : (recent.category || (recent.type === 'transfer' ? 'Transferencia' : 'Movimiento')));
         const safeDate = esc(recent.date || '');
+        const merchSuffix = recent.merchant ? ` en <b>${esc(recent.merchant)}</b>` : '';
         const msg = ctx.extAmt >= 1000
-            ? `Encontré ${typeLabel} cercano a <b>${fmt(ctx.extAmt)}</b> el <b>${safeDate}</b> en <b>${catLabel}</b> ("${cleanLabel(recent.description)}") por <b>${fmt(recent.amount)}</b>.`
-            : `El último registro encontrado${scopeNote} fue ${typeLabel} el <b>${safeDate}</b> en <b>${catLabel}</b> ("${cleanLabel(recent.description)}") por <b>${fmt(recent.amount)}</b>.`;
+            ? `Encontré ${typeLabel} cercano a <b>${fmt(ctx.extAmt)}</b> el <b>${safeDate}</b> en <b>${catLabel}</b>${merchSuffix} ("${cleanLabel(recent.description)}") por <b>${fmt(recent.amount)}</b>.`
+            : `El último registro encontrado${scopeNote} fue ${typeLabel} el <b>${safeDate}</b> en <b>${catLabel}</b>${merchSuffix} ("${cleanLabel(recent.description)}") por <b>${fmt(recent.amount)}</b>.`;
         const multiNote = found.length > 1
             ? renderTip(`En total encontré ${plural(found.length, 'movimiento coincidente', 'movimientos coincidentes')} que suman ${fmt(totalFound)}.`)
             : '';
@@ -5342,7 +5344,241 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         };
     };
 
-    const NON_COMPOUND_PHRASE_RE = /\b(50\s*[\/ ]\s*30\s*[\/ ]\s*20|activos\s+y\s+pasivos|cortes\s+y\s+pagos|cortan\s+y\s+vencen|cesantias\s+e\s+intereses|cdt\s+y\s+cdat|pin\s+y\s+(?:huella|clave)|privacidad\s+y\s+copia|informacion\s+y\s+como\s+hago\s+backup|mayor\s+saldo)\b/;
+    // --- HABILIDADES v2.3.1: COMERCIOS, CUENTAS REMUNERADAS, META DE AHORRO Y LUMEN EN PC ---
+    const findMatchingMerchantInData = (ctx) => {
+        const qNorm = ctx.q || '';
+        if (!qNorm || qNorm.length < 3) return '';
+        const seen = new Map();
+        (ctx.data?.transactions || []).forEach((t) => {
+            if (!t || t.isDeleted || !t.merchant) return;
+            const rawM = String(t.merchant).trim();
+            const normM = normalizeText(rawM);
+            if (normM.length >= 3 && !seen.has(normM)) seen.set(normM, rawM);
+        });
+        let bestRaw = '';
+        let bestLen = 0;
+        seen.forEach((rawM, normM) => {
+            const re = new RegExp(`(?:^|\\s)${normM.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
+            if (re.test(qNorm) && normM.length > bestLen) {
+                bestLen = normM.length;
+                bestRaw = rawM;
+            }
+        });
+        return bestRaw;
+    };
+
+    registerLumiSkills([
+        {
+            id: 'H-61',
+            family: 'expenses_merchant',
+            label: 'Gastos por comercio o establecimiento',
+            priority: 90,
+            phraseWeight: 82,
+            phrases: [
+                'principales comercios',
+                'top comercios',
+                'donde gaste mas',
+                'donde compro mas',
+                'en que comercio gaste',
+                'en que tienda gaste',
+                'gastos por comercio',
+                'compras por comercio'
+            ],
+            keywords: ['comercio', 'comercios', 'establecimiento', 'establecimientos', 'tienda', 'tiendas', 'supermercado'],
+            customScore: (ctx) => {
+                let bonus = 0;
+                if (/\b(comercios?|establecimientos?|tiendas?)\b/.test(ctx.q)) bonus += 68;
+                if (/\b(donde\s+(?:gaste|compro|compre|pago)\s+mas)\b/.test(ctx.q)) bonus += 62;
+                const matchedMerch = findMatchingMerchantInData(ctx);
+                if (matchedMerch && /\b(gast[eao]|compr[eao]|pagu[eao]|llevo|cuanto)\b/.test(ctx.q)) {
+                    bonus += 74;
+                }
+                return bonus;
+            },
+            execute: (ctx) => {
+                const matchedMerch = findMatchingMerchantInData(ctx);
+                const txs = (ctx.data?.transactions || []).filter((t) =>
+                    t && !t.isDeleted && !t.isAdjustment && t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')
+                );
+
+                if (matchedMerch) {
+                    const normTarget = normalizeText(matchedMerch);
+                    const monthMatches = txs.filter((t) => txMonthId(t) === ctx.targetMonthId && normalizeText(t.merchant || '') === normTarget);
+                    const allMatches = txs.filter((t) => normalizeText(t.merchant || '') === normTarget);
+                    const useMonth = monthMatches.length > 0;
+                    const list = useMonth ? monthMatches : allMatches;
+                    const sum = r2(list.reduce((s, t) => s + r2(t.amount), 0));
+                    const scopeTxt = useMonth ? `en este periodo (${esc(ctx.targetMonthId)})` : 'en tu historial acumulado';
+                    return {
+                        title: `Compras en ${esc(matchedMerch)}`,
+                        answer: `${ctx.nameTag}registras <b>${list.length} movimiento${list.length === 1 ? '' : 's'}</b> en <b>${esc(matchedMerch)}</b> ${scopeTxt} por un total de <b>${fmt(sum)}</b>.`
+                    };
+                }
+
+                const totals = new Map();
+                let monthMerchSum = 0;
+                txs.filter((t) => txMonthId(t) === ctx.targetMonthId && t.merchant).forEach((t) => {
+                    const mLbl = String(t.merchant).trim();
+                    if (!mLbl) return;
+                    const amt = r2(t.amount);
+                    totals.set(mLbl, r2((totals.get(mLbl) || 0) + amt));
+                    monthMerchSum = r2(monthMerchSum + amt);
+                });
+
+                if (totals.size === 0) {
+                    return {
+                        title: 'Comercios del periodo',
+                        answer: `${ctx.nameTag}aún no tienes gastos con el campo <b>Comercio o lugar</b> diligenciado en este periodo. Al registrar un movimiento con <b>+</b>, escribe el comercio (ej. supermercado, cafetería, farmacia) para ver tu ranking automático.`
+                    };
+                }
+
+                const top = Array.from(totals.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+                const rows = top.map(([name, val], i) => {
+                    const pct = monthMerchSum > 0 ? Math.round((val / monthMerchSum) * 100) : 0;
+                    return `${i + 1}. <b>${esc(name)}</b>: ${fmt(val)} <i>(${pct}%)</i>`;
+                }).join('<br>');
+
+                return {
+                    title: 'Principales comercios del periodo',
+                    answer: `${ctx.nameTag}estos son los establecimientos donde más has gastado en <b>${esc(ctx.targetMonthId)}</b> (total con comercio: <b>${fmt(monthMerchSum)}</b>):<br><br>${rows}`
+                };
+            }
+        },
+        {
+            id: 'H-62',
+            family: 'remunerated_accounts',
+            label: 'Rendimiento de cuentas remuneradas (% E.A.)',
+            priority: 92,
+            phraseWeight: 85,
+            phrases: [
+                'cuenta remunerada',
+                'cuentas remuneradas',
+                'cuanto me rentan mis cuentas',
+                'rendimiento de mis cuentas',
+                'cuanto gano en intereses en mis cuentas',
+                'tasa efectiva de mis cuentas'
+            ],
+            keywords: ['remunerada', 'remuneradas', 'rentan', 'pibank', 'lulo', 'uala', 'cajitas'],
+            penalties: [/\bcdt\b|\bcdat\b/],
+            customScore: (ctx) => {
+                if (/\bcdt\b|\bcdat\b/.test(ctx.q)) return 0;
+                if (/\b(remunerad[ao]s?|rentan\s+mis\s+cuentas|rendimiento\s+de\s+mis\s+cuentas|tasa\s+efectiva\s+de\s+mis\s+cuentas)\b/.test(ctx.q)) {
+                    return 75;
+                }
+                return 0;
+            },
+            execute: (ctx) => {
+                const summary = typeof getRemuneratedPortfolioSummary === 'function'
+                    ? getRemuneratedPortfolioSummary(ctx.balances)
+                    : null;
+                if (!summary || summary.count === 0) {
+                    return {
+                        title: 'Cuentas de ahorro remuneradas',
+                        answer: `${ctx.nameTag}todavía no has marcado ninguna cuenta con <b>tasa % E.A.</b> Entra a <b>Cuentas y Liquidez</b>, abre tu cuenta (ej. tu cuenta de ahorros digital o tradicional) y activa <b>Cuenta remunerada (% E.A.)</b> para proyectar tu rendimiento neto diario, mensual y anual.`
+                    };
+                }
+                const avgStr = String(r2(summary.avgRateEA)).replace('.', ',');
+                const detail = summary.items.slice(0, 4).map((it) => {
+                    const nm = cleanLabel(it.account?.name || 'Cuenta');
+                    const rStr = String(r2(it.rateEA)).replace('.', ',');
+                    return `• <b>${nm}</b> (${rStr}% E.A.): saldo <b>${fmt(it.balance)}</b> → <span style="color:var(--positive);"><b>+${fmt(it.monthlyNet)}/mes</b></span> neto`;
+                }).join('<br>');
+
+                return {
+                    title: 'Rendimiento de tus Cuentas Remuneradas',
+                    answer: `${ctx.nameTag}tienes <b>${summary.count} cuenta${summary.count === 1 ? '' : 's'} remunerada${summary.count === 1 ? '' : 's'}</b> con un saldo conjunto de <b>${fmt(summary.totalBalance)}</b> (tasa ponderada: <b>${avgStr}% E.A.</b>):<br><br>• Rendimiento mensual neto est.: <span style="color:var(--positive);"><b>+${fmt(summary.totalMonthlyNet)}/mes</b></span><br>• Proyección anual neta est.: <span style="color:var(--positive);"><b>+${fmt(summary.totalAnnualNet)}/año</b></span><br><br>${detail}`
+                };
+            }
+        },
+        {
+            id: 'H-63',
+            family: 'budget_savings_goal',
+            label: 'Meta de ahorro mensual y presupuesto porcentual',
+            priority: 92,
+            phraseWeight: 84,
+            phrases: [
+                'meta de ahorro del mes',
+                'como voy con mi meta de ahorro',
+                'cuanto me falta para mi meta de ahorro',
+                'presupuesto por porcentaje',
+                'porcentaje de mis ingresos en presupuesto'
+            ],
+            keywords: ['meta', 'ahorro', 'porcentaje'],
+            penalties: [/\bbolsillos?\b/],
+            customScore: (ctx) => {
+                if (/\bbolsillos?\b/.test(ctx.q)) return 0;
+                if (/\b(meta\s+de\s+ahorro|presupuesto\s+por\s+porcentaje|porcentaje\s+de\s+(?:mis\s+)?ingresos)\b/.test(ctx.q)) {
+                    return 76;
+                }
+                return 0;
+            },
+            execute: (ctx) => {
+                const goal = typeof evaluateMonthlySavingsGoal === 'function'
+                    ? evaluateMonthlySavingsGoal(ctx.targetMonthId)
+                    : null;
+                const pctCats = (ctx.data?.categories?.expense || []).filter((c) => c && !c.isArchived && Number(c.pctOfIncome) > 0);
+                const pctLines = pctCats.length > 0
+                    ? `<br><br><b>Categorías por % de ingresos:</b><br>${pctCats.slice(0, 5).map((c) => `• ${cleanLabel(c.name)}: <b>${String(c.pctOfIncome).replace('.', ',')}%</b>`).join('<br>')}`
+                    : '';
+
+                if (!goal || !goal.configured) {
+                    return {
+                        title: 'Meta de ahorro del mes',
+                        answer: `${ctx.nameTag}aún no has fijado una <b>Meta de ahorro mensual</b> en la pestaña <b>Presupuesto</b>. Puedes definirla como un monto fijo en pesos o como un porcentaje automático de tus ingresos.${pctLines}`
+                    };
+                }
+
+                const statusLine = goal.remaining <= 0
+                    ? `¡Ya superaste tu objetivo del periodo (<b>${goal.rawPct}%</b> cumplido)!`
+                    : `Te faltan <b>${fmt(goal.remaining)}</b> para completar el objetivo (avance: <b>${goal.rawPct}%</b>).`;
+
+                return {
+                    title: 'Avance de tu Meta de Ahorro',
+                    answer: `${ctx.nameTag}en <b>${esc(ctx.targetMonthId)}</b> llevas <b>${fmt(goal.achieved)}</b> frente a tu meta de <b>${fmt(goal.targetAmount)}</b>${goal.pctGoal > 0 ? ` (${String(goal.pctGoal).replace('.', ',')}% de tus ingresos)` : ''}.<br><br>${statusLine}${pctLines}`
+                };
+            }
+        },
+        {
+            id: 'H-64',
+            family: 'support',
+            label: 'Lumen en PC, atajos de teclado y comprobantes',
+            priority: 68,
+            phrases: [
+                'lumen en pc',
+                'usar lumen en pc',
+                'abrir en mi computador',
+                'conectar al computador',
+                'conectar al pc',
+                'atajos de teclado',
+                'adjuntar comprobante',
+                'foto de recibo',
+                'foto de factura',
+                'paquete compartido',
+                'lumen pack'
+            ],
+            keywords: ['computador', 'pc', 'hotspot', 'qr', 'atajos', 'comprobante', 'recibo'],
+            execute: (ctx) => {
+                if (/\b(recibo|comprobante|factura|foto)\b/.test(ctx.q)) {
+                    return {
+                        title: 'Comprobantes fotográficos cifrados',
+                        answer: `Al crear o editar un movimiento en <b>+</b>, toca el botón <b>Recibo</b> (o arrastra una imagen a la ventana). Lumen optimiza la foto localmente, la cifra con <b>AES-256-GCM</b> cuando tu bóveda tiene PIN/Clave Maestra y la incluye automáticamente en tus copias de seguridad <b>.lumen</b>.`
+                    };
+                }
+                if (/\b(lumen\s*pack|paquete\s+compartido)\b/.test(ctx.q)) {
+                    return {
+                        title: 'Paquete Compartido (.lumen-pack)',
+                        answer: `En <b>Mi Perfil › Copia de Seguridad › Paquete Compartido</b> puedes exportar solo un mes, un viaje (<b>#etiqueta</b>) o una cuenta cifrada con contraseña para fusionar gastos con tu pareja o familia sin duplicados ni servidores.`
+                    };
+                }
+                return {
+                    title: 'Lumen en PC (Wi-Fi y Hotspot Local)',
+                    answer: `Abre el menú lateral en tu teléfono Android y toca <b>Lumen en PC</b>:<br><br>1. Funciona en tu misma <b>red Wi-Fi</b> o activando el <b>Hotspot del celular</b> (sin consumir datos ni subir nada a la nube).<br>2. Escribe la dirección local o escanea el <b>QR</b> en el navegador de tu computador e ingresa el código temporal de <b>6 dígitos</b>.<br>3. En pantallas grandes disfrutas <b>Lumen Bento Desktop</b> con atajos rápidos (<b>N</b> nuevo movimiento, <b>/</b> buscar, <b>P</b> privacidad, <b>Esc</b> cerrar), Drag & Drop de CSV/fotos y <b>0 datos guardados</b> en el disco del PC.`
+                };
+            }
+        }
+    ]);
+
+    const NON_COMPOUND_PHRASE_RE = /\b(50\s*[\/ ]\s*30\s*[\/ ]\s*20|activos\s+y\s+pasivos|cortes\s+y\s+pagos|cortan\s+y\s+vencen|cesantias\s+e\s+intereses|cdt\s+y\s+cdat|pin\s+y\s+(?:huella|clave)|privacidad\s+y\s+copia|informacion\s+y\s+como\s+hago\s+backup|mayor\s+saldo|wifi\s+y\s+hotspot|celular\s+y\s+pc)\b/;
 
     const tryExecuteCompoundQuery = (rawQuestion, data, now, sessionCtx, baseEntities) => {
         const normFull = normalizeText(rawQuestion);
@@ -5483,7 +5719,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         }
 
         const evalRes = evaluateLumiIntent(raw, data, now, sessionCtx, preCtx.entities);
-        const supportOrEdu = new Set(['H-01', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10']);
+        const supportOrEdu = new Set(['H-01', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10', 'H-64']);
         if (evalRes.winner && supportOrEdu.has(evalRes.winner.skill.id) && evalRes.winner.score >= 48) {
             return { ...evalRes.winner.skill.execute(evalRes.ctx), intentId: evalRes.winner.skill.id, entities: evalRes.ctx.entities };
         }
@@ -6275,7 +6511,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         // H-30: Crédito puente (prestar TC, cupo, Addi, Sistecrédito o crédito)
         {
             id: 'H-30',
-            label: 'Prestar Tarjeta, Cupo (Addi) o Crédito',
+            label: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
             family: 'cxc',
             phrases: ['cupo prestado', 'tarjeta prestada', 'addi prestado', 'prestar tarjeta', 'prestar mi tarjeta', 'prestar cupo', 'prestar mi cupo', 'prestar mi addi', 'prestar addi', 'prestar credito', 'prestar mi credito'],
             customScore: (ctx) => (/\b(prestar|prestarle|preste|prestando|prestamo\s+de)\b/.test(ctx.q) && /\b(tarjeta|tc|cupo|addi|sistecredito|credito)\b/.test(ctx.q) ? 65 : 0),
@@ -6293,15 +6529,15 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                     }).join('<br>')
                     : '';
                 return {
-                    title: 'Prestar Tarjeta, Cupo (Addi) o Crédito',
-                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo (Addi)</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu TC/Addi, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te transfieren a tu banco, suma a Consignaciones.')}`
+                    title: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo / BNPL</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu Tarjeta o Cupo, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te transfieren a tu banco, suma a Consignaciones.')}`
                 };
             }
         },
         // H-31: Radar BNPL (Addi / Sistecrédito)
         {
             id: 'H-31',
-            label: 'Radar Addi / Sistecrédito (BNPL)',
+            label: 'Radar de Cupos Rotativos y BNPL',
             family: 'deudas',
             phrases: ['cuanto debo en addi', 'cuanto debo en sistecredito', 'como voy con addi', 'como voy con sistecredito'],
             keywords: ['addi', 'sistecredito', 'bnpl', 'microcredito'],
@@ -6318,7 +6554,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                     const sumTx = r2(bnplTxs.reduce((s, t) => s + r2(t.amount), 0));
                     msg += `Este mes registras <b>${plural(bnplTxs.length, 'movimiento asociado', 'movimientos asociados')}</b> por <b>${fmt(sumTx)}</b>.`;
                 }
-                if (!msg) return { title: 'Sin registros Addi / Sistecrédito', answer: 'No encontré cuentas ni compras activas con Addi o Sistecrédito en este periodo.' };
+                if (!msg) return { title: 'Sin registros en Cupos / BNPL', answer: 'No encontré cuentas ni compras activas en cupos rotativos o BNPL en este periodo.' };
                 return {
                     title: 'Radar de compras a cuotas sin tarjeta',
                     answer: `<span style="color:var(--accent);">${SVG.card}</span> ${msg}${renderTip('Aunque estas plataformas dividen compras pequeñas, juntar varias al tiempo puede apretar tu flujo quincenal.')}`

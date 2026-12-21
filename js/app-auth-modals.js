@@ -132,7 +132,7 @@ const evaluateDrawerSwipe = (currX, currY) => {
 };
 
 document.addEventListener('touchstart', (e) => {
-        if (!e.touches || e.touches.length !== 1) { swipeMenuValidStart = false; return; }
+        if (window.innerWidth >= 1024 || !e.touches || e.touches.length !== 1) { swipeMenuValidStart = false; return; }
         const t = e.touches[0];
         swipeMenuStartX = t.clientX;
         swipeMenuStartY = t.clientY;
@@ -3371,8 +3371,8 @@ window.runLumenEncryptedExport = async () => {
 
 window.runLumenEncryptedImport = async (file) => {
     if (!file) return null;
-    if (file.size > 20 * 1024 * 1024) {
-        throw new Error('El archivo supera el tamano maximo seguro (20 MB).');
+    if (file.size > 45 * 1024 * 1024) {
+        throw new Error('El archivo supera el tamano maximo seguro (45 MB).');
     }
     const rawText = await file.text();
     let parsedEnvelope = null;
@@ -3508,7 +3508,7 @@ const applyDemoData = () => {
     const dTrans = [
         { id: dm1.id, monthId: curId, type: 'income', status: 'closed', account: 'Efectivo', category: 'Salario / Nómina', description: 'Pago de quincena', amount: 1500000, date: dm1.label },
         { id: dm2.id, monthId: curId, type: 'expense', status: 'closed', account: 'Efectivo', category: 'Vivienda y Servicios', description: 'Arriendo', amount: 800000, date: dm2.label },
-        { id: dm3.id, monthId: curId, type: 'expense', status: 'closed', account: 'Efectivo', category: 'Alimentación', description: 'Mercado Exito', amount: 250000, date: dm3.label },
+        { id: dm3.id, monthId: curId, type: 'expense', status: 'closed', account: 'Efectivo', category: 'Alimentación', description: 'Supermercado mensual', amount: 250000, date: dm3.label },
         { id: dm4.id, monthId: curId, type: 'expense', status: 'closed', account: 'Efectivo', category: 'Transporte', description: 'Gasolina', amount: 60000, date: dm4.label },
         { id: dm5.id, monthId: curId, type: 'expense', status: 'closed', account: 'Demo_CC', category: 'Alimentación', description: 'Restaurante', amount: 85000, date: dm5.label },
         { id: dm6.id, monthId: curId, type: 'expense', status: 'closed', account: 'Demo_CC', category: 'Entretenimiento', description: 'Cine', amount: 45000, date: dm6.label },

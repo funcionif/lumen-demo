@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Lumen">
-    <title>Lumen â€¢ Demo Interactiva</title>
+    <title>Lumen &bull; Demo Interactiva</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://localhost capacitor://localhost; script-src 'self' https://localhost capacitor://localhost https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://localhost capacitor://localhost https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; font-src 'self' data: https://localhost capacitor://localhost; connect-src 'self' https://localhost capacitor://localhost blob: data: https://www.datos.gov.co https://open.er-api.com https://api.frankfurter.app https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://www.googletagmanager.com; worker-src 'self' blob: https://localhost capacitor://localhost; manifest-src 'self' https://localhost capacitor://localhost; object-src 'none'; base-uri 'self'; form-action 'self';">
@@ -16,6 +16,7 @@
     <link rel="apple-touch-icon" href="./assets/icon.png">
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
+    <script src="js/pc-bridge-boot.js?v=2.3.1"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
     <script src="demo-analytics.js?v=2.3.1"></script>
     <script src="demo-data.js?v=2.3.1"></script>
@@ -802,9 +803,37 @@
                     <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <h2>Lumen</h2>
-                <button type="button" id="drawer-version-btn" class="drawer-version-pill" title="Ver notas de versión">v2.3.0</button>
+                <button type="button" id="drawer-version-btn" class="drawer-version-pill" title="Ver notas de versión">v2.3.1</button>
             </div>
             <button type="button" id="close-drawer-btn" class="drawer-close-btn" aria-label="Cerrar menú">✕</button>
+        </div>
+
+        <div id="desktop-primary-nav" class="desktop-primary-nav" aria-label="Navegación principal de escritorio">
+            <button type="button" id="desktop-new-tx-btn" class="desktop-new-tx-btn" data-track="desk_new_tx">
+                <span style="display:inline-flex; align-items:center; gap:7px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Nuevo movimiento</span>
+                </span>
+                <kbd class="desktop-kbd-hint" aria-hidden="true">N</kbd>
+            </button>
+            <div class="desktop-nav-tabs" role="navigation">
+                <button type="button" class="desktop-nav-tab active" data-desk-tab="home">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    <span>Resumen</span>
+                </button>
+                <button type="button" class="desktop-nav-tab" data-desk-tab="movements">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                    <span>Movimientos</span>
+                </button>
+                <button type="button" class="desktop-nav-tab" data-desk-tab="budget">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                    <span>Presupuesto</span>
+                </button>
+                <button type="button" class="desktop-nav-tab" data-desk-action="lumi">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L11.65 8.35L16.5 10L11.65 11.65L10 16.5L8.35 11.65L3.5 10L8.35 8.35L10 3.5Z"/><path d="M18.5 14.5L19.15 16.35L21 17L19.15 17.65L18.5 19.5L17.85 17.65L16 17L17.85 16.35L18.5 14.5Z"/></svg>
+                    <span>Asistente Lumi</span>
+                </button>
+            </div>
         </div>
 
         <div class="drawer-scroll">
@@ -994,6 +1023,16 @@
             <!-- 4. SISTEMA Y AYUDA (Compactado al final) -->
             <div class="drawer-group-label">Sistema y Ayuda</div>
 
+            <button type="button" class="drawer-item" id="drawer-pc-bridge" data-lumen-cmd="openPcBridgeModal" data-lumen-args="[]" data-track="drawer_pc_bridge">
+                <div class="drawer-item-left">
+                    <span class="drawer-icon-box" style="background: rgba(0, 196, 159, 0.14); color: var(--accent);">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </span>
+                    <span>Lumen en PC</span>
+                </div>
+                <span class="widget-badge neutral" style="font-size:0.5938rem; padding:1px 7px;">Wi-Fi</span>
+            </button>
+
             <button type="button" class="drawer-item" id="drawer-trash">
                 <div class="drawer-item-left">
                     <span class="drawer-icon-box" style="background: rgba(239, 68, 68, 0.16); color: var(--negative);">
@@ -1120,6 +1159,14 @@
                             <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#lumenGradTop)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                         <h1 id="app-title">Lumen</h1>
+                    </div>
+                    <div id="desktop-topbar-context" class="desktop-topbar-context">
+                        <strong id="desktop-active-view-label">Resumen</strong>
+                        <div class="desktop-shortcut-strip" aria-label="Atajos de teclado">
+                            <button type="button" class="desktop-shortcut-chip" data-desk-shortcut="new" title="Nuevo movimiento (Tecla N)"><span>Nuevo</span><kbd>N</kbd></button>
+                            <button type="button" class="desktop-shortcut-chip" data-desk-shortcut="search" title="Buscar movimientos (Tecla /)"><span>Buscar</span><kbd>/</kbd></button>
+                            <button type="button" class="desktop-shortcut-chip" data-desk-shortcut="privacy" title="Modo Privacidad (Tecla P)"><span>Privacidad</span><kbd>P</kbd></button>
+                        </div>
                     </div>
                 </div>
 
@@ -1550,7 +1597,23 @@
             </div>
         </div>
 
+        <div id="movements-carryover-banner" class="glass-sub-box hidden" data-min-mode="expert" style="margin:0 0 8px 0; padding:8px 12px; font-size:0.7188rem; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"></div>
+
         <div id="movements-sheet-body">
+            <div id="movements-period-tabs-bar" style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+                <div id="movements-period-tabs" class="filter-pills-row" role="tablist" aria-label="Vista temporal de movimientos" style="margin-bottom:0; padding-bottom:0; flex:1; min-width:0;">
+                    <button type="button" class="pill-btn active" role="tab" aria-selected="true" data-mov-view="daily" data-lumen-cmd="setMovementsPeriodView" data-lumen-args='["daily"]'>Diario</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-min-mode="intermediate" data-mov-view="calendar" data-lumen-cmd="setMovementsPeriodView" data-lumen-args='["calendar"]'>Calendario</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-mov-view="weekly" data-lumen-cmd="setMovementsPeriodView" data-lumen-args='["weekly"]'>Semanal</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-mov-view="monthly" data-lumen-cmd="setMovementsPeriodView" data-lumen-args='["monthly"]'>Mensual</button>
+                    <button type="button" class="pill-btn" role="tab" aria-selected="false" data-min-mode="intermediate" data-mov-view="total" data-lumen-cmd="setMovementsPeriodView" data-lumen-args='["total"]'>Total</button>
+                </div>
+                <div id="movements-expert-toggles" class="hidden" data-min-mode="expert" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+                    <button type="button" id="btn-mov-card-mode" class="mini-action-btn" data-lumen-cmd="toggleCardExpenseViewMode" data-lumen-args="[]" style="padding:4px 8px; font-size:0.6562rem;" title="Alternar entre gastos por compra con tarjeta o por pago de tarjeta">TC: Consumo</button>
+                    <button type="button" id="btn-mov-carryover" class="mini-action-btn" data-lumen-cmd="toggleCarryOverBalance" data-lumen-args="[]" style="padding:4px 8px; font-size:0.6562rem;" title="Mostrar arrastre de saldo acumulado">Arrastre</button>
+                </div>
+            </div>
+
             <div class="history-search-wrap">
                 <span class="history-search-icon">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -1584,6 +1647,7 @@
                 <span id="clear-mode-count" class="positive">0 / 0</span>
             </div>
 
+            <div id="movements-alt-view-container" class="hidden" style="display:flex; flex-direction:column; gap:10px;"></div>
             <ul id="transaction-list" class="history-list"></ul>
         </div>
     </section>
@@ -1638,6 +1702,18 @@
             </div>
         </section>
 
+        <div id="budget-scale-switcher-bar" class="hidden" data-min-mode="intermediate" style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin:6px 0 8px 0;">
+            <span style="font-size:0.6875rem; font-weight:700; color:var(--text-muted);">Escala de lectura:</span>
+            <div id="budget-scale-pills" class="filter-pills-row" role="radiogroup" aria-label="Escala de presupuesto" style="margin:0; padding:0; gap:4px;">
+                <button type="button" class="pill-btn active" data-bud-scale="monthly" data-lumen-cmd="setBudgetDisplayScale" data-lumen-args='["monthly"]' style="padding:3px 9px; font-size:0.6562rem; height:26px;">Mensual</button>
+                <button type="button" class="pill-btn" data-bud-scale="daily" data-lumen-cmd="setBudgetDisplayScale" data-lumen-args='["daily"]' style="padding:3px 9px; font-size:0.6562rem; height:26px;">Diaria</button>
+                <button type="button" class="pill-btn" data-bud-scale="weekly" data-lumen-cmd="setBudgetDisplayScale" data-lumen-args='["weekly"]' style="padding:3px 9px; font-size:0.6562rem; height:26px;">Semanal</button>
+                <button type="button" class="pill-btn" data-bud-scale="annual" data-lumen-cmd="setBudgetDisplayScale" data-lumen-args='["annual"]' style="padding:3px 9px; font-size:0.6562rem; height:26px;">Anual</button>
+            </div>
+        </div>
+
+        <div id="budget-savings-goal-card" class="glass-sub-box hidden" style="margin:0 0 10px 0; padding:11px 13px;"></div>
+
         <!-- Selector Gastos / Ingresos y Archivadas -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div class="filter-pills-row" style="margin-bottom:0; flex:1;">
@@ -1671,23 +1747,26 @@
                         <label for="new-cat-name">Nombre de la categoría</label>
                         <input type="text" id="new-cat-name" placeholder="Ej. Mascotas o Educación" required>
                     </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="new-cat-limit">Límite mensual ($) · Opcional</label>
-                            <input type="text" id="new-cat-limit" class="money-input" inputmode="decimal" placeholder="Sin límite">
-                        </div>
-                        <div class="form-group">
-                            <label>Arrastre de saldo</label>
-                            <button type="button" id="bento-trigger-new-cat-rollover" class="bento-select-trigger" data-target-select="new-cat-rollover" aria-haspopup="listbox">
-                                <span class="bento-trigger-text">Seleccionar...</span>
-                                <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                            </button>
-                            <select id="new-cat-rollover" class="hidden" aria-hidden="true" tabindex="-1">
-                                <option value="none">Sin arrastre (Mes limpio)</option>
-                                <option value="positive">Guardar sobrante (+)</option>
-                                <option value="both">Sobrante y déficit (+/-)</option>
-                            </select>
-                        </div>
+                    <div class="form-group" id="new-cat-limit-group">
+                        <label for="new-cat-limit">Límite mensual ($) · Opcional</label>
+                        <input type="text" id="new-cat-limit" class="money-input" inputmode="decimal" placeholder="Sin límite">
+                    </div>
+                    <div class="form-group" id="new-cat-pct-income-group" data-min-mode="intermediate">
+                        <label for="new-cat-pct-income">Tope como % de tus ingresos mensuales <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                        <input type="text" id="new-cat-pct-income" data-no-lumen-calc="1" inputmode="decimal" maxlength="6" placeholder="Ej. 15 (ajusta el tope cada mes)">
+                        <small id="new-cat-pct-preview" style="display:block; font-size:0.6875rem; color:var(--text-muted); line-height:1.35; margin-top:2px;">Si ingresas un %, el tope se recalculará automáticamente según tus ingresos del mes.</small>
+                    </div>
+                    <div class="form-group" id="new-cat-rollover-group" data-min-mode="intermediate">
+                        <label>Arrastre de saldo</label>
+                        <button type="button" id="bento-trigger-new-cat-rollover" class="bento-select-trigger" data-target-select="new-cat-rollover" aria-haspopup="listbox">
+                            <span class="bento-trigger-text">Sin arrastre (Mes limpio)</span>
+                            <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <select id="new-cat-rollover" class="hidden" aria-hidden="true" tabindex="-1">
+                            <option value="none">Sin arrastre (Mes limpio)</option>
+                            <option value="positive">Guardar sobrante (+)</option>
+                            <option value="both">Sobrante y déficit (+/-)</option>
+                        </select>
                     </div>
                     <div id="new-cat-rollover-hint" class="glass-sub-box hidden">
                         <strong id="new-cat-rollover-title" style="display:block; font-size:0.75rem; color:var(--text-main);"></strong>
@@ -1699,6 +1778,11 @@
                             <small id="cat-fixed-desc-label">Ej: Arriendo, servicios. Reduce tu cupo de deuda.</small>
                         </div>
                         <label class="switch"><input type="checkbox" id="new-cat-is-fixed"><span class="slider"></span></label>
+                    </div>
+                    <div class="form-group" id="new-cat-icon-group">
+                        <label>Ícono personalizado <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                        <input type="hidden" id="new-cat-icon" value="">
+                        <div id="new-cat-icon-picker" class="lumen-icon-picker-grid" role="radiogroup" aria-label="Elegir ícono de categoría"></div>
                     </div>
                     <div id="lumi-quincena-tip-cat"></div>
                     <button type="submit" class="btn btn-primary">+ Crear categoría</button>
@@ -1712,7 +1796,7 @@
 <!-- PIE DE PÁGINA CLICABLE EN INICIO -->
     <footer class="main-app-footer" style="justify-content: center;">
         <button type="button" id="home-version-btn" class="version-footer-btn" title="Ver notas de versión y novedades">
-            &copy; 2026 Función IF • v2.3.0
+            &copy; 2026 Función IF • v2.3.1
         </button>
     </footer>
 
@@ -1811,6 +1895,11 @@
                             </button>
                         </div>
                         <small id="tx-currency-preview" class="hidden" style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:6px; font-weight:700;"></small>
+                        <div id="tx-custom-fx-rate-wrap" class="hidden" style="display:flex; align-items:center; gap:6px; margin-top:7px; padding-top:7px; border-top:1px dashed var(--border-color);">
+                            <label for="tx-custom-fx-rate" id="tx-custom-fx-rate-label" style="margin:0; font-size:0.6562rem; font-weight:700; color:var(--text-muted); white-space:nowrap;">Tasa (1 USD =)</label>
+                            <input type="text" id="tx-custom-fx-rate" data-no-lumen-calc="1" inputmode="decimal" autocomplete="off" placeholder="Tasa" style="flex:1; min-width:0; min-height:32px; padding:4px 9px; font-size:0.75rem; font-weight:700; border-radius:9px;">
+                            <button type="button" id="btn-tx-reset-fx-rate" class="mini-action-btn" style="padding:4px 8px; min-height:30px; font-size:0.6562rem; flex-shrink:0;" title="Volver a la tasa global">Base</button>
+                        </div>
                     </div>
 
                     <!-- CALCULADORA DESPLEGABLE -->
@@ -1898,20 +1987,43 @@
                             </button>
                         </div>
 
+                        <div id="tx-defer-income-wrap" class="hidden" data-min-mode="expert" style="margin-bottom:10px;">
+                            <div class="switch-row" style="margin-bottom:0; padding:8px 10px; background:var(--accent-soft); border-radius:12px; border:1px solid var(--accent-border);">
+                                <div style="min-width:0;">
+                                    <strong style="color:var(--text-main); font-size:0.75rem;">Imputar al presupuesto del próximo mes</strong>
+                                    <small id="tx-defer-income-sub" style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.3;">Entra hoy a tu cuenta, pero cuenta en el flujo del siguiente ciclo</small>
+                                </div>
+                                <label class="switch" style="margin:0; flex-shrink:0;">
+                                    <input type="checkbox" id="tx-defer-next-cycle-check">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
                         <div class="form-group" style="margin-bottom: 10px;">
                             <label>Descripción</label>
                             <input type="text" id="description" placeholder="Ej. Almuerzo, transporte, supermercado..." required>
                             <div id="tx-freq-desc-chips" class="tx-freq-desc-chips hidden" role="group" aria-label="Conceptos frecuentes"></div>
                         </div>
 
+                        <div class="form-group" id="group-tx-merchant" data-min-mode="intermediate" style="margin-bottom: 10px;">
+                            <label for="trans-merchant">Comercio / Lugar <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="trans-merchant" autocomplete="off" maxlength="60" placeholder="Ej. Supermercado, cafetería, farmacia, transporte...">
+                            <div id="tx-recent-merchants-chips" class="tx-freq-desc-chips hidden" role="group" aria-label="Comercios recientes"></div>
+                        </div>
+
                         <!-- PÍLDORA COMPACTA DE FECHA Y HORA -->
-                        <div class="tx-datetime-bar">
-                            <button type="button" id="tx-datetime-pill" class="tx-datetime-pill" aria-expanded="false">
+                        <div class="tx-datetime-bar" style="display:flex; align-items:center; gap:7px;">
+                            <button type="button" id="tx-datetime-pill" class="tx-datetime-pill" aria-expanded="false" style="flex:1; min-width:0;">
                                 <span style="display:inline-flex; align-items:center; gap:6px; min-width:0;">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                                     <span id="tx-datetime-pill-label">Hoy</span>
                                 </span>
                                 <span class="tx-datetime-pill-caret">Cambiar ▾</span>
+                            </button>
+                            <button type="button" id="btn-tx-inline-receipt-pill" class="tx-inline-receipt-pill" aria-expanded="false" title="Adjuntar comprobante o arrastrar imagen">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                <span id="tx-inline-receipt-label">Recibo</span>
                             </button>
                         </div>
                         <div id="tx-drawer-datetime" class="tx-opt-drawer">
@@ -2082,6 +2194,10 @@
 
                     <!-- 5. BANDEJA HORIZONTAL DE HERRAMIENTAS OPCIONALES -->
                     <div id="tx-tools-tray" class="tx-tools-tray" role="group" aria-label="Herramientas opcionales">
+                        <button type="button" class="tx-tool-chip" id="tx-chip-receipt" data-tx-tool="receipt">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            <span class="tx-chip-label">Recibo</span>
+                        </button>
                         <button type="button" class="tx-tool-chip" id="tx-chip-tags" data-tx-tool="tags">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
                             <span class="tx-chip-label">Etiquetas</span>
@@ -2105,9 +2221,39 @@
                     </div>
 
                     <!-- CAJONES DESPLEGABLES DE HERRAMIENTAS OPCIONALES -->
+                    <div id="tx-drawer-receipt" class="tx-opt-drawer">
+                        <div class="form-group glass-sub-box" id="group-tx-receipt" style="padding:10px 12px; margin-bottom:10px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                                <label style="margin:0;">Comprobante o Factura <small style="font-weight:500; color:var(--text-muted);">(local y cifrado)</small></label>
+                                <span id="tx-receipt-size-badge" style="font-size:0.625rem; font-weight:700; color:var(--text-muted);"></span>
+                            </div>
+                            <div id="tx-receipt-actions-row" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                                <button type="button" id="btn-tx-cam-receipt" class="btn btn-secondary" data-track="tx_receipt_camera" style="min-height:38px; padding:6px 10px; font-size:0.75rem;">Tomar foto</button>
+                                <button type="button" id="btn-tx-pick-receipt" class="btn btn-secondary" data-track="tx_receipt_gallery" style="min-height:38px; padding:6px 10px; font-size:0.75rem;">Elegir imagen</button>
+                            </div>
+                            <input type="file" id="tx-receipt-cam-input" accept="image/*" capture="environment" class="hidden">
+                            <input type="file" id="tx-receipt-file-input" accept="image/*" class="hidden">
+                            <div id="tx-receipt-preview-wrap" class="hidden" style="margin-top:8px; display:flex; align-items:center; gap:10px; padding:8px; border-radius:12px; background:var(--card-bg); border:1px solid var(--border-color);">
+                                <img id="tx-receipt-thumb" alt="Vista previa del comprobante" style="width:52px; height:52px; object-fit:cover; border-radius:9px; border:1px solid var(--border-color); flex-shrink:0; cursor:pointer;">
+                                <div style="min-width:0; flex:1;">
+                                    <strong id="tx-receipt-filename" style="display:block; font-size:0.75rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Comprobante</strong>
+                                    <small id="tx-receipt-status-sub" style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:2px;">Listo para guardar</small>
+                                </div>
+                                <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
+                                    <button type="button" id="btn-tx-scan-receipt-ocr" class="mini-action-btn" style="padding:3px 9px; font-size:0.6562rem; color:var(--positive); font-weight:800;">Leer datos</button>
+                                    <button type="button" id="btn-tx-view-receipt" class="mini-action-btn" style="padding:3px 9px; font-size:0.6562rem; color:var(--accent);">Ver</button>
+                                    <button type="button" id="btn-tx-remove-receipt" class="mini-action-btn" style="padding:3px 9px; font-size:0.6562rem; color:var(--negative);">Quitar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="tx-drawer-tags" class="tx-opt-drawer">
                         <div class="form-group glass-sub-box" id="group-tags" style="padding:10px 12px; margin-bottom:10px;">
-                            <label>Etiquetas (Opcional)</label>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                                <label for="trans-tags" style="margin:0;">Etiquetas (Opcional)</label>
+                                <button type="button" class="mini-action-btn" data-lumen-cmd="openTagsManagerModal" data-track="tags_open_manager_tx" style="padding:3px 9px; font-size:0.6562rem; color:var(--accent);">Gestionar</button>
+                            </div>
                             <input type="text" id="trans-tags" placeholder="Ej. #vacaciones #proyecto" autocomplete="off">
                             <div id="trans-tags-suggestions" class="tag-suggestions-wrap hidden"></div>
                         </div>
@@ -2407,6 +2553,13 @@
                         <div id="cat-general-limit-box" class="form-group" style="margin-bottom:0;">
                             <label style="font-size:0.625rem;">Monto Fijo General ($)</label>
                             <input type="text" id="cat-general-limit-input" class="money-input" inputmode="decimal" placeholder="0,00">
+                            <div id="cat-edit-pct-income-group" data-min-mode="intermediate" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-color);">
+                                <label for="cat-edit-pct-income" style="font-size:0.625rem;">O calcular como % de ingresos del mes (opcional)</label>
+                                <div style="display:flex; align-items:center; gap:8px; margin-top:3px;">
+                                    <input type="text" id="cat-edit-pct-income" data-no-lumen-calc="1" inputmode="decimal" maxlength="6" placeholder="Ej. 15" style="max-width:105px; min-height:36px;">
+                                    <small id="cat-edit-pct-preview" style="font-size:0.6562rem; color:var(--text-muted); font-weight:700; line-height:1.3;">Vacío = usa monto fijo en pesos.</small>
+                                </div>
+                            </div>
                         </div>
                         <div id="cat-12months-grid" class="month-budget-grid hidden" style="margin-top:6px;"></div>
                     </div>
@@ -2415,6 +2568,11 @@
                     
                     <h4 style="font-size:0.8438rem; font-weight:800; margin-bottom:10px; color:var(--text-main);">↳ Editar Subcategorías</h4>
                     <div id="cat-edit-subcategories-list" style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;"></div>
+
+                    <div id="cat-demote-reorg-box" data-min-mode="intermediate" style="margin-bottom:12px;">
+                        <button type="button" class="btn btn-secondary" data-lumen-cmd="demoteCategoryToSubcategory" data-lumen-args="[]" style="width:100%; min-height:38px; font-size:0.75rem;">Convertir en subcategoría de otra categoría...</button>
+                    </div>
+
                     <div id="lumi-quincena-tip-edit-cat" style="margin-bottom:10px;"></div>
 
                     <button type="submit" class="btn btn-primary" style="width:100%;">✓ Guardar Todos los Cambios</button>
@@ -2589,6 +2747,15 @@
                                 </select>
                             </div>
                         </div>
+                    </div>
+
+                    <div id="subcat-reorg-actions-box" class="glass-sub-box" data-min-mode="intermediate" style="margin-top:12px; padding:11px 12px;">
+                        <small style="display:block; font-size:0.6562rem; font-weight:800; text-transform:uppercase; letter-spacing:0.35px; color:var(--text-muted); margin-bottom:8px;">Reorganizar o archivar (conserva historial)</small>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px;">
+                            <button type="button" class="btn btn-secondary" data-lumen-cmd="promoteSubcategoryToCategory" data-lumen-args="[]" style="min-height:36px; padding:6px 8px; font-size:0.7188rem;">Volver categoría</button>
+                            <button type="button" class="btn btn-secondary" data-lumen-cmd="moveSubcategoryModal" data-lumen-args="[]" style="min-height:36px; padding:6px 8px; font-size:0.7188rem;">Mover a otra...</button>
+                        </div>
+                        <button type="button" id="btn-subcat-toggle-archive" class="btn btn-secondary" data-lumen-cmd="toggleArchiveSubcategory" data-lumen-args="[]" style="width:100%; min-height:36px; padding:6px 10px; font-size:0.7188rem; color:var(--text-muted);">Archivar subcategoría temporalmente</button>
                     </div>
 
                     <div id="lumi-quincena-tip-subcat" style="margin-top:10px;"></div>
@@ -2775,13 +2942,18 @@
                 </summary>
                 <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-color);">
                     <form id="add-pocket-form" class="data-form">
-                        <div class="form-row">
-                            <div class="form-group">
-                                <input type="text" id="new-pocket-name" placeholder="Nombre (Ej. SOAT, Viaje)" required aria-label="Nombre del bolsillo">
-                            </div>
-                            <div class="form-group">
-                                <input type="text" id="new-pocket-entity" placeholder="Entidad (Ej. Nu, Lulo)" aria-label="Entidad o banco del bolsillo">
-                            </div>
+                        <div class="form-group">
+                            <label for="new-pocket-name">Nombre del bolsillo</label>
+                            <input type="text" id="new-pocket-name" placeholder="Ej. Fondo de emergencia, Viaje" required aria-label="Nombre del bolsillo">
+                        </div>
+                        <div class="form-group">
+                            <label for="new-pocket-entity">Entidad o banco <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="new-pocket-entity" placeholder="Ej. Banco principal o entidad digital" aria-label="Entidad o banco del bolsillo">
+                        </div>
+                        <div class="form-group">
+                            <label>Ícono del bolsillo (opcional)</label>
+                            <input type="hidden" id="new-pocket-icon" value="piggy">
+                            <div id="new-pocket-icon-picker" class="lumen-icon-picker-grid" role="radiogroup" aria-label="Elegir ícono del bolsillo"></div>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
@@ -2793,15 +2965,13 @@
                                 <input type="text" id="new-pocket-initial" class="money-input" inputmode="decimal" placeholder="0,00">
                             </div>
                         </div>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Fecha de Inicio</label>
-                                <input type="date" id="new-pocket-start-date">
-                            </div>
-                            <div class="form-group">
-                                <label>Fecha Objetivo</label>
-                                <input type="date" id="new-pocket-date">
-                            </div>
+                        <div class="form-group">
+                            <label for="new-pocket-date">Fecha objetivo <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="date" id="new-pocket-date">
+                        </div>
+                        <div class="form-group">
+                            <label for="new-pocket-start-date">Fecha de inicio</label>
+                            <input type="date" id="new-pocket-start-date">
                         </div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
@@ -2849,29 +3019,32 @@
             </div>
             <form id="edit-pocket-form" class="data-form">
                 <input type="hidden" id="edit-pocket-id">
+                <div class="form-group">
+                    <label for="edit-pocket-name">Nombre del bolsillo</label>
+                    <input type="text" id="edit-pocket-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-pocket-entity">Entidad o banco <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                    <input type="text" id="edit-pocket-entity" placeholder="Ej. Banco principal o entidad digital">
+                </div>
+                <div class="form-group">
+                    <label>Ícono del bolsillo</label>
+                    <input type="hidden" id="edit-pocket-icon" value="piggy">
+                    <div id="edit-pocket-icon-picker" class="lumen-icon-picker-grid" role="radiogroup" aria-label="Cambiar ícono del bolsillo"></div>
+                </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Nombre</label>
-                        <input type="text" id="edit-pocket-name" required>
+                        <label for="edit-pocket-goal">Meta ($)</label>
+                        <input type="text" id="edit-pocket-goal" class="money-input" inputmode="decimal" placeholder="0,00">
                     </div>
                     <div class="form-group">
-                        <label>Entidad</label>
-                        <input type="text" id="edit-pocket-entity" placeholder="Ej. Nu, Lulo">
+                        <label for="edit-pocket-date">Fecha objetivo</label>
+                        <input type="date" id="edit-pocket-date">
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Meta ($)</label>
-                    <input type="text" id="edit-pocket-goal" class="money-input" inputmode="decimal" placeholder="0,00">
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Fecha de Inicio</label>
-                        <input type="date" id="edit-pocket-start-date">
-                    </div>
-                    <div class="form-group">
-                        <label>Fecha Objetivo</label>
-                        <input type="date" id="edit-pocket-date">
-                    </div>
+                    <label for="edit-pocket-start-date">Fecha de inicio</label>
+                    <input type="date" id="edit-pocket-start-date">
                 </div>
                 <div class="form-group">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
@@ -2975,12 +3148,25 @@
                             <div class="form-row">
                                 <div class="form-group">
                                     <label for="new-account-name">Nombre</label>
-                                    <input type="text" id="new-account-name" placeholder="Ej. Bancolombia" required>
+                                    <input type="text" id="new-account-name" placeholder="Ej. Cuenta principal, Nómina" required>
                                 </div>
                                 <div class="form-group">
-                                    <label for="new-account-initial">Saldo inicial ($)</label>
+                                    <label for="new-account-initial" id="new-account-initial-label">Saldo inicial ($)</label>
                                     <input type="text" id="new-account-initial" class="money-input" inputmode="decimal" value="0,00">
                                 </div>
+                            </div>
+
+                            <div class="form-group" data-min-mode="expert">
+                                <label>Moneda nativa de la cuenta</label>
+                                <button type="button" id="bento-trigger-new-account-currency" class="bento-select-trigger" data-target-select="new-account-currency" aria-haspopup="listbox">
+                                    <span class="bento-trigger-text">Peso Colombiano (COP)</span>
+                                    <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                                <select id="new-account-currency" class="hidden" aria-hidden="true" tabindex="-1">
+                                    <option value="COP" selected>Peso Colombiano (COP)</option>
+                                    <option value="USD">Dólar Estadounidense (USD)</option>
+                                    <option value="EUR">Euro (EUR)</option>
+                                </select>
                             </div>
 
                             <div class="form-group">
@@ -3051,6 +3237,41 @@
                                             <small>Debita la cuota al llegar el día de cobro</small>
                                         </div>
                                         <label class="switch"><input type="checkbox" id="new-account-mgmt-auto" checked><span class="slider"></span></label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group" data-min-mode="intermediate">
+                                <label for="new-account-institution-group">Entidad / Grupo bancario <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                                <input type="text" id="new-account-institution-group" maxlength="42" autocomplete="off" placeholder="Ej. Banco principal, entidad digital o grupo">
+                            </div>
+
+                            <div id="new-account-remunerated-box" data-min-mode="expert">
+                                <div class="switch-row">
+                                    <div>
+                                        <strong>Cuenta remunerada (% E.A.)</strong>
+                                        <small>Proyecta intereses efectivos anuales (% E.A.) y retención opcional</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="new-account-is-remunerated"><span class="slider"></span></label>
+                                </div>
+                                <div id="new-account-remunerated-fields" class="glass-sub-box hidden" style="margin-top:8px; margin-bottom:10px;">
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="new-account-remun-rate">Tasa (% E.A.)</label>
+                                            <input type="text" id="new-account-remun-rate" data-no-lumen-calc="1" inputmode="decimal" placeholder="Ej. 11,0">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="new-account-remun-withholding">Retefuente (%)</label>
+                                            <input type="text" id="new-account-remun-withholding" data-no-lumen-calc="1" inputmode="decimal" value="7">
+                                        </div>
+                                    </div>
+                                    <div class="form-group" style="margin-top:8px; margin-bottom:0;">
+                                        <label for="new-account-remun-compounding">Abono / Capitalización</label>
+                                        <select id="new-account-remun-compounding">
+                                            <option value="daily">Diaria (interés compuesto diario)</option>
+                                            <option value="monthly">Mensual</option>
+                                            <option value="annual">Anual</option>
+                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -3275,6 +3496,30 @@
                             </div>
                         </div>
                         <div class="form-group"><label>Máx. cuotas sin interés (0%)</label><input type="number" id="edit-card-zero-interest-max" min="0" max="60"></div>
+
+                        <div class="form-row" data-min-mode="intermediate">
+                            <div class="form-group">
+                                <label for="edit-card-expiry">Vencimiento plástico (Opc.)</label>
+                                <input type="text" id="edit-card-expiry" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="MM/AA">
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-card-notif-rule">Notificarme antes</label>
+                                <select id="edit-card-notif-rule">
+                                    <option value="default">Automático (según Perfil)</option>
+                                    <option value="10,5,1,0">10, 5, 1d antes y el día</option>
+                                    <option value="7,3,1,0">7, 3, 1d antes y el día</option>
+                                    <option value="5,2,0">5, 2d antes y el día</option>
+                                    <option value="3,1,0">3, 1d antes y el día</option>
+                                    <option value="1,0">1d antes y el día</option>
+                                    <option value="0">Solo el día de pago</option>
+                                    <option value="off">No notificar esta tarjeta</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group" data-min-mode="intermediate">
+                            <label for="edit-card-institution-group">Entidad / Grupo bancario <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="edit-card-institution-group" maxlength="42" autocomplete="off" placeholder="Ej. Banco principal o entidad financiera">
+                        </div>
 
                         <div class="switch-row" style="margin-bottom:8px; padding:8px 10px;">
                             <div><strong>Cuota de manejo (Opcional)</strong><small>Cargo mensual de administración</small></div>
@@ -3700,11 +3945,17 @@
                     </form>
                 </div>
 
+                <div id="detail-remunerated-yield-card" class="glass-sub-box hidden" data-min-mode="expert" style="margin-bottom:12px; padding:12px 14px;"></div>
+
                 <!-- CONCILIACIÓN DE SALDO Y VISIBILIDAD EN $0 -->
                 <div class="reconcile-box">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <span id="detail-balance-label" style="color:var(--text-muted); font-size:0.7812rem;">Saldo registrado:</span>
                         <strong id="detail-account-balance" style="font-size:1.125rem;">$ 0,00</strong>
+                    </div>
+                    <div id="detail-reconcile-stamp-bar" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px dashed var(--border-color);">
+                        <small id="detail-last-reconciled-label" style="font-size:0.6875rem; color:var(--text-muted); font-weight:600;">Sin arqueo verificado</small>
+                        <button type="button" id="btn-mark-reconciled-today" class="mini-action-btn" data-lumen-cmd="markAccountReconciledToday" data-track="acc_reconcile_stamp" style="padding:3px 9px; font-size:0.6562rem; color:var(--positive); font-weight:800; flex-shrink:0;">✓ Cuadra hoy</button>
                     </div>
                     <form id="reconcile-form" class="data-form">
                         <input type="hidden" id="reconcile-account-id">
@@ -3851,6 +4102,64 @@
                                     <span><b>Cuenta Líquida (Activado):</b> El saldo de esta cuenta se sumará a tu Patrimonio y estará disponible para el cálculo de tu "Libre Seguro Hoy".</span>
                                 </span>
                             </div>
+
+                            <div id="detail-pro-account-options" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-color);">
+                                <div class="form-group" id="detail-group-institution" data-min-mode="intermediate" style="margin-bottom:10px;">
+                                    <label for="detail-account-institution-group">Entidad / Grupo bancario</label>
+                                    <input type="text" id="detail-account-institution-group" maxlength="42" autocomplete="off" placeholder="Ej. Banco principal o entidad financiera">
+                                    <small style="display:block; font-size:0.625rem; color:var(--text-muted); margin-top:3px;">Agrupa cuentas del mismo banco y exonera el 4x1000 en transferencias entre ellas.</small>
+                                </div>
+
+                                <div id="detail-account-remunerated-box" class="hidden" data-min-mode="expert" style="margin-bottom:10px;">
+                                    <div class="switch-row" style="margin-bottom:6px;">
+                                        <div>
+                                            <strong>Cuenta remunerada (% E.A.)</strong>
+                                            <small>Proyecta rendimientos netos sobre el saldo actual</small>
+                                        </div>
+                                        <label class="switch"><input type="checkbox" id="detail-account-is-remunerated"><span class="slider"></span></label>
+                                    </div>
+                                    <div id="detail-account-remunerated-fields" class="glass-sub-box hidden" style="margin-top:6px; margin-bottom:0;">
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="detail-account-remun-rate">Tasa (% E.A.)</label>
+                                                <input type="text" id="detail-account-remun-rate" data-no-lumen-calc="1" inputmode="decimal" placeholder="11,0">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="detail-account-remun-withholding">Retefuente (%)</label>
+                                                <input type="text" id="detail-account-remun-withholding" data-no-lumen-calc="1" inputmode="decimal" value="7">
+                                            </div>
+                                        </div>
+                                        <div class="form-group" style="margin-top:8px; margin-bottom:0;">
+                                            <label for="detail-account-remun-compounding">Capitalización</label>
+                                            <select id="detail-account-remun-compounding">
+                                                <option value="daily">Diaria</option>
+                                                <option value="monthly">Mensual</option>
+                                                <option value="annual">Anual</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="switch-row" id="detail-row-exclude-stats" data-min-mode="intermediate" style="margin-bottom:10px;">
+                                    <div>
+                                        <strong>Excluir de gráficas de flujo</strong>
+                                        <small>No suma ingresos ni gastos de esta cuenta en estadísticas personales</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="account-exclude-stats"><span class="slider"></span></label>
+                                </div>
+
+                                <div class="switch-row hidden" id="detail-row-transfer-as-expense" data-min-mode="expert" style="margin-bottom:10px;">
+                                    <div>
+                                        <strong>Contar traslados hacia aquí como gasto</strong>
+                                        <small>Al transferir desde una cuenta líquida a esta cuenta aislada, cuenta como salida del mes</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="account-transfer-as-expense"><span class="slider"></span></label>
+                                </div>
+
+                                <div id="detail-archive-account-wrap" data-min-mode="intermediate" style="margin-top:6px;">
+                                    <button type="button" id="btn-toggle-archive-account" class="btn btn-secondary" data-lumen-cmd="toggleArchiveAccount" data-track="acc_toggle_archive" style="width:100%; min-height:38px; font-size:0.75rem;">Archivar cuenta (conserva historial)</button>
+                                </div>
+                            </div>
                         </div>
                     </details>
                 </div>
@@ -3993,6 +4302,30 @@
                             </div>
                         </div>
                         <div class="form-group"><label>Máx. cuotas sin interés (0% en aliados)</label><input type="number" id="new-card-zero-interest-max" min="0" max="60" value="0"></div>
+
+                        <div class="form-row" data-min-mode="intermediate">
+                            <div class="form-group">
+                                <label for="new-card-expiry">Vencimiento plástico (Opc.)</label>
+                                <input type="text" id="new-card-expiry" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="Ej. 08/29">
+                            </div>
+                            <div class="form-group">
+                                <label for="new-card-notif-rule">Notificarme antes</label>
+                                <select id="new-card-notif-rule">
+                                    <option value="default">Automático (según Perfil)</option>
+                                    <option value="10,5,1,0">10, 5, 1d antes y el día</option>
+                                    <option value="7,3,1,0">7, 3, 1d antes y el día</option>
+                                    <option value="5,2,0">5, 2d antes y el día</option>
+                                    <option value="3,1,0">3, 1d antes y el día</option>
+                                    <option value="1,0">1d antes y el día</option>
+                                    <option value="0">Solo el día de pago</option>
+                                    <option value="off">No notificar esta tarjeta</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group" data-min-mode="intermediate">
+                            <label for="new-card-institution-group">Entidad / Grupo bancario <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="new-card-institution-group" maxlength="42" autocomplete="off" placeholder="Ej. Banco principal o entidad financiera">
+                        </div>
 
                         <div class="switch-row" style="margin-bottom:8px;">
                             <div><strong>Cuota de manejo (Opcional)</strong><small>Activa si esta entidad cobra cuota mensual</small></div>
@@ -4176,7 +4509,7 @@
                                         </div>
                                         <div style="display:flex; align-items:flex-start; gap:8px; padding-top:8px; border-top:1px dashed var(--border-color);">
                                             <span style="width:18px; height:18px; border-radius:50%; background:rgba(245, 158, 11, 0.16); color:#d97706; font-size:0.625rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">2</span>
-                                            <div><strong style="color:var(--text-main);">Fianza / Aval + IVA (19%):</strong> Si te cobran comisión FGA o servicio de fianza (ej. Addi, Sistecrédito), ingrésala en <b>%</b> o <b>$</b> y marca IVA si aplica; Lumen la suma al capital automáticamente.</div>
+                                            <div><strong style="color:var(--text-main);">Fianza / Aval + IVA (19%):</strong> Si te cobran comisión FGA o servicio de fianza (ej. cupo comercial o compra a plazos), ingrésala en <b>%</b> o <b>$</b> y marca IVA si aplica; Lumen la suma al capital automáticamente.</div>
                                         </div>
                                         <div style="display:flex; align-items:flex-start; gap:8px; padding-top:8px; border-top:1px dashed var(--border-color);">
                                             <span style="width:18px; height:18px; border-radius:50%; background:rgba(245, 158, 11, 0.16); color:#d97706; font-size:0.625rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">3</span>
@@ -4189,7 +4522,7 @@
                                         <div style="margin-bottom:8px;">
                                             <strong style="font-size:0.7188rem; color:var(--text-main); display:inline-flex; align-items:center; gap:6px;">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                                                <span>Ejemplo: Compra con Fianza (Addi / Sistecrédito)</span>
+                                                <span>Ejemplo: Compra financiada con fianza o aval</span>
                                             </strong>
                                         </div>
 
@@ -4880,9 +5213,20 @@
 
                             <div id="new-sub-inline-subcat-box" class="hidden" style="margin-top:8px; padding:10px; border-radius:12px; background:var(--card-bg); border:1px dashed var(--accent);">
                                 <label style="font-size:0.6562rem; color:var(--accent);">Crear subcategoría dentro de la categoría elegida</label>
-                                <input type="text" id="new-sub-inline-subcat-name" placeholder="Ej. Datos, iCloud, Administración" style="margin-top:4px; font-size:max(16px, 1rem) !important;">
+                                <input type="text" id="new-sub-inline-subcat-name" placeholder="Ej. Telefonía, nube, mantenimiento" style="margin-top:4px; font-size:max(16px, 1rem) !important;">
                             </div>
                             <div id="sub-shared-subcat-warning" class="hidden" style="margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(245, 158, 11, 0.1); border:1px solid rgba(245, 158, 11, 0.3); font-size:0.6875rem; color:var(--text-main); line-height:1.35;"></div>
+                        </div>
+
+                        <div class="form-group" data-min-mode="intermediate">
+                            <label for="new-sub-merchant">Comercio / Proveedor <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="new-sub-merchant" autocomplete="off" maxlength="60" placeholder="Ej. Operador móvil, energía, streaming, arriendo">
+                        </div>
+
+                        <div class="form-group" data-min-mode="expert">
+                            <label for="new-sub-tags">Etiquetas heredables <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                            <input type="text" id="new-sub-tags" autocomplete="off" maxlength="120" placeholder="Ej. #hogar #fijo #deducible">
+                            <small style="display:block; font-size:0.625rem; color:var(--text-muted); margin-top:3px;">Se aplicarán automáticamente al pagar o asentar cada ciclo.</small>
                         </div>
                         
                         <div class="switch-row" style="margin-bottom:8px;">
@@ -5282,6 +5626,19 @@
                                 <span id="menu-tax-uvt-badge" class="profile-row-pill is-accent">UVT 2026</span>
                                 <span class="profile-menu-arrow" aria-hidden="true">›</span>
                             </div>
+                        </button>
+
+                        <button type="button" class="profile-menu-btn" id="menu-accounts-budget-btn">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:rgba(59,130,246,0.14); color:#3b82f6;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Cuentas y Presupuesto</strong>
+                                    <small id="menu-accounts-budget-sub">Meta de ahorro, escala y captura limpia</small>
+                                </div>
+                            </div>
+                            <span class="profile-menu-arrow" aria-hidden="true">›</span>
                         </button>
 
                         <button type="button" class="profile-menu-btn" id="menu-calc-options-btn">
@@ -6531,6 +6888,18 @@
                         </div>
                         <label class="switch"><input type="checkbox" id="profile-enable-animations" checked><span class="slider"></span></label>
                     </div>
+                        <div class="lumen-motion-subblock" id="theme-tx-sound-row">
+                            <div class="lumen-motion-head">
+                                <div style="min-width:0; flex:1;">
+                                    <strong>Sonido al registrar</strong>
+                                    <small>Tono sutil al guardar ingresos, gastos o transferencias</small>
+                                </div>
+                                <div style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0;">
+                                    <button type="button" id="btn-test-tx-sound" class="mini-action-btn" style="padding:4px 10px; font-size:0.6875rem; flex-shrink:0;">Probar</button>
+                                    <label class="switch" style="margin:0; flex-shrink:0;"><input type="checkbox" id="pref-tx-sound-enabled" checked><span class="slider"></span></label>
+                                </div>
+                            </div>
+                        </div>
                 </div>
 
                 <div class="harmony-step-card" style="margin-bottom:0;">
@@ -6585,14 +6954,6 @@
                                 </div>
                                 <label class="switch"><input type="checkbox" id="profile-use-compact-numbers"><span class="slider"></span></label>
                             </div>
-
-                            <div class="pe-flat-row">
-                                <div>
-                                    <strong>Mostrar nuevo saldo al guardar</strong>
-                                    <small>Aviso breve con el saldo actualizado de la cuenta</small>
-                                </div>
-                                <label class="switch"><input type="checkbox" id="pref-show-balance-after-save" checked><span class="slider"></span></label>
-                            </div>
                         </div>
 
                         <div class="form-row" style="margin-top:4px; gap:10px;">
@@ -6619,6 +6980,20 @@
                                     <option value="0">0 (100)</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <div class="form-group" data-min-mode="expert" style="margin-top:8px; margin-bottom:0;">
+                            <label>Moneda secundaria de referencia</label>
+                            <button type="button" id="bento-trigger-pref-secondary-currency" class="bento-select-trigger" data-target-select="pref-secondary-currency" aria-haspopup="listbox">
+                                <span class="bento-trigger-text">Desactivada (solo moneda base)</span>
+                                <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <select id="pref-secondary-currency" class="hidden" aria-hidden="true" tabindex="-1">
+                                <option value="">Desactivada (solo moneda base)</option>
+                                <option value="USD">Dólar (USD)</option>
+                                <option value="EUR">Euro (EUR)</option>
+                            </select>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:3px;">Muestra el equivalente aproximado debajo de tu saldo principal usando tu tasa guardada.</small>
                         </div>
                     </section>
 
@@ -6688,7 +7063,7 @@
                 </div>
 
                 <p class="pe-lead">
-                    Configura tu ciclo financiero mensual, avisos del teléfono y accesos rápidos al registrar.
+                    Configura tu ciclo financiero mensual, avisos de vencimientos y recordatorios en tu calendario.
                 </p>
 
                 <div class="pe-stack">
@@ -6725,11 +7100,11 @@
                             <div class="form-group">
                                 <label>Inicio de semana en calendarios</label>
                                 <button type="button" id="bento-trigger-pref-week-start-day" class="bento-select-trigger" data-target-select="pref-week-start-day" aria-haspopup="listbox">
-                                    <span class="bento-trigger-text">Lunes (Estándar Colombia)</span>
+                                    <span class="bento-trigger-text">Lunes</span>
                                     <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                                 </button>
                                 <select id="pref-week-start-day" class="hidden" aria-hidden="true" tabindex="-1">
-                                    <option value="monday">Lunes (Estándar Colombia)</option>
+                                    <option value="monday">Lunes</option>
                                     <option value="sunday">Domingo</option>
                                 </select>
                             </div>
@@ -6752,18 +7127,18 @@
                                         <strong>Notificaciones en tu teléfono</strong>
                                         <small>Avisos de pagos y vencimientos (apágalo para silenciar)</small>
                                     </div>
-                                    <label class="switch"><input type="checkbox" id="notif-push-enabled" checked><span class="slider"></span></label>
+                                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                                        <button type="button" id="btn-test-native-notif" class="mini-action-btn" data-track="notif_test_push" style="padding:4px 9px; font-size:0.6875rem;">Probar</button>
+                                        <label class="switch"><input type="checkbox" id="notif-push-enabled" checked><span class="slider"></span></label>
+                                    </div>
                                 </div>
 
                                 <div class="pe-flat-row">
                                     <div>
-                                        <strong>Sonido al registrar movimientos</strong>
-                                        <small>Tono sutil al guardar ingresos, gastos o transferencias</small>
+                                        <strong>Avisar pagos programados</strong>
+                                        <small>Alertas de movimientos pendientes por confirmar</small>
                                     </div>
-                                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                                        <button type="button" id="btn-test-tx-sound" class="mini-action-btn" style="padding:4px 9px; font-size:0.6875rem;">Probar</button>
-                                        <label class="switch"><input type="checkbox" id="pref-tx-sound-enabled" checked><span class="slider"></span></label>
-                                    </div>
+                                    <label class="switch"><input type="checkbox" id="notif-pending-enabled" checked><span class="slider"></span></label>
                                 </div>
                             </div>
 
@@ -6787,37 +7162,6 @@
                                     <button type="button" class="pill-btn" data-nday="2" style="font-size:0.6875rem; height:32px; padding:0 11px;">2 días</button>
                                     <button type="button" class="pill-btn active" data-nday="1" style="font-size:0.6875rem; height:32px; padding:0 11px;">1 día</button>
                                     <button type="button" class="pill-btn active" data-nday="0" style="font-size:0.6875rem; height:32px; padding:0 11px;">El mismo día</button>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- SECCIÓN 3: PROYECCIONES Y MEMORIA RÁPIDA -->
-                        <section class="pe-section" aria-label="Proyecciones y Memoria Rápida">
-                            <div class="pe-section-head">
-                                <span class="pe-section-label">
-                                    <span class="pe-sec-icon" style="background:rgba(16,185,129,0.14); color:var(--positive);">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                                    </span>
-                                    <span>Proyecciones y Memoria Rápida</span>
-                                </span>
-                            </div>
-
-                            <div class="pe-flat-list">
-                                <div class="pe-flat-row">
-                                    <div><strong>Avisar pagos programados</strong><small>Alertas de movimientos pendientes</small></div>
-                                    <label class="switch"><input type="checkbox" id="notif-pending-enabled" checked><span class="slider"></span></label>
-                                </div>
-                                <div class="pe-flat-row">
-                                    <div><strong>Mostrar proyecciones futuras</strong><small>Ver gastos y cuotas virtuales del mes</small></div>
-                                    <label class="switch"><input type="checkbox" id="pref-show-projections" checked><span class="slider"></span></label>
-                                </div>
-                                <div class="pe-flat-row">
-                                    <div><strong>Recordar última cuenta</strong><small>Autoselecciona cuenta al registrar</small></div>
-                                    <label class="switch"><input type="checkbox" id="pref-remember-account" checked><span class="slider"></span></label>
-                                </div>
-                                <div class="pe-flat-row">
-                                    <div><strong>Recordar última categoría</strong><small>Autoselecciona categoría en gastos</small></div>
-                                    <label class="switch"><input type="checkbox" id="pref-remember-category" checked><span class="slider"></span></label>
                                 </div>
                             </div>
                         </section>
@@ -6881,6 +7225,44 @@
                         <input type="file" id="import-file-input" accept=".lumen,.json,application/json" class="hidden">
                     </section>
 
+                    <!-- SECCIÓN 1B: EXPORTAR A EXCEL (.CSV / .LUMEN-CSV) -->
+                    <section class="pe-section" aria-label="Exportar a Excel">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(16,185,129,0.14); color:var(--positive);">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                                </span>
+                                <span>Exportar a Excel</span>
+                            </span>
+                            <span id="csv-export-format-badge" class="pe-section-meta">.csv UTF-8</span>
+                        </div>
+                        <p class="pe-section-desc">
+                            Descarga todos tus movimientos activos con cuentas, categorías, comercios y etiquetas listos para abrir en Excel o Google Sheets.
+                        </p>
+                        <div class="form-group" style="margin-bottom:8px;">
+                            <label>Formato de columnas</label>
+                            <div id="csv-delimiter-segmented" class="segmented-control" role="radiogroup" aria-label="Separador CSV">
+                                <button type="button" class="segmented-btn active" data-csv-delim=";" aria-pressed="true">Excel Latam (;)</button>
+                                <button type="button" class="segmented-btn" data-csv-delim="," aria-pressed="false">Estándar (,)</button>
+                            </div>
+                        </div>
+                        <div class="pe-flat-list" style="margin-bottom:10px;">
+                            <div class="pe-flat-row">
+                                <div>
+                                    <strong>Proteger en .ZIP con contraseña</strong>
+                                    <small>Comprime el Excel en un archivo <code>.zip</code> compartible (WinRAR, Windows, Mac y celular)</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="csv-export-encrypt-check"><span class="slider"></span></label>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">
+                            <button type="button" id="btn-export-excel-csv" class="btn btn-secondary" data-track="backup_export_excel_csv" style="width:100%; color:var(--positive);">
+                                <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                <span id="btn-export-excel-csv-label">Elegir periodo y exportar (.csv)</span>
+                            </button>
+                        </div>
+                    </section>
+
                     <!-- SECCIÓN 2: IMPORTAR EXCEL / CSV -->
                     <section class="pe-section" aria-label="Importar desde Excel o CSV">
                         <div class="pe-section-head">
@@ -6907,6 +7289,7 @@
                                 <li><b style="color:var(--text-main);">FECHA:</b> Formato <code>AAAA-MM-DD</code> o <code>DD/MM/AAAA</code>.</li>
                                 <li><b style="color:var(--text-main);">TIPO:</b> Exactamente <code>INGRESO</code> o <code>EGRESO</code>.</li>
                                 <li><b style="color:var(--text-main);">CATEGORÍA / SUBCATEGORÍA:</b> Si no existen, se crean solas.</li>
+                                <li><b style="color:var(--text-main);">COMERCIO (opcional):</b> Lugar o establecimiento de compra.</li>
                                 <li><b style="color:var(--text-main);">PRESUPUESTO/VALOR:</b> Solo números sin puntos de miles.</li>
                                 <li><b style="color:var(--text-main);">ESTADO:</b> Usa <code>CERRADO</code> o <code>PENDIENTE</code>.</li>
                             </ul>
@@ -6944,6 +7327,31 @@
                             <button type="button" id="btn-archive-year" class="btn btn-secondary" style="color:#d97706; border-color:rgba(245, 158, 11, 0.35);">Ejecutar Cierre</button>
                         </div>
                     </section>
+
+                    <!-- SECCIÓN 4: PAQUETE COMPARTIDO PARCIAL (.LUMEN-PACK) -->
+                    <section class="pe-section" data-min-mode="expert" aria-label="Paquete Compartido">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                                </span>
+                                <span>Paquete Compartido</span>
+                            </span>
+                            <span class="pe-section-meta">.lumen-pack</span>
+                        </div>
+                        <p class="pe-section-desc">
+                            Comparte solo un mes, un viaje (#etiqueta) o una cuenta cifrada con contraseña para fusionar registros con pareja o familia sin duplicados ni servidores.
+                        </p>
+                        <div class="form-row" style="gap:10px;">
+                            <button type="button" id="btn-export-lumen-pack" class="btn btn-secondary" data-track="backup_export_lumen_pack" style="color:var(--accent);">
+                                <span>Crear paquete</span>
+                            </button>
+                            <button type="button" id="btn-import-lumen-pack" class="btn btn-secondary" data-track="backup_import_lumen_pack">
+                                <span>Importar paquete</span>
+                            </button>
+                        </div>
+                        <input type="file" id="import-lumen-pack-input" accept=".lumen-pack,.json" class="hidden">
+                    </section>
                 </div>
             </div>
 
@@ -6954,7 +7362,7 @@
                 </div>
 
                 <p class="pe-lead">
-                    Protege la privacidad de tus saldos al abrir Lumen y mantén tus cuentas sincronizadas.
+                    Protege la privacidad de tus saldos al abrir Lumen con PIN, biometría y cifrado local.
                 </p>
 
                 <div class="pe-stack">
@@ -7320,7 +7728,7 @@
                 <div id="trip-basic-row" class="trip-basic-stack">
                     <div class="form-group">
                         <label for="trip-name-input">Destino o nombre del viaje</label>
-                        <input type="text" id="trip-name-input" class="modal-input" placeholder="Ej. Cartagena o Cono Sur">
+                        <input type="text" id="trip-name-input" class="modal-input" placeholder="Ej. Vacaciones o Ruta Sur">
                     </div>
                     <div class="form-group" id="trip-single-budget-group">
                         <label for="trip-budget-input">Tu presupuesto para el viaje ($)</label>
@@ -7400,7 +7808,7 @@
                         <div id="trip-travelers-list" class="trip-travelers-list"></div>
 
                         <div class="trip-add-traveler-bar">
-                            <input type="text" id="trip-new-traveler-input" class="modal-input" placeholder="Nombre (ej. Camila)" aria-label="Nombre del nuevo viajero">
+                            <input type="text" id="trip-new-traveler-input" class="modal-input" placeholder="Nombre (ej. Acompañante)" aria-label="Nombre del nuevo viajero">
                             <button type="button" id="btn-add-trip-traveler" class="trip-add-traveler-btn">+ Agregar</button>
                         </div>
 
@@ -8344,5 +8752,9 @@
     <script src="js/view-perfil.js?v=2.3.1"></script>
     <script src="js/telemetry.js?v=2.3.1"></script>
     <script src="js/assistant.js?v=2.3.1"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.1"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.1"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.1"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.1"></script>
 </body>
 </html>

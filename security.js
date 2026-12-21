@@ -90,10 +90,23 @@
         'openBentoMonthPicker',
         'openAccountDetail',
         'deleteAccount',
+        'toggleArchiveAccount',
+        'markAccountReconciledToday',
+        'creditRemuneratedYieldNow',
+        'toggleGroupAccountsByBank',
         'openMonthlyBudgetConfig',
         'openSubcatMonthsConfig',
         'deleteCategory',
         'deleteSubcategory',
+        'setBudgetDisplayScale',
+        'openSavingsGoalModal',
+        'promoteSubcategoryToCategory',
+        'moveSubcategoryModal',
+        'demoteCategoryToSubcategory',
+        'toggleArchiveSubcategory',
+        'setMovementsPeriodView',
+        'toggleCardExpenseViewMode',
+        'toggleCarryOverBalance',
         'removePlannerExtra',
         'processSubscriptionPayment',
         'toggleSubscriptionPause',
@@ -104,6 +117,8 @@
         'openPocketAction',
         'openAssetDetail',
         'filterByTxTag',
+        'openTagsManagerModal',
+        'openTxReceiptViewer',
         'restoreTxFromTrash',
         'permanentlyDeleteTx',
         'removeSplitItem',
@@ -143,7 +158,12 @@
         'setSemanticColor',
         'setEntityMateColor',
         'openEntityColorSheet',
-        'resetHarmonyStudio'
+        'resetHarmonyStudio',
+        'openPcBridgeModal',
+        'togglePcBridgeServer',
+        'regeneratePcBridgeCode',
+        'copyPcBridgeUrl',
+        'disconnectPcClientSession'
     ]);
 
     const SAFE_ONCLICK_REGEX = /^((?:event\.stopPropagation\(\);\s*)?)((?:forceCloseAllModals\(\);\s*)?)(?:window\.)?([a-zA-Z0-9_]+)\s*\(([^;{}()]*)\)\s*;?\s*$/;
@@ -305,7 +325,15 @@
         'ui.js',
         'app.js',
         'modules.js',
-        'assistant.js'
+        'assistant.js',
+        'pc-bridge-boot.js',
+        'pc-bridge-crypto.js',
+        'pc-bridge-webrtc.js',
+        'pc-bridge-host.js',
+        'pc-bridge-client.js',
+        'demo-analytics.js',
+        'demo-data.js',
+        'demo-showcase.js'
     ]);
 
     const IS_AUTHORIZED_WEB_DEMO = Boolean(
@@ -444,6 +472,9 @@
         const isNativeOrLocal = Boolean(globalThis.Capacitor?.isNativePlatform?.())
             || curOrigin === 'https://localhost'
             || curOrigin === 'capacitor://localhost';
+        if (globalThis.LUMEN_IS_PC_CLIENT === true && originStr && originStr === curOrigin) {
+            return true;
+        }
         return isNativeOrLocal && (originStr === 'https://localhost' || originStr === 'capacitor://localhost');
     };
 
@@ -1263,6 +1294,25 @@
         return JSON.parse(new TextDecoder().decode(pt));
     };
 
+    // Cifrado individual de comprobantes binarios en LumenStorageDB (Fail-Closed)
+    const encryptAttachmentBytes = async (rawBytes) => {
+        if (!rawBytes || !(rawBytes instanceof Uint8Array)) {
+            throw new Error('Adjunto invalido para cifrado.');
+        }
+        if (!activeDekCryptoKey) {
+            throw new Error('Boveda bloqueada o clave no disponible: adjunto rechazado.');
+        }
+        const enc = await aesGcmEncryptBytes(activeDekCryptoKey, rawBytes);
+        return { _encrypted: true, iv: enc.iv, ct: enc.ct };
+    };
+
+    const decryptAttachmentBytes = async (record) => {
+        if (!record || !record._encrypted) return null;
+        if (!activeDekCryptoKey) throw new Error('Boveda bloqueada.');
+        const ptBuf = await aesGcmDecryptBytes(activeDekCryptoKey, record);
+        return ptBuf instanceof Uint8Array ? ptBuf : new Uint8Array(ptBuf);
+    };
+
     const openArchiveDBInternal = () => new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') { resolve(null); return; }
         const req = indexedDB.open(ARCHIVE_IDB_NAME, 1);
@@ -1300,30 +1350,38 @@
         });
     };
 
-    // Asegura que registros historicos previos en MisFinanzasDB queden cifrados al activar boveda
+    // Asegura que registros historicos y comprobantes previos queden cifrados al activar boveda
     const migrateArchiveToEncrypted = async () => {
         if (!activeDekCryptoKey) return;
         const all = await readAllArchiveRecordsInternal();
         const plainOnes = all.filter((r) => r && !r._encrypted);
-        if (plainOnes.length === 0) return;
-        const encryptedOnes = await Promise.all(
-            plainOnes.map((r) => encryptRecordForArchive(r).catch(() => null))
-        );
-        await writeAllArchiveRecordsInternal(encryptedOnes.filter(Boolean));
+        if (plainOnes.length > 0) {
+            const encryptedOnes = await Promise.all(
+                plainOnes.map((r) => encryptRecordForArchive(r).catch(() => null))
+            );
+            await writeAllArchiveRecordsInternal(encryptedOnes.filter(Boolean));
+        }
+        if (typeof globalThis.LumenDB?.migrateAttachmentsEncryption === 'function') {
+            await globalThis.LumenDB.migrateAttachmentsEncryption('encrypt').catch(() => {});
+        }
     };
 
-    // Asegura que MisFinanzasDB vuelva a texto plano limpio registro por registro antes de destruir la llave
+    // Asegura que MisFinanzasDB y comprobantes vuelvan a texto plano limpio antes de destruir la llave
     const migrateArchiveToPlaintext = async () => {
         if (!activeDekCryptoKey) return;
         const all = await readAllArchiveRecordsInternal();
         const encOnes = all.filter((r) => r && r._encrypted);
-        if (encOnes.length === 0) return;
-        const decryptedOnes = await Promise.all(
-            encOnes.map((r) => decryptRecordFromArchive(r))
-        );
-        const written = await writeAllArchiveRecordsInternal(decryptedOnes);
-        if (!written) {
-            throw new Error('No se pudo descifrar el archivo historico en IndexedDB.');
+        if (encOnes.length > 0) {
+            const decryptedOnes = await Promise.all(
+                encOnes.map((r) => decryptRecordFromArchive(r))
+            );
+            const written = await writeAllArchiveRecordsInternal(decryptedOnes);
+            if (!written) {
+                throw new Error('No se pudo descifrar el archivo historico en IndexedDB.');
+            }
+        }
+        if (typeof globalThis.LumenDB?.migrateAttachmentsEncryption === 'function') {
+            await globalThis.LumenDB.migrateAttachmentsEncryption('decrypt');
         }
     };
 
@@ -1862,7 +1920,7 @@
             document.getElementById('lumen-daily-pulse')?.classList.add('hidden');
             [
                 'login-pin', 'recovery-code-input', 'profile-current-pin', 'profile-new-pin', 'profile-new-pin-confirm', 'profile-confirm-pin',
-                'amount', 'description', 'trans-tags', 'tx-sms-raw-input', 'lumen-assistant-input',
+                'amount', 'description', 'trans-merchant', 'trans-tags', 'tx-sms-raw-input', 'lumen-assistant-input',
                 'profile-basic-salary', 'cdt-capital', 'cdt-entidad', 'reconcile-real-amount',
                 'new-recv-name', 'new-recv-amount', 'new-recv-due-date', 'detail-cxc-due-date',
                 'quick-action-amount', 'quick-action-desc', 'archive-search-query'
@@ -1927,17 +1985,68 @@
             rawArchived.map((r) => decryptRecordFromArchive(r).catch(() => null))
         );
 
+        const safeBytesToB64 = (u8) => {
+            let bin = '';
+            const step = 0x4000;
+            for (let i = 0; i < u8.length; i += step) {
+                bin += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+            }
+            return btoa(bin);
+        };
+
+        const bundledAttachments = [];
+        let bundledAttBytes = 0;
+        const MAX_BACKUP_ATT_BYTES = 24 * 1024 * 1024;
+        if (typeof globalThis.LumenDB?.listAttachments === 'function' && typeof globalThis.LumenDB?.getAttachment === 'function') {
+            try {
+                const attList = await globalThis.LumenDB.listAttachments();
+                for (const meta of (attList || [])) {
+                    if (!meta || !meta.id) continue;
+                    const full = await globalThis.LumenDB.getAttachment(meta.id).catch(() => null);
+                    if (!full || !full.blob) continue;
+                    const ab = await full.blob.arrayBuffer();
+                    const u8 = new Uint8Array(ab);
+                    if (bundledAttBytes + u8.byteLength > MAX_BACKUP_ATT_BYTES) break;
+                    bundledAttBytes += u8.byteLength;
+                    bundledAttachments.push({
+                        id: String(full.id),
+                        txId: full.txId ? String(full.txId) : null,
+                        name: String(full.name || full.id).slice(0, 120),
+                        mimeType: String(full.mimeType || full.blob.type || 'image/jpeg').slice(0, 60),
+                        sizeBytes: u8.byteLength,
+                        createdAt: Number(full.createdAt) || Date.now(),
+                        dataB64: safeBytesToB64(u8)
+                    });
+                }
+            } catch (_) {}
+        }
+
+        const finSnapshot = safeParseOrFallback(rawStorage.getItem('myFinances'), {});
+        const expCatList = Array.isArray(finSnapshot?.categories?.expense) ? finSnapshot.categories.expense : [];
+        const incCatList = Array.isArray(finSnapshot?.categories?.income) ? finSnapshot.categories.income : [];
+        const subcatTotal = [...expCatList, ...incCatList].reduce(
+            (sum, c) => sum + (Array.isArray(c?.subcategories) ? c.subcategories.length : 0),
+            0
+        );
+
         const storedProfileName = String(getStoredAuth()?.name || '').trim().slice(0, 80);
         const bundle = {
             exportDate: new Date().toISOString(),
             app: 'Lumen',
-            version: '2.3.0',
+            version: '2.3.1',
             ...(storedProfileName ? { auth: { name: storedProfileName } } : {}),
-            finances: safeParseOrFallback(rawStorage.getItem('myFinances'), {}),
+            finances: finSnapshot,
             salary: safeParseOrFallback(rawStorage.getItem('myFinancesSalary'), null),
             taxParams: safeParseOrFallback(rawStorage.getItem('myFinancesTaxParams'), null),
             cdts: safeParseOrFallback(rawStorage.getItem('lumen_cdts_v1'), []),
             archivedTransactions: plainArchived.filter(Boolean),
+            attachments: bundledAttachments,
+            manifest: {
+                categories: expCatList.length + incCatList.length,
+                subcategories: subcatTotal,
+                transactions: Array.isArray(finSnapshot?.transactions) ? finSnapshot.transactions.length : 0,
+                attachments: bundledAttachments.length
+            },
             theme: rawGet('myFinancesTheme') || 'lumen',
             colorMode: rawGet('myFinancesColorMode') || 'auto',
             navConfig: safeParseOrFallback(rawGet('myFinancesNavConfig'), null),
@@ -1949,7 +2058,7 @@
         const enc = await aesGcmEncryptBytes(key, plainBytes);
         return JSON.stringify({
             lumenEncryptedBackup: true,
-            version: '2.3.0',
+            version: '2.3.1',
             kdf: 'PBKDF2-SHA256',
             iterations: PBKDF2_ITERATIONS,
             salt: toB64(salt),
@@ -1962,8 +2071,8 @@
         if (isPinConfigured() && !vaultUnlocked) {
             throw new Error('Debes desbloquear la aplicacion antes de importar un respaldo.');
         }
-        if (typeof rawFileText !== 'string' || rawFileText.length > 20 * 1024 * 1024) {
-            throw new Error('El archivo excede el tamano maximo permitido (20 MB).');
+        if (typeof rawFileText !== 'string' || rawFileText.length > 45 * 1024 * 1024) {
+            throw new Error('El archivo excede el tamano maximo permitido (45 MB).');
         }
         const envelope = JSON.parse(rawFileText);
         if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
@@ -2052,6 +2161,12 @@
                 archivedTransactions: Array.isArray(cleaned?.archivedTransactions)
                     ? cleaned.archivedTransactions
                     : [],
+                attachments: Array.isArray(cleaned?.attachments)
+                    ? cleaned.attachments
+                    : [],
+                manifest: (cleaned?.manifest && typeof cleaned.manifest === 'object' && !Array.isArray(cleaned.manifest))
+                    ? cleaned.manifest
+                    : null,
                 theme: typeof cleaned?.theme === 'string' ? cleaned.theme.slice(0, 40) : null,
                 colorMode: typeof cleaned?.colorMode === 'string' ? cleaned.colorMode.slice(0, 20) : null,
                 navConfig: (cleaned?.navConfig && typeof cleaned.navConfig === 'object') ? cleaned.navConfig : null,
@@ -2300,6 +2415,8 @@
         lockNow,
         encryptRecordForArchive,
         decryptRecordFromArchive,
+        encryptAttachmentBytes,
+        decryptAttachmentBytes,
         exportEncryptedBackup,
         importEncryptedBackup,
         wipeAllStorageAndDBs

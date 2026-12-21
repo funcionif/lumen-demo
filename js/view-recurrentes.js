@@ -854,6 +854,13 @@ window.processSubscriptionPayment = (subId) => {
     let safeTxId = txDateObj.getTime() + Math.floor(Math.random() * 500);
     while (usedIds.has(safeTxId)) safeTxId += 1;
 
+    const inheritedSubTags = Array.isArray(sub.tags)
+        ? Array.from(new Set(sub.tags.map(tg => String(tg || '').replace(/^#+/, '').trim().toLowerCase()).filter(Boolean)))
+        : [];
+    const inheritedSubMerch = sub.merchant && String(sub.merchant).trim()
+        ? (typeof sanitizeMerchantName === 'function' ? sanitizeMerchantName(sub.merchant) : String(sub.merchant).trim().slice(0, 60))
+        : '';
+
     const createdRecTx = {
         id: safeTxId,
         monthId: txMonthId,
@@ -862,12 +869,14 @@ window.processSubscriptionPayment = (subId) => {
         account: targetAccId,
         category: catName,
         subcategory: subName,
+        ...(inheritedSubMerch ? { merchant: inheritedSubMerch } : {}),
         description: `${isInc ? 'Ingreso recurrente' : 'Recurrente'}: ${stripLeadingEmoji(sub.name)}`,
         amount: amtCop,
         budgetedAmount: budgetedAmt > 0 ? budgetedAmt : undefined,
         date: `${txDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, 12:00`,
         isAdjustment: false,
         isTripIsolated: false,
+        ...(inheritedSubTags.length > 0 ? { tags: inheritedSubTags } : {}),
         linkedSubscriptionId: sub.id,
         prevSubscriptionBillingDate: prevBillingDate
     };
@@ -954,6 +963,12 @@ window.editSubscription = (id) => {
             catSelect.value = `${cleanCat}::General`;
         }
     }
+    if (document.getElementById('new-sub-merchant')) document.getElementById('new-sub-merchant').value = sub.merchant || '';
+    if (document.getElementById('new-sub-tags')) {
+        document.getElementById('new-sub-tags').value = (Array.isArray(sub.tags) && sub.tags.length > 0)
+            ? sub.tags.map(tg => `#${tg}`).join(' ')
+            : '';
+    }
     if (document.getElementById('new-sub-reserve')) document.getElementById('new-sub-reserve').checked = !!sub.reserveInBudget;
     if (document.getElementById('new-sub-prorate-mode')) document.getElementById('new-sub-prorate-mode').value = sub.prorateMode || 'monthly';
     document.getElementById('new-sub-inline-subcat-box')?.classList.add('hidden');
@@ -974,6 +989,8 @@ document.getElementById('btn-sub-cancel')?.addEventListener('click', () => {
     if (document.getElementById('new-sub-end-date')) document.getElementById('new-sub-end-date').value = '';
     if (document.getElementById('new-sub-autopay')) document.getElementById('new-sub-autopay').checked = false;
     if (document.getElementById('new-sub-currency')) document.getElementById('new-sub-currency').value = 'COP';
+    if (document.getElementById('new-sub-merchant')) document.getElementById('new-sub-merchant').value = '';
+    if (document.getElementById('new-sub-tags')) document.getElementById('new-sub-tags').value = '';
     if (document.getElementById('new-sub-reserve')) document.getElementById('new-sub-reserve').checked = true;
     document.getElementById('new-sub-inline-subcat-box')?.classList.add('hidden');
     if (document.getElementById('new-sub-inline-subcat-name')) document.getElementById('new-sub-inline-subcat-name').value = '';
@@ -1097,6 +1114,20 @@ document.getElementById('new-subscription-form')?.addEventListener('submit', (e)
         ? (existing?.autoPay && existing?.autoPayConfiguredAt ? existing.autoPayConfiguredAt : todayIso)
         : '';
 
+    const rawSubMerch = document.getElementById('new-sub-merchant')?.value || '';
+    const cleanSubMerch = typeof sanitizeMerchantName === 'function'
+        ? sanitizeMerchantName(rawSubMerch)
+        : rawSubMerch.trim().slice(0, 60);
+    const rawSubTags = document.getElementById('new-sub-tags')?.value || '';
+    const parsedSubTags = typeof extractTransactionTags === 'function'
+        ? extractTransactionTags(rawSubTags, '')
+        : Array.from(new Set(
+            rawSubTags
+                .split(/[\s,]+/)
+                .map(s => s.replace(/^#+/, '').trim().toLowerCase().replace(/[^a-z0-9áéíóúñ_-]/gi, '').slice(0, 32))
+                .filter(Boolean)
+        ));
+
     const subData = {
         type: subType,
         name: cleanSubName,
@@ -1110,6 +1141,8 @@ document.getElementById('new-subscription-form')?.addEventListener('submit', (e)
         accountId: document.getElementById('new-sub-account').value,
         category: finalCat,
         subcategory: finalSub,
+        ...(cleanSubMerch ? { merchant: cleanSubMerch } : {}),
+        ...(parsedSubTags.length > 0 ? { tags: parsedSubTags } : {}),
         reserveInBudget: !!document.getElementById('new-sub-reserve')?.checked,
         prorateMode: document.getElementById('new-sub-prorate-mode')?.value || 'monthly',
         reminderDays: 3,
@@ -1123,6 +1156,8 @@ document.getElementById('new-subscription-form')?.addEventListener('submit', (e)
         const index = financeData.subscriptions.findIndex(s => String(s.id) === String(id));
         if (index !== -1) {
             financeData.subscriptions[index] = { ...financeData.subscriptions[index], ...subData };
+            if (!cleanSubMerch) delete financeData.subscriptions[index].merchant;
+            if (parsedSubTags.length === 0) delete financeData.subscriptions[index].tags;
             if (subData.status === 'active') delete financeData.subscriptions[index].completedByEndDate;
             savedRef = financeData.subscriptions[index];
         }

@@ -59,6 +59,8 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
     const cdtsCount = Array.isArray(importedData.cdts) ? importedData.cdts.length : 0;
     const subsCount = Array.isArray(impFin.subscriptions) ? impFin.subscriptions.length : 0;
     const assetsCount = Array.isArray(impFin.fixedAssets) ? impFin.fixedAssets.length : 0;
+    const attachmentsList = Array.isArray(importedData.attachments) ? importedData.attachments : [];
+    const attachmentsCount = attachmentsList.length;
     const hasSalary = Boolean(importedData.salary || importedData.taxParams);
 
     const profileName = importedData.auth?.name || '';
@@ -87,6 +89,13 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             available: Array.isArray(impFin.transactions),
             checked: txCount > 0
         },
+        ...(attachmentsCount > 0 ? [{
+            id: 'attachments',
+            title: 'Comprobantes y Fotos',
+            desc: `${attachmentsCount} comprobante${attachmentsCount === 1 ? '' : 's'} cifrado${attachmentsCount === 1 ? '' : 's'} en el respaldo`,
+            available: true,
+            checked: true
+        }] : []),
         {
             id: 'budgets',
             title: 'Presupuesto y Categorías',
@@ -207,6 +216,35 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
                 await saveToArchiveDB(importedData.archivedTransactions);
             }
 
+            let restoredAttOk = 0;
+            let restoredAttFail = 0;
+            if (selectedIds.includes('attachments') && attachmentsCount > 0 && typeof window.LumenDB?.putAttachment === 'function') {
+                for (const att of attachmentsList) {
+                    if (!att || !att.id || typeof att.dataB64 !== 'string' || !att.dataB64) {
+                        restoredAttFail += 1;
+                        continue;
+                    }
+                    try {
+                        const bin = atob(att.dataB64);
+                        const bytes = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                        const safeMime = /^image\/(?:jpeg|jpg|png|webp)$/i.test(String(att.mimeType || ''))
+                            ? String(att.mimeType)
+                            : 'image/jpeg';
+                        const blob = new Blob([bytes], { type: safeMime });
+                        await window.LumenDB.putAttachment(String(att.id), blob, {
+                            name: att.name || att.id,
+                            mimeType: safeMime,
+                            txId: att.txId ? String(att.txId) : null,
+                            createdAt: Number(att.createdAt) || Date.now()
+                        });
+                        restoredAttOk += 1;
+                    } catch (_) {
+                        restoredAttFail += 1;
+                    }
+                }
+            }
+
             localStorage.setItem('myFinances', serializedMergedFin);
             if (typeof financeData === 'object' && financeData) {
                 Object.keys(financeData).forEach((k) => delete financeData[k]);
@@ -262,7 +300,12 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             await window.LumenSecurity?.flushVault?.();
             await window.LumenDB?.flush?.();
             if (typeof showBackupToast === 'function') {
-                showBackupToast(`Se restauraron ${selectedIds.length} módulo${selectedIds.length === 1 ? '' : 's'} correctamente`);
+                if (restoredAttFail > 0) {
+                    showBackupToast(`Restaurado con aviso: ${restoredAttOk}/${attachmentsCount} comprobantes recuperados`, true);
+                } else {
+                    const attNote = restoredAttOk > 0 ? ` (${restoredAttOk} comprobante${restoredAttOk === 1 ? '' : 's'})` : '';
+                    showBackupToast(`Se restauraron ${selectedIds.length} módulo${selectedIds.length === 1 ? '' : 's'}${attNote} correctamente`);
+                }
             }
             setTimeout(() => {
                 window.location.reload();
@@ -453,29 +496,701 @@ const parseFlexibleDate = (rawStr) => {
     return null;
 };
 
+const getActiveCsvDelimiter = () => (financeData?.preferences?.csvDelimiter === ',' ? ',' : ';');
+
+const syncCsvDelimiterUI = () => {
+    const activeDelim = getActiveCsvDelimiter();
+    document.querySelectorAll('#csv-delimiter-segmented [data-csv-delim]').forEach((btn) => {
+        const isAct = btn.getAttribute('data-csv-delim') === activeDelim;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
+};
+
+document.getElementById('csv-delimiter-segmented')?.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-csv-delim]');
+    if (!btn) return;
+    const delim = btn.getAttribute('data-csv-delim') === ',' ? ',' : ';';
+    if (!financeData.preferences) financeData.preferences = {};
+    financeData.preferences.csvDelimiter = delim;
+    localStorage.setItem('myFinances', JSON.stringify(financeData));
+    syncCsvDelimiterUI();
+});
+
+(() => {
+    const bkView = document.getElementById('profile-backup-view');
+    if (bkView && !bkView.dataset.csvDelimBound) {
+        bkView.dataset.csvDelimBound = '1';
+        new MutationObserver(() => {
+            if (!bkView.classList.contains('hidden')) syncCsvDelimiterUI();
+        }).observe(bkView, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncCsvDelimiterUI();
+})();
+
+const syncExcelEncryptToggleUI = () => {
+    const encOn = !!document.getElementById('csv-export-encrypt-check')?.checked;
+    const badge = document.getElementById('csv-export-format-badge');
+    const lbl = document.getElementById('btn-export-excel-csv-label');
+    if (badge) badge.textContent = encOn ? '.zip con clave' : '.csv UTF-8';
+    if (lbl) lbl.textContent = encOn ? 'Elegir periodo y exportar (.zip)' : 'Elegir periodo y exportar (.csv)';
+};
+document.getElementById('csv-export-encrypt-check')?.addEventListener('change', syncExcelEncryptToggleUI);
+document.getElementById('import-csv-input')?.setAttribute('accept', '.csv,.lumen-csv,text/csv,application/json');
+syncExcelEncryptToggleUI();
+
+// Compresor y cifrador local .ZIP estándar (Deflate + ZipCrypto PKWARE 2.0)
+// Compatible nativamente con WinRAR, 7-Zip, Explorador de Windows, macOS, Android e iOS.
+const _LUMEN_ZIP_CRC32_TABLE = (() => {
+    const tbl = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        tbl[i] = c >>> 0;
+    }
+    return tbl;
+})();
+
+const _computeZipCrc32 = (u8) => {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) {
+        crc = ((crc >>> 8) ^ _LUMEN_ZIP_CRC32_TABLE[(crc ^ u8[i]) & 0xFF]) >>> 0;
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+};
+
+const buildLumenCsvZipBlob = async (innerCsvName, csvTextWithBom, password = '') => {
+    const enc = new TextEncoder();
+    const plainBytes = enc.encode(String(csvTextWithBom || ''));
+    const uncompSize = plainBytes.length >>> 0;
+    const crc = _computeZipCrc32(plainBytes);
+
+    let payloadBytes = plainBytes;
+    let compMethod = 0; // 0 = STORE, 8 = DEFLATE
+    if (typeof CompressionStream === 'function' && plainBytes.length > 64) {
+        try {
+            const cs = new CompressionStream('deflate-raw');
+            const readPromise = new Response(cs.readable).arrayBuffer();
+            const writer = cs.writable.getWriter();
+            writer.write(plainBytes).catch(() => {});
+            writer.close().catch(() => {});
+            const defBuf = await readPromise;
+            const defBytes = new Uint8Array(defBuf);
+            if (defBytes.length > 0 && defBytes.length < plainBytes.length) {
+                payloadBytes = defBytes;
+                compMethod = 8;
+            }
+        } catch (_) {
+            payloadBytes = plainBytes;
+            compMethod = 0;
+        }
+    }
+
+    const hasPwd = Boolean(password && String(password).length > 0);
+    let bodyBytes = payloadBytes;
+
+    if (hasPwd) {
+        let k0 = 0x12345678 >>> 0;
+        let k1 = 0x23456789 >>> 0;
+        let k2 = 0x34567890 >>> 0;
+        const crcStep = (c, b) => (((c >>> 8) ^ _LUMEN_ZIP_CRC32_TABLE[(c ^ b) & 0xFF]) >>> 0);
+        const updateKeys = (byteVal) => {
+            k0 = crcStep(k0, byteVal & 0xFF);
+            k1 = (Math.imul((k1 + (k0 & 0xFF)) >>> 0, 134775813) + 1) >>> 0;
+            k2 = crcStep(k2, (k1 >>> 24) & 0xFF);
+        };
+        const streamByte = () => {
+            const temp = ((k2 & 0xFFFF) | 2) >>> 0;
+            return (Math.imul(temp, temp ^ 1) >>> 8) & 0xFF;
+        };
+
+        const pwBytes = enc.encode(String(password));
+        for (let i = 0; i < pwBytes.length; i++) updateKeys(pwBytes[i]);
+
+        const headerPlain = new Uint8Array(12);
+        const rnd = new Uint8Array(10);
+        if (globalThis.crypto?.getRandomValues) {
+            globalThis.crypto.getRandomValues(rnd);
+        } else {
+            for (let i = 0; i < 10; i++) rnd[i] = (Math.random() * 256) & 0xFF;
+        }
+        headerPlain.set(rnd, 0);
+        headerPlain[10] = (crc >>> 16) & 0xFF;
+        headerPlain[11] = (crc >>> 24) & 0xFF;
+
+        const outEnc = new Uint8Array(12 + payloadBytes.length);
+        for (let i = 0; i < 12; i++) {
+            const p = headerPlain[i];
+            const c = p ^ streamByte();
+            updateKeys(p);
+            outEnc[i] = c;
+        }
+        for (let i = 0; i < payloadBytes.length; i++) {
+            const p = payloadBytes[i];
+            const c = p ^ streamByte();
+            updateKeys(p);
+            outEnc[12 + i] = c;
+        }
+        bodyBytes = outEnc;
+    }
+
+    const safeInnerName = String(innerCsvName || 'Movimientos_Lumen.csv').replace(/[\\/:*?"<>|]+/g, '_');
+    const nameBytes = enc.encode(safeInnerName);
+    const compSize = bodyBytes.length >>> 0;
+    const flags = 0x0800 | (hasPwd ? 0x0001 : 0x0000);
+
+    const now = new Date();
+    const dosTime = (((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31)) & 0xFFFF;
+    const dosDate = ((((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31)) & 0xFFFF;
+
+    const localHdrLen = 30 + nameBytes.length;
+    const cdHdrLen = 46 + nameBytes.length;
+    const zipBytes = new Uint8Array(localHdrLen + compSize + cdHdrLen + 22);
+    const dv = new DataView(zipBytes.buffer);
+
+    let p = 0;
+    dv.setUint32(p, 0x04034b50, true); p += 4;
+    dv.setUint16(p, 20, true);         p += 2;
+    dv.setUint16(p, flags, true);      p += 2;
+    dv.setUint16(p, compMethod, true); p += 2;
+    dv.setUint16(p, dosTime, true);    p += 2;
+    dv.setUint16(p, dosDate, true);    p += 2;
+    dv.setUint32(p, crc, true);        p += 4;
+    dv.setUint32(p, compSize, true);   p += 4;
+    dv.setUint32(p, uncompSize, true); p += 4;
+    dv.setUint16(p, nameBytes.length, true); p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    zipBytes.set(nameBytes, p);        p += nameBytes.length;
+
+    zipBytes.set(bodyBytes, p);        p += compSize;
+
+    const cdOffset = p;
+    dv.setUint32(p, 0x02014b50, true); p += 4;
+    dv.setUint16(p, 20, true);         p += 2;
+    dv.setUint16(p, 20, true);         p += 2;
+    dv.setUint16(p, flags, true);      p += 2;
+    dv.setUint16(p, compMethod, true); p += 2;
+    dv.setUint16(p, dosTime, true);    p += 2;
+    dv.setUint16(p, dosDate, true);    p += 2;
+    dv.setUint32(p, crc, true);        p += 4;
+    dv.setUint32(p, compSize, true);   p += 4;
+    dv.setUint32(p, uncompSize, true); p += 4;
+    dv.setUint16(p, nameBytes.length, true); p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint32(p, 0x00000020, true); p += 4;
+    dv.setUint32(p, 0, true);          p += 4;
+    zipBytes.set(nameBytes, p);        p += nameBytes.length;
+
+    dv.setUint32(p, 0x06054b50, true); p += 4;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint16(p, 0, true);          p += 2;
+    dv.setUint16(p, 1, true);          p += 2;
+    dv.setUint16(p, 1, true);          p += 2;
+    dv.setUint32(p, cdHdrLen, true);   p += 4;
+    dv.setUint32(p, cdOffset, true);   p += 4;
+    dv.setUint16(p, 0, true);          p += 2;
+
+    return new Blob([zipBytes], { type: 'application/zip' });
+};
+
+const _fmtLocalIso = (dt) => {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const _resolveExportTxDateMeta = (t) => {
+    const rawId = Number(t?.id);
+    if (Number.isFinite(rawId) && rawId > 946684800000 && rawId < 4102444800000) {
+        const dt = new Date(rawId);
+        if (!Number.isNaN(dt.getTime())) {
+            return {
+                isoDate: _fmtLocalIso(dt),
+                hhmm: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`
+            };
+        }
+    }
+    if (typeof getTxEffectiveDateObj === 'function') {
+        const dt = getTxEffectiveDateObj(t, new Date());
+        if (dt instanceof Date && !Number.isNaN(dt.getTime())) {
+            return {
+                isoDate: _fmtLocalIso(dt),
+                hhmm: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`
+            };
+        }
+    }
+    const fallbackMonth = /^\d{4}-\d{2}$/.test(String(t?.monthId || '')) ? String(t.monthId) : _fmtLocalIso(new Date()).slice(0, 7);
+    return { isoDate: `${fallbackMonth}-01`, hhmm: '12:00' };
+};
+
+const _collectAllTransactionsForExcel = async () => {
+    const active = (financeData.transactions || []).filter((t) => t && !t.isDeleted);
+    let archived = [];
+    if (typeof getArchivedTransactions === 'function') {
+        try {
+            archived = (await getArchivedTransactions(null)) || [];
+        } catch (_) {
+            archived = [];
+        }
+    }
+    const archivedYears = new Set();
+    archived.forEach((t) => {
+        const m = _resolveExportTxDateMeta(t);
+        archivedYears.add(m.isoDate.slice(0, 4));
+    });
+
+    const seenIds = new Set();
+    const merged = [];
+    active.forEach((t) => {
+        if (t.isAdjustment) {
+            const consolMatch = /^Saldo Consolidado Cierre (\d{4})$/.exec(String(t.description || ''));
+            if (consolMatch && archivedYears.has(consolMatch[1])) return;
+        }
+        const key = String(t.id ?? '');
+        if (key) seenIds.add(key);
+        merged.push({ tx: t, ..._resolveExportTxDateMeta(t) });
+    });
+
+    archived.forEach((t) => {
+        if (!t || t.isDeleted) return;
+        const key = String(t.id ?? '');
+        if (key && seenIds.has(key)) return;
+        if (key) seenIds.add(key);
+        merged.push({ tx: t, ..._resolveExportTxDateMeta(t) });
+    });
+
+    merged.sort((a, b) => (b.isoDate.localeCompare(a.isoDate)) || ((Number(b.tx.id) || 0) - (Number(a.tx.id) || 0)));
+    return merged;
+};
+
+const _exportTransactionsSubsetToExcel = async (records, fileSlug, zipPassword = '') => {
+    if (!Array.isArray(records) || records.length === 0) {
+        if (typeof showCsvToast === 'function') showCsvToast('No hay movimientos registrados en el periodo elegido', true);
+        return false;
+    }
+
+    const delim = getActiveCsvDelimiter();
+    const useCommaDec = delim === ';';
+    const escCell = (val) => {
+        const raw = window.LumenSecurity?.sanitizeCsvCell
+            ? window.LumenSecurity.sanitizeCsvCell(val)
+            : String(val ?? '').replace(/[\r\n]+/g, ' ').trim().replace(/^[=+\-@\t\r]/, (m) => `'${m}`);
+        return `"${String(raw).replace(/"/g, '""')}"`;
+    };
+    const fmtNum = (n) => {
+        const s = round2(Number(n) || 0).toFixed(2);
+        return useCommaDec ? s.replace('.', ',') : s;
+    };
+
+    const rows = [
+        ['FECHA', 'HORA', 'TIPO', 'CUENTA', 'CUENTA_DESTINO', 'CATEGORIA', 'SUBCATEGORIA', 'COMERCIO', 'DESCRIPCION', 'ETIQUETAS', 'PRESUPUESTO', 'VALOR', 'ESTADO'].map(escCell).join(delim)
+    ];
+
+    records.forEach(({ tx: t, isoDate, hhmm }) => {
+        const tipoLbl = t.type === 'income' ? 'INGRESO' : (t.type === 'transfer' ? 'TRANSFERENCIA' : 'EGRESO');
+        const accName = stripLeadingEmoji(getAccountObj(t.account)?.name || t._accLabel || t.account || '');
+        const toAccName = t.toAccount ? stripLeadingEmoji(getAccountObj(t.toAccount)?.name || t._toAccLabel || t.toAccount || '') : '';
+        const catName = t.type === 'transfer' ? '' : cleanCatName(t.category || '');
+        const subName = t.type === 'transfer' ? '' : cleanCatName(t.subcategory || 'General');
+        const merch = typeof sanitizeMerchantName === 'function' ? sanitizeMerchantName(t.merchant || '') : String(t.merchant || '').trim();
+        const desc = stripLeadingEmoji(t.description || '');
+        const tagsStr = Array.isArray(t.tags) && t.tags.length > 0 ? t.tags.map((tg) => `#${tg}`).join(' ') : '';
+        const estLbl = t.status === 'pending' ? 'PENDIENTE' : 'CERRADO';
+
+        rows.push([
+            isoDate, hhmm, tipoLbl, accName, toAccName, catName, subName, merch, desc, tagsStr,
+            fmtNum(t.budgetedAmount || 0), fmtNum(t.amount || 0), estLbl
+        ].map(escCell).join(delim));
+    });
+
+    const safeSlug = String(fileSlug || _fmtLocalIso(new Date())).replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const plainCsvName = `Movimientos_Lumen_${safeSlug}.csv`;
+    const csvText = '\uFEFF' + rows.join('\r\n');
+
+    const triggerDownload = async (blob, targetName, mimeType) => {
+        if (typeof window.downloadLumenFile === 'function') {
+            await window.downloadLumenFile({ blob, fileName: targetName, mimeType, fallbackName: targetName });
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = targetName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 10000);
+    };
+
+    if (zipPassword) {
+        const zipName = `Movimientos_Lumen_${safeSlug}.zip`;
+        const zipBlob = await buildLumenCsvZipBlob(plainCsvName, csvText, zipPassword);
+        await triggerDownload(zipBlob, zipName, 'application/zip');
+        if (typeof showCsvToast === 'function') {
+            showCsvToast(`ZIP con contraseña exportado (${records.length} mov.)`, false);
+        }
+        return true;
+    }
+
+    const csvBlob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    await triggerDownload(csvBlob, plainCsvName, 'text/csv;charset=utf-8;');
+    if (typeof showCsvToast === 'function') {
+        showCsvToast(`Excel (.csv) exportado con ${records.length} movimientos`, false);
+    }
+    return true;
+};
+
+const openExcelExportPeriodModal = async () => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    const allRecords = await _collectAllTransactionsForExcel();
+    if (allRecords.length === 0) {
+        if (typeof showCsvToast === 'function') showCsvToast('Aún no tienes movimientos para exportar', true);
+        return;
+    }
+
+    let modalEl = document.getElementById('excel-period-picker-modal');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'excel-period-picker-modal';
+        modalEl.className = 'modal hidden';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.style.zIndex = '2915';
+        modalEl.innerHTML = `
+            <div class="bento-picker-sheet" style="max-height:min(88dvh, 760px);">
+                <div class="bento-picker-handle" aria-hidden="true"></div>
+                <div class="sim-sheet-head" style="padding:6px 18px 12px 18px; border-bottom:1px solid var(--border-color); flex-shrink:0;">
+                    <div class="sim-sheet-head-copy">
+                        <h3>Exportar a Excel</h3>
+                        <small id="excel-period-modal-sub">Selecciona el periodo que deseas descargar</small>
+                    </div>
+                    <button type="button" id="close-excel-period-modal-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
+                </div>
+                <div id="excel-period-modal-body" class="bento-picker-scroll" style="padding:14px 16px calc(20px + var(--safe-bottom)) 16px; gap:11px;"></div>
+            </div>
+        `;
+        document.body.appendChild(modalEl);
+        modalEl.querySelector('#close-excel-period-modal-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+        modalEl.addEventListener('click', (ev) => {
+            if (ev.target === modalEl) modalEl.classList.add('hidden');
+        });
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth();
+    const todayIso = _fmtLocalIso(now);
+
+    // Semana actual (Lunes a Domingo)
+    const dow = now.getDay();
+    const diffToMon = dow === 0 ? -6 : (1 - dow);
+    const monDt = new Date(curY, curM, now.getDate() + diffToMon, 12, 0, 0);
+    const sunDt = new Date(monDt.getFullYear(), monDt.getMonth(), monDt.getDate() + 6, 12, 0, 0);
+    const weekStartIso = _fmtLocalIso(monDt);
+    const weekEndIso = _fmtLocalIso(sunDt);
+
+    // Mes actual y mes pasado
+    const curMonthStartIso = `${curY}-${String(curM + 1).padStart(2, '0')}-01`;
+    const curMonthEndIso = _fmtLocalIso(new Date(curY, curM + 1, 0, 12, 0, 0));
+
+    const prevMonthDt = new Date(curY, curM - 1, 1, 12, 0, 0);
+    const prevY = prevMonthDt.getFullYear();
+    const prevM = prevMonthDt.getMonth();
+    const prevMonthStartIso = `${prevY}-${String(prevM + 1).padStart(2, '0')}-01`;
+    const prevMonthEndIso = _fmtLocalIso(new Date(prevY, prevM + 1, 0, 12, 0, 0));
+
+    // Lo que va del año y año pasado
+    const ytdStartIso = `${curY}-01-01`;
+    const lastYear = curY - 1;
+    const lastYearStartIso = `${lastYear}-01-01`;
+    const lastYearEndIso = `${lastYear}-12-31`;
+
+    const fmtDot = (iso) => {
+        const [y, m, d] = iso.split('-').map(Number);
+        return `${d}.${m}.${y}`;
+    };
+    const fmtRangeDot = (sIso, eIso) => {
+        const [sy, sm, sd] = sIso.split('-').map(Number);
+        const [ey, em, ed] = eIso.split('-').map(Number);
+        return sy === ey ? `${sd}.${sm}.${sy} ~ ${ed}.${em}` : `${sd}.${sm}.${sy} ~ ${ed}.${em}.${ey}`;
+    };
+
+    const filterRange = (sIso, eIso) => allRecords.filter((r) => r.isoDate >= sIso && r.isoDate <= eIso);
+
+    const state = {
+        openPanel: '', // '' | 'custom_month' | 'custom_range'
+        pickYear: curY,
+        pickMonth: curM, // 0..11
+        rangeStart: curMonthStartIso,
+        rangeEnd: todayIso,
+        zipOn: !!document.getElementById('csv-export-encrypt-check')?.checked,
+        zipPwd: '',
+        showPwd: false,
+        pwdErr: ''
+    };
+
+    const bodyEl = modalEl.querySelector('#excel-period-modal-body');
+    const subEl = modalEl.querySelector('#excel-period-modal-sub');
+
+    const resolveZipPasswordOrAbort = () => {
+        if (!state.zipOn) return { ok: true, pwd: '' };
+        const cleanPwd = String(state.zipPwd || '').trim();
+        if (cleanPwd.length < 4) {
+            state.pwdErr = 'Escribe una contraseña de al menos 4 caracteres para proteger el .ZIP.';
+            renderSheet();
+            bodyEl?.querySelector('#excel-zip-inline-pwd')?.focus();
+            return { ok: false, pwd: '' };
+        }
+        return { ok: true, pwd: cleanPwd };
+    };
+
+    const runExportAndClose = async (subset, slug) => {
+        if (!subset || subset.length === 0) {
+            if (typeof showCsvToast === 'function') showCsvToast('No hay movimientos en ese periodo', true);
+            return;
+        }
+        const pwdCheck = resolveZipPasswordOrAbort();
+        if (!pwdCheck.ok) return;
+        modalEl.classList.add('hidden');
+        await _exportTransactionsSubsetToExcel(subset, slug, pwdCheck.pwd);
+    };
+
+    const renderSheet = () => {
+        if (!bodyEl) return;
+        const savedScrollTop = bodyEl.scrollTop;
+        if (subEl) {
+            subEl.textContent = state.zipOn
+                ? 'Selecciona el periodo · Descarga en .ZIP con contraseña'
+                : 'Selecciona el periodo · Descarga directa en Excel (.csv)';
+        }
+
+        const customMonthPrefix = `${state.pickYear}-${String(state.pickMonth + 1).padStart(2, '0')}`;
+        const customMonthRecs = allRecords.filter((r) => r.isoDate.startsWith(customMonthPrefix));
+
+        const sRange = state.rangeStart <= state.rangeEnd ? state.rangeStart : state.rangeEnd;
+        const eRange = state.rangeStart <= state.rangeEnd ? state.rangeEnd : state.rangeStart;
+        const customRangeRecs = (sRange && eRange) ? filterRange(sRange, eRange) : [];
+
+        const presets = [
+            { id: 'today', title: 'El día (Hoy)', sub: fmtDot(todayIso), recs: filterRange(todayIso, todayIso), slug: todayIso },
+            { id: 'week', title: 'La semana', sub: fmtRangeDot(weekStartIso, weekEndIso), recs: filterRange(weekStartIso, weekEndIso), slug: `Semana_${weekStartIso}_a_${weekEndIso}` },
+            { id: 'month', title: 'El mes', sub: fmtRangeDot(curMonthStartIso, curMonthEndIso), recs: filterRange(curMonthStartIso, curMonthEndIso), slug: `${curY}-${String(curM + 1).padStart(2, '0')}` },
+            { id: 'prev_month', title: 'El mes pasado', sub: fmtRangeDot(prevMonthStartIso, prevMonthEndIso), recs: filterRange(prevMonthStartIso, prevMonthEndIso), slug: `${prevY}-${String(prevM + 1).padStart(2, '0')}` },
+            { id: 'custom_month', title: 'Mes personalizado', sub: `${MONTHS_SHORT[state.pickMonth]} ${state.pickYear}`, recs: customMonthRecs, expandable: true },
+            { id: 'ytd', title: 'Lo que va del año', sub: fmtRangeDot(ytdStartIso, todayIso), recs: filterRange(ytdStartIso, todayIso), slug: `${curY}_YTD` },
+            { id: 'last_year', title: 'El año pasado', sub: fmtRangeDot(lastYearStartIso, lastYearEndIso), recs: filterRange(lastYearStartIso, lastYearEndIso), slug: `Anual_${lastYear}` },
+            { id: 'custom_range', title: 'Rango de fecha personalizada', sub: fmtRangeDot(sRange, eRange), recs: customRangeRecs, expandable: true },
+            { id: 'all', title: 'Todos los movimientos', sub: 'Historial completo', recs: allRecords, slug: `Completo_${todayIso}` }
+        ];
+
+        const renderCountPill = (cnt, isExpandable, isOpen) => {
+            if (isExpandable) {
+                return `<span class="lumen-exp-count-pill${cnt === 0 ? ' is-zero' : ''}">${cnt} mov. ${isOpen ? '▴' : '▾'}</span>`;
+            }
+            return `<span class="lumen-exp-count-pill${cnt === 0 ? ' is-zero' : ''}">${cnt} mov.</span>`;
+        };
+
+        const rowsHtml = presets.map((item) => {
+            const isOpen = state.openPanel === item.id;
+            let extraPanel = '';
+
+            if (item.id === 'custom_month' && isOpen) {
+                extraPanel = `
+                    <div class="lumen-exp-subpanel">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                            <button type="button" class="mini-action-btn" data-exp-yr-delta="-1" style="padding:5px 11px;">‹ ${state.pickYear - 1}</button>
+                            <strong style="font-size:0.875rem; font-weight:800; color:var(--text-main);">${state.pickYear}</strong>
+                            <button type="button" class="mini-action-btn" data-exp-yr-delta="1" style="padding:5px 11px;">${state.pickYear + 1} ›</button>
+                        </div>
+                        <div class="lumen-exp-months-grid">
+                            ${MONTHS_SHORT.map((mLbl, mIdx) => `<button type="button" class="lumen-exp-month-btn${mIdx === state.pickMonth ? ' active' : ''}" data-exp-pick-m="${mIdx}">${mLbl}</button>`).join('')}
+                        </div>
+                        <button type="button" id="btn-confirm-custom-month-exp" class="btn btn-primary" style="width:100%; min-height:40px; font-size:0.8125rem;" ${customMonthRecs.length === 0 ? 'disabled' : ''}>
+                            Descargar ${MONTHS_SHORT[state.pickMonth]} ${state.pickYear} (${customMonthRecs.length} mov.)
+                        </button>
+                    </div>
+                `;
+            } else if (item.id === 'custom_range' && isOpen) {
+                extraPanel = `
+                    <div class="lumen-exp-subpanel">
+                        <div class="form-row" style="gap:8px;">
+                            <div class="form-group" style="margin:0;">
+                                <label for="exp-custom-start-date" style="font-size:0.6875rem;">Desde</label>
+                                <input type="date" id="exp-custom-start-date" value="${esc(state.rangeStart)}">
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label for="exp-custom-end-date" style="font-size:0.6875rem;">Hasta</label>
+                                <input type="date" id="exp-custom-end-date" value="${esc(state.rangeEnd)}">
+                            </div>
+                        </div>
+                        <button type="button" id="btn-confirm-custom-range-exp" class="btn btn-primary" style="width:100%; min-height:40px; font-size:0.8125rem;" ${customRangeRecs.length === 0 ? 'disabled' : ''}>
+                            Descargar rango (${customRangeRecs.length} mov.)
+                        </button>
+                    </div>
+                `;
+            }
+
+            return `
+                <button type="button" class="lumen-exp-period-row${isOpen ? ' is-open' : ''}" data-exp-period="${item.id}">
+                    <div class="lumen-exp-period-copy">
+                        <strong>${esc(item.title)}</strong>
+                        <small>${esc(item.sub)}</small>
+                    </div>
+                    ${renderCountPill(item.recs.length, Boolean(item.expandable), isOpen)}
+                </button>
+                ${extraPanel}
+            `;
+        }).join('');
+
+        bodyEl.innerHTML = `
+            <div class="glass-sub-box" style="margin:0; padding:11px 13px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div style="min-width:0;">
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main);">Comprimir en .ZIP con contraseña</strong>
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted); line-height:1.35;">Compatible con WinRAR, Windows, Mac y celular</small>
+                    </div>
+                    <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="excel-modal-zip-toggle" ${state.zipOn ? 'checked' : ''}><span class="slider"></span></label>
+                </div>
+                ${state.zipOn ? `
+                <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-color);">
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <input type="${state.showPwd ? 'text' : 'password'}" id="excel-zip-inline-pwd" value="${esc(state.zipPwd)}" placeholder="Contraseña para el .ZIP (mín. 4 caracteres)" autocomplete="new-password" style="flex:1; min-width:0; padding:9px 11px; border-radius:11px; border:1.5px solid ${state.pwdErr ? 'var(--sem-danger)' : 'var(--border-color)'}; background:var(--surface-card); color:var(--text-main); font-size:0.8125rem;">
+                        <button type="button" id="btn-toggle-zip-pwd-vis" class="mini-action-btn" style="padding:8px 11px; font-size:0.7188rem; flex-shrink:0;">${state.showPwd ? 'Ocultar' : 'Ver'}</button>
+                    </div>
+                    ${state.pwdErr ? `<small style="display:block; color:var(--sem-danger); font-size:0.7188rem; font-weight:700; margin-top:5px;">${esc(state.pwdErr)}</small>` : ''}
+                </div>` : ''}
+            </div>
+
+            <div class="lumen-exp-period-list">
+                ${rowsHtml}
+            </div>
+        `;
+
+        // Eventos internos de la hoja
+        bodyEl.querySelector('#excel-modal-zip-toggle')?.addEventListener('change', (e) => {
+            state.zipOn = Boolean(e.target.checked);
+            state.pwdErr = '';
+            const mainChk = document.getElementById('csv-export-encrypt-check');
+            if (mainChk) mainChk.checked = state.zipOn;
+            syncExcelEncryptToggleUI();
+            renderSheet();
+            if (state.zipOn) setTimeout(() => bodyEl.querySelector('#excel-zip-inline-pwd')?.focus(), 40);
+        });
+
+        bodyEl.querySelector('#excel-zip-inline-pwd')?.addEventListener('input', (e) => {
+            state.zipPwd = e.target.value || '';
+            if (state.pwdErr && state.zipPwd.trim().length >= 4) {
+                state.pwdErr = '';
+                renderSheet();
+                const inp = bodyEl.querySelector('#excel-zip-inline-pwd');
+                if (inp) {
+                    inp.focus();
+                    try { inp.setSelectionRange(state.zipPwd.length, state.zipPwd.length); } catch (_) {}
+                }
+            }
+        });
+
+        bodyEl.querySelector('#btn-toggle-zip-pwd-vis')?.addEventListener('click', () => {
+            state.showPwd = !state.showPwd;
+            renderSheet();
+        });
+
+        bodyEl.querySelectorAll('[data-exp-period]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const pid = btn.getAttribute('data-exp-period');
+                const found = presets.find((x) => x.id === pid);
+                if (!found) return;
+                if (found.expandable) {
+                    const willOpen = state.openPanel !== pid;
+                    state.openPanel = willOpen ? pid : '';
+                    renderSheet();
+                    if (willOpen) {
+                        requestAnimationFrame(() => {
+                            bodyEl.querySelector('.lumen-exp-subpanel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                        });
+                    }
+                    return;
+                }
+                runExportAndClose(found.recs, found.slug);
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-exp-yr-delta]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.pickYear += parseInt(btn.getAttribute('data-exp-yr-delta'), 10) || 0;
+                renderSheet();
+            });
+        });
+
+        bodyEl.querySelectorAll('[data-exp-pick-m]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.pickMonth = parseInt(btn.getAttribute('data-exp-pick-m'), 10) || 0;
+                renderSheet();
+            });
+        });
+
+        bodyEl.querySelector('#btn-confirm-custom-month-exp')?.addEventListener('click', () => {
+            const slug = `${state.pickYear}-${String(state.pickMonth + 1).padStart(2, '0')}`;
+            runExportAndClose(customMonthRecs, slug);
+        });
+
+        bodyEl.querySelector('#exp-custom-start-date')?.addEventListener('change', (e) => {
+            if (e.target.value) { state.rangeStart = e.target.value; renderSheet(); }
+        });
+        bodyEl.querySelector('#exp-custom-end-date')?.addEventListener('change', (e) => {
+            if (e.target.value) { state.rangeEnd = e.target.value; renderSheet(); }
+        });
+        bodyEl.querySelector('#btn-confirm-custom-range-exp')?.addEventListener('click', () => {
+            runExportAndClose(customRangeRecs, `${sRange}_a_${eRange}`);
+        });
+
+        bodyEl.scrollTop = savedScrollTop;
+    };
+
+    if (bodyEl) bodyEl.scrollTop = 0;
+    renderSheet();
+    modalEl.classList.remove('hidden');
+    if (state.zipOn) {
+        setTimeout(() => bodyEl?.querySelector('#excel-zip-inline-pwd')?.focus(), 60);
+    }
+};
+
+window.openExcelExportModal = openExcelExportPeriodModal;
+document.getElementById('btn-export-excel-csv')?.addEventListener('click', () => {
+    openExcelExportPeriodModal();
+});
+
 document.getElementById('btn-download-csv-template')?.addEventListener('click', async () => {
+    const d = getActiveCsvDelimiter();
     const csvRows = [
-        'FECHA;TIPO;CATEGORIA;SUBCATEGORIA;DESCRIPCION;PRESUPUESTO;VALOR;ESTADO',
-        '2026-11-01;INGRESO;Salario / Nómina;General;Pago nómina quincenal (Ejemplo);2500000;2500000;CERRADO',
-        '2026-11-05;EGRESO;Alimentación;Mercado;Compra supermercado (Ejemplo);400000;385000;CERRADO',
-        '2026-11-20;EGRESO;Vivienda y Servicios;Internet;Factura fibra óptica (Ejemplo);95000;0;PENDIENTE',
-        'AAAA-MM-DD;NOTA (Borra los ejemplos antes de subir);INGRESO o EGRESO;Nombre categoría;Opcional o General;Detalle del movimiento;Monto planeado (0 si no aplica);Monto real;CERRADO o PENDIENTE'
+        ['FECHA', 'TIPO', 'CATEGORIA', 'SUBCATEGORIA', 'COMERCIO', 'DESCRIPCION', 'PRESUPUESTO', 'VALOR', 'ESTADO'].join(d),
+        ['2026-11-01', 'INGRESO', 'Salario / Nómina', 'General', 'Empresa', 'Pago nómina quincenal (Ejemplo)', '2500000', '2500000', 'CERRADO'].join(d),
+        ['2026-11-05', 'EGRESO', 'Alimentación', 'Mercado', 'Supermercado Central', 'Compra supermercado (Ejemplo)', '400000', '385000', 'CERRADO'].join(d),
+        ['2026-11-20', 'EGRESO', 'Vivienda y Servicios', 'Internet', 'Operador Fibra', 'Factura fibra óptica (Ejemplo)', '95000', '0', 'PENDIENTE'].join(d)
     ];
     const csvContent = '\uFEFF' + csvRows.join('\r\n');
     const csvBlob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     if (typeof window.downloadLumenFile === 'function') {
         await window.downloadLumenFile({
             blob: csvBlob,
-            fileName: 'Plantilla_MisFinanzas.csv',
+            fileName: 'Plantilla_Lumen.csv',
             mimeType: 'text/csv;charset=utf-8;',
-            fallbackName: 'Plantilla_MisFinanzas.csv'
+            fallbackName: 'Plantilla_Lumen.csv'
         });
         return;
     }
     const url = URL.createObjectURL(csvBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Plantilla_MisFinanzas.csv';
+    a.download = 'Plantilla_Lumen.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -576,14 +1291,32 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
         .trim()
         .slice(0, maxLen);
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
         try {
-            const rawCsvText = String(e.target.result || '').replace(/^\uFEFF/, '');
+            let rawCsvText = String(e.target.result || '').replace(/^\uFEFF/, '');
+            if (file.name.toLowerCase().endsWith('.lumen-csv') || /^\s*\{\s*"lumenEncryptedCsv"\s*:\s*true/.test(rawCsvText)) {
+                if (typeof decryptTextPayloadAesGcm !== 'function' || typeof window.openLumenBackupPasswordModal !== 'function') {
+                    showCsvToast('No es posible descifrar .lumen-csv en este entorno', true);
+                    event.target.value = '';
+                    return;
+                }
+                const pwd = await window.openLumenBackupPasswordModal({
+                    mode: 'import',
+                    fileName: file.name,
+                    title: 'Importar .lumen-csv protegido',
+                    description: `Ingresa la contraseña de <b>${(window.escapeHtml || String)(file.name)}</b> para cargar sus movimientos.`,
+                    labelText: 'Contraseña del archivo',
+                    submitText: 'Desbloquear e importar'
+                });
+                if (!pwd) { event.target.value = ''; return; }
+                const decObj = await decryptTextPayloadAesGcm(rawCsvText, pwd);
+                rawCsvText = String(decObj?.text || '').replace(/^\uFEFF/, '');
+            }
             const lines = rawCsvText.split(/\r?\n/).filter(l => l.trim().length > 0).slice(0, 25001);
             if (lines.length < 2) { showCsvToast('El archivo CSV está vacío', true); event.target.value = ''; return; }
             const delimiter = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
             const headers = parseCSVLine(lines[0], delimiter).map(h => h.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
-            const idxFecha = headers.findIndex(h => h.includes('FECHA')), idxTipo = headers.findIndex(h => h.includes('REGISTRO') || h.includes('TIPO')), idxCat = headers.findIndex(h => h === 'CATEGORIA'), idxSub = headers.findIndex(h => h.includes('SUBCATEGORIA')), idxConc = headers.findIndex(h => h.includes('CONCEPTO') || h.includes('DESCRIPCION')), idxPtto = headers.findIndex(h => h.includes('PRESUPUESTO')), idxVal = headers.findIndex(h => h.includes('VALOR') || h.includes('MONTO')), idxEst = headers.findIndex(h => h.includes('ESTADO'));
+            const idxFecha = headers.findIndex(h => h.includes('FECHA')), idxTipo = headers.findIndex(h => h.includes('REGISTRO') || h.includes('TIPO')), idxCat = headers.findIndex(h => h === 'CATEGORIA'), idxSub = headers.findIndex(h => h.includes('SUBCATEGORIA')), idxMerch = headers.findIndex(h => h.includes('COMERCIO') || h.includes('LUGAR') || h.includes('MERCHANT')), idxConc = headers.findIndex(h => h.includes('CONCEPTO') || h.includes('DESCRIPCION')), idxPtto = headers.findIndex(h => h.includes('PRESUPUESTO')), idxVal = headers.findIndex(h => h.includes('VALOR') || h.includes('MONTO')), idxEst = headers.findIndex(h => h.includes('ESTADO'));
             if (idxFecha === -1 || idxTipo === -1) { showCsvToast('Faltan columnas FECHA o REGISTRO/TIPO en el CSV', true); event.target.value = ''; return; }
             const defaultAcc = getDefaultAccountId(true), importedTxs = [];
             for (let i = 1; i < lines.length; i++) {
@@ -594,6 +1327,7 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
                 const txType = rawTipo === 'INGRESO' ? 'income' : 'expense';
                 const rawCat = (idxCat !== -1 && cols[idxCat]) ? cleanCell(cols[idxCat], 60) : (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos');
                 const rawSub = (idxSub !== -1 && cols[idxSub]) ? cleanCell(cols[idxSub], 60) : 'General';
+                const rawMerch = (idxMerch !== -1 && cols[idxMerch]) ? cleanCell(cols[idxMerch], 60) : '';
                 const rawDesc = (idxConc !== -1 && cols[idxConc]) ? cleanCell(cols[idxConc], 160) : rawSub;
                 const pttoAmt = idxPtto !== -1 ? Math.abs(parseMoneyInput(cols[idxPtto])) : 0;
                 const realAmt = idxVal !== -1 ? Math.abs(parseMoneyInput(cols[idxVal])) : 0;
@@ -605,7 +1339,21 @@ document.getElementById('import-csv-input')?.addEventListener('change', (event) 
                     c => normalizeCategoryName(stripLeadingEmoji(c.name)) === normalizeCategoryName(stripLeadingEmoji(rawCat))
                 );
                 const resolvedCatName = existingCat ? existingCat.name : (rawCat || (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos'));
-                importedTxs.push({ id: dateObj.getTime() + i, monthId: getMonthId(dateObj), type: txType, status: isPending ? 'pending' : 'closed', account: defaultAcc, category: resolvedCatName, subcategory: rawSub || 'General', description: rawDesc || rawSub || 'Movimiento CSV', amount: finalAmt, budgetedAmount: pttoAmt, date: `${dateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, 12:00`, isAdjustment: false });
+                importedTxs.push({
+                    id: dateObj.getTime() + i,
+                    monthId: getMonthId(dateObj),
+                    type: txType,
+                    status: isPending ? 'pending' : 'closed',
+                    account: defaultAcc,
+                    category: resolvedCatName,
+                    subcategory: rawSub || 'General',
+                    ...(rawMerch ? { merchant: rawMerch } : {}),
+                    description: rawDesc || rawSub || 'Movimiento CSV',
+                    amount: finalAmt,
+                    budgetedAmount: pttoAmt,
+                    date: `${dateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, 12:00`,
+                    isAdjustment: false
+                });
             }
             if (importedTxs.length === 0) { showCsvToast('No hay registros válidos en el CSV', true); event.target.value = ''; return; }
 
@@ -1130,11 +1878,19 @@ function syncCurrencyPrefs() {
     const compactCheck = document.getElementById('profile-use-compact-numbers');
     const negFormatEl = document.getElementById('pref-negative-format');
     const decEl = document.getElementById('pref-decimals');
+    const secCurrEl = document.getElementById('pref-secondary-currency');
 
     if (showSymbolEl) showSymbolEl.checked = prefs.showCurrencySymbol !== false;
     if (compactCheck) compactCheck.checked = !!financeData.useCompactNumbers;
     if (negFormatEl) negFormatEl.value = prefs.negativeFormat || 'minus';
     if (decEl) decEl.value = prefs.decimals !== undefined ? prefs.decimals : 2;
+    if (secCurrEl) {
+        const safeSec = (prefs.secondaryCurrency === 'USD' || prefs.secondaryCurrency === 'EUR') ? prefs.secondaryCurrency : '';
+        secCurrEl.value = safeSec;
+        const trigTxt = document.querySelector('#bento-trigger-pref-secondary-currency .bento-trigger-text');
+        const selOpt = secCurrEl.options[secCurrEl.selectedIndex];
+        if (trigTxt && selOpt) trigTxt.textContent = selOpt.textContent;
+    }
 
     const showBalAfterEl = document.getElementById('pref-show-balance-after-save');
     if (showBalAfterEl) {
@@ -1150,16 +1906,436 @@ function syncCurrencyPrefs() {
     }
 }
 
-['pref-show-symbol', 'pref-negative-format', 'pref-decimals'].forEach(id => {
+['pref-show-symbol', 'pref-negative-format', 'pref-decimals', 'pref-secondary-currency'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', (e) => {
         if (!financeData.preferences) financeData.preferences = {};
         if (id === 'pref-show-symbol') financeData.preferences.showCurrencySymbol = e.target.checked;
         if (id === 'pref-negative-format') financeData.preferences.negativeFormat = e.target.value;
         if (id === 'pref-decimals') financeData.preferences.decimals = parseInt(e.target.value, 10);
+        if (id === 'pref-secondary-currency') {
+            const v = String(e.target.value || '').toUpperCase();
+            financeData.preferences.secondaryCurrency = (v === 'USD' || v === 'EUR') ? v : '';
+        }
         localStorage.setItem('myFinances', JSON.stringify(financeData));
         updateDashboard();
     });
 });
+
+// ============================================================
+// PAQUETE COMPARTIDO PARCIAL CIFRADO (.LUMEN-PACK · AES-256-GCM)
+// ============================================================
+(() => {
+    const PACK_MAX_BYTES = 10 * 1024 * 1024;
+    const PACK_KDF_ITERS = 210000;
+
+    const bytesToB64 = (u8) => {
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 0x4000) {
+            bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x4000));
+        }
+        return btoa(bin);
+    };
+
+    const b64ToBytes = (b64) => {
+        const bin = atob(String(b64 || ''));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    };
+
+    const encryptSharedPack = async (packObj, password) => {
+        if (!globalThis.crypto?.subtle) throw new Error('El cifrado Web Crypto no está disponible en este contexto.');
+        const pass = String(password || '');
+        if (pass.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        const enc = new TextEncoder();
+        const salt = new Uint8Array(16);
+        const iv = new Uint8Array(12);
+        globalThis.crypto.getRandomValues(salt);
+        globalThis.crypto.getRandomValues(iv);
+
+        const baseKey = await globalThis.crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+        const aesKey = await globalThis.crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt, iterations: PACK_KDF_ITERS, hash: 'SHA-256' },
+            baseKey,
+            { name: 'AES-GCM', length: 256 },
+            false,
+            ['encrypt']
+        );
+        const cipherBuf = await globalThis.crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv },
+            aesKey,
+            enc.encode(JSON.stringify(packObj))
+        );
+        return JSON.stringify({
+            lumenSharedPack: true,
+            version: '2.3.1',
+            alg: 'AES-256-GCM',
+            kdf: 'PBKDF2-SHA256',
+            iterations: PACK_KDF_ITERS,
+            salt: bytesToB64(salt),
+            iv: bytesToB64(iv),
+            ct: bytesToB64(new Uint8Array(cipherBuf))
+        });
+    };
+
+    const decryptSharedPack = async (rawText, password) => {
+        if (!globalThis.crypto?.subtle) throw new Error('El descifrado Web Crypto no está disponible en este contexto.');
+        const env = JSON.parse(String(rawText || ''));
+        if (!env || !env.lumenSharedPack || !env.salt || !env.iv || !env.ct) {
+            throw new Error('El archivo no corresponde a un paquete compartido (.lumen-pack) válido.');
+        }
+        const iters = Math.min(600000, Math.max(100000, parseInt(env.iterations, 10) || PACK_KDF_ITERS));
+        const enc = new TextEncoder();
+        const baseKey = await globalThis.crypto.subtle.importKey('raw', enc.encode(String(password || '')), 'PBKDF2', false, ['deriveKey']);
+        const aesKey = await globalThis.crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt: b64ToBytes(env.salt), iterations: iters, hash: 'SHA-256' },
+            baseKey,
+            { name: 'AES-GCM', length: 256 },
+            false,
+            ['decrypt']
+        );
+        try {
+            const plainBuf = await globalThis.crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: b64ToBytes(env.iv) },
+                aesKey,
+                b64ToBytes(env.ct)
+            );
+            const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+            return window.LumenSecurity?.deepCleanObject ? window.LumenSecurity.deepCleanObject(parsed) : parsed;
+        } catch (_) {
+            throw new Error('Contraseña incorrecta o paquete dañado.');
+        }
+    };
+
+    const buildTxSyncKey = (tx) => {
+        if (tx?.packSyncKey) return String(tx.packSyncKey);
+        return `lp_${tx?.id || 0}_${tx?.type || 'x'}_${round2(tx?.amount || 0)}_${String(tx?.description || '').slice(0, 28)}`;
+    };
+
+    const collectPackTransactions = (scope, value) => {
+        const all = (financeData.transactions || []).filter((t) =>
+            t && !t.isDeleted && !t.isAdjustment && !t.isGmfTax && t.type !== 'transfer'
+        );
+        if (scope === 'month') {
+            return all.filter((t) => getTxMonthId(t) === value);
+        }
+        if (scope === 'tag') {
+            const target = String(value || '').replace(/^#+/, '').toLowerCase();
+            return all.filter((t) => Array.isArray(t.tags) && t.tags.some((tg) => String(tg).toLowerCase() === target));
+        }
+        if (scope === 'account') {
+            return all.filter((t) => String(t.account) === String(value));
+        }
+        return [];
+    };
+
+    const openLumenPackExportModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        if (window.LUMEN_IS_WEB_DEMO) {
+            showBackupToast('Disponible en la app instalada', true);
+            return;
+        }
+
+        let modalEl = document.getElementById('lumen-pack-export-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'lumen-pack-export-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.style.cssText = 'z-index: 2660;';
+            modalEl.innerHTML = `
+                <div class="modal-content sim-modal-shell" style="max-width:430px;">
+                    <div class="sim-sheet-head">
+                        <div class="sim-sheet-head-copy">
+                            <h3>Crear Paquete Compartido</h3>
+                            <small>Exporta solo un recorte cifrado (.lumen-pack)</small>
+                        </div>
+                        <button type="button" id="close-lumen-pack-modal-btn" class="sim-close-x" aria-label="Cerrar">✕</button>
+                    </div>
+                    <div class="sim-sheet-body">
+                        <div class="form-group">
+                            <label>¿Qué deseas compartir?</label>
+                            <div id="lumen-pack-scope-seg" class="segmented-control" role="radiogroup">
+                                <button type="button" class="segmented-btn active" data-pack-scope="month">Un mes</button>
+                                <button type="button" class="segmented-btn" data-pack-scope="tag">#Etiqueta / Viaje</button>
+                                <button type="button" class="segmented-btn" data-pack-scope="account">Una cuenta</button>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top:10px;">
+                            <label id="lumen-pack-value-label" for="lumen-pack-value-select">Seleccionar mes</label>
+                            <select id="lumen-pack-value-select" class="modal-input" style="width:100%;"></select>
+                        </div>
+                        <div id="lumen-pack-preview-box" class="glass-sub-box" style="padding:10px 12px; margin:10px 0 14px 0; font-size:0.75rem; color:var(--text-muted);"></div>
+                        <button type="button" id="btn-confirm-export-lumen-pack" class="btn btn-primary" style="width:100%;">Cifrar y descargar (.lumen-pack)</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+            modalEl.querySelector('#close-lumen-pack-modal-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+            modalEl.addEventListener('click', (ev) => { if (ev.target === modalEl) modalEl.classList.add('hidden'); });
+        }
+
+        let activeScope = 'month';
+        const selEl = modalEl.querySelector('#lumen-pack-value-select');
+        const lblEl = modalEl.querySelector('#lumen-pack-value-label');
+        const prevEl = modalEl.querySelector('#lumen-pack-preview-box');
+        const confirmBtn = modalEl.querySelector('#btn-confirm-export-lumen-pack');
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+
+        const updatePreview = () => {
+            const val = selEl?.value || '';
+            const items = val ? collectPackTransactions(activeScope, val) : [];
+            const totalExp = round2(items.filter((t) => t.type === 'expense').reduce((s, t) => s + round2(t.amount), 0));
+            const totalInc = round2(items.filter((t) => t.type === 'income').reduce((s, t) => s + round2(t.amount), 0));
+            if (prevEl) {
+                if (items.length === 0) {
+                    prevEl.innerHTML = 'No hay ingresos ni gastos activos en esta selección.';
+                } else {
+                    prevEl.innerHTML = `<strong style="color:var(--text-main);">${items.length} movimiento${items.length === 1 ? '' : 's'}</strong> listo${items.length === 1 ? '' : 's'} para compartir · Gastos: <b class="privacy-sensitive">${formatMoney(totalExp)}</b>${totalInc > 0 ? ` · Ingresos: <b class="privacy-sensitive">${formatMoney(totalInc)}</b>` : ''}.<br><small>No incluye tus saldos bancarios, PIN, nómina ni otras cuentas.</small>`;
+                }
+            }
+            if (confirmBtn) confirmBtn.disabled = items.length === 0;
+        };
+
+        const populateOptions = () => {
+            if (!selEl) return;
+            if (activeScope === 'month') {
+                if (lblEl) lblEl.textContent = 'Mes a compartir';
+                const mSet = new Set([getMonthId(viewDate), getMonthId(currentDate)]);
+                (financeData.transactions || []).forEach((t) => {
+                    if (t && !t.isDeleted && !t.isAdjustment && t.type !== 'transfer') mSet.add(getTxMonthId(t));
+                });
+                const months = Array.from(mSet).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort((a, b) => b.localeCompare(a));
+                selEl.innerHTML = months.map((m) => `<option value="${escA(m)}">${esc(m)}</option>`).join('');
+                selEl.value = getMonthId(viewDate);
+            } else if (activeScope === 'tag') {
+                if (lblEl) lblEl.textContent = 'Etiqueta o viaje (#)';
+                const tagCounts = {};
+                (financeData.transactions || []).forEach((t) => {
+                    if (t && !t.isDeleted && !t.isAdjustment && t.type !== 'transfer' && Array.isArray(t.tags)) {
+                        t.tags.forEach((tg) => { tagCounts[tg] = (tagCounts[tg] || 0) + 1; });
+                    }
+                });
+                const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+                selEl.innerHTML = tags.length > 0
+                    ? tags.map((tg) => `<option value="${escA(tg)}">#${esc(tg)} (${tagCounts[tg]})</option>`).join('')
+                    : '<option value="">Sin etiquetas activas</option>';
+            } else {
+                if (lblEl) lblEl.textContent = 'Cuenta o tarjeta';
+                const accs = (financeData.customAccounts || []).filter((a) => a && !String(a.id).startsWith('CxC_'));
+                selEl.innerHTML = accs.map((a) => `<option value="${escA(a.id)}">${esc(stripLeadingEmoji(a.name))}</option>`).join('');
+            }
+            updatePreview();
+        };
+
+        modalEl.querySelectorAll('#lumen-pack-scope-seg [data-pack-scope]').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-pack-scope') === activeScope);
+            btn.onclick = () => {
+                activeScope = btn.getAttribute('data-pack-scope') || 'month';
+                modalEl.querySelectorAll('#lumen-pack-scope-seg [data-pack-scope]').forEach((b) => {
+                    b.classList.toggle('active', b === btn);
+                });
+                populateOptions();
+            };
+        });
+        if (selEl) selEl.onchange = updatePreview;
+
+        if (confirmBtn) {
+            confirmBtn.onclick = async () => {
+                const chosenVal = selEl?.value || '';
+                const txs = collectPackTransactions(activeScope, chosenVal);
+                if (txs.length === 0) return;
+
+                const password = await window.openLumenBackupPasswordModal?.({
+                    mode: 'export',
+                    title: 'Cifrar Paquete Compartido',
+                    description: 'Crea una contraseña de al menos 6 caracteres para compartir este recorte con seguridad (<b>AES-256-GCM</b>).',
+                    labelText: 'Contraseña del paquete',
+                    submitText: 'Cifrar y descargar'
+                });
+                if (!password) return;
+
+                try {
+                    const senderName = String(safeJsonParse(localStorage.getItem('myFinancesAuth'), {})?.name || 'Lumen').trim().slice(0, 50);
+                    const labelTxt = selEl.options[selEl.selectedIndex]?.textContent || chosenVal;
+                    const sanitizedTxs = txs.map((t) => ({
+                        packSyncKey: buildTxSyncKey(t),
+                        id: t.id,
+                        monthId: getTxMonthId(t),
+                        type: t.type,
+                        status: t.status === 'pending' ? 'pending' : 'closed',
+                        category: t.category || (t.type === 'income' ? 'Otros Ingresos' : 'Otros Gastos'),
+                        subcategory: t.subcategory || 'General',
+                        ...(t.merchant ? { merchant: t.merchant } : {}),
+                        description: stripLeadingEmoji(t.description || ''),
+                        amount: round2(t.amount || 0),
+                        budgetedAmount: round2(t.budgetedAmount || 0),
+                        date: t.date || '',
+                        ...(Array.isArray(t.tags) && t.tags.length > 0 ? { tags: [...t.tags] } : {}),
+                        ...(t.originalCurrency ? {
+                            originalCurrency: t.originalCurrency,
+                            originalAmount: round2(t.originalAmount || 0),
+                            exchangeRateApplied: Number(t.exchangeRateApplied || 0)
+                        } : {})
+                    }));
+
+                    const packPayload = {
+                        app: 'Lumen',
+                        version: '2.3.1',
+                        createdAt: new Date().toISOString(),
+                        senderName,
+                        scope: activeScope,
+                        scopeLabel: labelTxt,
+                        transactions: sanitizedTxs
+                    };
+
+                    const encStr = await encryptSharedPack(packPayload, password);
+                    const cleanTag = String(chosenVal).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 28) || 'recorte';
+                    const fileName = `Lumen_Pack_${cleanTag}_${new Date().toLocaleDateString('en-CA')}.lumen-pack`;
+                    await window.downloadLumenFile?.({
+                        content: encStr,
+                        fileName,
+                        mimeType: 'application/octet-stream',
+                        fallbackName: 'Lumen_Pack.lumen-pack'
+                    });
+                    modalEl.classList.add('hidden');
+                    showBackupToast(`Paquete cifrado creado (${sanitizedTxs.length} mov.)`);
+                } catch (err) {
+                    showBackupToast(err?.message || 'No se pudo generar el paquete compartido', true);
+                }
+            };
+        }
+
+        populateOptions();
+        modalEl.classList.remove('hidden');
+    };
+
+    const handleImportLumenPackFile = async (file) => {
+        if (!file || window.LumenSecurity?.isVaultLocked?.()) return;
+        if (window.LUMEN_IS_WEB_DEMO) {
+            showBackupToast('Disponible en la app instalada', true);
+            return;
+        }
+        if (file.size > PACK_MAX_BYTES) {
+            showBackupToast('El paquete supera el límite seguro (10 MB)', true);
+            return;
+        }
+        try {
+            const rawText = await file.text();
+            const password = await window.openLumenBackupPasswordModal?.({
+                mode: 'import',
+                fileName: file.name,
+                title: 'Abrir Paquete Compartido',
+                description: `Ingresa la contraseña del paquete <b>${(window.escapeHtml || String)(file.name)}</b> para fusionar los movimientos sin duplicados.`,
+                labelText: 'Contraseña del paquete',
+                submitText: 'Desbloquear paquete'
+            });
+            if (!password) return;
+
+            const pack = await decryptSharedPack(rawText, password);
+            const incoming = Array.isArray(pack?.transactions) ? pack.transactions : [];
+            if (incoming.length === 0) {
+                showBackupToast('El paquete no contiene movimientos válidos', true);
+                return;
+            }
+
+            const existingKeys = new Set((financeData.transactions || []).filter((t) => t && !t.isDeleted).map(buildTxSyncKey));
+            const newOnes = incoming.filter((it) => !existingKeys.has(buildTxSyncKey(it)));
+            const dupCount = incoming.length - newOnes.length;
+
+            if (newOnes.length === 0) {
+                showBackupToast(`Todos los movimientos (${incoming.length}) ya estaban importados`);
+                return;
+            }
+
+            const targetAccId = getDefaultAccountId(false);
+            const targetAccName = stripLeadingEmoji(getAccountObj(targetAccId)?.name || 'Efectivo');
+            const sender = (window.escapeHtml || String)(pack.senderName || 'otro usuario');
+            const label = (window.escapeHtml || String)(pack.scopeLabel || '');
+
+            const applyPackMerge = () => {
+                const usedIds = new Set((financeData.transactions || []).map((t) => Number(t.id)));
+                newOnes.forEach((it, idx) => {
+                    const txType = it.type === 'income' ? 'income' : 'expense';
+                    let newId = Number(it.id) || (Date.now() + idx * 10);
+                    while (usedIds.has(newId)) newId += 1;
+                    usedIds.add(newId);
+
+                    const catList = financeData.categories?.[txType] || [];
+                    const rawCat = String(it.category || (txType === 'income' ? 'Otros Ingresos' : 'Otros Gastos')).trim().slice(0, 60);
+                    const rawSub = String(it.subcategory || 'General').trim().slice(0, 60) || 'General';
+                    let matchedCat = catList.find((c) => normalizeCategoryName(stripLeadingEmoji(c.name)) === normalizeCategoryName(stripLeadingEmoji(rawCat)));
+                    if (!matchedCat) {
+                        matchedCat = { name: rawCat, icon: typeof inferCategoryIcon === 'function' ? inferCategoryIcon(rawCat, txType) : 'layers', isArchived: false, isFixed: false, rollover: 'none', subcategories: [] };
+                        catList.push(matchedCat);
+                    }
+                    if (rawSub !== 'General' && !matchedCat.subcategories.some((s) => normalizeCategoryName(s.name) === normalizeCategoryName(rawSub))) {
+                        matchedCat.subcategories.push({ name: rawSub, icon: matchedCat.icon || 'layers', limit: 0, isArchived: false, isFixed: false, frequency: 'monthly', startMonth: 0, rollover: 'none', isMonthly: false, months: [] });
+                    }
+
+                    const mergedTags = Array.from(new Set([...(Array.isArray(it.tags) ? it.tags : []), 'compartido']));
+                    financeData.transactions.push({
+                        id: newId,
+                        monthId: /^\d{4}-\d{2}$/.test(String(it.monthId || '')) ? String(it.monthId) : getMonthId(new Date(newId)),
+                        type: txType,
+                        status: it.status === 'pending' ? 'pending' : 'closed',
+                        account: targetAccId,
+                        category: matchedCat.name,
+                        subcategory: rawSub,
+                        ...(it.merchant ? { merchant: String(it.merchant).trim().slice(0, 60) } : {}),
+                        description: String(it.description || 'Movimiento compartido').trim().slice(0, 140),
+                        amount: Math.max(0, round2(it.amount || 0)),
+                        budgetedAmount: Math.max(0, round2(it.budgetedAmount || 0)),
+                        date: String(it.date || ''),
+                        isAdjustment: false,
+                        tags: mergedTags,
+                        packSyncKey: buildTxSyncKey(it),
+                        ...(it.originalCurrency ? {
+                            originalCurrency: String(it.originalCurrency).slice(0, 8),
+                            originalAmount: round2(it.originalAmount || 0),
+                            exchangeRateApplied: Number(it.exchangeRateApplied || 0)
+                        } : {})
+                    });
+                });
+
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+                updateDashboard();
+                showBackupToast(`Se integraron ${newOnes.length} mov.${dupCount > 0 ? ` (${dupCount} ya existían)` : ''}`);
+            };
+
+            if (typeof window.openBentoConfirmModal === 'function') {
+                window.openBentoConfirmModal({
+                    title: 'Fusionar Paquete Compartido',
+                    subtitle: `${newOnes.length} nuevo${newOnes.length === 1 ? '' : 's'}${dupCount > 0 ? ` · ${dupCount} omitido${dupCount === 1 ? '' : 's'}` : ''}`,
+                    message: `Paquete <b>${label}</b> enviado por <b>${sender}</b>.<br>Se agregarán <b>${newOnes.length} movimientos</b> en tu cuenta <b>${(window.escapeHtml || String)(targetAccName)}</b> con la etiqueta <code>#compartido</code>.`,
+                    confirmText: 'Fusionar ahora',
+                    cancelText: 'Cancelar',
+                    danger: false,
+                    onConfirm: applyPackMerge
+                });
+            } else {
+                applyPackMerge();
+            }
+        } catch (err) {
+            showBackupToast(err?.message || 'No se pudo importar el paquete compartido', true);
+        }
+    };
+
+    document.getElementById('btn-export-lumen-pack')?.addEventListener('click', openLumenPackExportModal);
+    document.getElementById('btn-import-lumen-pack')?.addEventListener('click', () => {
+        document.getElementById('import-lumen-pack-input')?.click();
+    });
+    document.getElementById('import-lumen-pack-input')?.addEventListener('change', (ev) => {
+        const f = ev.target.files?.[0];
+        if (f) handleImportLumenPackFile(f);
+        ev.target.value = '';
+    });
+    window.addEventListener('lumen:vault-locked', () => {
+        document.getElementById('lumen-pack-export-modal')?.remove();
+    });
+})();
 
 document.getElementById('btn-save-rates')?.addEventListener('click', () => {
     const usd = parseMoneyInput(document.getElementById('rate-usd-input').value) || 4150;
@@ -1418,11 +2594,7 @@ document.getElementById('notifications-config-form')?.addEventListener('submit',
         budgetPct: parseInt(document.getElementById('notif-budget-pct').value, 10) || 85,
         pendingEnabled: !!document.getElementById('notif-pending-enabled')?.checked
     };
-    if (!financeData.preferences) financeData.preferences = {};
-    financeData.preferences.txSoundEnabled = document.getElementById('pref-tx-sound-enabled') ? !!document.getElementById('pref-tx-sound-enabled').checked : true;
-    financeData.preferences.showProjections = !!document.getElementById('pref-show-projections')?.checked;
-    financeData.preferences.rememberAccount = !!document.getElementById('pref-remember-account')?.checked;
-    financeData.preferences.rememberCategory = !!document.getElementById('pref-remember-category')?.checked;
+    // Las preferencias de captura (+), proyecciones y sonido se gestionan en Cuentas y Presupuesto y Personalizacion Visual
     
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     if (financeData.notificationPrefs?.pushEnabled !== false
@@ -1432,9 +2604,57 @@ document.getElementById('notifications-config-form')?.addEventListener('submit',
         Notification.requestPermission().then(() => updateDashboard()).catch(() => {});
     }
     hasUnsavedChanges = false; 
-    alert('Preferencias de alertas guardadas.');
+    if (typeof window.showLumenToast === 'function') { window.showLumenToast('Alertas y calendario actualizados', 'success'); } else { alert('Preferencias de alertas guardadas.'); }
     updateDashboard();
 });
+
+(() => {
+    const syncQuickEntryPrefsUI = () => {
+        const prefs = financeData?.preferences || {};
+        const acChk = document.getElementById('pref-autocomplete-enabled');
+        const amtChk = document.getElementById('pref-quick-entry-amount');
+        const fabSel = document.getElementById('pref-fab-default-type');
+        if (acChk) acChk.checked = prefs.autocompleteEnabled !== false;
+        if (amtChk) amtChk.checked = prefs.quickEntryFocus === 'amount';
+        if (fabSel) {
+            fabSel.value = ['expense', 'income', 'transfer'].includes(prefs.fabDefaultType) ? prefs.fabDefaultType : 'expense';
+            fabSel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
+
+    const notifViewEl = document.getElementById('profile-notifications-view');
+    if (notifViewEl && !notifViewEl.dataset.quickEntrySyncBound) {
+        notifViewEl.dataset.quickEntrySyncBound = '1';
+        new MutationObserver(() => {
+            if (!notifViewEl.classList.contains('hidden')) syncQuickEntryPrefsUI();
+        }).observe(notifViewEl, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncQuickEntryPrefsUI();
+
+    document.getElementById('btn-clear-autocomplete-memory')?.addEventListener('click', () => {
+        const doClear = () => {
+            if (!financeData.preferences) financeData.preferences = {};
+            financeData.preferences.autocompleteClearedAt = Date.now();
+            delete financeData.preferences.lastAccount;
+            delete financeData.preferences.lastCategory;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            window.showLumenToast?.('Sugerencias previas limpiadas (tus movimientos siguen intactos)', 'success');
+        };
+        if (typeof window.openBentoConfirmModal === 'function') {
+            window.openBentoConfirmModal({
+                title: 'Limpiar memoria de autocompletar',
+                subtitle: 'Tus movimientos históricos no se borran',
+                message: 'Lumen dejará de sugerir comercios y conceptos anteriores a hoy y aprenderá de cero con tus próximos registros.',
+                confirmText: 'Sí, limpiar',
+                cancelText: 'Cancelar',
+                danger: false,
+                onConfirm: doClear
+            });
+        } else {
+            doClear();
+        }
+    });
+})();
 
 document.getElementById('btn-generate-monthly-ics')?.addEventListener('click', () => {
     const salaryCfg = safeJsonParse(localStorage.getItem('myFinancesSalary'), {});
@@ -2222,6 +3442,9 @@ const setupProgressiveDisclosureForms = () => {
         titleText: 'Opciones avanzadas',
         defaultBadgeText: 'Opcionales',
         targetSelectors: [
+            '#new-account-currency',
+            '#new-account-institution-group',
+            '#new-account-remunerated-box',
             '#new-account-gmf-box',
             '#new-account-gmf-hint',
             '#new-account-mgmt-box',
@@ -2235,6 +3458,9 @@ const setupProgressiveDisclosureForms = () => {
         observeVisibilityElId: 'accounts-modal',
         countActiveFn: () => {
             let n = 0;
+            if ((document.getElementById('new-account-currency')?.value || 'COP') !== 'COP') n++;
+            if ((document.getElementById('new-account-institution-group')?.value || '').trim().length > 0) n++;
+            if (document.getElementById('new-account-is-remunerated')?.checked) n++;
             if (document.getElementById('new-account-gmf-exempt')?.checked) n++;
             if (document.getElementById('new-account-has-mgmt-fee')?.checked) n++;
             const liqChk = document.getElementById('new-account-liquidity');
@@ -2250,6 +3476,9 @@ const setupProgressiveDisclosureForms = () => {
         titleText: 'Opciones avanzadas',
         defaultBadgeText: 'Opcionales',
         targetSelectors: [
+            '#new-card-institution-group',
+            '#new-card-expiry',
+            '#new-card-notif-rule',
             '#new-card-zero-interest-max',
             '#new-card-has-mgmt-fee',
             '#new-card-mgmt-fields',
@@ -2280,6 +3509,9 @@ const setupProgressiveDisclosureForms = () => {
         titleText: 'Opciones avanzadas',
         defaultBadgeText: 'Opcionales',
         targetSelectors: [
+            '#edit-card-institution-group',
+            '#edit-card-expiry',
+            '#edit-card-notif-rule',
             '#edit-card-zero-interest-max',
             '#edit-card-has-mgmt-fee',
             '#edit-card-mgmt-fields',
@@ -2445,6 +3677,117 @@ const setupProgressiveDisclosureForms = () => {
             const trNet = document.getElementById('profile-transport-pay-net');
             const trBen = document.getElementById('profile-transport-in-benefits');
             if ((trAuto && !trAuto.checked) || (trNet && !trNet.checked) || (trBen && !trBen.checked)) n++;
+            return n;
+        }
+    });
+
+    // 8. Pagos Recurrentes (#new-subscription-form)
+    mountAdvancedAccordion({
+        formId: 'new-subscription-form',
+        accordionId: 'new-sub-advanced-accordion',
+        titleText: 'Opciones avanzadas',
+        defaultBadgeText: 'Opcionales',
+        targetSelectors: [
+            '#new-sub-merchant',
+            '#new-sub-tags'
+        ],
+        essentialSelector: '#new-sub-name, #new-sub-amount, #new-sub-day, #new-sub-frequency, #new-sub-account, #new-sub-category, #new-sub-reserve, #new-sub-prorate-mode, #new-sub-autopay, button[type="submit"]',
+        anchorSelector: 'button[type="submit"]',
+        observeVisibilityElId: 'subscriptions-modal',
+        countActiveFn: () => {
+            let n = 0;
+            if ((document.getElementById('new-sub-merchant')?.value || '').trim().length > 0) n++;
+            if ((document.getElementById('new-sub-tags')?.value || '').trim().length > 0) n++;
+            return n;
+        }
+    });
+
+    // 9. Nueva Categoría de Presupuesto (#add-category-form)
+    mountAdvancedAccordion({
+        formId: 'add-category-form',
+        accordionId: 'new-cat-advanced-accordion',
+        titleText: 'Opciones avanzadas',
+        defaultBadgeText: 'Opcionales',
+        targetSelectors: [
+            '#new-cat-pct-income-group',
+            '#new-cat-rollover-group',
+            '#new-cat-rollover-hint',
+            '#new-cat-fixed-group',
+            '#new-cat-icon-group'
+        ],
+        essentialSelector: '#new-cat-name, #new-cat-limit, #lumi-quincena-tip-cat, button[type="submit"]',
+        anchorSelector: '#lumi-quincena-tip-cat, button[type="submit"]',
+        observeVisibilityElId: 'budget-page-view',
+        countActiveFn: () => {
+            let n = 0;
+            const isInc = Boolean(document.getElementById('tab-budget-income')?.classList.contains('active'));
+            const pctVal = parseFloat(String(document.getElementById('new-cat-pct-income')?.value || '').replace(',', '.')) || 0;
+            if (!isInc && pctVal > 0) n++;
+            if ((document.getElementById('new-cat-rollover')?.value || 'none') !== 'none') n++;
+            if (document.getElementById('new-cat-is-fixed')?.checked) n++;
+            if ((document.getElementById('new-cat-icon')?.value || '').trim().length > 0) n++;
+            return n;
+        }
+    });
+
+    // 10. Nuevo Bolsillo de Ahorro (#add-pocket-form)
+    mountAdvancedAccordion({
+        formId: 'add-pocket-form',
+        accordionId: 'new-pocket-advanced-accordion',
+        titleText: 'Opciones avanzadas',
+        defaultBadgeText: 'Opcionales',
+        targetSelectors: [
+            '#new-pocket-entity',
+            '#new-pocket-icon-picker',
+            '#new-pocket-start-date',
+            '#new-pocket-quota',
+            '#new-pocket-rate',
+            '#new-pocket-payroll',
+            '#new-pocket-include-balance'
+        ],
+        essentialSelector: '#new-pocket-name, #new-pocket-goal, #new-pocket-initial, #new-pocket-date, button[type="submit"]',
+        anchorSelector: 'button[type="submit"]',
+        observeVisibilityElId: 'pockets-modal',
+        countActiveFn: () => {
+            let n = 0;
+            if ((document.getElementById('new-pocket-entity')?.value || '').trim().length > 0) n++;
+            const ic = (document.getElementById('new-pocket-icon')?.value || '').trim();
+            if (ic && ic !== 'piggy') n++;
+            if (parseMoneyInput(document.getElementById('new-pocket-rate')?.value) > 0) n++;
+            if (document.getElementById('new-pocket-payroll')?.checked) n++;
+            const incBal = document.getElementById('new-pocket-include-balance');
+            if (incBal && !incBal.checked) n++;
+            return n;
+        }
+    });
+
+    // 11. Editar Bolsillo de Ahorro (#edit-pocket-form)
+    mountAdvancedAccordion({
+        formId: 'edit-pocket-form',
+        accordionId: 'edit-pocket-advanced-accordion',
+        titleText: 'Opciones avanzadas',
+        defaultBadgeText: 'Opcionales',
+        targetSelectors: [
+            '#edit-pocket-entity',
+            '#edit-pocket-icon-picker',
+            '#edit-pocket-start-date',
+            '#edit-pocket-quota',
+            '#edit-pocket-rate',
+            '#edit-pocket-payroll',
+            '#edit-pocket-include-balance'
+        ],
+        essentialSelector: '#edit-pocket-name, #edit-pocket-goal, #edit-pocket-date, button[type="submit"]',
+        anchorSelector: 'button[type="submit"]',
+        observeVisibilityElId: 'pocket-edit-modal',
+        countActiveFn: () => {
+            let n = 0;
+            if ((document.getElementById('edit-pocket-entity')?.value || '').trim().length > 0) n++;
+            const ic = (document.getElementById('edit-pocket-icon')?.value || '').trim();
+            if (ic && ic !== 'piggy') n++;
+            if (parseMoneyInput(document.getElementById('edit-pocket-rate')?.value) > 0) n++;
+            if (document.getElementById('edit-pocket-payroll')?.checked) n++;
+            const incBal = document.getElementById('edit-pocket-include-balance');
+            if (incBal && !incBal.checked) n++;
             return n;
         }
     });

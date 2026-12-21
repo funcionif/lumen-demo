@@ -1478,6 +1478,10 @@ document.getElementById('new-pocket-quota')?.addEventListener('input', () => {
 
 const renderPocketsView = () => {
     if (typeof initPocketsAndSimulatorTabs === 'function') initPocketsAndSimulatorTabs();
+    const newPkGrid = document.getElementById('new-pocket-icon-picker');
+    if (newPkGrid && !newPkGrid.children.length) {
+        window.mountLumenIconPicker?.('new-pocket-icon-picker', 'new-pocket-icon', 'piggy');
+    }
     const list = document.getElementById('pockets-list-container');
     if (!list) return;
     list.innerHTML = '';
@@ -1583,7 +1587,7 @@ const renderPocketsView = () => {
                     <div class="pocket-mate-top">
                         <div class="acc-mate-left">
                             <span class="entity-icon-box" style="--entity-soft:${escA(tokens.softBg)}; --entity-fg:${escA(tokens.fgOnCard)};">
-                                ${renderIcon('piggy', 18)}
+                                ${renderIcon(p.icon || 'piggy', 18)}
                             </span>
                             <div class="acc-mate-copy">
                                 <div class="acc-mate-title" style="flex-wrap:wrap;">
@@ -2476,6 +2480,7 @@ window.openEditPocket = (id) => {
     document.getElementById('edit-pocket-id').value = p.id;
     document.getElementById('edit-pocket-name').value = p.name || '';
     document.getElementById('edit-pocket-entity').value = p.entity || '';
+    window.mountLumenIconPicker?.('edit-pocket-icon-picker', 'edit-pocket-icon', p.icon || 'piggy');
     document.getElementById('edit-pocket-goal').value = p.goal > 0 ? formatNumberInput(p.goal) : '';
     document.getElementById('edit-pocket-start-date').value = p.startDate || '';
     document.getElementById('edit-pocket-date').value = p.targetDate || '';
@@ -2525,6 +2530,9 @@ document.getElementById('edit-pocket-form')?.addEventListener('submit', (e) => {
 
     p.name = document.getElementById('edit-pocket-name').value.trim();
     p.entity = document.getElementById('edit-pocket-entity').value.trim();
+    const pickedEditIcon = String(document.getElementById('edit-pocket-icon')?.value || '').trim();
+    if (pickedEditIcon) p.icon = pickedEditIcon;
+    else delete p.icon;
     p.goal = parseMoneyInput(document.getElementById('edit-pocket-goal').value);
     p.startDate = document.getElementById('edit-pocket-start-date').value;
     p.targetDate = document.getElementById('edit-pocket-date').value;
@@ -2630,9 +2638,11 @@ document.getElementById('add-pocket-form')?.addEventListener('submit', (e) => {
     const payrollDeduction = !!document.getElementById('new-pocket-payroll')?.checked;
     const excludeFromBalance = !document.getElementById('new-pocket-include-balance').checked;
 
+    const newPocketIcon = String(document.getElementById('new-pocket-icon')?.value || '').trim();
     financeData.pockets.push({
         id: 'Pocket_' + Date.now(),
         name,
+        ...(newPocketIcon ? { icon: newPocketIcon } : {}),
         entity: document.getElementById('new-pocket-entity').value.trim(),
         goal,
         startDate,
@@ -2646,6 +2656,7 @@ document.getElementById('add-pocket-form')?.addEventListener('submit', (e) => {
     });
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     document.getElementById('add-pocket-form').reset();
+    window.mountLumenIconPicker?.('new-pocket-icon-picker', 'new-pocket-icon', 'piggy');
     e.target.closest('details')?.removeAttribute('open');
     userEditedNewPocketQuota = false;
     if (document.getElementById('new-pocket-quota-hint')) document.getElementById('new-pocket-quota-hint').innerText = '';

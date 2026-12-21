@@ -993,16 +993,21 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
     const projBox = document.getElementById('projection-summary-box');
     if (!listEl) return;
 
-    // 1. Alimentar la franja superior de 3 columnas (Entradas · Salidas · Neto)
+    // 1. Alimentar la franja superior de 3 columnas (Entradas · Salidas · Neto) + Modo TC y Arrastre
+    const activeCardMode = (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('card_view_mode_toggle'))
+        && financeData?.preferences?.cardExpenseViewMode === 'payment'
+        ? 'payment'
+        : 'purchase';
+    const flowOpts = { cardMode: activeCardMode };
     const movIncEl = document.getElementById('mov-summary-inc');
     const movExpEl = document.getElementById('mov-summary-exp');
     const movNetEl = document.getElementById('mov-summary-net');
     if (movIncEl || movExpEl || movNetEl) {
-        const baseFlow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : { inc: 0, exp: 0, net: 0 };
+        const baseFlow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false, flowOpts) : { inc: 0, exp: 0, net: 0 };
         let mInc = baseFlow.inc;
         let mExp = baseFlow.exp;
         if (projectionData) {
-            const sched = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, true) : { inc: 0, exp: 0 };
+            const sched = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, true, flowOpts) : { inc: 0, exp: 0 };
             mInc = (sched.inc > 0 || sched.exp > 0) ? sched.inc : round2(projectionData.avgIncome || 0);
             mExp = (sched.inc > 0 || sched.exp > 0) ? sched.exp : round2(projectionData.avgExpense || 0);
         }
@@ -1012,6 +1017,24 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         if (movNetEl) {
             movNetEl.innerHTML = `${mNet > 0 ? '+' : ''}${formatMoneyHtml(mNet)}`;
             movNetEl.style.color = mNet < 0 ? 'var(--sem-danger)' : 'var(--text-main)';
+        }
+
+        const carryBanner = document.getElementById('movements-carryover-banner');
+        const carryOn = (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('balance_carryover'))
+            && Boolean(financeData?.preferences?.carryOverBalance);
+        if (carryBanner) {
+            if (carryOn && typeof computeCumulativeCarryOverBefore === 'function') {
+                const prevCarry = computeCumulativeCarryOverBefore(monthId, flowOpts);
+                const endCarry = round2(prevCarry + mNet);
+                carryBanner.classList.remove('hidden');
+                carryBanner.innerHTML = `
+                    <span style="color:var(--text-muted);">Arrastre previo: <b class="privacy-sensitive" style="color:var(--text-main);">${prevCarry > 0 ? '+' : ''}${formatMoneyHtml(prevCarry)}</b></span>
+                    <span style="color:var(--text-muted);">Acumulado al cierre: <b class="privacy-sensitive" style="color:${endCarry < 0 ? 'var(--sem-danger)' : 'var(--sem-income)'};">${endCarry > 0 ? '+' : ''}${formatMoneyHtml(endCarry)}</b></span>
+                `;
+            } else {
+                carryBanner.classList.add('hidden');
+                carryBanner.innerHTML = '';
+            }
         }
     }
 
@@ -1218,11 +1241,12 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             const toAcc = t.toAccount ? getAccountObj(t.toAccount).name.toLowerCase() : '';
             const cat = (t.category || t.realizedCategory || '').toLowerCase();
             const desc = (t.description || '').toLowerCase();
+            const merch = (t.merchant || '').toLowerCase();
             const tagsArr = Array.isArray(t.tags) ? t.tags.map(tg => tg.toLowerCase()) : [];
             const matchesTag = q.startsWith('#')
                 ? tagsArr.some(tg => tg === cleanTagQuery || tg.includes(cleanTagQuery))
                 : tagsArr.some(tg => tg.includes(cleanTagQuery));
-            return desc.includes(q) || cat.includes(q) || acc.includes(q) || toAcc.includes(q) || matchesTag;
+            return desc.includes(q) || merch.includes(q) || cat.includes(q) || acc.includes(q) || toAcc.includes(q) || matchesTag;
         });
     }
 
@@ -1412,6 +1436,37 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             metaChips.push(`<span class="history-meta-chip">${renderIcon('card', 12)}<span>Cuotas: ${t.paidInstallments || 0}/${instCount}${extraTag}</span></span>`);
         }
 
+        const cleanMerch = t.merchant
+            ? (typeof sanitizeMerchantName === 'function' ? sanitizeMerchantName(t.merchant) : String(t.merchant).trim())
+            : '';
+        if (cleanMerch) {
+            metaChips.unshift(
+                `<span class="history-meta-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escTx(cleanMerch)}</span></span>`
+            );
+        }
+
+        if (t.originalCurrency && t.originalCurrency !== 'COP' && Number(t.exchangeRateApplied) > 0) {
+            const fxLabel = Number(t.originalAmount) > 0
+                ? `${formatNumberInput(t.originalAmount, 2)} ${t.originalCurrency} @ ${formatNumberInput(t.exchangeRateApplied)}`
+                : `${t.originalCurrency} @ ${formatNumberInput(t.exchangeRateApplied)}`;
+            metaChips.push(`<span class="history-meta-chip">${escTx(fxLabel)}</span>`);
+        }
+
+        if (t.type === 'income' && t.deferToNextCycle && /^\d{4}-\d{2}$/.test(String(t.budgetMonthId || ''))) {
+            const [dy, dm] = String(t.budgetMonthId).split('-').map(Number);
+            const dLbl = (dy && dm)
+                ? `${new Date(dy, dm - 1, 1).toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')} ${dy}`
+                : t.budgetMonthId;
+            metaChips.push(`<span class="history-meta-chip is-accent">→ Flujo ${escTx(dLbl)}</span>`);
+        }
+
+        if (t.attachmentId && !window.LUMEN_IS_WEB_DEMO) {
+            const attArgs = escTxAttr(JSON.stringify([String(t.attachmentId), String(t.id)]));
+            metaChips.push(
+                `<button type="button" class="history-meta-chip is-accent" data-lumen-cmd="openTxReceiptViewer" data-lumen-args="${attArgs}" style="background:none; border:none; padding:0; cursor:pointer;" title="Ver comprobante adjunto"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>Recibo</span></button>`
+            );
+        }
+
         const metaStripHtml = metaChips.length > 0
             ? `<div class="history-meta-strip">${metaChips.join('')}</div>`
             : '';
@@ -1475,7 +1530,499 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
 
     ensureBatchSelectToggleBtn();
     syncBatchActionsToolbar();
+    queueMicrotask(() => window._syncMovementsPeriodViews?.(monthId, filteredTxs));
 };
+
+// ============================================================
+// FASE 3: VISTAS TEMPORALES DE MOVIMIENTOS (DIARIO · CALENDARIO · SEMANAL · MENSUAL · TOTAL)
+// ============================================================
+(() => {
+    let activeCalSelectedIso = '';
+
+    const resolveActivePeriodView = () => {
+        const raw = financeData?.preferences?.defaultMovementsView || 'daily';
+        const valid = ['daily', 'calendar', 'weekly', 'monthly', 'total'].includes(raw) ? raw : 'daily';
+        if ((valid === 'calendar' || valid === 'total') && typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('calendar_basic')) {
+            return 'daily';
+        }
+        return valid;
+    };
+
+    const resolveCardMode = () => (
+        (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('card_view_mode_toggle'))
+        && financeData?.preferences?.cardExpenseViewMode === 'payment'
+            ? 'payment'
+            : 'purchase'
+    );
+
+    window.setMovementsPeriodView = (viewKey) => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const clean = ['daily', 'calendar', 'weekly', 'monthly', 'total'].includes(viewKey) ? viewKey : 'daily';
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.defaultMovementsView = clean;
+        if (clean !== 'daily' && typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) {
+            selectedCalendarDay = null;
+        }
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+    };
+
+    window.toggleCardExpenseViewMode = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        if (!financeData.preferences) financeData.preferences = {};
+        const next = financeData.preferences.cardExpenseViewMode === 'payment' ? 'purchase' : 'payment';
+        financeData.preferences.cardExpenseViewMode = next;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+        window.showLumenToast?.(
+            next === 'payment'
+                ? 'Modo TC Caja: cuenta pagos a tarjetas en vez de compras individuales'
+                : 'Modo TC Consumo: cuenta cada compra con tarjeta en su fecha',
+            'info'
+        );
+    };
+
+    window.toggleCarryOverBalance = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.carryOverBalance = !financeData.preferences.carryOverBalance;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+    };
+
+    const evalTxFlowContribution = (t, cardMode) => {
+        if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion')) {
+            return { inc: 0, exp: 0 };
+        }
+        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) {
+            return { inc: 0, exp: 0 };
+        }
+        const amt = t.status === 'pending' ? round2(t.budgetedAmount || t.amount || 0) : round2(t.amount || 0);
+        if (t.type === 'income') {
+            if ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_')) return { inc: 0, exp: 0 };
+            if (typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return { inc: 0, exp: -amt };
+            return { inc: amt, exp: 0 };
+        }
+        if (t.type === 'expense') {
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return { inc: 0, exp: 0 };
+            if (cardMode === 'payment' && getAccountObj(t.account)?.category === 'credit_card') return { inc: 0, exp: 0 };
+            return { inc: 0, exp: amt };
+        }
+        if (t.type === 'transfer') {
+            let inc = round2(t.realizedIncomeAmt || 0);
+            let exp = 0;
+            if (typeof isTransferCountedAsFlowExpense === 'function' && isTransferCountedAsFlowExpense(t)) {
+                exp = amt;
+            } else if (typeof isTransferCountedAsFlowIncome === 'function' && isTransferCountedAsFlowIncome(t)) {
+                inc = round2(inc + amt);
+            } else if (cardMode === 'payment' && t.toAccount) {
+                const toObj = getAccountObj(t.toAccount);
+                const fromObj = getAccountObj(t.account);
+                if (toObj?.category === 'credit_card' && fromObj?.category === 'asset') {
+                    exp = round2(amt + round2(t.extraCharges || 0));
+                }
+            }
+            return { inc, exp };
+        }
+        return { inc: 0, exp: 0 };
+    };
+
+    const getTxIsoDate = (t) => {
+        const dt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, currentDate) : new Date(Number(t.id) || Date.now());
+        return typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(dt) : dt.toLocaleDateString('en-CA');
+    };
+
+    const bindAltContainerDelegation = (altBox) => {
+        if (!altBox || altBox.dataset.movAltBound === '1') return;
+        altBox.dataset.movAltBound = '1';
+        altBox.addEventListener('click', (ev) => {
+            const clearDayBtn = ev.target.closest('[data-mov-clear-day]');
+            if (clearDayBtn) {
+                if (typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = null;
+                updateDashboard();
+                return;
+            }
+            const calCell = ev.target.closest('[data-mov-cal-iso]');
+            if (calCell) {
+                activeCalSelectedIso = calCell.getAttribute('data-mov-cal-iso') || '';
+                window._syncMovementsPeriodViews?.(getMonthId(viewDate));
+                return;
+            }
+            const addOnDayBtn = ev.target.closest('[data-mov-add-on-iso]');
+            if (addOnDayBtn) {
+                const iso = addOnDayBtn.getAttribute('data-mov-add-on-iso') || '';
+                if (iso && typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = iso;
+                const defType = ['expense', 'income', 'transfer'].includes(financeData?.preferences?.fabDefaultType)
+                    ? financeData.preferences.fabDefaultType
+                    : 'expense';
+                if (typeof openOmniModal === 'function') openOmniModal({ type: defType });
+                return;
+            }
+            const jumpMonthBtn = ev.target.closest('[data-mov-jump-month]');
+            if (jumpMonthBtn) {
+                const mStr = jumpMonthBtn.getAttribute('data-mov-jump-month') || '';
+                const [jy, jm] = mStr.split('-').map(Number);
+                if (jy && jm) {
+                    viewDate = new Date(jy, jm - 1, 1);
+                    if (!financeData.preferences) financeData.preferences = {};
+                    financeData.preferences.defaultMovementsView = 'daily';
+                    localStorage.setItem('myFinances', JSON.stringify(financeData));
+                    updateDashboard();
+                }
+            }
+        });
+    };
+
+    const renderCalendarPeriodView = (altBox, monthId, monthTxs, cardMode) => {
+        const [y, m] = String(monthId).split('-').map(Number);
+        if (!y || !m) return;
+        const startSunday = financeData?.preferences?.weekStartDay === 'sunday';
+        const weekHeaders = startSunday
+            ? ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+            : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+        const firstDay = new Date(y, m - 1, 1);
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const rawDow = firstDay.getDay();
+        const leadBlanks = startSunday ? rawDow : ((rawDow + 6) % 7);
+
+        const byIso = new Map();
+        monthTxs.forEach((t) => {
+            if (!isTxClosed(t) && !financeData?.preferences?.showProjections) return;
+            const iso = getTxIsoDate(t);
+            if (!byIso.has(iso)) byIso.set(iso, { inc: 0, exp: 0, txs: [] });
+            const bucket = byIso.get(iso);
+            const fl = evalTxFlowContribution(t, cardMode);
+            bucket.inc = round2(bucket.inc + fl.inc);
+            bucket.exp = Math.max(0, round2(bucket.exp + fl.exp));
+            bucket.txs.push(t);
+        });
+
+        const todayIso = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(currentDate) : currentDate.toLocaleDateString('en-CA');
+        const defaultIso = activeCalSelectedIso && activeCalSelectedIso.startsWith(`${monthId}-`)
+            ? activeCalSelectedIso
+            : (todayIso.startsWith(`${monthId}-`) ? todayIso : `${monthId}-01`);
+        activeCalSelectedIso = defaultIso;
+
+        const cells = [];
+        for (let b = 0; b < leadBlanks; b++) {
+            cells.push('<div style="min-height:48px;"></div>');
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const b = byIso.get(iso);
+            const isSel = iso === activeCalSelectedIso;
+            const isToday = iso === todayIso;
+            const borderCss = isSel
+                ? 'border:1.5px solid var(--accent); background:var(--accent-soft);'
+                : (isToday ? 'border:1px solid var(--accent-border); background:var(--surface-subtle);' : 'border:1px solid var(--border-color); background:var(--card-bg);');
+            cells.push(`
+                <button type="button" data-mov-cal-iso="${iso}" style="appearance:none; -webkit-appearance:none; min-height:52px; padding:4px 3px; border-radius:11px; ${borderCss} display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:1px; cursor:pointer; overflow:hidden;">
+                    <span style="font-size:0.7188rem; font-weight:${isSel || isToday ? '800' : '700'}; color:${isSel ? 'var(--accent)' : 'var(--text-main)'};">${d}</span>
+                    ${b && b.inc > 0 ? `<span class="privacy-sensitive" style="font-size:0.5625rem; font-weight:800; color:var(--sem-income); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">+${formatCompact(b.inc)}</span>` : ''}
+                    ${b && b.exp > 0 ? `<span class="privacy-sensitive" style="font-size:0.5625rem; font-weight:800; color:var(--sem-danger); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">-${formatCompact(b.exp)}</span>` : ''}
+                </button>
+            `);
+        }
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const selBucket = byIso.get(activeCalSelectedIso) || { inc: 0, exp: 0, txs: [] };
+        const [, sm, sd] = activeCalSelectedIso.split('-').map(Number);
+        const selDt = new Date(y, (sm || 1) - 1, sd || 1, 12, 0, 0);
+        const selHeading = selDt.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' });
+
+        const dayRowsHtml = selBucket.txs.length === 0
+            ? '<small style="display:block; color:var(--text-muted); padding:8px 0;">Sin movimientos registrados en este día.</small>'
+            : selBucket.txs.map((t) => {
+                const amt = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+                const sign = t.type === 'income' ? '+' : (t.type === 'expense' ? '-' : '⇄ ');
+                const cls = t.type === 'income' ? 'positive' : (t.type === 'expense' ? 'negative' : 'accent');
+                const editArg = escA(JSON.stringify([t.id]));
+                const title = esc(stripLeadingEmoji(t.description || cleanCatName(t.category || '') || 'Movimiento'));
+                const accLbl = esc(stripLeadingEmoji(getAccountObj(t.account)?.name || ''));
+                return `
+                    <div data-lumen-cmd="openEditModal" data-lumen-args="${editArg}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-top:1px dashed var(--border-color); cursor:pointer;">
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.8125rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${title}</strong>
+                            <small style="font-size:0.6875rem; color:var(--text-muted);">${accLbl}${t.merchant ? ` · ${esc(t.merchant)}` : ''}${t.status === 'pending' ? ' · Pendiente' : ''}</small>
+                        </div>
+                        <strong class="${cls} privacy-sensitive" style="font-size:0.8125rem; font-weight:800; flex-shrink:0;">${sign}${formatMoneyHtml(amt)}</strong>
+                    </div>
+                `;
+            }).join('');
+
+        altBox.innerHTML = `
+            <div class="glass-sub-box" style="margin:0; padding:12px;">
+                <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; text-align:center; margin-bottom:6px;">
+                    ${weekHeaders.map((h) => `<span style="font-size:0.625rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">${h}</span>`).join('')}
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px;">
+                    ${cells.join('')}
+                </div>
+            </div>
+            <div class="glass-sub-box" style="margin:0; padding:12px 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                    <strong style="font-size:0.8438rem; color:var(--text-main); text-transform:capitalize;">${esc(selHeading)}</strong>
+                    <button type="button" class="mini-action-btn" data-mov-add-on-iso="${escA(activeCalSelectedIso)}" style="padding:4px 10px; font-size:0.6875rem; color:var(--accent); font-weight:800;">+ Registrar aquí</button>
+                </div>
+                ${dayRowsHtml}
+            </div>
+        `;
+    };
+
+    const renderWeeklyPeriodView = (altBox, monthId, monthTxs, cardMode) => {
+        const [y, m] = String(monthId).split('-').map(Number);
+        const daysInMonth = new Date(y, m, 0).getDate() || 30;
+        const startSunday = financeData?.preferences?.weekStartDay === 'sunday';
+        const monShort = new Date(y, m - 1, 1).toLocaleDateString('es-CO', { month: 'short' }).replace('.', '');
+
+        const weeks = [];
+        let curStart = 1;
+        while (curStart <= daysInMonth) {
+            const dt = new Date(y, m - 1, curStart);
+            const dow = dt.getDay();
+            const daysUntilEnd = startSunday ? (6 - dow) : ((7 - ((dow + 6) % 7) - 1));
+            const curEnd = Math.min(daysInMonth, curStart + daysUntilEnd);
+            weeks.push({ startDay: curStart, endDay: curEnd, inc: 0, exp: 0, txs: [] });
+            curStart = curEnd + 1;
+        }
+
+        monthTxs.forEach((t) => {
+            if (!isTxClosed(t)) return;
+            const iso = getTxIsoDate(t);
+            const dayNum = parseInt(iso.split('-')[2], 10) || 1;
+            const wk = weeks.find((w) => dayNum >= w.startDay && dayNum <= w.endDay) || weeks[weeks.length - 1];
+            if (!wk) return;
+            const fl = evalTxFlowContribution(t, cardMode);
+            wk.inc = round2(wk.inc + fl.inc);
+            wk.exp = Math.max(0, round2(wk.exp + fl.exp));
+            wk.txs.push(t);
+        });
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+
+        altBox.innerHTML = weeks.map((wk, idx) => {
+            const net = round2(wk.inc - wk.exp);
+            const rangeLbl = wk.startDay === wk.endDay
+                ? `${wk.startDay} ${monShort}`
+                : `${wk.startDay}–${wk.endDay} ${monShort}`;
+            const rows = wk.txs.map((t) => {
+                const amt = round2(t.amount);
+                const sign = t.type === 'income' ? '+' : (t.type === 'expense' ? '-' : '⇄ ');
+                const cls = t.type === 'income' ? 'positive' : (t.type === 'expense' ? 'negative' : 'accent');
+                const editArg = escA(JSON.stringify([t.id]));
+                return `
+                    <div data-lumen-cmd="openEditModal" data-lumen-args="${editArg}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px dashed var(--border-color); font-size:0.75rem; cursor:pointer;">
+                        <span style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-main); font-weight:600;">${esc(stripLeadingEmoji(t.description || 'Movimiento'))}</span>
+                        <strong class="${cls} privacy-sensitive" style="flex-shrink:0;">${sign}${formatMoneyHtml(amt)}</strong>
+                    </div>`;
+            }).join('');
+
+            return `
+                <details class="glass-sub-box" style="margin:0; padding:11px 13px;" ${wk.txs.length > 0 && idx === weeks.length - 1 ? 'open' : ''}>
+                    <summary style="list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;">
+                        <div>
+                            <strong style="display:block; font-size:0.8125rem; color:var(--text-main);">Semana ${idx + 1} · ${esc(rangeLbl)}</strong>
+                            <small class="privacy-sensitive" style="font-size:0.6875rem; color:var(--text-muted);">+${formatCompact(wk.inc)} · -${formatCompact(wk.exp)} (${wk.txs.length} mov.)</small>
+                        </div>
+                        <strong class="privacy-sensitive" style="font-size:0.8438rem; font-weight:800; color:${net < 0 ? 'var(--sem-danger)' : 'var(--sem-income)'};">${net > 0 ? '+' : ''}${formatMoneyHtml(net)}</strong>
+                    </summary>
+                    ${wk.txs.length > 0 ? `<div style="margin-top:8px;">${rows}</div>` : '<small style="display:block; margin-top:6px; font-size:0.6875rem; color:var(--text-muted);">Sin movimientos cerrados en esta semana.</small>'}
+                </details>
+            `;
+        }).join('');
+    };
+
+    const renderMonthlyPeriodView = (altBox, monthId, cardMode) => {
+        const [vYr] = String(monthId).split('-').map(Number);
+        const yr = vYr || currentDate.getFullYear();
+        const flowOpts = { cardMode };
+        const carryOn = (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('balance_carryover'))
+            && Boolean(financeData?.preferences?.carryOverBalance);
+        let runningCarry = (carryOn && typeof computeCumulativeCarryOverBefore === 'function')
+            ? computeCumulativeCarryOverBefore(`${yr}-01`, flowOpts)
+            : 0;
+
+        const rows = [];
+        for (let m = 1; m <= 12; m++) {
+            const mStr = `${yr}-${String(m).padStart(2, '0')}`;
+            const fl = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(mStr, false, flowOpts) : { inc: 0, exp: 0, net: 0 };
+            runningCarry = round2(runningCarry + fl.net);
+            const mName = new Date(yr, m - 1, 1).toLocaleDateString('es-CO', { month: 'long' });
+            const isCur = mStr === monthId;
+            if (fl.inc === 0 && fl.exp === 0 && !isCur && mStr > getMonthId(currentDate)) continue;
+            rows.push({ mStr, mName, fl, accum: runningCarry, isCur });
+        }
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        altBox.innerHTML = rows.reverse().map((r) => `
+            <button type="button" data-mov-jump-month="${escA(r.mStr)}" class="glass-sub-box" style="appearance:none; -webkit-appearance:none; width:100%; margin:0; padding:11px 13px; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; ${r.isCur ? 'border-color:var(--accent); background:var(--accent-soft);' : ''}">
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); text-transform:capitalize;">${esc(r.mName)} ${yr}</strong>
+                    <small class="privacy-sensitive" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px;">Entradas: +${formatCompact(r.fl.inc)} · Salidas: -${formatCompact(r.fl.exp)}${carryOn ? ` · Acum: ${formatCompact(r.accum)}` : ''}</small>
+                </div>
+                <strong class="privacy-sensitive" style="font-size:0.8438rem; font-weight:800; color:${r.fl.net < 0 ? 'var(--sem-danger)' : 'var(--sem-income)'}; flex-shrink:0;">${r.fl.net > 0 ? '+' : ''}${formatMoneyHtml(r.fl.net)} ›</strong>
+            </button>
+        `).join('');
+    };
+
+    const renderTotalPeriodView = (altBox, monthId, monthTxs, cardMode) => {
+        const [vYr] = String(monthId).split('-').map(Number);
+        const yr = vYr || currentDate.getFullYear();
+        const flowOpts = { cardMode };
+        const mFlow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false, flowOpts) : { inc: 0, exp: 0, net: 0 };
+
+        let yInc = 0, yExp = 0;
+        for (let m = 1; m <= 12; m++) {
+            const fl = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(`${yr}-${String(m).padStart(2, '0')}`, false, flowOpts) : { inc: 0, exp: 0 };
+            yInc = round2(yInc + fl.inc);
+            yExp = round2(yExp + fl.exp);
+        }
+        const yNet = round2(yInc - yExp);
+        const savRate = mFlow.inc > 0 ? Math.round(((mFlow.inc - mFlow.exp) / mFlow.inc) * 100) : 0;
+
+        const catTotals = new Map();
+        const merchTotals = new Map();
+        monthTxs.forEach((t) => {
+            if (!isTxClosed(t) || t.isAdjustment || t.isTripIsolated) return;
+            if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
+            if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
+                if (cardMode === 'payment' && getAccountObj(t.account)?.category === 'credit_card') return;
+                const cLbl = cleanCatName(t.category || '') || 'Otros Gastos';
+                catTotals.set(cLbl, round2((catTotals.get(cLbl) || 0) + round2(t.amount)));
+                if (t.merchant) {
+                    const mClean = String(t.merchant).trim();
+                    if (mClean) merchTotals.set(mClean, round2((merchTotals.get(mClean) || 0) + round2(t.amount)));
+                }
+            }
+        });
+
+        const topCats = Array.from(catTotals.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const topMerchs = Array.from(merchTotals.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
+        const catsHtml = topCats.length === 0
+            ? '<small style="color:var(--text-muted);">Sin gastos cerrados en este periodo.</small>'
+            : topCats.map(([cName, val]) => {
+                const pct = mFlow.exp > 0 ? Math.min(100, Math.round((val / mFlow.exp) * 100)) : 0;
+                return `
+                    <div style="margin-bottom:7px;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:2px;">
+                            <span style="font-weight:700; color:var(--text-main);">${esc(cName)}</span>
+                            <span class="privacy-sensitive" style="font-weight:800; color:var(--text-main);">${formatMoneyHtml(val)} <small style="color:var(--text-muted);">(${pct}%)</small></span>
+                        </div>
+                        <div style="height:5px; border-radius:999px; background:var(--surface-subtle); overflow:hidden;">
+                            <div style="height:100%; width:${pct}%; background:var(--accent); border-radius:999px;"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+        const merchHtml = topMerchs.length > 0 ? `
+            <div class="glass-sub-box" style="margin:0; padding:12px 14px;">
+                <strong style="display:block; font-size:0.7812rem; color:var(--text-main); margin-bottom:8px;">Principales comercios del mes</strong>
+                ${topMerchs.map(([mName, val]) => `
+                    <div style="display:flex; justify-content:space-between; font-size:0.75rem; padding:4px 0; border-top:1px dashed var(--border-color);">
+                        <span style="color:var(--text-main); font-weight:600;">${esc(mName)}</span>
+                        <strong class="privacy-sensitive">${formatMoneyHtml(val)}</strong>
+                    </div>
+                `).join('')}
+            </div>
+        ` : '';
+
+        altBox.innerHTML = `
+            <div class="glass-sub-box" style="margin:0; padding:12px 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <strong style="font-size:0.8125rem; color:var(--text-main);">Consolidado anual (${yr})</strong>
+                    <span class="widget-badge ${savRate >= 15 ? 'good' : 'neutral'}" style="font-size:0.625rem;">Tasa mes: ${savRate}%</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; font-size:0.75rem;">
+                    <div><small style="display:block; color:var(--text-muted);">Ingresos ${yr}</small><strong class="positive privacy-sensitive">+${formatCompact(yInc)}</strong></div>
+                    <div><small style="display:block; color:var(--text-muted);">Gastos ${yr}</small><strong class="negative privacy-sensitive">-${formatCompact(yExp)}</strong></div>
+                    <div><small style="display:block; color:var(--text-muted);">Neto ${yr}</small><strong class="privacy-sensitive" style="color:${yNet < 0 ? 'var(--sem-danger)' : 'var(--sem-income)'};">${yNet > 0 ? '+' : ''}${formatCompact(yNet)}</strong></div>
+                </div>
+            </div>
+            <div class="glass-sub-box" style="margin:0; padding:12px 14px;">
+                <strong style="display:block; font-size:0.7812rem; color:var(--text-main); margin-bottom:8px;">Principales categorías del mes</strong>
+                ${catsHtml}
+            </div>
+            ${merchHtml}
+        `;
+    };
+
+    window._syncMovementsPeriodViews = (monthId) => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        const altBox = document.getElementById('movements-alt-view-container');
+        const listEl = document.getElementById('transaction-list');
+        if (!altBox || !listEl) return;
+        bindAltContainerDelegation(altBox);
+
+        const activeView = resolveActivePeriodView();
+        const cardMode = resolveCardMode();
+        const carryOn = (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('balance_carryover'))
+            && Boolean(financeData?.preferences?.carryOverBalance);
+
+        document.querySelectorAll('#movements-period-tabs [data-mov-view]').forEach((btn) => {
+            const isAct = btn.getAttribute('data-mov-view') === activeView;
+            btn.classList.toggle('active', isAct);
+            btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+
+        const cardBtn = document.getElementById('btn-mov-card-mode');
+        if (cardBtn) {
+            cardBtn.textContent = cardMode === 'payment' ? 'TC: Caja' : 'TC: Consumo';
+            cardBtn.classList.toggle('active', cardMode === 'payment');
+        }
+        const carryBtn = document.getElementById('btn-mov-carryover');
+        if (carryBtn) carryBtn.classList.toggle('active', carryOn);
+
+        const searchQ = String(
+            (typeof historySearchQuery !== 'undefined' && historySearchQuery)
+            || document.getElementById('history-search-input')?.value
+            || ''
+        ).trim();
+
+        // Si el usuario está escribiendo una búsqueda, priorizar siempre la lista filtrada en vivo
+        if (activeView === 'daily' || searchQ.length > 0) {
+            listEl.classList.remove('hidden');
+            if (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay) {
+                altBox.classList.remove('hidden');
+                altBox.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; border-radius:10px; background:var(--accent-soft); border:1px solid var(--accent-border); font-size:0.7188rem;">
+                        <span>Día filtrado: <b>${(window.escapeHtml || String)(selectedCalendarDay)}</b></span>
+                        <button type="button" class="mini-action-btn" data-mov-clear-day="1" style="padding:2px 8px; font-size:0.6562rem;">Ver todo el mes ✕</button>
+                    </div>
+                `;
+            } else {
+                altBox.classList.add('hidden');
+                altBox.innerHTML = '';
+            }
+            return;
+        }
+
+        listEl.classList.add('hidden');
+        document.getElementById('history-pending-mode-bar')?.classList.add('hidden');
+        altBox.classList.remove('hidden');
+
+        const mId = monthId || getMonthId(viewDate);
+        const monthTxs = (financeData.transactions || []).filter((t) => !t.isDeleted && getTxMonthId(t) === mId);
+
+        if (activeView === 'calendar') renderCalendarPeriodView(altBox, mId, monthTxs, cardMode);
+        else if (activeView === 'weekly') renderWeeklyPeriodView(altBox, mId, monthTxs, cardMode);
+        else if (activeView === 'monthly') renderMonthlyPeriodView(altBox, mId, cardMode);
+        else if (activeView === 'total') renderTotalPeriodView(altBox, mId, monthTxs, cardMode);
+    };
+
+    window.addEventListener('lumen:vault-locked', () => {
+        activeCalSelectedIso = '';
+        const altBox = document.getElementById('movements-alt-view-container');
+        if (altBox) { altBox.innerHTML = ''; altBox.classList.add('hidden'); }
+        const cb = document.getElementById('movements-carryover-banner');
+        if (cb) { cb.innerHTML = ''; cb.classList.add('hidden'); }
+    });
+})();
 
 let isBatchSelectMode = false;
 const selectedBatchIds = new Set();
@@ -2323,7 +2870,13 @@ window.permanentlyDeleteTx = (txId) => {
             cancelText: 'Cancelar',
             danger: true,
             onConfirm: () => {
-                // Eliminar definitivamente el padre y sus hijos en cascada
+                const toPurge = financeData.transactions.filter(t =>
+                    String(t.id) === String(txId) || String(t.deletedWithParent) === String(txId)
+                );
+                toPurge.forEach(t => {
+                    if (t.attachmentId) window.LumenDB?.deleteAttachment?.(t.attachmentId)?.catch?.(() => {});
+                    window.LumenDB?.deleteAttachmentsByTxId?.(t.id)?.catch?.(() => {});
+                });
                 financeData.transactions = financeData.transactions.filter(t => 
                     String(t.id) !== String(txId) && String(t.deletedWithParent) !== String(txId)
                 );
@@ -2336,6 +2889,12 @@ window.permanentlyDeleteTx = (txId) => {
     } else {
         // Fallback de seguridad
         if (!confirm('¿Eliminar este movimiento definitivamente? Esta acción no se puede deshacer.')) return;
+        const toPurge = financeData.transactions.filter(t =>
+            String(t.id) === String(txId) || String(t.deletedWithParent) === String(txId)
+        );
+        toPurge.forEach(t => {
+            window.LumenDB?.deleteAttachmentsByTxId?.(t.id)?.catch?.(() => {});
+        });
         financeData.transactions = financeData.transactions.filter(t => 
             String(t.id) !== String(txId) && String(t.deletedWithParent) !== String(txId)
         );
@@ -2442,6 +3001,10 @@ document.getElementById('btn-empty-trash')?.addEventListener('click', () => {
     if (count === 0) return;
 
     const executeEmptyTrash = () => {
+        financeData.transactions.filter(t => t.isDeleted).forEach(t => {
+            if (t.attachmentId) window.LumenDB?.deleteAttachment?.(t.attachmentId)?.catch?.(() => {});
+            window.LumenDB?.deleteAttachmentsByTxId?.(t.id)?.catch?.(() => {});
+        });
         financeData.transactions = financeData.transactions.filter(t => !t.isDeleted);
         localStorage.setItem('myFinances', JSON.stringify(financeData));
         renderTrashModal();
@@ -2485,6 +3048,303 @@ window.filterByTxTag = (tag, event) => {
     if (topMovEl) topMovEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
+const normalizeManagedTag = (raw) => {
+    const cleaned = String(raw || '').trim();
+    if (!cleaned) return '';
+    if (typeof extractTransactionTags === 'function') {
+        const extracted = extractTransactionTags(cleaned.startsWith('#') ? cleaned : `#${cleaned}`, '');
+        if (Array.isArray(extracted) && extracted[0]) return extracted[0];
+    }
+    return cleaned
+        .replace(/^#+/, '')
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9áéíóúñ_-]/gi, '')
+        .slice(0, 32);
+};
+
+const collectGlobalTagsStats = () => {
+    const map = new Map();
+    const touch = (rawTag, kind) => {
+        const tg = normalizeManagedTag(rawTag);
+        if (!tg) return;
+        let rec = map.get(tg);
+        if (!rec) {
+            rec = { tag: tg, txCount: 0, subCount: 0, tplCount: 0, total: 0 };
+            map.set(tg, rec);
+        }
+        if (kind === 'tx') rec.txCount += 1;
+        else if (kind === 'sub') rec.subCount += 1;
+        else if (kind === 'tpl') rec.tplCount += 1;
+        rec.total += 1;
+    };
+
+    (financeData.transactions || []).forEach((t) => {
+        if (t && !t.isDeleted && Array.isArray(t.tags)) {
+            t.tags.forEach((tg) => touch(tg, 'tx'));
+        }
+    });
+    (financeData.subscriptions || []).forEach((s) => {
+        if (s && Array.isArray(s.tags)) {
+            s.tags.forEach((tg) => touch(tg, 'sub'));
+        }
+    });
+    (financeData.templates || []).forEach((tp) => {
+        if (tp && Array.isArray(tp.tags)) {
+            tp.tags.forEach((tg) => touch(tg, 'tpl'));
+        }
+    });
+
+    return Array.from(map.values()).sort((a, b) => (b.total - a.total) || a.tag.localeCompare(b.tag, 'es'));
+};
+
+const renameOrDeleteTagGlobally = (sourceTag, targetRaw = '') => {
+    const fromTag = normalizeManagedTag(sourceTag);
+    const toTag = targetRaw ? normalizeManagedTag(targetRaw) : '';
+    if (!fromTag || (toTag && fromTag === toTag)) return { changed: 0 };
+
+    const rewriteArr = (arr) => {
+        if (!Array.isArray(arr) || arr.length === 0) return { mutated: false, next: arr };
+        let mutated = false;
+        const out = [];
+        const seen = new Set();
+        arr.forEach((raw) => {
+            const norm = normalizeManagedTag(raw);
+            if (!norm) return;
+            if (norm === fromTag) {
+                mutated = true;
+                if (toTag && !seen.has(toTag)) {
+                    seen.add(toTag);
+                    out.push(toTag);
+                }
+            } else if (!seen.has(norm)) {
+                seen.add(norm);
+                out.push(norm);
+            }
+        });
+        return { mutated, next: out };
+    };
+
+    let changed = 0;
+    (financeData.transactions || []).forEach((t) => {
+        if (!t || !Array.isArray(t.tags)) return;
+        const res = rewriteArr(t.tags);
+        if (res.mutated) {
+            if (res.next.length > 0) t.tags = res.next;
+            else delete t.tags;
+            changed += 1;
+        }
+    });
+    (financeData.subscriptions || []).forEach((s) => {
+        if (!s || !Array.isArray(s.tags)) return;
+        const res = rewriteArr(s.tags);
+        if (res.mutated) {
+            if (res.next.length > 0) s.tags = res.next;
+            else delete s.tags;
+            changed += 1;
+        }
+    });
+    (financeData.templates || []).forEach((tp) => {
+        if (!tp || !Array.isArray(tp.tags)) return;
+        const res = rewriteArr(tp.tags);
+        if (res.mutated) {
+            if (res.next.length > 0) tp.tags = res.next;
+            else delete tp.tags;
+            changed += 1;
+        }
+    });
+
+    if (changed > 0) {
+        if (typeof historySearchQuery === 'string' && historySearchQuery.toLowerCase() === `#${fromTag}`) {
+            historySearchQuery = toTag ? `#${toTag}` : '';
+            const searchInp = document.getElementById('history-search-input');
+            if (searchInp) searchInp.value = historySearchQuery;
+        }
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        if (typeof renderTxModalTagSuggestions === 'function') renderTxModalTagSuggestions();
+        if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+        if (typeof updateDashboard === 'function') updateDashboard();
+    }
+    return { changed, fromTag, toTag };
+};
+
+window.openTagsManagerModal = () => {
+    if (window.LumenSecurity?.isVaultLocked?.()) return;
+    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('tags')) {
+        window.showLumenToast?.('Las etiquetas están disponibles en Modo Experto', 'info');
+        return;
+    }
+
+    let modalEl = document.getElementById('tags-manager-modal');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'tags-manager-modal';
+        modalEl.className = 'modal hidden';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.style.cssText = 'z-index: 2645;';
+        modalEl.innerHTML = `
+            <div class="modal-content sim-modal-shell" style="max-width:440px;">
+                <div class="sim-sheet-head">
+                    <div class="sim-sheet-head-copy">
+                        <h3>Gestor de Etiquetas</h3>
+                        <small>Renombra, fusiona o limpia tus #etiquetas en lote</small>
+                    </div>
+                    <button type="button" id="close-tags-manager-btn" class="sim-close-x" aria-label="Cerrar">✕</button>
+                </div>
+                <div class="sim-sheet-body">
+                    <div id="tags-manager-editor" class="glass-sub-box hidden" style="padding:12px; margin-bottom:12px; border-color:var(--accent-border);">
+                        <strong id="tags-manager-editor-title" style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:4px;">Renombrar o fusionar</strong>
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-bottom:8px; line-height:1.35;">Si escribes una etiqueta que ya existe, se fusionarán sin crear duplicados.</small>
+                        <input type="hidden" id="tags-manager-source-val">
+                        <input type="text" id="tags-manager-target-input" autocomplete="off" maxlength="32" placeholder="Nueva etiqueta (ej. vacaciones)" style="width:100%; font-size:max(16px, 1rem) !important; margin-bottom:9px;">
+                        <div style="display:grid; grid-template-columns:1fr 1.3fr; gap:8px;">
+                            <button type="button" id="btn-tags-mgr-cancel-edit" class="btn btn-secondary" style="min-height:38px; font-size:0.75rem;">Cancelar</button>
+                            <button type="button" id="btn-tags-mgr-apply-edit" class="btn btn-primary" style="min-height:38px; font-size:0.75rem;">Aplicar cambio</button>
+                        </div>
+                    </div>
+                    <div id="tags-manager-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalEl);
+
+        const closeMgr = () => {
+            modalEl.classList.add('hidden');
+            modalEl.querySelector('#tags-manager-editor')?.classList.add('hidden');
+            const inp = modalEl.querySelector('#tags-manager-target-input');
+            if (inp) inp.value = '';
+        };
+
+        modalEl.querySelector('#close-tags-manager-btn')?.addEventListener('click', closeMgr);
+        modalEl.addEventListener('click', (ev) => {
+            if (ev.target === modalEl) {
+                closeMgr();
+                return;
+            }
+            const filterBtn = ev.target.closest('[data-mgr-filter-tag]');
+            if (filterBtn) {
+                const tg = filterBtn.getAttribute('data-mgr-filter-tag');
+                closeMgr();
+                if (tg && typeof window.filterByTxTag === 'function') window.filterByTxTag(tg);
+                return;
+            }
+            const editBtn = ev.target.closest('[data-mgr-edit-tag]');
+            if (editBtn) {
+                const srcTag = editBtn.getAttribute('data-mgr-edit-tag') || '';
+                const edBox = modalEl.querySelector('#tags-manager-editor');
+                const titleEl = modalEl.querySelector('#tags-manager-editor-title');
+                const srcInp = modalEl.querySelector('#tags-manager-source-val');
+                const trgInp = modalEl.querySelector('#tags-manager-target-input');
+                if (edBox && srcInp && trgInp) {
+                    srcInp.value = srcTag;
+                    trgInp.value = srcTag;
+                    if (titleEl) titleEl.textContent = `Renombrar o fusionar #${srcTag}`;
+                    edBox.classList.remove('hidden');
+                    trgInp.focus();
+                    trgInp.select();
+                }
+                return;
+            }
+            const delBtn = ev.target.closest('[data-mgr-delete-tag]');
+            if (delBtn) {
+                const srcTag = delBtn.getAttribute('data-mgr-delete-tag') || '';
+                const cnt = Number(delBtn.getAttribute('data-mgr-count') || 0);
+                const runDelete = () => {
+                    const res = renameOrDeleteTagGlobally(srcTag, '');
+                    window.showLumenToast?.(
+                        res.changed > 0
+                            ? `Etiqueta #${srcTag} retirada de ${res.changed} ${res.changed === 1 ? 'registro' : 'registros'}`
+                            : 'No se encontraron cambios',
+                        'success'
+                    );
+                    renderTagsManagerList();
+                };
+                if (typeof window.openBentoConfirmModal === 'function') {
+                    window.openBentoConfirmModal({
+                        title: `Quitar #${srcTag}`,
+                        subtitle: `${cnt} ${cnt === 1 ? 'registro asociado' : 'registros asociados'}`,
+                        message: `Se retirará la etiqueta <b>#${(window.escapeHtml || String)(srcTag)}</b> de tus movimientos, recurrentes y plantillas. Tus movimientos no se borrarán.`,
+                        confirmText: 'Sí, quitar',
+                        cancelText: 'Cancelar',
+                        danger: true,
+                        onConfirm: runDelete
+                    });
+                } else {
+                    runDelete();
+                }
+            }
+        });
+
+        modalEl.querySelector('#btn-tags-mgr-cancel-edit')?.addEventListener('click', () => {
+            modalEl.querySelector('#tags-manager-editor')?.classList.add('hidden');
+        });
+        modalEl.querySelector('#btn-tags-mgr-apply-edit')?.addEventListener('click', () => {
+            const srcTag = modalEl.querySelector('#tags-manager-source-val')?.value || '';
+            const rawTarget = modalEl.querySelector('#tags-manager-target-input')?.value || '';
+            const nextTag = normalizeManagedTag(rawTarget);
+            if (!nextTag) {
+                window.showLumenToast?.('Escribe un nombre válido para la etiqueta', 'warning');
+                return;
+            }
+            if (nextTag === srcTag) {
+                modalEl.querySelector('#tags-manager-editor')?.classList.add('hidden');
+                return;
+            }
+            const res = renameOrDeleteTagGlobally(srcTag, nextTag);
+            modalEl.querySelector('#tags-manager-editor')?.classList.add('hidden');
+            window.showLumenToast?.(
+                `#${srcTag} actualizada a #${nextTag} en ${res.changed} ${res.changed === 1 ? 'registro' : 'registros'}`,
+                'success'
+            );
+            renderTagsManagerList();
+        });
+    }
+
+    const renderTagsManagerList = () => {
+        const listEl = modalEl.querySelector('#tags-manager-list');
+        if (!listEl) return;
+        const stats = collectGlobalTagsStats();
+        if (stats.length === 0) {
+            listEl.innerHTML = `
+                <div class="sim-empty-state">
+                    <span class="sim-empty-icon">${typeof renderIcon === 'function' ? renderIcon('tag', 18) : '#'}</span>
+                    <strong>Aún no tienes etiquetas creadas</strong>
+                    <small>Agrega #etiquetas en tus movimientos, programados o recurrentes para agrupar viajes, proyectos o reembolsos.</small>
+                </div>
+            `;
+            return;
+        }
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        listEl.innerHTML = stats.map((it) => {
+            const parts = [];
+            if (it.txCount > 0) parts.push(`${it.txCount} mov.`);
+            if (it.subCount > 0) parts.push(`${it.subCount} rec.`);
+            if (it.tplCount > 0) parts.push(`${it.tplCount} plant.`);
+            return `
+                <div class="glass-sub-box" style="margin:0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div style="min-width:0; flex:1;">
+                        <button type="button" data-mgr-filter-tag="${escA(it.tag)}" style="background:none; border:none; padding:0; text-align:left; font-size:0.8438rem; font-weight:800; color:var(--accent); cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">#${esc(it.tag)}</button>
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px;">${esc(parts.join(' · '))}</small>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                        <button type="button" class="mini-action-btn" data-mgr-edit-tag="${escA(it.tag)}" style="padding:4px 9px; font-size:0.6875rem;">Editar</button>
+                        <button type="button" class="mini-action-btn" data-mgr-delete-tag="${escA(it.tag)}" data-mgr-count="${it.total}" style="padding:4px 9px; font-size:0.6875rem; color:var(--negative);">Quitar</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    };
+
+    renderTagsManagerList();
+    modalEl.classList.remove('hidden');
+};
+
+window.addEventListener('lumen:vault-locked', () => {
+    document.getElementById('tags-manager-modal')?.remove();
+});
+
 const renderHistoryTagsUI = (monthId, filteredTxs) => {
     const stripEl = document.getElementById('history-tags-strip');
     const summaryEl = document.getElementById('history-tag-summary');
@@ -2507,13 +3367,15 @@ const renderHistoryTagsUI = (monthId, filteredTxs) => {
             stripEl.classList.remove('hidden');
             const activeClean = historySearchQuery.startsWith('#') ? historySearchQuery.slice(1).toLowerCase() : '';
             const esc = window.escapeHtml || ((s) => String(s ?? ''));
-        const escA = window.escapeAttr || esc;
-        stripEl.innerHTML = monthTags.map(tg => {
-            const isActive = activeClean === tg.toLowerCase();
-            return `<button type="button" class="pill-btn ${isActive ? 'active' : ''}" style="font-size:0.6562rem; padding:4px 9px;" data-filter-tag="${escA(tg)}">#${esc(tg)} (${monthTagCounts[tg]})</button>`;
-        }).join('');
+            const escA = window.escapeAttr || esc;
+            const tagsHtml = monthTags.map(tg => {
+                const isActive = activeClean === tg.toLowerCase();
+                return `<button type="button" class="pill-btn ${isActive ? 'active' : ''}" style="font-size:0.6562rem; padding:4px 9px;" data-filter-tag="${escA(tg)}">#${esc(tg)} (${monthTagCounts[tg]})</button>`;
+            }).join('');
+            const mgrBtnHtml = `<button type="button" class="pill-btn" data-lumen-cmd="openTagsManagerModal" data-track="tags_open_manager" style="font-size:0.6562rem; padding:4px 9px; border-style:dashed; color:var(--accent);">Gestionar</button>`;
+            stripEl.innerHTML = `${tagsHtml}${mgrBtnHtml}`;
+        }
     }
-}
 
     if (summaryEl) {
         if (historySearchQuery.startsWith('#') && historySearchQuery.length > 1) {

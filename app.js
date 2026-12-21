@@ -39,6 +39,7 @@ window.switchMainTab = (tab = 'home', options = {}) => {
         const navId = next === 'movements' ? 'nav-movements' : (next === 'budget' ? 'nav-budget' : 'nav-home');
         setActiveNav(document.getElementById(navId));
     }
+    window.syncDesktopPrimaryNavUI?.(next);
 
     if (!options.preserveScroll && changed) {
         window.scrollTo({ top: 0, behavior: 'auto' });
@@ -409,28 +410,300 @@ window.openSideDrawer = () => {
     if (scrollArea) scrollArea.scrollTop = 0;
 };
 
+const isDesktopPinnedViewport = () => Boolean(window.matchMedia?.('(min-width: 1024px)')?.matches);
+
+const syncSideDrawerViewportAccessibility = () => {
+    if (!sideDrawer) return;
+    if (isDesktopPinnedViewport()) {
+        document.body.classList.remove('drawer-open');
+        sideDrawerBackdrop?.classList.add('hidden');
+        sideDrawer.inert = false;
+        sideDrawer.setAttribute('aria-hidden', 'false');
+    } else if (sideDrawer.classList.contains('closed')) {
+        sideDrawer.inert = true;
+        sideDrawer.setAttribute('aria-hidden', 'true');
+    }
+};
+
 window.closeSideDrawer = () => {
-    if (sideDrawer && document.activeElement && sideDrawer.contains(document.activeElement)) {
+    const pinnedDesktop = isDesktopPinnedViewport();
+    if (!pinnedDesktop && sideDrawer && document.activeElement && sideDrawer.contains(document.activeElement)) {
         document.activeElement.blur?.();
     }
     document.body.classList.remove('drawer-open');
     if (sideDrawer) {
         sideDrawer.classList.add('closed');
-        sideDrawer.inert = true;
-        sideDrawer.setAttribute('aria-hidden', 'true');
+        sideDrawer.inert = !pinnedDesktop;
+        sideDrawer.setAttribute('aria-hidden', pinnedDesktop ? 'false' : 'true');
     }
     sideDrawerBackdrop?.classList.add('hidden');
-    document.querySelectorAll('#side-drawer .drawer-accordion-group').forEach(group => {
-        group.classList.remove('open');
-        group.querySelector('.drawer-accordion-content')?.classList.add('hidden');
-        const chev = group.querySelector('.drawer-chevron');
-        if (chev) chev.style.transform = 'rotate(-90deg)';
-    });
+    if (!pinnedDesktop) {
+        document.querySelectorAll('#side-drawer .drawer-accordion-group').forEach(group => {
+            group.classList.remove('open');
+            group.querySelector('.drawer-accordion-content')?.classList.add('hidden');
+            const chev = group.querySelector('.drawer-chevron');
+            if (chev) chev.style.transform = 'rotate(-90deg)';
+        });
+    }
 };
 
-if (sideDrawer && sideDrawer.classList.contains('closed')) {
-    sideDrawer.inert = true;
-}
+syncSideDrawerViewportAccessibility();
+window.matchMedia?.('(min-width: 1024px)')?.addEventListener?.('change', syncSideDrawerViewportAccessibility);
+
+// ============================================================
+// FASE 4: BENTO DESKTOP, ATAJOS (N, /, P, Esc) Y DRAG & DROP LOCAL
+// ============================================================
+(() => {
+    const VIEW_TITLES = { home: 'Resumen', movements: 'Movimientos', budget: 'Presupuesto' };
+
+    const syncDesktopPrimaryNavUI = (tabName = activeMainTab) => {
+        const clean = (tabName === 'movements' || tabName === 'budget') ? tabName : 'home';
+        const lbl = document.getElementById('desktop-active-view-label');
+        if (lbl) lbl.textContent = VIEW_TITLES[clean] || 'Resumen';
+        document.querySelectorAll('#desktop-primary-nav .desktop-nav-tab[data-desk-tab]').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-desk-tab') === clean);
+        });
+    };
+    window.syncDesktopPrimaryNavUI = syncDesktopPrimaryNavUI;
+
+    const triggerDesktopNewTx = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        const rawDef = financeData?.preferences?.fabDefaultType;
+        const defType = ['expense', 'income', 'transfer'].includes(rawDef) ? rawDef : 'expense';
+        if (typeof window.openOmniModal === 'function') window.openOmniModal({ type: defType });
+    };
+
+    const triggerDesktopSearchMovements = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        if (typeof attemptCloseModals === 'function' && isAnyModalOpen() && !attemptCloseModals()) return;
+        window.switchMainTab?.('movements');
+        setTimeout(() => {
+            const inp = document.getElementById('history-search-input');
+            if (inp) {
+                inp.focus();
+                inp.select?.();
+            }
+        }, 40);
+    };
+
+    document.getElementById('desktop-new-tx-btn')?.addEventListener('click', triggerDesktopNewTx);
+    document.getElementById('desktop-primary-nav')?.addEventListener('click', (ev) => {
+        const tabBtn = ev.target.closest('[data-desk-tab]');
+        if (tabBtn) {
+            const targetTab = tabBtn.getAttribute('data-desk-tab') || 'home';
+            if (isAnyModalOpen() && typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+            window.switchMainTab?.(targetTab);
+            return;
+        }
+        if (ev.target.closest('[data-desk-action="lumi"]')) {
+            document.getElementById('btn-open-lumi')?.click();
+        }
+    });
+
+    document.getElementById('desktop-topbar-context')?.addEventListener('click', (ev) => {
+        const chip = ev.target.closest('[data-desk-shortcut]');
+        if (!chip) return;
+        const act = chip.getAttribute('data-desk-shortcut');
+        if (act === 'new') triggerDesktopNewTx();
+        else if (act === 'search') triggerDesktopSearchMovements();
+        else if (act === 'privacy') document.getElementById('toggle-privacy-btn')?.click();
+    });
+
+    // Atajos globales seguros de escritorio: N (Nuevo), / (Buscar), P (Privacidad), Esc (Cerrar modal superior)
+    document.addEventListener('keydown', (ev) => {
+        if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+
+        const trg = ev.target;
+        const isTypingField = Boolean(
+            trg && (
+                ['INPUT', 'TEXTAREA', 'SELECT'].includes(trg.tagName)
+                || trg.isContentEditable
+            )
+        );
+
+        if (ev.key === 'Escape') {
+            const waveEl = document.getElementById('tx-confirm-wave');
+            if (waveEl && !waveEl.classList.contains('hidden')) return;
+
+            if (isTypingField && typeof trg.blur === 'function') {
+                trg.blur();
+            }
+            const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+            if (openModals.length > 0) {
+                ev.preventDefault();
+                openModals.sort((a, b) => {
+                    const za = parseInt(getComputedStyle(a).zIndex, 10) || 1000;
+                    const zb = parseInt(getComputedStyle(b).zIndex, 10) || 1000;
+                    return za - zb;
+                });
+                const topModal = openModals[openModals.length - 1];
+                const closeBtn = topModal.querySelector('.sim-close-x, .btn-close-modal, .profile-close-x, [id^="close-"]');
+                if (closeBtn && typeof closeBtn.click === 'function') {
+                    closeBtn.click();
+                } else if (typeof attemptCloseModals === 'function') {
+                    attemptCloseModals();
+                }
+                return;
+            }
+            if (!isDesktopPinnedViewport() && sideDrawer && !sideDrawer.classList.contains('closed')) {
+                ev.preventDefault();
+                window.closeSideDrawer?.();
+            }
+            return;
+        }
+
+        if (isTypingField) return;
+
+        if (ev.key === 'n' || ev.key === 'N') {
+            if (isAnyModalOpen()) return;
+            ev.preventDefault();
+            triggerDesktopNewTx();
+        } else if (ev.key === '/') {
+            if (isAnyModalOpen()) return;
+            ev.preventDefault();
+            triggerDesktopSearchMovements();
+        } else if (ev.key === 'p' || ev.key === 'P') {
+            ev.preventDefault();
+            document.getElementById('toggle-privacy-btn')?.click();
+        }
+    });
+
+    // Drag & Drop local: Fotos de comprobantes (en Nuevo/Editar movimiento), CSV y Respaldos (.lumen / .lumen-pack)
+    let dragDepth = 0;
+
+    const ensureDropOverlay = () => {
+        let ov = document.getElementById('lumen-file-drop-overlay');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'lumen-file-drop-overlay';
+            ov.className = 'lumen-file-drop-overlay hidden';
+            ov.innerHTML = `
+                <div class="lumen-file-drop-card">
+                    <span class="lumen-file-drop-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <strong id="lumen-drop-title" style="font-size:1rem; font-weight:800; color:var(--text-main);">Suelta tu archivo aquí</strong>
+                    <small id="lumen-drop-sub" style="font-size:0.7812rem; color:var(--text-muted); line-height:1.4;">Procesamiento 100% local en tu dispositivo</small>
+                </div>
+            `;
+            document.body.appendChild(ov);
+        }
+        return ov;
+    };
+
+    const hasDraggedFiles = (ev) => {
+        const types = ev.dataTransfer?.types;
+        if (!types) return false;
+        return Array.from(types).includes('Files');
+    };
+
+    const dispatchFileToInput = (inputId, file) => {
+        const inp = document.getElementById(inputId);
+        if (!inp || typeof DataTransfer === 'undefined') return false;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    };
+
+    window.addEventListener('dragenter', (ev) => {
+        if (!hasDraggedFiles(ev)) return;
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        ev.preventDefault();
+        dragDepth += 1;
+        const ov = ensureDropOverlay();
+        const txOpen = !document.getElementById('transaction-modal')?.classList.contains('hidden');
+        const titleEl = ov.querySelector('#lumen-drop-title');
+        const subEl = ov.querySelector('#lumen-drop-sub');
+        if (titleEl && subEl) {
+            if (txOpen) {
+                titleEl.textContent = 'Suelta la foto del comprobante';
+                subEl.textContent = 'Se optimizará y cifrará localmente junto a este movimiento';
+            } else {
+                titleEl.textContent = 'Suelta tu extracto .CSV o respaldo .lumen';
+                subEl.textContent = 'También puedes soltar una foto para iniciar un movimiento con recibo';
+            }
+        }
+        ov.classList.remove('hidden');
+    });
+
+    window.addEventListener('dragover', (ev) => {
+        if (!hasDraggedFiles(ev)) return;
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('dragleave', (ev) => {
+        if (!hasDraggedFiles(ev)) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+            document.getElementById('lumen-file-drop-overlay')?.classList.add('hidden');
+        }
+    });
+
+    window.addEventListener('drop', (ev) => {
+        if (!hasDraggedFiles(ev)) return;
+        ev.preventDefault();
+        dragDepth = 0;
+        document.getElementById('lumen-file-drop-overlay')?.classList.add('hidden');
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+
+        const file = ev.dataTransfer?.files?.[0];
+        if (!file) return;
+        const fName = String(file.name || '').toLowerCase();
+        const fType = String(file.type || '').toLowerCase();
+
+        // 1. Imagen -> adjuntar comprobante (abre modal + si estaba cerrado)
+        if (fType.startsWith('image/') || /\.(?:jpg|jpeg|png|webp)$/i.test(fName)) {
+            const txModalNode = document.getElementById('transaction-modal');
+            if (txModalNode?.classList.contains('hidden')) {
+                triggerDesktopNewTx();
+            }
+            setTimeout(() => {
+                window.LumenReceipts?.attachFile?.(file);
+            }, 65);
+            return;
+        }
+
+        // 2. Archivo CSV -> previsualizador de importación (Modo Experto)
+        if (fName.endsWith('.csv') || fType === 'text/csv') {
+            if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('import_csv')) {
+                window.showLumenToast?.('La importación masiva de CSV está disponible en Modo Experto', 'info');
+                return;
+            }
+            dispatchFileToInput('import-csv-input', file);
+            return;
+        }
+
+        // 3. Paquete compartido parcial (.lumen-pack)
+        if (fName.endsWith('.lumen-pack')) {
+            dispatchFileToInput('import-lumen-pack-input', file);
+            return;
+        }
+
+        // 4. Respaldo cifrado (.lumen / .json) o paquete contador (.lumen-csv)
+        if (fName.endsWith('.lumen-csv') && typeof window.decryptAccountantLumenCsvFile === 'function') {
+            window.decryptAccountantLumenCsvFile(file);
+            return;
+        }
+        if (fName.endsWith('.lumen') || fName.endsWith('.json')) {
+            dispatchFileToInput('import-file-input', file);
+            return;
+        }
+
+        window.showLumenToast?.('Formato no reconocido. Usa imágenes (JPG/PNG/WebP), .CSV o respaldos .lumen', 'warning');
+    });
+
+    window.addEventListener('lumen:vault-locked', () => {
+        dragDepth = 0;
+        document.getElementById('lumen-file-drop-overlay')?.classList.add('hidden');
+    });
+
+    syncDesktopPrimaryNavUI(activeMainTab);
+})();
 
 // --- ENRUTADOR GLOBAL ÚNICO (MODALES, MENÚ LATERAL, ACORDEONES Y PERFIL) ---
 document.addEventListener('click', async (e) => {
@@ -725,11 +998,13 @@ document.addEventListener('click', async (e) => {
             document.getElementById('profile-display-name-input')?.focus();
         });
     }
-    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.(); window.syncProfileMenuMeta?.(); } }
+    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-accounts-budget-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.();
+    window.LumenViewPerfil?.syncAccountsBudgetUI?.(); window.syncProfileMenuMeta?.(); } }
         else if (id === 'menu-salary-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-salary-view')?.classList.remove('hidden'); renderSalaryUI(true); }
         else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn') { document.getElementById('profile-salary-view')?.classList.add('hidden'); document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); renderTaxParamsUI(); }
+        else if (id === 'menu-accounts-budget-btn') { window.openProfileAccountsBudgetView?.(); }
         else if (id === 'menu-calc-options-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-calc-options-view')?.classList.remove('hidden'); window.LumenCalc?.renderCalcOptionsUI?.(); }
-        else if (id === 'menu-theme-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-theme-view')?.classList.remove('hidden'); }
+        else if (id === 'menu-theme-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-theme-view')?.classList.remove('hidden'); const sndEl = document.getElementById('pref-tx-sound-enabled'); if (sndEl) sndEl.checked = financeData.preferences?.txSoundEnabled !== false; }
         else if (id === 'menu-currency-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-currency-view')?.classList.remove('hidden'); syncCurrencyPrefs(); }
         else if (id === 'menu-notifications-btn') { 
             document.getElementById('profile-main-view')?.classList.add('hidden'); 
@@ -753,7 +1028,7 @@ document.addEventListener('click', async (e) => {
         else if (id === 'menu-backup-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-backup-view')?.classList.remove('hidden'); }
         else if (id === 'menu-security-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-security-view')?.classList.remove('hidden'); syncUserUI(); }
         else if (id === 'menu-rate-app-btn') { window.openRateLumenModal?.(); }
-        else if (id.startsWith('back-from-')) { ['profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); window.syncProfileMenuMeta?.(); }
+        else if (id.startsWith('back-from-')) { ['profile-accounts-budget-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); window.syncProfileMenuMeta?.(); }
         return;
     }
 
@@ -792,6 +1067,7 @@ window.syncProfileMenuMeta = () => {
 
     // 3. Opciones de Cálculo
     window.LumenCalc?.syncProfileMenuSubtitle?.();
+    window.LumenViewPerfil?.syncAccountsBudgetUI?.();
 
     // 4. Formato de Moneda
     const currSub = document.getElementById('menu-currency-sub');
@@ -808,7 +1084,7 @@ window.syncProfileMenuMeta = () => {
     if (themeSub) {
         const modeMap = { auto: 'Automático', light: 'Claro', dark: 'Oscuro', black: 'AMOLED' };
         const curMode = localStorage.getItem('myFinancesColorMode') || 'auto';
-        themeSub.textContent = `Tema ${modeMap[curMode] || 'Automático'} · Colores y animaciones`;
+        themeSub.textContent = `Tema ${modeMap[curMode] || 'Automático'} · Colores, animaciones y sonido`;
     }
 
     // 6. Widgets de Resumen (etiqueta compacta 20/20 junto al chevron)
@@ -974,7 +1250,7 @@ window.syncProfileMenuMeta = () => {
         }
 
         markLegacyHeaderChrome(activeSub);
-        const meta = SUBVIEW_META[activeSub.id] || { title: 'Configuración' };
+        const meta = activeSub.id === 'profile-accounts-budget-view' ? { title: 'Cuentas y Presupuesto' } : SUBVIEW_META[activeSub.id] || { title: 'Configuración' };
         titleEl.textContent = meta.title;
         backBtn.classList.remove('hidden');
         profModal.setAttribute('data-active-subview', activeSub.id);
@@ -1143,7 +1419,9 @@ document.addEventListener('click', (e) => {
         e.stopImmediatePropagation();
         clickedFabBtn.classList.remove('active');
         if (typeof openOmniModal === 'function') {
-            openOmniModal({ type: 'expense' });
+            const rawDef = financeData?.preferences?.fabDefaultType;
+            const defType = ['expense', 'income', 'transfer'].includes(rawDef) ? rawDef : 'expense';
+            openOmniModal({ type: defType });
         }
     }
 }, true);
@@ -1180,11 +1458,67 @@ const downloadIcsEvent = async (title, description, dateObj) => {
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 10000);
 };
 
+const parseCardExpiryMonthsLeft = (rawExpiry, refDate = currentDate) => {
+    const m = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(String(rawExpiry || '').trim());
+    if (!m) return null;
+    const expMonth = parseInt(m[1], 10);
+    let expYear = parseInt(m[2], 10);
+    if (expMonth < 1 || expMonth > 12) return null;
+    if (expYear < 100) expYear += 2000;
+    const curY = refDate.getFullYear();
+    const curM = refDate.getMonth() + 1;
+    return ((expYear - curY) * 12) + (expMonth - curM);
+};
+globalThis.parseCardExpiryMonthsLeft = parseCardExpiryMonthsLeft;
+
 const renderSmartAlerts = (monthId, snap) => {
     const container = document.getElementById('ios-alerts-container');
     if (!container) return;
     const prefs = getNotificationPrefs();
     const alerts = [];
+    const escAl = window.escapeHtml || ((s) => String(s ?? ''));
+
+    // Alertas Pro de Tarjetas: Sobrecupo y Vencimiento del plástico (MM/AA)
+    (financeData.customAccounts || []).forEach((card) => {
+        if (!card || card.category !== 'credit_card' || card.isArchived) return;
+        const cleanCard = stripLeadingEmoji(card.name || 'Tarjeta');
+        const debtNow = round2(snap?.bals?.[card.id] || 0);
+        const limNow = round2(card.creditLimit || 0);
+
+        if (limNow > 0 && debtNow > round2(limNow + 1)) {
+            const overAmt = round2(debtNow - limNow);
+            alerts.push({
+                id: `card_overlimit_${card.id}_${monthId}`,
+                isUrgent: true,
+                dueDays: 0,
+                urgentAmount: overAmt,
+                shortTitle: `Sobrecupo en ${cleanCard}`,
+                title: `Sobrecupo en ${escAl(cleanCard)}`,
+                desc: `La deuda actual supera tu cupo aprobado por <b class="privacy-sensitive">${formatMoney(overAmt)}</b>. Realiza un abono para evitar bloqueo o cargos extra.`,
+                actionLabel: 'Revisar',
+                onAction: () => { if (typeof openAccountDetail === 'function') openAccountDetail(card.id, 'home'); }
+            });
+        }
+
+        if (card.expiryMMYY) {
+            const mLeft = parseCardExpiryMonthsLeft(card.expiryMMYY, currentDate);
+            if (mLeft !== null && mLeft <= 1) {
+                const linkedSubs = (financeData.subscriptions || []).filter(s => s && s.status === 'active' && String(s.accountId) === String(card.id)).length;
+                const subNote = linkedSubs > 0 ? ` Tienes <b>${linkedSubs} cobro${linkedSubs === 1 ? '' : 's'} recurrente${linkedSubs === 1 ? '' : 's'}</b> vinculado${linkedSubs === 1 ? '' : 's'} a este plástico.` : '';
+                alerts.push({
+                    id: `card_expiry_${card.id}_${card.expiryMMYY}`,
+                    isUrgent: mLeft <= 0,
+                    dueDays: mLeft <= 0 ? 0 : 15,
+                    urgentAmount: 0,
+                    shortTitle: mLeft < 0 ? `Plástico vencido: ${cleanCard}` : `Renovación ${cleanCard} (${card.expiryMMYY})`,
+                    title: mLeft < 0 ? `Plástico vencido · ${escAl(cleanCard)}` : `Tu tarjeta ${escAl(cleanCard)} vence (${escAl(card.expiryMMYY)})`,
+                    desc: `${mLeft < 0 ? 'La fecha impresa del plástico ya expiró.' : 'El plástico vence pronto.'}${subNote} Actualiza la nueva fecha MM/AA cuando recibas la renovación.`,
+                    actionLabel: 'Actualizar',
+                    onAction: () => { if (typeof openAccountDetail === 'function') openAccountDetail(card.id, 'home'); }
+                });
+            }
+        }
+    });
 
     // --- ALERTA DE MEMORIA LOCAL-FIRST ---
     let totalBytes = 0;
@@ -1620,12 +1954,57 @@ const renderSmartAlerts = (monthId, snap) => {
         if (pct >= prefs.budgetPct) {
             alerts.push({
                 id: `budget_${monthId}_${pct >= 100 ? '100' : prefs.budgetPct}`,
-                title: pct >= 100 ? `${renderIcon('alert', 14)} Presupuesto excedido` : `${renderIcon('alert', 14)} Presupuesto al ${pct}%`,
+                title: pct >= 100 ? `${renderIcon('alert', 14)} Presupuesto global excedido` : `${renderIcon('alert', 14)} Presupuesto global al ${pct}%`,
                 desc: `Has gastado ${formatMoney(totalSpentExp)} de ${formatMoney(totalPlannedExp)} este mes.`,
                 actionLabel: 'Ver detalle',
                 onAction: () => { if (attemptCloseModals()) window.switchMainTab?.('budget'); }
             });
         }
+    }
+
+    // Alertas proactivas por categoría individual (umbral configurado / 100% excedido)
+    if (monthId === currRealMonthId) {
+        const [alYr, alMo] = String(monthId).split('-').map(Number);
+        const warnThreshold = Math.max(50, Math.min(100, Number(prefs.budgetPct) || 80));
+        const catAlerts = [];
+        (financeData.categories?.expense || []).forEach((catObj) => {
+            if (!catObj || catObj.isArchived) return;
+            const catLim = getCategoryLimitForMonth(catObj, (alMo || 1) - 1, alYr || currentDate.getFullYear());
+            if (catLim <= 0) return;
+            let rawCatSpent = 0;
+            let refCatSpent = 0;
+            (financeData.transactions || []).forEach((t) => {
+                if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || !isTxClosed(t)) return;
+                if (getTxMonthId(t) !== monthId) return;
+                if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_') && t.category === catObj.name) {
+                    rawCatSpent = round2(rawCatSpent + round2(t.amount));
+                } else if (t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t) && t.refundCategory === catObj.name) {
+                    refCatSpent = round2(refCatSpent + round2(t.amount));
+                }
+            });
+            const netSpent = Math.max(0, round2(rawCatSpent - refCatSpent));
+            const catPct = Math.round((netSpent / catLim) * 100);
+            if (catPct >= warnThreshold) {
+                catAlerts.push({ catObj, catLim, netSpent, catPct });
+            }
+        });
+
+        catAlerts
+            .sort((a, b) => b.catPct - a.catPct)
+            .slice(0, 3)
+            .forEach(({ catObj, catLim, netSpent, catPct }) => {
+                const cleanName = cleanCatName(catObj.name);
+                const bucket = catPct >= 100 ? '100' : String(warnThreshold);
+                alerts.push({
+                    id: `cat_budget_${monthId}_${catObj.name}_${bucket}`,
+                    isUrgent: false,
+                    shortTitle: catPct >= 100 ? `${cleanName} excedido (${catPct}%)` : `${cleanName} al ${catPct}%`,
+                    title: `${renderIcon('alert', 14)} ${escAl(cleanName)} ${catPct >= 100 ? `excedido (${catPct}%)` : `al ${catPct}%`}`,
+                    desc: `Llevas <b class="privacy-sensitive">${formatMoney(netSpent)}</b> de <b class="privacy-sensitive">${formatMoney(catLim)}</b> planeados este mes.`,
+                    actionLabel: 'Presupuesto',
+                    onAction: () => { if (attemptCloseModals()) window.switchMainTab?.('budget'); }
+                });
+            });
     }
 
     if (prefs.pendingEnabled) {
@@ -1861,22 +2240,25 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
     const prevFrom = forcedSelectedId || accountSelect.value;
     const prevTo = toAccountSelect ? toAccountSelect.value : '';
 
-    const allAssets = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset'));
-    const standardAssets = allAssets.filter(a => !a.id.startsWith('CxC_'));
     const editTxId = document.getElementById('edit-id')?.value || '';
     const editingTx = editTxId ? (financeData.transactions || []).find(t => String(t.id) === String(editTxId)) : null;
+    const keepEditingAccIds = new Set([editingTx?.account, editingTx?.toAccount].filter(Boolean).map(String));
+    const isVisibleInSelect = (a) => Boolean(a && (!a.isArchived || keepEditingAccIds.has(String(a.id))));
+
+    const allAssets = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'asset' && isVisibleInSelect(a)));
+    const standardAssets = allAssets.filter(a => !a.id.startsWith('CxC_'));
     const keepCxcIds = new Set(
         [editingTx?.account, editingTx?.toAccount].filter(id => id && String(id).startsWith('CxC_'))
     );
     const cxcAssetsActive = allAssets.filter(a =>
-    a.id.startsWith('CxC_') &&
-    (a.id !== 'CxC_Gastos_Acompanante' || keepCxcIds.has(a.id)) &&
-    (round2(currentBalances[a.id] || 0) > 0.01 || keepCxcIds.has(a.id))
-);
+        a.id.startsWith('CxC_') &&
+        (a.id !== 'CxC_Gastos_Acompanante' || keepCxcIds.has(a.id)) &&
+        (round2(currentBalances[a.id] || 0) > 0.01 || keepCxcIds.has(a.id))
+    );
     
-    const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card'));
-    const revolvingDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && a.debtType === 'revolving'));
-    const activeFixedDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && a.debtType !== 'revolving' && currentBalances[a.id] > 0));
+    const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card' && isVisibleInSelect(a)));
+    const revolvingDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && a.debtType === 'revolving' && isVisibleInSelect(a)));
+    const activeFixedDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt' && a.debtType !== 'revolving' && currentBalances[a.id] > 0 && isVisibleInSelect(a)));
     const pockets = [...(financeData.pockets || [])].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 
     const buildOptionsHtml = (includeLiabilities = true, includePockets = false, forExpenseOrigin = false) => {

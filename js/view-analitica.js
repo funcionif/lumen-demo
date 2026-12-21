@@ -502,6 +502,7 @@ const renderDailySummary = () => {
         let inc = 0, exp = 0, ref = 0;
         financeData.transactions.forEach(t => {
             if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || t.isAdjustment || t.type === 'transfer' || !isTxClosed(t)) return;
+            if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
             const effDate = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, currentDate) : new Date(t.id);
             const txDayStr = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(effDate) : effDate.toLocaleDateString('en-CA');
             if (txDayStr === dayStr) {
@@ -596,15 +597,16 @@ const renderBudgetDonut = (viewMonthId, totalMonthlyExpense) => {
     const refundsByCat = {};
     let unassignedRefund = 0;
     let donutSum = 0;
+    const notExcludedStats = (t) => !(typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t));
     financeData.transactions
-        .filter(t => !t.isDeleted && !(t.isSharedTrip && t.paidBy === 'companion') && !t.isTripIsolated && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_') && getTxMonthId(t) === viewMonthId && t.type === 'expense' && !t.isAdjustment && isTxClosed(t))
+        .filter(t => !t.isDeleted && notExcludedStats(t) && !(t.isSharedTrip && t.paidBy === 'companion') && !t.isTripIsolated && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_') && getTxMonthId(t) === viewMonthId && t.type === 'expense' && !t.isAdjustment && isTxClosed(t))
         .forEach(t => {
             const cat = cleanCatName(t.category || '') || 'Otros Gastos';
             const amt = round2(t.amount);
             totalsByCat[cat] = round2((totalsByCat[cat] || 0) + amt);
         });
     financeData.transactions
-        .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === viewMonthId && t.type === 'income' && !t.isAdjustment && isTxClosed(t) && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t))
+        .filter(t => !t.isDeleted && notExcludedStats(t) && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === viewMonthId && t.type === 'income' && !t.isAdjustment && isTxClosed(t) && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t))
         .forEach(t => {
             const rAmt = round2(t.amount);
             if (rAmt <= 0) return;

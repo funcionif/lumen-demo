@@ -313,8 +313,16 @@
 document.getElementById('new-account-subtype')?.addEventListener('change', syncNewMgmtUI);
 document.getElementById('new-account-has-mgmt-fee')?.addEventListener('change', syncNewMgmtUI);
 document.getElementById('new-account-mgmt-waiver-type')?.addEventListener('change', syncNewMgmtUI);
-document.getElementById('add-account-form')?.addEventListener('reset', () => setTimeout(syncNewMgmtUI, 20));
+const syncNewAccountCurrencyUI = () => {
+    const c = String(document.getElementById('new-account-currency')?.value || 'COP').toUpperCase();
+    const lbl = document.getElementById('new-account-initial-label');
+    if (lbl) lbl.textContent = c !== 'COP' ? `Saldo inicial (${c})` : 'Saldo inicial ($)';
+    document.getElementById('new-account-gmf-box')?.classList.toggle('hidden', c !== 'COP');
+};
+document.getElementById('new-account-currency')?.addEventListener('change', syncNewAccountCurrencyUI);
+document.getElementById('add-account-form')?.addEventListener('reset', () => setTimeout(() => { syncNewMgmtUI(); syncNewAccountCurrencyUI(); }, 20));
 syncNewMgmtUI();
+syncNewAccountCurrencyUI();
 
 const syncEditWaiverUI = () => {
     const wType = document.getElementById('edit-account-mgmt-waiver-type')?.value || 'none';
@@ -1191,9 +1199,11 @@ const resolveHeroSegmentColor = (rawColor) => {
 };
 
 const renderAccountsBreakdown = (balances, totalLiquidity) => {
-    const assets = sortAlphabeticallyWithDefault(
+    const allStandardAssets = sortAlphabeticallyWithDefault(
         financeData.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_'))
     );
+    const assets = allStandardAssets.filter(a => !a.isArchived);
+    const archivedAssets = allStandardAssets.filter(a => a.isArchived && a.id !== 'Efectivo');
 
     const accountsLiquidityTotal = round2(
         assets.reduce((sum, acc) => {
@@ -1218,7 +1228,10 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
     const list = document.getElementById('accounts-summary-list');
     if (!combinedBar || !combinedLegend || !list) return;
 
-    if (assets.length === 0) {
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+
+    if (assets.length === 0 && archivedAssets.length === 0) {
         combinedBar.innerHTML = '';
         combinedLegend.innerHTML = '';
         list.innerHTML = '<div class="extra-widget-empty">No tienes cuentas registradas todavía.</div>';
@@ -1226,15 +1239,72 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
         return;
     }
 
-    const esc = window.escapeHtml || ((s) => String(s ?? ''));
-    const escA = window.escapeAttr || esc;
     const paletteSvg = window.LumenUI?.iconSvg ? window.LumenUI.iconSvg('palette', 14) : renderIcon('sliders', 13);
-
     const barParts = [];
     const legendParts = [];
     const listParts = [];
 
-    assets.forEach((acc) => {
+    const resolveGroupLabelForAcc = (acc) => {
+        if (!acc || acc.id === 'Efectivo' || acc.accountSubType === 'cash') return 'Efectivo';
+        const explicit = typeof getAccountInstitutionGroup === 'function' ? getAccountInstitutionGroup(acc) : String(acc.institutionGroup || '').trim();
+        if (explicit) return explicit;
+        const brand = typeof resolveInstitutionBrandMeta === 'function' ? resolveInstitutionBrandMeta(acc.name || '') : null;
+        return brand?.label || 'Otras entidades';
+    };
+
+    const resolveEntityGroupLabel = (rawEntity) => {
+        const clean = typeof normalizeInstitutionGroup === 'function' ? normalizeInstitutionGroup(rawEntity) : String(rawEntity || '').trim();
+        if (!clean) return '';
+        const brand = typeof resolveInstitutionBrandMeta === 'function' ? resolveInstitutionBrandMeta(clean) : null;
+        return brand?.label || clean;
+    };
+
+    const nestedPocketsByBank = new Map();
+    const nestedCdtsByBank = new Map();
+    (financeData.pockets || []).forEach((pk) => {
+        const gLbl = resolveEntityGroupLabel(pk?.entity || '');
+        if (!gLbl) return;
+        const k = gLbl.toLowerCase();
+        if (!nestedPocketsByBank.has(k)) nestedPocketsByBank.set(k, []);
+        nestedPocketsByBank.get(k).push(pk);
+    });
+    try {
+        const rawCdts = JSON.parse(localStorage.getItem('lumen_cdts_v1') || '[]');
+        (Array.isArray(rawCdts) ? rawCdts : []).filter((c) => c && c.estado !== 'liquidado').forEach((cdt) => {
+            const gLbl = resolveEntityGroupLabel(cdt.entidad || '');
+            if (!gLbl) return;
+            const k = gLbl.toLowerCase();
+            if (!nestedCdtsByBank.has(k)) nestedCdtsByBank.set(k, []);
+            nestedCdtsByBank.get(k).push(cdt);
+        });
+    } catch (_) {}
+
+    const groupByBankOn = Boolean(financeData.preferences?.groupAccountsByBank)
+        && (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('accounts_groups'));
+    const distinctBanks = new Set(assets.map(resolveGroupLabelForAcc));
+    const hasNestedInAnyBank = assets.some((a) => {
+        const k = resolveGroupLabelForAcc(a).toLowerCase();
+        return nestedPocketsByBank.has(k) || nestedCdtsByBank.has(k);
+    });
+    const canOfferBankGrouping = (assets.length >= 2 && (distinctBanks.size < assets.length || assets.some(a => Boolean(a.institutionGroup)))) || hasNestedInAnyBank;
+    const remSummary = typeof getRemuneratedPortfolioSummary === 'function' ? getRemuneratedPortfolioSummary(balances) : null;
+
+    if ((remSummary && remSummary.count > 0 && remSummary.totalMonthlyNet > 0) || canOfferBankGrouping) {
+        const remBadgeHtml = (remSummary && remSummary.count > 0 && remSummary.totalMonthlyNet > 0)
+            ? `<span data-min-mode="expert" style="font-size:0.7188rem; font-weight:700; color:var(--sem-income);">Remuneradas: <b class="privacy-sensitive">+${formatMoneyHtml(remSummary.totalMonthlyNet)}/mes</b> neto est.</span>`
+            : `<span style="font-size:0.7188rem; font-weight:700; color:var(--text-muted);">${assets.length} cuentas activas</span>`;
+        const grpBtnHtml = canOfferBankGrouping
+            ? `<button type="button" class="pill-btn${groupByBankOn ? ' active' : ''}" data-min-mode="intermediate" data-lumen-cmd="toggleGroupAccountsByBank" data-lumen-args="[]" style="font-size:0.6562rem; padding:4px 10px; height:28px; flex-shrink:0;">Agrupar por banco</button>`
+            : '';
+        listParts.push(`
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                ${remBadgeHtml}
+                ${grpBtnHtml}
+            </div>
+        `);
+    }
+
+    const buildAccountRowHtml = (acc) => {
         const balance = round2(balances[acc.id] || 0);
         const isZero = Math.abs(balance) < 0.01;
         const isExcluded = acc.excludeFromLiquidity === true;
@@ -1263,6 +1333,9 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
         }
 
         const subParts = [];
+        if (!groupByBankOn && acc.institutionGroup) {
+            subParts.push(acc.institutionGroup);
+        }
         if (acc.id === 'Efectivo' || acc.accountSubType === 'cash') {
             subParts.push('Efectivo · Sin 4x1000');
         } else if (acc.accountSubType === 'wallet') {
@@ -1272,8 +1345,13 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
         } else {
             subParts.push(acc.gmfExempt ? 'Ahorros · Exenta 4x1000' : 'Ahorros');
         }
-        if (isExcluded) subParts.push('Excluida de liquidez');
+        if (acc.isRemunerated && (Number(acc.remuneratedRateEA) || 0) > 0) {
+            subParts.push(`${String(round2(acc.remuneratedRateEA)).replace('.', ',')}% E.A.`);
+        }
+        if (isExcluded) subParts.push('Aislada');
+        if (acc.excludeFromStats) subParts.push('Sin gráficas');
         if (acc.hasMgmtFee && round2(acc.mgmtFee || 0) > 0) subParts.push('Manejo');
+        if (acc.lastReconciledAt) subParts.push('Arqueo ✓');
 
         const mateIconHtml = window.LumenUI?.buildEntityIconBoxHtml
             ? window.LumenUI.buildEntityIconBoxHtml({ iconName: 'bank', entity: acc, fallbackKey: acc.id || cleanName, iconSize: 18 })
@@ -1342,7 +1420,7 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
             ? '<span class="acc-default-star" title="Cuenta predeterminada" aria-label="Cuenta predeterminada" style="display:inline-flex; align-items:center; flex-shrink:0;"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>'
             : '';
 
-        listParts.push(`
+        return `
             <article class="acc-mate-row acc-mate-v2 ${accStyleCls}" style="${accVarsStyle}" data-lumen-cmd="openAccountDetail" data-lumen-args="${detailArgs}">
                 <div class="acc-card-head">
                     <div class="acc-mate-left">
@@ -1363,12 +1441,120 @@ const renderAccountsBreakdown = (balances, totalLiquidity) => {
                 <div class="acc-card-foot">
                     <span class="acc-mate-sub">${esc(subParts.join(' · '))}</span>
                     <span class="acc-card-bal-wrap">
-                        <strong class="acc-mate-bal privacy-sensitive ${balCls}">${formatMoneyHtml(balance)}</strong>
+                        ${(() => {
+                            const accCurr = String(acc.currency || 'COP').toUpperCase();
+                            if (accCurr !== 'COP' && typeof computeNativeAccountBalance === 'function' && typeof formatForeignCurrency === 'function') {
+                                const nat = computeNativeAccountBalance(acc, getMonthId(viewDate));
+                                return `<span style="display:flex; flex-direction:column; align-items:flex-end; line-height:1.15;"><strong class="acc-mate-bal privacy-sensitive ${balCls}">${esc(formatForeignCurrency(nat.nativeBalance, accCurr))}</strong><small class="privacy-sensitive" style="font-size:0.625rem; font-weight:700; color:var(--text-muted);">≈ ${esc(formatMoney(balance))} COP</small></span>`;
+                            }
+                            return `<strong class="acc-mate-bal privacy-sensitive ${balCls}">${formatMoneyHtml(balance)}</strong>`;
+                        })()}
                         <span class="acc-card-chevron" aria-hidden="true" style="display:inline-flex; align-items:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
                     </span>
                 </div>
-            </article>`);
-    });
+            </article>`;
+    };
+
+    if (groupByBankOn) {
+        const groupsMap = new Map();
+        assets.forEach((acc) => {
+            const gLbl = resolveGroupLabelForAcc(acc);
+            if (!groupsMap.has(gLbl)) groupsMap.set(gLbl, []);
+            groupsMap.get(gLbl).push(acc);
+        });
+        Array.from(groupsMap.entries()).forEach(([gName, grpAccs]) => {
+            const gKey = gName.toLowerCase();
+            const grpPockets = nestedPocketsByBank.get(gKey) || [];
+            const grpCdts = nestedCdtsByBank.get(gKey) || [];
+            const accSum = round2(grpAccs.reduce((s, a) => s + round2(balances[a.id] || 0), 0));
+            const pkSum = round2(grpPockets.reduce((s, p) => s + round2((p.principal || 0) + (p.yields || 0)), 0));
+            const cdtSum = round2(grpCdts.reduce((s, c) => {
+                const st = typeof evaluateCDTStatus === 'function' ? evaluateCDTStatus(c, currentDate) : null;
+                return s + round2(st?.valorActualEstimado ?? c.capital ?? 0);
+            }, 0));
+            const totalEntitySum = round2(accSum + pkSum + cdtSum);
+            const totalItemsCount = grpAccs.length + grpPockets.length + grpCdts.length;
+            const rowsHtml = grpAccs.map(buildAccountRowHtml).join('');
+
+            let nestedHtml = '';
+            if (grpPockets.length > 0 || grpCdts.length > 0) {
+                const nestedItems = [];
+                grpPockets.forEach((pk) => {
+                    const pBal = round2((pk.principal || 0) + (pk.yields || 0));
+                    const pName = esc(stripLeadingEmoji(pk.name || 'Bolsillo'));
+                    const pArgs = escA(JSON.stringify([String(pk.id)]));
+                    nestedItems.push(`
+                        <div class="bank-nested-row" data-lumen-cmd="openPocketHistoryModal" data-lumen-args="${pArgs}">
+                            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                                <span style="color:var(--sem-savings); display:inline-flex; flex-shrink:0;">${typeof renderIcon === 'function' ? renderIcon(pk.icon || 'piggy', 14) : ''}</span>
+                                <div style="min-width:0;">
+                                    <strong style="display:block; font-size:0.75rem; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${pName}</strong>
+                                    <small style="display:block; font-size:0.625rem; color:var(--text-muted);">Bolsillo de ahorro${pk.annualRate > 0 ? ` · ${String(pk.annualRate).replace('.', ',')}% E.A.` : ''}</small>
+                                </div>
+                            </div>
+                            <strong class="privacy-sensitive" style="font-size:0.75rem; font-weight:800; color:var(--sem-income); white-space:nowrap;">${formatMoneyHtml(pBal)} ›</strong>
+                        </div>
+                    `);
+                });
+                grpCdts.forEach((cdt) => {
+                    const st = typeof evaluateCDTStatus === 'function' ? evaluateCDTStatus(cdt, currentDate) : null;
+                    const valEst = round2(st?.valorActualEstimado ?? cdt.capital ?? 0);
+                    const cLabel = esc(`${cdt.tipo || 'CDT'} ${cdt.nombre ? `· ${stripLeadingEmoji(cdt.nombre)}` : ''}`.trim());
+                    nestedItems.push(`
+                        <div class="bank-nested-row" data-lumen-cmd="openCdtPortfolioFlow" data-lumen-args="[]">
+                            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                                <span style="color:var(--accent); display:inline-flex; flex-shrink:0;">${typeof renderIcon === 'function' ? renderIcon('trending-up', 14) : ''}</span>
+                                <div style="min-width:0;">
+                                    <strong style="display:block; font-size:0.75rem; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cLabel}</strong>
+                                    <small style="display:block; font-size:0.625rem; color:var(--text-muted);">${cdt.tasaEA ? `${String(cdt.tasaEA).replace('.', ',')}% E.A.` : 'Renta fija'}${st?.fechaVencimiento ? ` · Vence ${esc(st.fechaVencimiento)}` : ''}</small>
+                                </div>
+                            </div>
+                            <strong class="privacy-sensitive" style="font-size:0.75rem; font-weight:800; color:var(--accent); white-space:nowrap;">${formatMoneyHtml(valEst)} ›</strong>
+                        </div>
+                    `);
+                });
+                nestedHtml = `<div class="bank-nested-products">${nestedItems.join('')}</div>`;
+            }
+
+            listParts.push(`
+                <div style="margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 4px 6px 4px;">
+                        <strong style="font-size:0.75rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.35px;">${esc(gName)} (${totalItemsCount})</strong>
+                        <strong class="privacy-sensitive" style="font-size:0.7812rem; font-weight:800; color:var(--text-main);">${formatMoneyHtml(totalEntitySum)}</strong>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">${rowsHtml}${nestedHtml}</div>
+                </div>
+            `);
+        });
+    } else {
+        assets.forEach((acc) => { listParts.push(buildAccountRowHtml(acc)); });
+    }
+
+    if (archivedAssets.length > 0) {
+        const archRows = archivedAssets.map((acc) => {
+            const bal = round2(balances[acc.id] || 0);
+            const cleanName = esc(stripLeadingEmoji(acc.name || ''));
+            const detArg = escA(JSON.stringify([String(acc.id), 'asset']));
+            const archArg = escA(JSON.stringify([String(acc.id)]));
+            return `
+                <div class="glass-sub-box" style="margin:0 0 7px 0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; opacity:0.86;">
+                    <div style="min-width:0; flex:1; cursor:pointer;" data-lumen-cmd="openAccountDetail" data-lumen-args="${detArg}">
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanName}</strong>
+                        <small class="privacy-sensitive" style="font-size:0.6875rem; color:var(--text-muted);">Saldo histórico: ${formatMoneyHtml(bal)}</small>
+                    </div>
+                    <button type="button" class="mini-action-btn" data-lumen-cmd="toggleArchiveAccount" data-lumen-args="${archArg}" style="padding:4px 10px; font-size:0.6875rem; color:var(--accent); font-weight:800; flex-shrink:0;">Restaurar</button>
+                </div>`;
+        }).join('');
+        listParts.push(`
+            <details class="changelog-accordion" data-min-mode="intermediate" style="margin-top:10px;">
+                <summary style="font-size:0.7188rem; color:var(--text-muted); font-weight:700;">
+                    <span>Cuentas archivadas (${archivedAssets.length})</span>
+                    <span>▾</span>
+                </summary>
+                <div style="margin-top:9px;">${archRows}</div>
+            </details>
+        `);
+    }
 
     combinedBar.innerHTML = barParts.join('');
     combinedLegend.innerHTML = legendParts.join('');
@@ -1403,7 +1589,9 @@ const syncDefaultAccountSwitchesUI = () => {
 };
 
 const renderCardsBreakdown = (balances) => {
-    const cards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card'));
+    const allCards = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'credit_card'));
+    const cards = allCards.filter(c => !c.isArchived);
+    const archivedCards = allCards.filter(c => c.isArchived);
     let totalCardsDebt = 0, totalCardsAvailable = 0;
 
     cards.forEach(c => {
@@ -1430,7 +1618,7 @@ const renderCardsBreakdown = (balances) => {
     list.innerHTML = '';
     combinedBar.parentElement?.classList.toggle('hidden', totalCardsDebt <= 0);
 
-    if (cards.length === 0) {
+    if (cards.length === 0 && archivedCards.length === 0) {
         list.innerHTML = '<div class="extra-widget-empty">No tienes tarjetas de crédito registradas todavía.</div>';
         return;
     }
@@ -1494,31 +1682,47 @@ const renderCardsBreakdown = (balances) => {
                 <span class="accounts-legend-pct">${debtShare.toFixed(0)}%</span>
             </span>`);
 
-        const usagePercent = limit > 0 ? Math.min(100, Math.max(0, Math.round((debt / limit) * 100))) : 0;
+        const isOverLimit = limit > 0 && debt > round2(limit + 1);
+        const rawUsagePct = limit > 0 ? Math.max(0, Math.round((debt / limit) * 100)) : 0;
+        const usagePercent = Math.min(100, rawUsagePct);
         const minEst = typeof calculateCardMinPaymentEstimate === 'function'
             ? calculateCardMinPaymentEstimate(card, rawDebt, currentDate)
             : { totalMinPayment: 0 };
         const nextDue = (debt > 0 && typeof getNextUnpaidLiabilityCycle === 'function')
             ? getNextUnpaidLiabilityCycle(card, debt, currentDate)
             : null;
+        const expMonthsLeft = (card.expiryMMYY && typeof parseCardExpiryMonthsLeft === 'function')
+            ? parseCardExpiryMonthsLeft(card.expiryMMYY, currentDate)
+            : null;
 
         let statusLabel = 'Al día';
         let isWarn = false;
-        if (creditBalance > 0) {
+        if (isOverLimit) {
+            statusLabel = 'Sobrecupo';
+            isWarn = true;
+        } else if (expMonthsLeft !== null && expMonthsLeft < 0) {
+            statusLabel = 'Plástico vencido';
+            isWarn = true;
+        } else if (creditBalance > 0) {
             statusLabel = 'Saldo a favor';
         } else if (debt <= 0.01) {
-            statusLabel = 'Sin deuda';
+            statusLabel = (expMonthsLeft !== null && expMonthsLeft <= 1) ? `Vence ${card.expiryMMYY}` : 'Sin deuda';
+            if (expMonthsLeft !== null && expMonthsLeft <= 1) isWarn = true;
         } else if (nextDue && nextDue.diffDays < 0) {
             statusLabel = 'Vencida';
             isWarn = true;
         } else if (nextDue && nextDue.diffDays <= 5) {
             statusLabel = nextDue.diffDays === 0 ? 'Paga hoy' : `Paga en ${nextDue.diffDays}d`;
             isWarn = true;
+        } else if (expMonthsLeft !== null && expMonthsLeft <= 1) {
+            statusLabel = `Vence ${card.expiryMMYY}`;
+            isWarn = true;
         }
 
         const allowCardInterm = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('cards_intermediate');
+        const expSuffix = (allowCardInterm && card.expiryMMYY) ? ` · Exp ${card.expiryMMYY}` : '';
         const cycleText = allowCardInterm
-            ? `Corte ${card.cutoffDay || '—'} · Pago ${card.paymentDay || '—'}`
+            ? `Corte ${card.cutoffDay || '—'} · Pago ${card.paymentDay || '—'}${expSuffix}`
             : `Pago día ${card.paymentDay || '—'}`;
         const minPayAmt = (allowCardInterm && debt > 0 && round2(minEst.totalMinPayment || 0) > 0)
             ? round2(minEst.totalMinPayment)
@@ -1562,7 +1766,7 @@ const renderCardsBreakdown = (balances) => {
                         <small class="mate-card-kicker">${debtLabel}</small>
                         <strong class="mate-card-debt privacy-sensitive">${mainDebtVal}</strong>
                     </div>
-                    <span class="mate-card-pct">${usagePercent}%</span>
+                    <span class="mate-card-pct">${rawUsagePct}%</span>
                 </div>
 
                 <div class="mate-card-bar-track" aria-hidden="true">
@@ -1571,7 +1775,7 @@ const renderCardsBreakdown = (balances) => {
 
                 <div class="mate-card-specs">
                     <div class="mate-card-spec-row">
-                        <span class="mate-card-avail privacy-sensitive">Disp. <b>${formatMoneyHtml(available)}</b></span>
+                        <span class="mate-card-avail privacy-sensitive">${isOverLimit ? `Exceso <b>-${formatMoneyHtml(Math.abs(available))}</b>` : `Disp. <b>${formatMoneyHtml(available)}</b>`}</span>
                         <span class="mate-card-limit privacy-sensitive">Cupo ${formatCompact(limit)}</span>
                     </div>
                     <div class="mate-card-spec-row">
@@ -1581,6 +1785,32 @@ const renderCardsBreakdown = (balances) => {
                 </div>
             </article>`);
     });
+
+    if (archivedCards.length > 0) {
+        const archCardRows = archivedCards.map((c) => {
+            const bal = Math.max(0, round2(balances[c.id] || 0));
+            const cleanName = esc(stripLeadingEmoji(c.name || ''));
+            const detArg = escA(JSON.stringify([String(c.id), 'credit_card']));
+            const archArg = escA(JSON.stringify([String(c.id)]));
+            return `
+                <div class="glass-sub-box" style="margin:0 0 7px 0; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; opacity:0.86;">
+                    <div style="min-width:0; flex:1; cursor:pointer;" data-lumen-cmd="openAccountDetail" data-lumen-args="${detArg}">
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanName}</strong>
+                        <small class="privacy-sensitive" style="font-size:0.6875rem; color:var(--text-muted);">Deuda: ${formatMoneyHtml(bal)}</small>
+                    </div>
+                    <button type="button" class="mini-action-btn" data-lumen-cmd="toggleArchiveAccount" data-lumen-args="${archArg}" style="padding:4px 10px; font-size:0.6875rem; color:var(--accent); font-weight:800; flex-shrink:0;">Restaurar</button>
+                </div>`;
+        }).join('');
+        listParts.push(`
+            <details class="changelog-accordion" data-min-mode="intermediate" style="margin-top:10px;">
+                <summary style="font-size:0.7188rem; color:var(--text-muted); font-weight:700;">
+                    <span>Tarjetas archivadas (${archivedCards.length})</span>
+                    <span>▾</span>
+                </summary>
+                <div style="margin-top:9px;">${archCardRows}</div>
+            </details>
+        `);
+    }
 
     combinedBar.innerHTML = barParts.join('');
     combinedLegend.innerHTML = legendParts.join('');
@@ -2755,19 +2985,40 @@ const syncNewAccountGmfUI = () => {
     }
 };
 
-document.getElementById('new-account-subtype')?.addEventListener('change', syncNewAccountGmfUI);
+const syncNewAccountRemuneratedUI = () => {
+    const subType = document.getElementById('new-account-subtype')?.value || 'savings';
+    const eligible = subType === 'savings' || subType === 'wallet' || subType === 'checking';
+    const box = document.getElementById('new-account-remunerated-box');
+    const chk = document.getElementById('new-account-is-remunerated');
+    const fields = document.getElementById('new-account-remunerated-fields');
+    if (box) box.classList.toggle('hidden', !eligible);
+    if (!eligible && chk) chk.checked = false;
+    if (fields) fields.classList.toggle('hidden', !(eligible && chk?.checked));
+};
+document.getElementById('new-account-subtype')?.addEventListener('change', () => {
+    syncNewAccountGmfUI();
+    syncNewAccountRemuneratedUI();
+});
+document.getElementById('new-account-is-remunerated')?.addEventListener('change', syncNewAccountRemuneratedUI);
 document.getElementById('new-account-gmf-exempt')?.addEventListener('change', syncNewAccountGmfUI);
 syncNewAccountGmfUI();
+syncNewAccountRemuneratedUI();
 
 // Formularios de Creación de Cuentas, Tarjetas y Préstamos
 document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = document.getElementById('new-account-name').value.trim();
-    const initial = parseMoneyInput(document.getElementById('new-account-initial').value);
+    const rawCurrSel = String(document.getElementById('new-account-currency')?.value || 'COP').trim().toUpperCase();
+    const accountCurrency = (rawCurrSel === 'USD' || rawCurrSel === 'EUR') ? rawCurrSel : 'COP';
+    const initialRaw = parseMoneyInput(document.getElementById('new-account-initial').value);
+    const accFxRate = accountCurrency === 'COP'
+        ? 1
+        : (Number(financeData?.exchangeRates?.[accountCurrency]) || (accountCurrency === 'EUR' ? 4420 : 4150));
+    const initial = accountCurrency === 'COP' ? initialRaw : round2(initialRaw * accFxRate);
     const makeDefault = !!document.getElementById('new-account-default')?.checked;
     const excludeLiquidity = !document.getElementById('new-account-liquidity')?.checked;
     const accountSubType = document.getElementById('new-account-subtype')?.value || 'savings';
-    const gmfExempt = (accountSubType === 'savings' || accountSubType === 'wallet') && !!document.getElementById('new-account-gmf-exempt')?.checked;
+    const gmfExempt = accountCurrency === 'COP' && (accountSubType === 'savings' || accountSubType === 'wallet') && !!document.getElementById('new-account-gmf-exempt')?.checked;
     const isMgmtEligible = accountSubType === 'savings' || accountSubType === 'checking';
     const hasMgmtFee = isMgmtEligible && !!document.getElementById('new-account-has-mgmt-fee')?.checked;
     const mgmtFee = hasMgmtFee ? parseMoneyInput(document.getElementById('new-account-mgmt-fee')?.value) : 0;
@@ -2794,6 +3045,7 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
         id: name,
         name,
         category: 'asset',
+        ...(accountCurrency !== 'COP' ? { currency: accountCurrency } : {}),
         accountSubType,
         gmfExempt,
         gmfReviewed: true,
@@ -2805,6 +3057,25 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
         mgmtFeeWaiverAmount,
         mgmtFeeConfiguredAt: hasMgmtFee ? new Date().toLocaleDateString('en-CA') : '',
         mgmtFeeSkippedMonths: [],
+        ...( (() => {
+            const rawGrp = document.getElementById('new-account-institution-group')?.value || '';
+            const cleanGrp = typeof normalizeInstitutionGroup === 'function' ? normalizeInstitutionGroup(rawGrp) : rawGrp.trim().slice(0, 42);
+            const remEligible = accountSubType === 'savings' || accountSubType === 'wallet' || accountSubType === 'checking';
+            const isRem = remEligible && !!document.getElementById('new-account-is-remunerated')?.checked;
+            const parseDec = (v) => parseFloat(String(v || '0').replace(',', '.')) || 0;
+            const remRate = isRem ? Math.max(0, Math.min(80, parseDec(document.getElementById('new-account-remun-rate')?.value))) : 0;
+            const remRet = isRem ? Math.max(0, Math.min(35, parseDec(document.getElementById('new-account-remun-withholding')?.value ?? '7'))) : 7;
+            const remComp = document.getElementById('new-account-remun-compounding')?.value || 'daily';
+            return {
+                ...(cleanGrp ? { institutionGroup: cleanGrp } : {}),
+                ...(isRem && remRate > 0 ? {
+                    isRemunerated: true,
+                    remuneratedRateEA: remRate,
+                    remuneratedWithholdingPct: remRet,
+                    remuneratedCompounding: ['daily', 'monthly', 'annual'].includes(remComp) ? remComp : 'daily'
+                } : {})
+            };
+        })() ),
         isDefault: false,
         showWhenZero: false,
         excludeFromLiquidity: excludeLiquidity
@@ -2816,6 +3087,7 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
         financeData.transactions.push({
             id: now.getTime(), monthId: getMonthId(now), type: 'income', status: 'closed',
             account: name, description: 'Saldo Inicial', amount: initial,
+            ...(accountCurrency !== 'COP' ? { originalCurrency: accountCurrency, originalAmount: initialRaw, exchangeRateApplied: accFxRate } : {}),
             date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
             isAdjustment: true
         });
@@ -2823,6 +3095,7 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
 
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     document.getElementById('add-account-form').reset();
+    syncNewAccountRemuneratedUI();
     e.target.closest('details')?.removeAttribute('open');
     hasUnsavedChanges = false;
     renderAccountSelects();
@@ -2920,7 +3193,21 @@ document.getElementById('new-card-form')?.addEventListener('submit', (e) => {
         insurancePerMillion: hasInsurance ? parseMoneyInput(document.getElementById('new-card-insurance-rate')?.value) : 0,
         insuranceRule: document.getElementById('new-card-insurance-rule')?.value || 'per_million_min1',
         hasAdvanceFee,
-        advanceFee: hasAdvanceFee ? parseMoneyInput(document.getElementById('new-card-advance-fee')?.value) : 0
+        advanceFee: hasAdvanceFee ? parseMoneyInput(document.getElementById('new-card-advance-fee')?.value) : 0,
+        notifRule: document.getElementById('new-card-notif-rule')?.value || 'default',
+        ...((() => {
+            const rawExp = String(document.getElementById('new-card-expiry')?.value || '').trim();
+            const expMatch = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(rawExp);
+            const cleanExp = expMatch && Number(expMatch[1]) >= 1 && Number(expMatch[1]) <= 12
+                ? `${String(Number(expMatch[1])).padStart(2, '0')}/${String(expMatch[2]).slice(-2)}`
+                : '';
+            const rawGrp = document.getElementById('new-card-institution-group')?.value || '';
+            const cleanGrp = typeof normalizeInstitutionGroup === 'function' ? normalizeInstitutionGroup(rawGrp) : rawGrp.trim().slice(0, 42);
+            return {
+                ...(cleanExp ? { expiryMMYY: cleanExp } : {}),
+                ...(cleanGrp ? { institutionGroup: cleanGrp } : {})
+            };
+        })())
     });
 
     if (makeDefault) setDefaultAccount(name, false);
@@ -3106,7 +3393,7 @@ document.getElementById('new-debt-type')?.addEventListener('change', (e) => {
     const rateInput = document.getElementById('new-debt-rate');
 
     if (nameInput) {
-        nameInput.placeholder = isRevolving ? 'Ej. Addi, Sistecrédito' : (isEducation ? 'Universidad / Instituto (Ej. UNIR)' : 'Nombre (Ej. Crédito Vehículo, Fintra)');
+        nameInput.placeholder = isRevolving ? 'Ej. Cupo rotativo, tienda o financiación' : (isEducation ? 'Ej. Universidad o instituto educativo' : 'Nombre (Ej. Crédito vehículo, libre inversión)');
     }
     if (commerceGroup) commerceGroup.classList.toggle('hidden', !isRevolving);
     if (limitSection) limitSection.classList.toggle('hidden', !isRevolving);
@@ -3676,7 +3963,20 @@ window.openAccountDetail = (accountId, originType = 'home') => {
     }
 
     const currentBal = round2(currentBalances[acc.id] || 0);
-    if (document.getElementById('detail-account-balance')) document.getElementById('detail-account-balance').innerText = formatMoney(currentBal);
+    const detBalEl = document.getElementById('detail-account-balance');
+    const recAmtEl = document.getElementById('reconcile-real-amount');
+    const detAccCurr = String(acc.currency || 'COP').toUpperCase();
+    if (detBalEl) {
+        if (detAccCurr !== 'COP' && typeof computeNativeAccountBalance === 'function' && typeof formatForeignCurrency === 'function') {
+            const nat = computeNativeAccountBalance(acc);
+            detBalEl.innerText = `${formatForeignCurrency(nat.nativeBalance, detAccCurr)} (≈ ${formatMoney(currentBal)} COP)`;
+        } else {
+            detBalEl.innerText = formatMoney(currentBal);
+        }
+    }
+    if (recAmtEl) {
+        recAmtEl.placeholder = detAccCurr !== 'COP' ? `Monto real (${detAccCurr})` : 'Monto real ($)';
+    }
 
     const cardExtraBox = document.getElementById('card-extra-info'), editCardBtn = document.getElementById('edit-card-settings-btn');
     const debtExtraBox = document.getElementById('debt-extra-info'), editDebtBtn = document.getElementById('edit-debt-settings-btn');
@@ -5225,6 +5525,18 @@ document.getElementById('edit-card-form')?.addEventListener('submit', (e) => {
     acc.advanceFee = hasAdvanceFee ? parseMoneyInput(document.getElementById('edit-card-advance-fee')?.value) : 0;
     const editAmortVal = document.getElementById('edit-card-amort-method')?.value || 'global';
     acc.amortizationMethod = (editAmortVal === 'german' || editAmortVal === 'french') ? editAmortVal : null;
+    acc.notifRule = document.getElementById('edit-card-notif-rule')?.value || 'default';
+    const rawCardExp = String(document.getElementById('edit-card-expiry')?.value || '').trim();
+    const expMatch = /^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(rawCardExp);
+    if (expMatch && Number(expMatch[1]) >= 1 && Number(expMatch[1]) <= 12) {
+        acc.expiryMMYY = `${String(Number(expMatch[1])).padStart(2, '0')}/${String(expMatch[2]).slice(-2)}`;
+    } else if (!rawCardExp) {
+        delete acc.expiryMMYY;
+    }
+    const rawCardGrp = document.getElementById('edit-card-institution-group')?.value || '';
+    const cleanCardGrp = typeof normalizeInstitutionGroup === 'function' ? normalizeInstitutionGroup(rawCardGrp) : rawCardGrp.trim().slice(0, 42);
+    if (cleanCardGrp) acc.institutionGroup = cleanCardGrp;
+    else delete acc.institutionGroup;
 
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     hasUnsavedChanges = false; updateDashboard(); openAccountDetail(accountId, lastAccountViewOrigin);
@@ -5531,6 +5843,17 @@ document.getElementById('sim-extra-payment')?.addEventListener('input', (e) => {
     }
 })();
 
+const DEBT_NOTIF_OPTIONS_HTML = `
+    <option value="default">Automático (según Perfil)</option>
+    <option value="10,5,1,0">10, 5, 1d antes y el día</option>
+    <option value="7,3,1,0">7, 3, 1d antes y el día</option>
+    <option value="5,2,0">5, 2d antes y el día</option>
+    <option value="3,1,0">3, 1d antes y el día</option>
+    <option value="1,0">1d antes y el día</option>
+    <option value="0">Solo el día de pago</option>
+    <option value="off">No notificar este crédito</option>
+`;
+
 const ensureDebtBillingCycleInputs = () => {
     const newPayrollRow = document.getElementById('new-debt-payroll')?.closest('.switch-row');
     if (newPayrollRow && !document.getElementById('new-debt-billing-cycle-row')) {
@@ -5544,13 +5867,7 @@ const ensureDebtBillingCycleInputs = () => {
             </div>
             <div class="form-group">
                 <label>Notificarme antes</label>
-                <select id="new-debt-notif-rule">
-                    <option value="default">Automático (según Perfil)</option>
-                    <option value="10,5,1,0">10, 5, 1d antes y el día</option>
-                    <option value="5,2,0">5, 2d antes y el día</option>
-                    <option value="1,0">1d antes y el día</option>
-                    <option value="off">No notificar este crédito</option>
-                </select>
+                <select id="new-debt-notif-rule">${DEBT_NOTIF_OPTIONS_HTML}</select>
             </div>
         `;
         newPayrollRow.insertAdjacentElement('beforebegin', group);
@@ -5560,15 +5877,20 @@ const ensureDebtBillingCycleInputs = () => {
     if (editPayrollRow && !document.getElementById('edit-debt-billing-cycle-row')) {
         const row = document.createElement('div');
         row.id = 'edit-debt-billing-cycle-row';
-        row.className = 'form-row';
         row.innerHTML = `
-            <div class="form-group">
-                <label>Día de Corte (Opc.)</label>
-                <input type="number" id="edit-debt-cycle-cut-day" min="1" max="31" placeholder="Sin corte">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Día de Corte (Opc.)</label>
+                    <input type="number" id="edit-debt-cycle-cut-day" min="1" max="31" placeholder="Sin corte">
+                </div>
+                <div class="form-group">
+                    <label>Día Límite de Pago</label>
+                    <input type="number" id="edit-debt-cycle-pay-day" min="1" max="31" placeholder="Ej. 5">
+                </div>
             </div>
-            <div class="form-group">
-                <label>Día Límite de Pago</label>
-                <input type="number" id="edit-debt-cycle-pay-day" min="1" max="31" placeholder="Ej. 5">
+            <div class="form-group" data-min-mode="intermediate">
+                <label for="edit-debt-notif-rule">Notificarme antes</label>
+                <select id="edit-debt-notif-rule">${DEBT_NOTIF_OPTIONS_HTML}</select>
             </div>
         `;
         editPayrollRow.insertAdjacentElement('beforebegin', row);
@@ -5583,8 +5905,10 @@ const syncEditDebtCycleFields = () => {
     if (acc && acc.category === 'debt') {
         const cutEl = document.getElementById('edit-debt-cycle-cut-day');
         const payEl = document.getElementById('edit-debt-cycle-pay-day');
+        const notifEl = document.getElementById('edit-debt-notif-rule');
         if (cutEl) cutEl.value = acc.cutoffDay ? String(acc.cutoffDay) : '';
         if (payEl) payEl.value = acc.paymentDay ? String(acc.paymentDay) : '';
+        if (notifEl) notifEl.value = acc.notifRule || 'default';
     }
 };
 
@@ -5675,6 +5999,8 @@ document.getElementById('edit-debt-form')?.addEventListener('submit', (e) => {
     const rawPay = parseInt(document.getElementById('edit-debt-cycle-pay-day')?.value, 10);
     acc.cutoffDay = (rawCut >= 1 && rawCut <= 31) ? rawCut : null;
     acc.paymentDay = (rawPay >= 1 && rawPay <= 31) ? rawPay : null;
+    const editDebtNotif = document.getElementById('edit-debt-notif-rule')?.value;
+    if (editDebtNotif) acc.notifRule = editDebtNotif;
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     hasUnsavedChanges = false;
     renderSalaryUI(true);
@@ -5776,17 +6102,322 @@ document.getElementById('pay-installment-form')?.addEventListener('submit', (e) 
 
 document.getElementById('reconcile-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const accountId = document.getElementById('reconcile-account-id').value, acc = getAccountObj(accountId);
+    const accountId = document.getElementById('reconcile-account-id').value;
+    const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId)) || getAccountObj(accountId);
     const realAmount = parseMoneyInput(document.getElementById('reconcile-real-amount').value);
-    const currentBal = round2(currentBalances[accountId] || 0), diff = round2(realAmount - currentBal);
-    if (diff === 0) { alert('El monto registrado ya coincide con el real.'); return; }
+    const accCurr = String(acc?.currency || 'COP').toUpperCase();
+    const isForeignAcc = accCurr !== 'COP' && typeof computeNativeAccountBalance === 'function';
+    const natInfo = isForeignAcc ? computeNativeAccountBalance(acc) : null;
+    const currentBal = round2(currentBalances[accountId] || 0);
+    const diffNative = isForeignAcc ? round2(realAmount - natInfo.nativeBalance) : 0;
+    const diff = isForeignAcc ? round2(diffNative * natInfo.rateUsed) : round2(realAmount - currentBal);
     const now = new Date();
+    if (acc && financeData.customAccounts.includes(acc)) {
+        acc.lastReconciledAt = now.getTime();
+    }
+    if ((isForeignAcc && Math.abs(diffNative) < 0.01) || (!isForeignAcc && diff === 0)) {
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        hasUnsavedChanges = false;
+        updateDashboard();
+        openAccountDetail(accountId, lastAccountViewOrigin);
+        window.showLumenToast?.('Saldo verificado: coincide exactamente hoy', 'success');
+        return;
+    }
     let adjustType = diff > 0 ? 'income' : 'expense';
     if (isLiabilityCategory(acc.category)) adjustType = diff > 0 ? 'expense' : 'income';
-    financeData.transactions.push({ id: now.getTime() + Math.floor(Math.random() * 1000), monthId: getMonthId(now), type: adjustType, status: 'closed', account: accountId, description: 'Ajuste / Reconciliación', amount: round2(Math.abs(diff)), date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`, isAdjustment: true });
+    financeData.transactions.push({
+        id: now.getTime() + Math.floor(Math.random() * 1000),
+        monthId: getMonthId(now),
+        type: adjustType,
+        status: 'closed',
+        account: accountId,
+        description: 'Ajuste / Reconciliación',
+        amount: round2(Math.abs(diff)),
+        ...(isForeignAcc ? { originalCurrency: accCurr, originalAmount: round2(Math.abs(diffNative)), exchangeRateApplied: natInfo.rateUsed } : {}),
+        date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
+        isAdjustment: true
+    });
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     hasUnsavedChanges = false; updateDashboard(); openAccountDetail(accountId, lastAccountViewOrigin);
 });
+
+// ============================================================
+// FASE 2: CONTROLADORES DE CUENTAS PRO (ARQUEO, ARCHIVO, REMUNERADAS Y GRUPOS)
+// ============================================================
+(() => {
+    const formatReconcileStamp = (ts) => {
+        const n = Number(ts);
+        if (!Number.isFinite(n) || n <= 0) return 'Sin arqueo verificado';
+        const dt = new Date(n);
+        if (Number.isNaN(dt.getTime())) return 'Sin arqueo verificado';
+        const dateStr = dt.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '');
+        const timeStr = dt.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+        return `Último arqueo: ${dateStr} · ${timeStr}`;
+    };
+
+    window.toggleGroupAccountsByBank = () => {
+        if (!financeData.preferences) financeData.preferences = {};
+        financeData.preferences.groupAccountsByBank = !financeData.preferences.groupAccountsByBank;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+        if (typeof renderAccountsBreakdown === 'function') {
+            renderAccountsBreakdown(currentBalances);
+        }
+    };
+
+    window.markAccountReconciledToday = () => {
+        const accountId = document.getElementById('reconcile-account-id')?.value;
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+        if (!acc) return;
+        acc.lastReconciledAt = Date.now();
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+        openAccountDetail(acc.id, lastAccountViewOrigin);
+        window.showLumenToast?.('Arqueo sellado con fecha y hora de hoy', 'success');
+    };
+
+    window.toggleArchiveAccount = (explicitAccId = '') => {
+        const targetId = explicitAccId || document.getElementById('reconcile-account-id')?.value || '';
+        if (!targetId || targetId === 'Efectivo') {
+            window.showLumenToast?.('La cuenta Efectivo permanece siempre disponible', 'info');
+            return;
+        }
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(targetId));
+        if (!acc) return;
+        const willArchive = !acc.isArchived;
+
+        const applyToggle = () => {
+            acc.isArchived = willArchive;
+            if (willArchive && acc.isDefault) acc.isDefault = false;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            renderAccountSelects();
+            updateDashboard();
+            if (typeof renderAccountsBreakdown === 'function') renderAccountsBreakdown(currentBalances);
+            if (typeof renderCardsBreakdown === 'function') renderCardsBreakdown(currentBalances);
+            if (!explicitAccId && !document.getElementById('account-detail-view')?.classList.contains('hidden')) {
+                document.getElementById('back-to-accounts-btn')?.click();
+            }
+            window.showLumenToast?.(
+                willArchive
+                    ? `${stripLeadingEmoji(acc.name)} archivada (su historial sigue intacto)`
+                    : `${stripLeadingEmoji(acc.name)} restaurada`,
+                'success'
+            );
+        };
+
+        if (willArchive && typeof window.openBentoConfirmModal === 'function') {
+            const bal = round2(currentBalances[acc.id] || 0);
+            const balWarn = Math.abs(bal) >= 1
+                ? `<br><br><small>Nota: aún registra un saldo de <b>${formatMoney(bal)}</b>. Puedes ponerlo en $0 antes o restaurarla cuando quieras.</small>`
+                : '';
+            window.openBentoConfirmModal({
+                title: `Archivar ${stripLeadingEmoji(acc.name)}`,
+                subtitle: 'No borra ninguno de tus movimientos históricos',
+                message: `La cuenta dejará de aparecer en los selectores diarios y pasará a la bandeja de <b>Archivadas</b>.${balWarn}`,
+                confirmText: 'Archivar',
+                cancelText: 'Cancelar',
+                danger: false,
+                onConfirm: applyToggle
+            });
+        } else {
+            applyToggle();
+        }
+    };
+
+    window.creditRemuneratedYieldNow = (accountId = '') => {
+        const targetId = accountId || document.getElementById('reconcile-account-id')?.value || '';
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(targetId));
+        if (!acc || typeof calculateRemuneratedAccountProjection !== 'function') return;
+        const bal = Math.max(0, round2(currentBalances[acc.id] || 0));
+        const proj = calculateRemuneratedAccountProjection(acc, bal);
+        if (!proj.enabled || proj.monthlyNet <= 0) {
+            window.showLumenToast?.('Configura una tasa % E.A. y saldo mayor a $0 para proyectar rendimientos', 'info');
+            return;
+        }
+        const rendCat = (financeData.categories?.income || []).find(c => /rendimiento/i.test(stripLeadingEmoji(c.name)))?.name || 'Rendimientos';
+        if (typeof openOmniModal === 'function') {
+            openOmniModal({
+                type: 'income',
+                account: acc.id,
+                amount: proj.monthlyNet,
+                category: `${rendCat}::General`,
+                merchant: acc.institutionGroup || stripLeadingEmoji(acc.name),
+                description: `Rendimiento remunerado (${String(proj.rateEA).replace('.', ',')}% E.A. neto)`
+            });
+        }
+    };
+
+    const hydrateDetailProFields = (accountId) => {
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+        if (!acc) return;
+        const isCxc = String(acc.id).startsWith('CxC_');
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+
+        // 1. Sello de Arqueo
+        const stampBar = document.getElementById('detail-reconcile-stamp-bar');
+        const stampLbl = document.getElementById('detail-last-reconciled-label');
+        if (stampBar) stampBar.classList.toggle('hidden', isCxc);
+        if (stampLbl) stampLbl.textContent = formatReconcileStamp(acc.lastReconciledAt);
+
+        // 2. Tarjeta de Rendimientos en Cuenta Remunerada
+        const remCard = document.getElementById('detail-remunerated-yield-card');
+        const remEligible = typeof isAccountRemuneratedEligible === 'function' ? isAccountRemuneratedEligible(acc) : false;
+        if (remCard) {
+            const bal = Math.max(0, round2(currentBalances[acc.id] || 0));
+            const proj = (remEligible && acc.isRemunerated && typeof calculateRemuneratedAccountProjection === 'function')
+                ? calculateRemuneratedAccountProjection(acc, bal)
+                : null;
+            if (proj && proj.enabled && proj.rateEA > 0) {
+                const compLabels = { daily: 'Capitalización diaria', monthly: 'Abono mensual', annual: 'Abono anual' };
+                const idArg = escA(JSON.stringify([String(acc.id)]));
+                remCard.classList.remove('hidden');
+                remCard.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+                        <div>
+                            <span style="display:inline-block; font-size:0.625rem; font-weight:800; text-transform:uppercase; letter-spacing:0.35px; color:var(--sem-income);">Cuenta remunerada · ${String(proj.rateEA).replace('.', ',')}% E.A.</span>
+                            <strong class="privacy-sensitive" style="display:block; font-size:1rem; font-weight:800; color:var(--text-main); margin-top:1px;">+${formatMoneyHtml(proj.monthlyNet)} <small style="font-size:0.7188rem; font-weight:600; color:var(--text-muted);">/mes neto est.</small></strong>
+                        </div>
+                        <button type="button" class="mini-action-btn" data-lumen-cmd="creditRemuneratedYieldNow" data-lumen-args="${idArg}" style="padding:5px 10px; font-size:0.6875rem; color:var(--sem-income); font-weight:800; flex-shrink:0;">Abonar mes</button>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px 12px; font-size:0.6875rem; color:var(--text-muted);">
+                        <span>Diario neto: <b class="privacy-sensitive" style="color:var(--text-main);">+${formatMoneyHtml(proj.dailyNet)}</b></span>
+                        <span>Anual neto: <b class="privacy-sensitive" style="color:var(--text-main);">+${formatMoneyHtml(proj.annualNet)}</b></span>
+                        <span>${esc(compLabels[proj.compounding] || 'Diaria')} · Retefuente ${String(proj.withholdingPct).replace('.', ',')}%</span>
+                    </div>
+                `;
+            } else {
+                remCard.classList.add('hidden');
+                remCard.innerHTML = '';
+            }
+        }
+
+        // 3. Opciones Pro en Acordeón de Detalle
+        const proBox = document.getElementById('detail-pro-account-options');
+        if (proBox) proBox.classList.toggle('hidden', isCxc);
+        if (!isCxc) {
+            const grpWrap = document.getElementById('detail-group-institution');
+            const grpInp = document.getElementById('detail-account-institution-group');
+            if (grpWrap) grpWrap.classList.toggle('hidden', acc.id === 'Efectivo' || acc.accountSubType === 'cash');
+            if (grpInp) grpInp.value = acc.institutionGroup || '';
+
+            const remBox = document.getElementById('detail-account-remunerated-box');
+            const remChk = document.getElementById('detail-account-is-remunerated');
+            const remFields = document.getElementById('detail-account-remunerated-fields');
+            const remRateInp = document.getElementById('detail-account-remun-rate');
+            const remRetInp = document.getElementById('detail-account-remun-withholding');
+            const remCompSel = document.getElementById('detail-account-remun-compounding');
+            if (remBox) remBox.classList.toggle('hidden', !remEligible);
+            if (remChk) remChk.checked = Boolean(remEligible && acc.isRemunerated);
+            if (remFields) remFields.classList.toggle('hidden', !(remEligible && acc.isRemunerated));
+            if (remRateInp) remRateInp.value = acc.remuneratedRateEA ? String(acc.remuneratedRateEA).replace('.', ',') : '';
+            if (remRetInp) remRetInp.value = String(acc.remuneratedWithholdingPct ?? 7).replace('.', ',');
+            if (remCompSel) remCompSel.value = acc.remuneratedCompounding || 'daily';
+
+            const exclChk = document.getElementById('account-exclude-stats');
+            if (exclChk) exclChk.checked = Boolean(acc.excludeFromStats);
+
+            const trExpRow = document.getElementById('detail-row-transfer-as-expense');
+            const trExpChk = document.getElementById('account-transfer-as-expense');
+            const canOfferTrAsExp = acc.category === 'asset' && acc.id !== 'Efectivo' && acc.excludeFromLiquidity === true;
+            if (trExpRow) trExpRow.classList.toggle('hidden', !canOfferTrAsExp);
+            if (trExpChk) trExpChk.checked = Boolean(canOfferTrAsExp && acc.transferAsExpense);
+
+            const archWrap = document.getElementById('detail-archive-account-wrap');
+            const archBtn = document.getElementById('btn-toggle-archive-account');
+            if (archWrap) archWrap.classList.toggle('hidden', acc.id === 'Efectivo');
+            if (archBtn) {
+                archBtn.textContent = acc.isArchived
+                    ? 'Restaurar cuenta a selectores activos'
+                    : `Archivar ${acc.category === 'credit_card' ? 'tarjeta' : (acc.category === 'debt' ? 'crédito' : 'cuenta')} (conserva historial)`;
+            }
+        }
+
+        // 4. Campos nuevos en Edición de Tarjeta
+        if (acc.category === 'credit_card') {
+            const expInp = document.getElementById('edit-card-expiry');
+            const notifSel = document.getElementById('edit-card-notif-rule');
+            const cardGrpInp = document.getElementById('edit-card-institution-group');
+            if (expInp) expInp.value = acc.expiryMMYY || '';
+            if (notifSel) notifSel.value = acc.notifRule || 'default';
+            if (cardGrpInp) cardGrpInp.value = acc.institutionGroup || '';
+        }
+    };
+
+    const persistActiveDetailAccount = (refreshDetail = true) => {
+        const accountId = document.getElementById('reconcile-account-id')?.value;
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+        if (!acc) return;
+        const parseDec = (v) => parseFloat(String(v || '0').replace(',', '.')) || 0;
+
+        const grpInp = document.getElementById('detail-account-institution-group');
+        if (grpInp && acc.id !== 'Efectivo') {
+            const cleanGrp = typeof normalizeInstitutionGroup === 'function' ? normalizeInstitutionGroup(grpInp.value) : grpInp.value.trim().slice(0, 42);
+            if (cleanGrp) acc.institutionGroup = cleanGrp;
+            else delete acc.institutionGroup;
+        }
+
+        const remChk = document.getElementById('detail-account-is-remunerated');
+        const remFields = document.getElementById('detail-account-remunerated-fields');
+        if (remChk) {
+            acc.isRemunerated = Boolean(remChk.checked);
+            if (remFields) remFields.classList.toggle('hidden', !acc.isRemunerated);
+            if (acc.isRemunerated) {
+                acc.remuneratedRateEA = Math.max(0, Math.min(80, parseDec(document.getElementById('detail-account-remun-rate')?.value)));
+                acc.remuneratedWithholdingPct = Math.max(0, Math.min(35, parseDec(document.getElementById('detail-account-remun-withholding')?.value ?? '7')));
+                const cVal = document.getElementById('detail-account-remun-compounding')?.value || 'daily';
+                acc.remuneratedCompounding = ['daily', 'monthly', 'annual'].includes(cVal) ? cVal : 'daily';
+            }
+        }
+
+        const exclChk = document.getElementById('account-exclude-stats');
+        if (exclChk) {
+            if (exclChk.checked) acc.excludeFromStats = true;
+            else delete acc.excludeFromStats;
+        }
+
+        const trExpChk = document.getElementById('account-transfer-as-expense');
+        if (trExpChk) {
+            if (acc.excludeFromLiquidity === true && trExpChk.checked) acc.transferAsExpense = true;
+            else delete acc.transferAsExpense;
+        }
+
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        updateDashboard();
+        if (refreshDetail) hydrateDetailProFields(acc.id);
+    };
+
+    ['detail-account-institution-group', 'detail-account-is-remunerated', 'detail-account-remun-rate', 'detail-account-remun-withholding', 'detail-account-remun-compounding', 'account-exclude-stats', 'account-transfer-as-expense'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', () => persistActiveDetailAccount(true));
+    });
+    document.getElementById('account-include-liquidity')?.addEventListener('change', () => {
+        const accountId = document.getElementById('reconcile-account-id')?.value;
+        if (accountId) setTimeout(() => hydrateDetailProFields(accountId), 10);
+    });
+
+    // Auto-formato suave MM/AA en inputs de vencimiento de tarjeta
+    ['new-card-expiry', 'edit-card-expiry'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', (ev) => {
+            const digits = String(ev.target.value || '').replace(/\D/g, '').slice(0, 4);
+            ev.target.value = digits.length >= 3 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+        });
+    });
+
+    const attachDetailProWrapper = () => {
+        const prevOpen = window.openAccountDetail;
+        if (typeof prevOpen === 'function' && !prevOpen._proWrappedV231) {
+            const wrapped = function (accountId, originType = 'home') {
+                const res = prevOpen.call(this, accountId, originType);
+                hydrateDetailProFields(accountId);
+                return res;
+            };
+            wrapped._proWrappedV231 = true;
+            wrapped._debtLedgerWrapped = prevOpen._debtLedgerWrapped;
+            window.openAccountDetail = wrapped;
+        }
+    };
+    queueMicrotask(attachDetailProWrapper);
+})();
 
 window.deleteAccount = (accountId) => {
     if (accountId === 'Efectivo') {
@@ -6909,7 +7540,7 @@ document.getElementById('btn-copy-debt-plan')?.addEventListener('click', async (
         const isExpert = activeRank >= 3;
 
         // 1. Cuentas y Liquidez (#add-account-form)
-        setMinMode(document.getElementById('new-account-advanced-accordion'), 'expert');
+        setMinMode(document.getElementById('new-account-advanced-accordion'), 'intermediate');
         setMinMode(document.getElementById('new-account-gmf-box'), 'expert');
         setMinMode(document.getElementById('new-account-mgmt-box'), 'expert');
 
@@ -6932,8 +7563,9 @@ document.getElementById('btn-copy-debt-plan')?.addEventListener('click', async (
         });
         setMinMode(document.getElementById('new-card-initial-quota-group'), 'intermediate');
         setMinMode(document.getElementById('lumi-quincena-tip-card'), 'intermediate');
-        setMinMode(document.getElementById('new-card-advanced-accordion'), 'expert');
-        setMinMode(document.getElementById('edit-card-advanced-accordion'), 'expert');
+        setMinMode(document.getElementById('new-card-advanced-accordion'), 'intermediate');
+        setMinMode(document.getElementById('edit-card-advanced-accordion'), 'intermediate');
+    setMinMode(document.getElementById('new-sub-advanced-accordion'), 'intermediate');
 
         // 3. Préstamos y Deudas (#new-debt-form, #edit-debt-form y cabecera de #debts-modal)
         markFieldGroupMinMode('new-debt-type', 'expert');

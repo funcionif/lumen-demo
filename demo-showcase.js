@@ -61,7 +61,7 @@
         if (Array.isArray(bundle.cdts)) ramStore.set('lumen_cdts_v1', JSON.stringify(bundle.cdts));
 
         ramStore.set('myFinancesAuth', JSON.stringify({
-            name: (bundle.auth && bundle.auth.name) ? bundle.auth.name : 'Camila Demo',
+            name: (bundle.auth && bundle.auth.name) ? bundle.auth.name : 'Lumi Demo',
             pinEnabled: false,
             vaultVersion: 0,
             pinLength: null,

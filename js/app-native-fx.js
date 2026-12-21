@@ -2468,6 +2468,25 @@ window.addEventListener('lumen:vault-locked', () => {
     document.getElementById('rate-lumen-modal')?.remove();
 });
 
+const LUMEN_NATIVE_CHANNEL_ID = 'lumen_alerts_v4';
+
+window.ensureLumenNativeNotifChannel = async (lnPlugin = null) => {
+    const LN = lnPlugin || window.Capacitor?.Plugins?.LocalNotifications;
+    if (!LN) return;
+    for (const legacyId of ['lumen_alerts_v1', 'lumen_alerts_v2', 'lumen_alerts_v3']) {
+        await LN.deleteChannel?.({ id: legacyId }).catch(() => {});
+    }
+    await LN.createChannel?.({
+        id: LUMEN_NATIVE_CHANNEL_ID,
+        name: 'Recordatorios Financieros',
+        description: 'Alertas locales protegidas de tarjetas, créditos, servicios y CDTs',
+        importance: 4,
+        visibility: 0,
+        vibration: true,
+        sound: 'lumen_notify.wav'
+    }).catch(() => {});
+};
+
 window.syncNativeLocalNotifications = async (opts = {}) => {
     if (!window.Capacitor?.isNativePlatform?.()) return;
     if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
@@ -2490,16 +2509,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
         }
         if (perm.display !== 'granted') return;
 
-        await LocalNotifications.deleteChannel?.({ id: 'lumen_alerts_v2' }).catch(() => {});
-        await LocalNotifications.createChannel({
-            id: 'lumen_alerts_v3',
-            name: 'Recordatorios Financieros',
-            description: 'Alertas locales protegidas de tarjetas, créditos, servicios y CDTs',
-            importance: 4,
-            visibility: 0,
-            vibration: true,
-            sound: 'lumen_notify.wav'
-        }).catch(() => {});
+        await window.ensureLumenNativeNotifChannel(LocalNotifications);
 
         const [rawH, rawM] = String(prefs.fireTime || '08:00').split(':').map(Number);
         const fireHour = Number.isFinite(rawH) ? Math.max(0, Math.min(23, rawH)) : 8;
@@ -2542,10 +2552,12 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     id: notifId++,
                     title,
                     body: `${whenPrefix} ${baseBody}`,
-                    channelId: 'lumen_alerts_v3',
+                    channelId: LUMEN_NATIVE_CHANNEL_ID,
+                    sound: 'lumen_notify.wav',
+                    iconColor: '#00C49F',
                     isExactNotification: false,
-                    schedule: { at: fireDate },
-                    smallIcon: 'ic_launcher'
+                    schedule: { at: fireDate, allowWhileIdle: true },
+                    smallIcon: 'ic_stat_lumen'
                 });
             });
         };
@@ -2614,10 +2626,12 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                         id: notifId++,
                         title: autoTitle,
                         body: autoBody,
-                        channelId: 'lumen_alerts_v3',
+                        channelId: LUMEN_NATIVE_CHANNEL_ID,
+                        sound: 'lumen_notify.wav',
+                        iconColor: '#00C49F',
                         isExactNotification: false,
-                        schedule: { at: dueFireDate },
-                        smallIcon: 'ic_launcher'
+                        schedule: { at: dueFireDate, allowWhileIdle: true },
+                        smallIcon: 'ic_stat_lumen'
                     });
                 }
             } else {
@@ -2792,6 +2806,82 @@ document.addEventListener('click', (e) => {
         chip.classList.toggle('active');
         return;
     }
+    const testNotifBtn = e.target.closest('#btn-test-native-notif');
+    if (testNotifBtn) {
+        if (!window.Capacitor?.isNativePlatform?.()) {
+            window.playLumenTxSound?.('income', true);
+            window.showLumenToast?.('Vista previa sonora reproducida (el aviso de barra de estado se prueba en Android)', 'info');
+            return;
+        }
+        (async () => {
+            const LN = window.Capacitor?.Plugins?.LocalNotifications;
+            if (!LN) return;
+            let perm = await LN.checkPermissions().catch(() => ({ display: 'prompt' }));
+            if (perm.display === 'prompt') {
+                perm = await LN.requestPermissions().catch(() => ({ display: 'denied' }));
+            }
+            if (perm.display !== 'granted') {
+                window.showLumenToast?.('Activa el permiso de notificaciones de Lumen en Ajustes de Android', 'warning');
+                window.AndroidNativeBridge?.openNotificationChannelSettings?.();
+                return;
+            }
+
+            await window.ensureLumenNativeNotifChannel(LN);
+
+            let diag = null;
+            try {
+                const rawDiag = window.AndroidNativeBridge?.getNotificationDiagnosticsJson?.();
+                if (rawDiag) diag = JSON.parse(rawDiag);
+            } catch (_) {}
+
+            if (diag && diag.channelMuted) {
+                if (typeof window.openBentoConfirmModal === 'function') {
+                    window.openBentoConfirmModal({
+                        title: 'Canal silenciado en Android',
+                        subtitle: 'Recordatorios Financieros',
+                        message: 'Android tiene silenciado el canal de avisos de Lumen. Ábrelo para activar Sonido y Avisos emergentes.',
+                        confirmText: 'Abrir ajustes del canal',
+                        cancelText: 'Cerrar',
+                        danger: false,
+                        onConfirm: () => window.AndroidNativeBridge?.openNotificationChannelSettings?.()
+                    });
+                } else {
+                    window.AndroidNativeBridge?.openNotificationChannelSettings?.();
+                }
+                return;
+            }
+
+            const hideAmounts = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+            await LN.schedule({
+                notifications: [{
+                    id: 9991,
+                    title: 'Aviso de prueba · Lumen',
+                    body: hideAmounts
+                        ? 'Notificación activa con Modo Privacidad protegido.'
+                        : 'Sonido e ícono de Lumen verificados en tu teléfono.',
+                    channelId: LUMEN_NATIVE_CHANNEL_ID,
+                    sound: 'lumen_notify.wav',
+                    iconColor: '#00C49F',
+                    isExactNotification: false,
+                    schedule: { at: new Date(Date.now() + 3500), allowWhileIdle: true },
+                    smallIcon: 'ic_stat_lumen'
+                }]
+            });
+
+            if (diag) {
+                if (diag.dndActive) {
+                    window.showLumenToast?.('Aviso enviado (3 s). Tienes activo No molestar en Android, por eso podría no sonar.', 'warning');
+                    return;
+                }
+                if (diag.ringerMode === 'vibrate' || diag.ringerMode === 'silent' || diag.notifVolume === 0) {
+                    window.showLumenToast?.('Aviso enviado (3 s). Tu teléfono está en Vibración o con volumen de notificaciones en 0.', 'warning');
+                    return;
+                }
+            }
+            window.showLumenToast?.('Aviso enviado: sonará en 3 segundos (puedes bloquear la pantalla)', 'success');
+        })();
+        return;
+    }
     const testBtn = e.target.closest('#btn-test-tx-sound');
     if (testBtn) {
         const types = ['income', 'expense', 'transfer'];
@@ -2814,7 +2904,7 @@ document.addEventListener('click', (e) => {
     document.addEventListener('click', (ev) => {
         const trg = ev.target;
         const isFileInput = trg && trg.tagName === 'INPUT' && String(trg.type).toLowerCase() === 'file';
-        const isFileTrigger = Boolean(trg?.closest?.('#btn-import-trigger, #btn-import-csv-trigger, #btn-unlock-accountant-csv, #profile-modal-avatar, #btn-avatar-cam-trigger, #btn-change-profile-photo'));
+        const isFileTrigger = Boolean(trg?.closest?.('#btn-import-trigger, #btn-import-csv-trigger, #btn-unlock-accountant-csv, #btn-import-lumen-pack, #profile-modal-avatar, #btn-avatar-cam-trigger, #btn-change-profile-photo, #btn-tx-cam-receipt, #btn-tx-pick-receipt'));
         if (isFileInput || isFileTrigger) {
             nativeFileGraceUntil = Date.now() + NATIVE_FILE_PICKER_GRACE_MS;
         }

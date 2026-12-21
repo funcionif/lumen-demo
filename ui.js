@@ -51,10 +51,81 @@
         return `<svg width="${s}" height="${s}" viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="${safeStroke}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     };
 
+    const _GROUP_HEADER_KEYS = new Set(['Cuentas', 'Tarjetas', 'Préstamos', 'Bolsillos', 'Otros activos', 'Deudas a favor']);
+
+    const _hexToRgb = (hex) => {
+        const clean = String(hex || '').trim().replace(/^#/, '');
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+        return [
+            parseInt(clean.slice(0, 2), 16),
+            parseInt(clean.slice(2, 4), 16),
+            parseInt(clean.slice(4, 6), 16)
+        ];
+    };
+
+    const _rgbToRelLum = ([r, g, b]) => {
+        const toLin = (v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+    };
+
+    const _contrastRatio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+
+    const _resolveWcagBrandColors = (bgHex, fgHex) => {
+        const bgRgb = _hexToRgb(bgHex);
+        if (!bgRgb) return null;
+        let bgLum = _rgbToRelLum(bgRgb);
+        const fgRgb = _hexToRgb(fgHex);
+        if (fgRgb && _contrastRatio(bgLum, _rgbToRelLum(fgRgb)) >= 4.6) {
+            return { bg: bgHex, fg: fgHex };
+        }
+        const vsWhite = _contrastRatio(bgLum, 1.0);
+        const vsDark = _contrastRatio(bgLum, 0.012);
+        if (vsDark >= 4.6 && vsDark >= vsWhite) {
+            return { bg: bgHex, fg: '#111827' };
+        }
+        if (vsWhite >= 4.6) {
+            return { bg: bgHex, fg: '#FFFFFF' };
+        }
+        const darkened = bgRgb.map((c) => Math.max(0, Math.round(c * 0.78)));
+        const safeBg = `#${darkened.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+        return { bg: safeBg, fg: '#FFFFFF' };
+    };
+
+    const _buildBrandMonogramSvg = (initials, size = 18) => {
+        const s = Math.max(14, Math.min(40, Number(size) || 18));
+        const txt = String(initials || '').trim().slice(0, 3);
+        const fontSize = txt.length >= 3 ? 8.6 : 10.4;
+        return `<svg class="ui-icon ui-brand-monogram" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><text x="12" y="12.5" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-family="Plus Jakarta Sans, system-ui, -apple-system, sans-serif" font-size="${fontSize}" font-weight="800" letter-spacing="-0.4">${escHtml(txt)}</text></svg>`;
+    };
+
     const buildEntityIconBoxHtml = ({ iconName = 'layers', entity = null, fallbackKey = '', iconSize = 18 }) => {
         const tokens = globalThis.LumenTheme?.resolveEntityTokens
             ? globalThis.LumenTheme.resolveEntityTokens(entity, fallbackKey)
             : { softBg: 'var(--surface-subtle)', fgOnCard: 'var(--text-main)' };
+
+        const isBudgetCategory = Boolean(entity && Array.isArray(entity.subcategories));
+        const isFinancialOrSub = !isBudgetCategory
+            && !_GROUP_HEADER_KEYS.has(String(fallbackKey || ''))
+            && (
+                ['bank', 'card', 'scale', 'piggy'].includes(iconName)
+                || Boolean(entity && (entity.institutionGroup || entity.accountSubType || entity.creditLimit !== undefined || entity.debtType || entity.cycle))
+            );
+
+        if (isFinancialOrSub && typeof globalThis.resolveInstitutionBrandMeta === 'function') {
+            const probe = entity?.institutionGroup || entity?.entity || entity?.merchant || entity?.name || fallbackKey || '';
+            const brand = globalThis.resolveInstitutionBrandMeta(probe);
+            if (brand && brand.initials) {
+                const hasCustomUserColor = Boolean(entity && (entity.mateColor || entity.colorKey || entity.customColor || entity.cardColor));
+                const safePair = !hasCustomUserColor ? _resolveWcagBrandColors(brand.bg, brand.fg) : null;
+                const softBg = safePair ? safePair.bg : tokens.softBg;
+                const fgColor = safePair ? safePair.fg : tokens.fgOnCard;
+                return `<span class="entity-icon-box" style="--entity-soft:${escAttr(softBg)}; --entity-fg:${escAttr(fgColor)};">${_buildBrandMonogramSvg(brand.initials, iconSize)}</span>`;
+            }
+        }
+
         return `<span class="entity-icon-box" style="--entity-soft:${escAttr(tokens.softBg)}; --entity-fg:${escAttr(tokens.fgOnCard)};">${iconSvg(iconName, iconSize)}</span>`;
     };
 
@@ -883,18 +954,19 @@
 
     const getCurrentEntityMeta = (entityType, entityId) => {
         const fd = getLiveFinanceDataUI();
-        if (!fd || !globalThis.LumenTheme) return { hex: '', cardStyle: 'outline' };
+        if (!fd || !globalThis.LumenTheme) return { hex: '', cardStyle: 'outline', icon: '' };
         if (entityType === 'account') {
             const acc = (fd.customAccounts || []).find((a) => a && String(a.id) === String(entityId));
             const t = globalThis.LumenTheme.resolveEntityTokens(acc, entityId);
             return {
                 hex: t.solid,
-                cardStyle: t.cardStyle || (acc?.category === 'credit_card' ? 'solid' : 'outline')
+                cardStyle: t.cardStyle || (acc?.category === 'credit_card' ? 'solid' : 'outline'),
+                icon: ''
             };
         }
         if (entityType === 'pocket') {
             const pk = (fd.pockets || []).find((p) => p && String(p.id) === String(entityId));
-            return { hex: globalThis.LumenTheme.resolveEntityTokens(pk, entityId).solid, cardStyle: 'outline' };
+            return { hex: globalThis.LumenTheme.resolveEntityTokens(pk, entityId).solid, cardStyle: 'outline', icon: pk?.icon || 'piggy' };
         }
         if (entityType === 'category') {
             const allCats = [
@@ -902,9 +974,42 @@
                 ...(fd.categories?.income || [])
             ];
             const cat = allCats.find((c) => c && String(c.name) === String(entityId));
-            return { hex: globalThis.LumenTheme.resolveEntityTokens(cat, entityId).solid, cardStyle: 'outline' };
+            return { hex: globalThis.LumenTheme.resolveEntityTokens(cat, entityId).solid, cardStyle: 'outline', icon: cat?.icon || '' };
         }
-        return { hex: '', cardStyle: 'outline' };
+        return { hex: '', cardStyle: 'outline', icon: '' };
+    };
+
+    const persistEntityVectorIcon = (entityType, entityId, chosenIcon) => {
+        const fd = getLiveFinanceDataUI();
+        if (!fd) return false;
+        const cleanIcon = String(chosenIcon || '').trim();
+        let mutated = false;
+
+        if (entityType === 'pocket') {
+            const pk = (fd.pockets || []).find((p) => p && String(p.id) === String(entityId));
+            if (pk) {
+                if (cleanIcon) pk.icon = cleanIcon;
+                else delete pk.icon;
+                mutated = true;
+            }
+        } else if (entityType === 'category') {
+            ['expense', 'income'].forEach((bucket) => {
+                (fd.categories?.[bucket] || []).forEach((cat) => {
+                    if (cat && String(cat.name) === String(entityId)) {
+                        if (cleanIcon) cat.icon = cleanIcon;
+                        else delete cat.icon;
+                        mutated = true;
+                    }
+                });
+            });
+        }
+
+        if (!mutated) return false;
+        localStorage.setItem('myFinances', JSON.stringify(fd));
+        globalThis.renderBudgetView?.();
+        globalThis.renderPocketsView?.();
+        globalThis.updateDashboard?.();
+        return true;
     };
 
     const openEntityColorSheet = (entityType, entityId, entityLabel = '') => {
@@ -933,6 +1038,29 @@
             if (showStylePicker) {
                 styleWrap.querySelectorAll('[data-entity-style]').forEach((b) => {
                     b.classList.toggle('active', b.getAttribute('data-entity-style') === meta.cardStyle);
+                });
+            }
+        }
+
+        const showIconPicker = (entityType === 'category' || entityType === 'pocket') && typeof globalThis.mountLumenIconPicker === 'function';
+        let iconWrap = modalEl.querySelector('#entity-icon-picker-wrap');
+        if (!iconWrap && gridEl && gridEl.parentElement) {
+            iconWrap = document.createElement('div');
+            iconWrap.id = 'entity-icon-picker-wrap';
+            iconWrap.className = 'hidden';
+            iconWrap.style.cssText = 'margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border-color);';
+            iconWrap.innerHTML = `
+                <small style="display:block; font-size:0.6562rem; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-muted); margin-bottom:4px;">Ícono vectorial</small>
+                <input type="hidden" id="entity-sheet-icon-val" value="">
+                <div id="entity-sheet-icon-grid" class="lumen-icon-picker-grid" role="radiogroup" aria-label="Elegir ícono"></div>
+            `;
+            gridEl.insertAdjacentElement('beforebegin', iconWrap);
+        }
+        if (iconWrap) {
+            iconWrap.classList.toggle('hidden', !showIconPicker);
+            if (showIconPicker) {
+                globalThis.mountLumenIconPicker('entity-sheet-icon-grid', 'entity-sheet-icon-val', meta.icon || '', (pickedIcon) => {
+                    persistEntityVectorIcon(entityType, entityId, pickedIcon);
                 });
             }
         }

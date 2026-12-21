@@ -1757,7 +1757,7 @@ window.openTripAdvanceModal = () => {
                     </div>
                     <div class="form-group">
                         <label for="trip-adv-note">Nota (opcional)</label>
-                        <input type="text" id="trip-adv-note" placeholder="Ej. Abono Airbnb por Nequi">
+                        <input type="text" id="trip-adv-note" placeholder="Ej. Abono alojamiento por transferencia">
                     </div>
                     <button type="submit" class="btn btn-primary" style="width:100%;">Registrar abono</button>
                 </form>
