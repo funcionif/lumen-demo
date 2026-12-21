@@ -1026,8 +1026,16 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
     let unlinkedExcess = round2(totalRawRemCap - effectiveCardDebt);
 
     if (unlinkedExcess > 0.05) {
+        const unassignedRule = window.LumenCalc?.resolveCardUnassignedPaymentRule
+            ? window.LumenCalc.resolveCardUnassignedPaymentRule(cardObj)
+            : (cardObj?.unassignedPaymentRule === 'single_first' ? 'single_first' : 'fifo');
         const priorityOrder = [...rawItems].sort((a, b) => {
             if (a.isBridgeCredit !== b.isBridgeCredit) return a.isBridgeCredit ? 1 : -1;
+            if (unassignedRule === 'single_first') {
+                const aSingle = (a.installments || 1) <= 1 ? 0 : 1;
+                const bSingle = (b.installments || 1) <= 1 ? 0 : 1;
+                if (aSingle !== bSingle) return aSingle - bSingle;
+            }
             const aDue = a.isDueInActiveCycle !== false ? 0 : 1;
             const bDue = b.isDueInActiveCycle !== false ? 0 : 1;
             if (aDue !== bDue) return aDue - bDue;

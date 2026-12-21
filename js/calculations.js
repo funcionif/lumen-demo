@@ -9,6 +9,7 @@
     const DEFAULT_CALC_OPTIONS = Object.freeze({
         cardAmortMethod: 'german',          // 'german' (Abono fijo a capital CO) | 'french' (Cuota fija)
         oneInstallmentZeroInterest: true,   // true: 1 cuota al 0% al corte | false: causa interés
+        cardUnassignedPaymentRule: 'fifo',  // 'fifo' (Más antigua primero) | 'single_first' (1 cuota primero)
         cdtYearBase: 360,                   // 360 (Año comercial) | 365 (Año calendario)
         gmfRoundToPeso: true                // true: redondea 4x1000 al peso entero | false: 2 decimales
     });
@@ -32,6 +33,7 @@
         return {
             cardAmortMethod: src.cardAmortMethod === 'french' ? 'french' : 'german',
             oneInstallmentZeroInterest: src.oneInstallmentZeroInterest !== false,
+            cardUnassignedPaymentRule: src.cardUnassignedPaymentRule === 'single_first' ? 'single_first' : 'fifo',
             cdtYearBase: Number(src.cdtYearBase) === 365 ? 365 : 360,
             gmfRoundToPeso: src.gmfRoundToPeso !== false
         };
@@ -60,6 +62,12 @@
         const override = card && card.amortizationMethod;
         if (override === 'german' || override === 'french') return override;
         return getCalcOptions().cardAmortMethod;
+    };
+
+    const resolveCardUnassignedPaymentRule = (card) => {
+        const override = card && card.unassignedPaymentRule;
+        if (override === 'fifo' || override === 'single_first') return override;
+        return getCalcOptions().cardUnassignedPaymentRule;
     };
 
     const isOneInstallmentZeroInterest = (card) => {
@@ -381,6 +389,8 @@
 
         paintChoiceCard(view.querySelector('[data-amort-choice="german"]'), draftOptions.cardAmortMethod === 'german');
         paintChoiceCard(view.querySelector('[data-amort-choice="french"]'), draftOptions.cardAmortMethod === 'french');
+        paintChoiceCard(view.querySelector('[data-unassigned-choice="fifo"]'), draftOptions.cardUnassignedPaymentRule === 'fifo');
+        paintChoiceCard(view.querySelector('[data-unassigned-choice="single_first"]'), draftOptions.cardUnassignedPaymentRule === 'single_first');
         paintChoiceCard(view.querySelector('[data-cdt-choice="360"]'), draftOptions.cdtYearBase === 360);
         paintChoiceCard(view.querySelector('[data-cdt-choice="365"]'), draftOptions.cdtYearBase === 365);
         paintChoiceCard(view.querySelector('[data-gmf-round="true"]'), draftOptions.gmfRoundToPeso === true);
@@ -416,6 +426,14 @@
             btn.addEventListener('click', () => {
                 if (!draftOptions) draftOptions = getCalcOptions();
                 draftOptions.cardAmortMethod = btn.getAttribute('data-amort-choice') === 'french' ? 'french' : 'german';
+                refreshCalcOptionsViewUI();
+            });
+        });
+
+        view.querySelectorAll('[data-unassigned-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!draftOptions) draftOptions = getCalcOptions();
+                draftOptions.cardUnassignedPaymentRule = btn.getAttribute('data-unassigned-choice') === 'single_first' ? 'single_first' : 'fifo';
                 refreshCalcOptionsViewUI();
             });
         });
@@ -949,6 +967,7 @@
         normalizeGmfRoundingMode,
         resolveAccountGmfRoundToPeso,
         resolveCardAmortMethod,
+        resolveCardUnassignedPaymentRule,
         isOneInstallmentZeroInterest,
         getCardAmortLabel,
         toMonthlyRate,

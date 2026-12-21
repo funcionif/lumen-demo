@@ -3194,6 +3194,7 @@ document.getElementById('new-card-form')?.addEventListener('submit', (e) => {
         insuranceRule: document.getElementById('new-card-insurance-rule')?.value || 'per_million_min1',
         hasAdvanceFee,
         advanceFee: hasAdvanceFee ? parseMoneyInput(document.getElementById('new-card-advance-fee')?.value) : 0,
+        unassignedPaymentRule: (() => { const v = document.getElementById('new-card-unassigned-rule')?.value; return (v === 'fifo' || v === 'single_first') ? v : null; })(),
         notifRule: document.getElementById('new-card-notif-rule')?.value || 'default',
         ...((() => {
             const rawExp = String(document.getElementById('new-card-expiry')?.value || '').trim();
@@ -4320,6 +4321,13 @@ window.openAccountDetail = (accountId, originType = 'home') => {
             editAmortSel.value = (acc.amortizationMethod === 'german' || acc.amortizationMethod === 'french') ? acc.amortizationMethod : 'global';
             const amortTriggerTxt = document.querySelector('#bento-trigger-edit-card-amort-method .bento-trigger-text');
             if (amortTriggerTxt && editAmortSel.selectedOptions[0]) amortTriggerTxt.textContent = editAmortSel.selectedOptions[0].textContent;
+        }
+
+        const editUnassignedSel = document.getElementById('edit-card-unassigned-rule');
+        if (editUnassignedSel) {
+            editUnassignedSel.value = (acc.unassignedPaymentRule === 'fifo' || acc.unassignedPaymentRule === 'single_first') ? acc.unassignedPaymentRule : 'global';
+            const unassignedTriggerTxt = document.querySelector('#bento-trigger-edit-card-unassigned-rule .bento-trigger-text');
+            if (unassignedTriggerTxt && editUnassignedSel.selectedOptions[0]) unassignedTriggerTxt.textContent = editUnassignedSel.selectedOptions[0].textContent;
         }
 
         const buildBridgeItemTag = (item, escFn) => {
