@@ -626,7 +626,7 @@
             }
             const canWebRtc = !window.LUMEN_IS_WEB_DEMO && Boolean(window.LumenPcWebRtc?.isSupported?.());
             if (!canWebRtc) {
-                bodyEl.innerHTML = `<div class="glass-sub-box" style="margin:0; padding:14px;"><strong style="display:block; font-size:0.875rem; color:var(--text-main); margin-bottom:4px;">Lumen en PC</strong><small style="font-size:0.7812rem; color:var(--text-muted);">Disponible en tu app Android o en tu PWA instalada (deshabilitado en Demo).</small></div>`;
+                bodyEl.innerHTML = `<div class="glass-sub-box" style="margin:0; padding:14px;"><strong style="display:block; font-size:0.875rem; color:var(--text-main); margin-bottom:4px;">Lumen en PC</strong><small style="font-size:0.7812rem; color:var(--text-muted);">Disponible en tu app instalada (deshabilitado en Demo).</small></div>`;
                 return;
             }
 

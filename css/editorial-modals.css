@@ -2288,7 +2288,7 @@ details.pe-ia-guide[open] > summary > span:last-child {
     gap: 10px;
 }
 /* ==========================================================================
-   PULIDO VISUAL FINAL v2.3.1 — CONTRASTE MODO CLARO, CABECERAS, PÍLDORAS E ÍCONOS
+   PULIDO VISUAL FINAL v2.3.1 — CONTRASTE, CABECERAS, PRESUPUESTO E ÍCONOS
    ========================================================================== */
 
 /* 1. Contraste legible del acento en Modo Claro (mantiene #00C49F vivo en Oscuro/AMOLED y gráficos) */
@@ -2309,7 +2309,6 @@ html[data-color-mode="black"] {
     }
 }
 
-/* Aplicar tono de texto de alto contraste sobre fondos suaves en Modo Claro */
 .widget-default-pill-btn,
 .widget-picker-open-full-btn,
 .btn-back,
@@ -2322,10 +2321,19 @@ html[data-color-mode="black"] {
 .widget-core-pill,
 #profile-salary-view .mini-action-btn,
 #profile-salary-view summary,
-#non-salary-section button,
 #non-salary-section small[style*="accent"],
-#non-salary-section strong[style*="accent"] {
+#non-salary-section strong[style*="accent"],
+#btn-add-non-salary,
+#toggle-non-salary-list-btn {
     color: var(--accent-text, var(--accent)) !important;
+}
+
+/* Proteger el color rojo en botones de eliminar concepto de Nómina */
+#non-salary-section button[class*="del"],
+#non-salary-section button[class*="rem"],
+#non-salary-section button[aria-label*="Eliminar"],
+#non-salary-section button[title*="Eliminar"] {
+    color: var(--sem-danger) !important;
 }
 
 #dashboard-widgets-picker-panel .widget-default-pill-btn,
@@ -2335,19 +2343,17 @@ html[data-color-mode="black"] {
     font-weight: 800;
 }
 
-/* 2. Cabeceras de modales: evitar textos enormes recortados ("Personalización Vis...", "Nómina y Prestaci...") */
-.modal-header,
-.sim-sheet-head,
-#profile-modal .pw-head-bar {
-    gap: 8px !important;
+/* 2. Cabeceras reales de Mi Perfil (#profile-sheet-title) y modales: sin recortes con "..." */
+#profile-modal .profile-sheet-top {
+    gap: 6px !important;
 }
 
+#profile-modal #profile-sheet-title,
 .modal-header h2,
 .modal-header h3,
-.sim-sheet-head-copy h3,
-#profile-modal .modal-header h3 {
-    font-size: clamp(0.875rem, 3.8vw, 1rem) !important;
-    line-height: 1.2 !important;
+.sim-sheet-head-copy h3 {
+    font-size: clamp(0.8438rem, 3.6vw, 0.9688rem) !important;
+    line-height: 1.18 !important;
     letter-spacing: -0.25px !important;
     white-space: normal !important;
     overflow: hidden;
@@ -2357,6 +2363,7 @@ html[data-color-mode="black"] {
     -webkit-box-orient: vertical;
 }
 
+#profile-modal .profile-header-action-btn,
 .modal-header .mini-action-btn,
 .sim-sheet-head .mini-action-btn {
     padding: 5px 9px !important;
@@ -2364,41 +2371,43 @@ html[data-color-mode="black"] {
     flex-shrink: 0;
 }
 
-/* 3. Separación limpia entre controles segmentados y tarjetas switch-row (Personalización Visual) */
+/* 3. Separación limpia en Personalización Visual (evita que controles queden pegados) */
 .segmented-control + .switch-row,
-.segmented-control + .pe-flat-row,
-#profile-theme-view .segmented-control {
-    margin-bottom: 12px !important;
-}
-.segmented-control + .switch-row {
+.segmented-control + .pe-flat-row {
     margin-top: 12px !important;
 }
 
-/* 4. Presupuesto y Opciones: apilar fila "Escala" para que nunca se aplaste a "Es..." */
-#budget-bento-filter-modal .bento-picker-row:has([data-budget-scale]),
-#budget-bento-filter-modal [id*="scale"]:has(button + button) {
+/* 4. Presupuesto y Opciones: apilar fila "Escala" (.hbf-option-row) para que no se aplaste a "Es..." */
+#budget-bento-filter-modal .hbf-option-row:has(.hbf-opt-right button + button),
+#budget-bento-filter-modal .hbf-option-row:has(.pill-btn + .pill-btn) {
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 10px !important;
 }
 
-#budget-bento-filter-modal .bento-picker-row:has([data-budget-scale]) > div:last-child,
-#budget-bento-filter-modal [data-budget-scale-group] {
+#budget-bento-filter-modal .hbf-option-row:has(.hbf-opt-right button + button) .hbf-opt-label,
+#budget-bento-filter-modal .hbf-option-row:has(.pill-btn + .pill-btn) .hbf-opt-label {
+    white-space: normal !important;
+    overflow: visible !important;
+}
+
+#budget-bento-filter-modal .hbf-option-row:has(.hbf-opt-right button + button) .hbf-opt-right,
+#budget-bento-filter-modal .hbf-option-row:has(.pill-btn + .pill-btn) .hbf-opt-right {
     display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 6px !important;
     width: 100% !important;
 }
 
-#budget-bento-filter-modal [data-budget-scale] {
-    width: 100% !important;
-    padding: 7px 4px !important;
+#budget-bento-filter-modal .hbf-opt-right button {
+    min-width: 0 !important;
+    padding: 6px 4px !important;
     font-size: 0.7188rem !important;
-    text-align: center !important;
     justify-content: center !important;
+    text-align: center !important;
 }
 
-/* 5. Botón del ojo en "Widgets en Resumen" (quitar caja cuadrada por defecto del navegador) */
+/* 5. Botón del ojo en "Widgets en Resumen" */
 .widget-standby-chip-group {
     display: inline-flex;
     align-items: center;
@@ -2420,15 +2429,9 @@ html[data-color-mode="black"] {
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 140ms ease, color 140ms ease;
 }
 
-.widget-standby-eye:active {
-    background-color: var(--hover-bg);
-    color: var(--text-main);
-}
-
-/* 6. Quitar el efecto de "paréntesis (" en borde izquierdo de píldoras redondeadas */
+/* 6. Quitar el efecto de "paréntesis (" en borde izquierdo de todas las píldoras */
 .widget-badge,
 .period-badge,
 #profile-modal .profile-row-pill,
@@ -2436,8 +2439,9 @@ html[data-color-mode="black"] {
 .tx-adv-count-pill,
 .pe-choice-pill,
 .pw-status-pill,
-#budget-bento-filter-modal .profile-row-pill,
-#budget-bento-filter-modal .widget-badge {
+#budget-bento-filter-modal .hbf-opt-right > span:not([aria-hidden="true"]),
+#budget-bento-filter-modal .hbf-opt-right [class*="pill"],
+#budget-bento-filter-modal .hbf-opt-right [class*="badge"] {
     border-radius: 999px !important;
     border: 1px solid var(--border-color) !important;
     border-left-width: 1px !important;
@@ -2451,34 +2455,43 @@ html[data-color-mode="black"] {
     border-color: color-mix(in srgb, var(--sem-income) 30%, transparent) !important;
 }
 
-.widget-badge.warn {
-    border-color: color-mix(in srgb, var(--sem-alert) 30%, transparent) !important;
-}
-
-.widget-badge.danger {
-    border-color: color-mix(in srgb, var(--sem-danger) 30%, transparent) !important;
-}
-
-/* 7. Íconos funcionales con color estable (evita que cambien al cambiar tema o queden negros sueltos) */
-#budget-bento-filter-modal .bento-picker-icon,
-#budget-bento-filter-modal .profile-menu-icon,
-#budget-bento-filter-modal [class*="icon-box"] {
+/* 7. Íconos inmutables en Presupuesto y Opciones y Widgets (no cambian al cambiar el tema) */
+#budget-bento-filter-modal .hbf-opt-icon {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
     background-color: var(--surface-subtle) !important;
     color: #475569 !important;
 }
 
-html[data-color-mode="dark"] #budget-bento-filter-modal .bento-picker-icon,
-html[data-color-mode="black"] #budget-bento-filter-modal .bento-picker-icon,
-html[data-color-mode="dark"] #budget-bento-filter-modal .profile-menu-icon,
-html[data-color-mode="black"] #budget-bento-filter-modal .profile-menu-icon {
+#budget-bento-filter-modal .hbf-opt-icon.is-accent,
+#budget-bento-filter-modal .hbf-opt-icon.is-inc {
+    background-color: rgba(4, 120, 87, 0.11) !important;
+    color: #047857 !important;
+}
+
+#budget-bento-filter-modal .hbf-opt-icon.is-warn {
+    background-color: rgba(217, 119, 6, 0.12) !important;
+    color: #B45309 !important;
+}
+
+html[data-color-mode="dark"] #budget-bento-filter-modal .hbf-opt-icon,
+html[data-color-mode="black"] #budget-bento-filter-modal .hbf-opt-icon {
     color: #CBD5E1 !important;
+}
+
+html[data-color-mode="dark"] #budget-bento-filter-modal .hbf-opt-icon.is-accent,
+html[data-color-mode="black"] #budget-bento-filter-modal .hbf-opt-icon.is-accent,
+html[data-color-mode="dark"] #budget-bento-filter-modal .hbf-opt-icon.is-inc,
+html[data-color-mode="black"] #budget-bento-filter-modal .hbf-opt-icon.is-inc {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+    color: #34D399 !important;
+}
+
+html[data-color-mode="dark"] #budget-bento-filter-modal .hbf-opt-icon.is-warn,
+html[data-color-mode="black"] #budget-bento-filter-modal .hbf-opt-icon.is-warn {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+    color: #FBBF24 !important;
 }
 
 .widget-picker-icon {

@@ -2101,3 +2101,8 @@ body:not(.no-animations) .bottom-nav .nav-sliding-pill {
     color: var(--accent-ink);
     font-weight: 800;
 }
+
+/* === BLINDAJE MOVIL CABECERA DESKTOP (< 1024px) === */
+@media (max-width: 1023px) {
+    .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; }
+}
