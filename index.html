@@ -3633,6 +3633,20 @@
                             </select>
                         </div>
 
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label>Aplicación de abonos sin asignar</label>
+                            <button type="button" id="bento-trigger-edit-card-unassigned-rule" class="bento-select-trigger" data-target-select="edit-card-unassigned-rule" aria-haspopup="listbox">
+                                <span class="bento-trigger-text">Usar regla global (Opciones de Cálculo)</span>
+                                <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <select id="edit-card-unassigned-rule" class="hidden" aria-hidden="true" tabindex="-1">
+                                <option value="global">Usar regla global (Opciones de Cálculo)</option>
+                                <option value="fifo">Más antigua primero (FIFO)</option>
+                                <option value="single_first">1 cuota primero, luego diferidos</option>
+                            </select>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:4px;">Define qué compras cubre Lumen cuando abonas a esta tarjeta sin marcar ítems específicos.</small>
+                        </div>
+
                         <button type="submit" class="btn btn-primary" style="padding:10px; font-size:0.8125rem;">Guardar Parámetros Tarjeta</button>
                     </form>
                 </div>
@@ -4326,6 +4340,15 @@
                         <div class="form-group" data-min-mode="intermediate">
                             <label for="new-card-institution-group">Entidad / Grupo bancario <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
                             <input type="text" id="new-card-institution-group" maxlength="42" autocomplete="off" placeholder="Ej. Banco principal o entidad financiera">
+                        </div>
+                        <div class="form-group" data-min-mode="intermediate">
+                            <label for="new-card-unassigned-rule">Aplicación de abonos sin asignar</label>
+                            <select id="new-card-unassigned-rule">
+                                <option value="global">Usar regla global (Opciones de Cálculo)</option>
+                                <option value="fifo">Más antigua primero (FIFO)</option>
+                                <option value="single_first">1 cuota primero, luego diferidos</option>
+                            </select>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:4px;">Define qué compras cubre Lumen cuando abonas sin marcar ítems específicos.</small>
                         </div>
 
                         <div class="switch-row" style="margin-bottom:8px;">
@@ -6781,6 +6804,31 @@
                             </div>
                             <label class="switch"><input type="checkbox" id="calc-opt-one-quota-zero"><span class="slider"></span></label>
                         </div>
+                    </div>
+
+                    <div style="margin-top:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <strong style="font-size:0.7812rem; color:var(--text-main);">Abonos sin asignar a compras</strong>
+                            <span class="pe-section-meta">Prelación</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <button type="button" data-unassigned-choice="fifo" class="pe-choice-card">
+                                <div class="pe-choice-top">
+                                    <strong>Más antigua</strong>
+                                    <span class="pe-choice-pill">FIFO</span>
+                                </div>
+                                <small>Cubre primero las compras más antiguas en orden cronológico.</small>
+                            </button>
+                            <button type="button" data-unassigned-choice="single_first" class="pe-choice-card">
+                                <div class="pe-choice-top">
+                                    <strong>1 cuota primero</strong>
+                                </div>
+                                <small>Cubre compras a 1 cuota antes que compras diferidas.</small>
+                            </button>
+                        </div>
+                        <small class="pe-sim-footnote" style="display:block; margin-top:6px;">
+                            También puedes definir excepciones por tarjeta en <b>Cupo/Tasa › Opciones avanzadas</b>.
+                        </small>
                     </div>
                 </section>
 

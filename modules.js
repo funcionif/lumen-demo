@@ -3477,6 +3477,7 @@ const setupProgressiveDisclosureForms = () => {
         defaultBadgeText: 'Opcionales',
         targetSelectors: [
             '#new-card-institution-group',
+            '#new-card-unassigned-rule',
             '#new-card-expiry',
             '#new-card-notif-rule',
             '#new-card-zero-interest-max',
@@ -3519,7 +3520,8 @@ const setupProgressiveDisclosureForms = () => {
             '#edit-card-insurance-fields',
             '#edit-card-has-advance-fee',
             '#edit-card-advance-fields',
-            '#edit-card-amort-method'
+            '#edit-card-amort-method',
+            '#edit-card-unassigned-rule'
         ],
         essentialSelector: '#edit-card-limit, #edit-card-initial-term, #edit-card-initial-quota, #edit-card-cutoff, #edit-card-payment, #edit-card-rate, #edit-card-rate-type, button[type="submit"]',
         anchorSelector: 'button[type="submit"]',
@@ -3533,6 +3535,8 @@ const setupProgressiveDisclosureForms = () => {
             if (zeroEl && detEl.contains(zeroEl) && (parseInt(zeroEl.value, 10) || 0) > 0) n++;
             const amortEl = document.getElementById('edit-card-amort-method');
             if (amortEl && detEl.contains(amortEl) && (amortEl.value === 'german' || amortEl.value === 'french')) n++;
+            const unassignedEl = document.getElementById('edit-card-unassigned-rule');
+            if (unassignedEl && detEl.contains(unassignedEl) && (unassignedEl.value === 'fifo' || unassignedEl.value === 'single_first')) n++;
             return n;
         }
     });

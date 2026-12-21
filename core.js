@@ -501,10 +501,11 @@ const normalizeLumenPreferences = (prefsObj) => {
     if (p.carryOverBalance === undefined) p.carryOverBalance = false;
 
     if (!p.calcOptions || typeof p.calcOptions !== 'object') {
-        p.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cdtYearBase: 360 };
+        p.calcOptions = { cardAmortMethod: 'german', oneInstallmentZeroInterest: true, cardUnassignedPaymentRule: 'fifo', cdtYearBase: 360 };
     } else {
         if (p.calcOptions.cardAmortMethod !== 'french') p.calcOptions.cardAmortMethod = 'german';
         if (p.calcOptions.oneInstallmentZeroInterest === undefined) p.calcOptions.oneInstallmentZeroInterest = true;
+        if (p.calcOptions.cardUnassignedPaymentRule !== 'single_first') p.calcOptions.cardUnassignedPaymentRule = 'fifo';
         if (Number(p.calcOptions.cdtYearBase) !== 365) p.calcOptions.cdtYearBase = 360;
     }
     return p;
