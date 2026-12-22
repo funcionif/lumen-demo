@@ -7757,3 +7757,168 @@ globalThis.LumenViewCuentas = Object.freeze({
     removePlannerExtra: window.removePlannerExtra,
     openCardStatementChargeModal: window.openCardStatementChargeModal
 });
+
+// === RENOMBRAR CUENTAS, TC Y PRESTAMOS (v2.3.1-r11) ===
+(() => {
+    'use strict';
+    if (globalThis.__lumenAccountRenameInit) return;
+    globalThis.__lumenAccountRenameInit = true;
+
+    const getCleanLabel = (raw) => {
+        const str = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(raw || '') : String(raw || '');
+        return str.replace(/[<>]/g, '').trim();
+    };
+
+    const isRenameAllowedAccount = (acc) => Boolean(
+        acc
+        && !String(acc.id || '').startsWith('CxC_')
+        && ['asset', 'credit_card', 'debt'].includes(acc.category)
+    );
+
+    const closeRenameBox = () => {
+        const box = document.getElementById('detail-account-rename-box');
+        const inp = document.getElementById('detail-account-rename-input');
+        box?.classList.add('hidden');
+        if (inp) inp.value = '';
+    };
+
+    const syncRenameButtonForAccount = (accountId) => {
+        const btn = document.getElementById('btn-rename-detail-account');
+        closeRenameBox();
+        if (!btn || typeof financeData === 'undefined') return;
+        const acc = (financeData.customAccounts || []).find((a) => String(a.id) === String(accountId));
+        btn.classList.toggle('hidden', !isRenameAllowedAccount(acc));
+    };
+
+    const openRenameBox = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return;
+        const accountId = document.getElementById('reconcile-account-id')?.value || window._lumenCurrentDetailCtx?.accountId;
+        const acc = (financeData.customAccounts || []).find((a) => String(a.id) === String(accountId));
+        if (!isRenameAllowedAccount(acc)) return;
+
+        const box = document.getElementById('detail-account-rename-box');
+        const inp = document.getElementById('detail-account-rename-input');
+        if (!box || !inp) return;
+
+        const isVisible = !box.classList.contains('hidden');
+        if (isVisible) {
+            closeRenameBox();
+            return;
+        }
+
+        inp.value = getCleanLabel(acc.name || acc.id);
+        box.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            inp.focus();
+            try { inp.select(); } catch (_) {}
+        });
+    };
+
+    const saveRenamedAccount = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return;
+        const accountId = document.getElementById('reconcile-account-id')?.value || window._lumenCurrentDetailCtx?.accountId;
+        const acc = (financeData.customAccounts || []).find((a) => String(a.id) === String(accountId));
+        if (!isRenameAllowedAccount(acc)) return;
+
+        const inp = document.getElementById('detail-account-rename-input');
+        const newName = String(inp?.value || '').replace(/[<>]/g, '').trim().slice(0, 42);
+        if (!newName) {
+            window.showLumenToast?.('Escribe un nombre válido', 'warning');
+            inp?.focus();
+            return;
+        }
+
+        const currClean = getCleanLabel(acc.name || acc.id);
+        if (newName === currClean) {
+            closeRenameBox();
+            return;
+        }
+
+        const newLower = newName.toLowerCase();
+        const isDuplicate = (financeData.customAccounts || []).some((other) => (
+            String(other.id) !== String(acc.id)
+            && (getCleanLabel(other.name || other.id).toLowerCase() === newLower || String(other.id || '').trim().toLowerCase() === newLower)
+        ));
+        if (isDuplicate) {
+            window.showLumenToast?.('Ya existe otra cuenta, tarjeta o préstamo con ese nombre', 'warning');
+            inp?.focus();
+            return;
+        }
+
+        acc.name = newName;
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+
+        closeRenameBox();
+        if (typeof renderAccountSelects === 'function') renderAccountSelects();
+        if (typeof updateDashboard === 'function') updateDashboard();
+
+        if (acc.category === 'credit_card' && typeof renderCardsBreakdown === 'function') {
+            renderCardsBreakdown(currentBalances);
+        } else if (acc.category === 'debt' && typeof renderDebtsBreakdown === 'function') {
+            let totalLoansDebt = 0;
+            (financeData.customAccounts || []).forEach((item) => {
+                if (item.category === 'debt' && (currentBalances?.[item.id] || 0) > 0) {
+                    totalLoansDebt = round2(totalLoansDebt + currentBalances[item.id]);
+                }
+            });
+            renderDebtsBreakdown(currentBalances, totalLoansDebt);
+        }
+
+        window.syncAndroidHomeWidgets?.();
+        const origin = window._lumenCurrentDetailCtx?.originType || (typeof lastAccountViewOrigin !== 'undefined' ? lastAccountViewOrigin : 'home');
+        if (typeof window.openAccountDetail === 'function') {
+            window.openAccountDetail(acc.id, origin);
+        }
+        window.showLumenToast?.('Nombre actualizado correctamente', 'success');
+    };
+
+    const bindRenameHandlers = () => {
+        const origOpen = window.openAccountDetail;
+        if (typeof origOpen === 'function' && !origOpen._renameWrapped) {
+            const wrapped = function (accountId, originType) {
+                const res = origOpen.apply(this, arguments);
+                syncRenameButtonForAccount(accountId);
+                return res;
+            };
+            wrapped._renameWrapped = true;
+            window.openAccountDetail = wrapped;
+        }
+
+        document.addEventListener('click', (ev) => {
+            if (ev.target?.closest?.('#btn-rename-detail-account')) {
+                ev.preventDefault();
+                openRenameBox();
+                return;
+            }
+            if (ev.target?.closest?.('#btn-save-detail-account-rename')) {
+                ev.preventDefault();
+                saveRenamedAccount();
+                return;
+            }
+            if (ev.target?.closest?.('#btn-cancel-detail-account-rename')) {
+                ev.preventDefault();
+                closeRenameBox();
+            }
+        });
+
+        document.addEventListener('keydown', (ev) => {
+            if (ev.target?.id !== 'detail-account-rename-input') return;
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                saveRenamedAccount();
+            } else if (ev.key === 'Escape') {
+                ev.preventDefault();
+                closeRenameBox();
+            }
+        });
+
+        window.addEventListener('lumen:vault-locked', closeRenameBox);
+    };
+
+    if (typeof queueMicrotask === 'function') {
+        queueMicrotask(bindRenameHandlers);
+    } else {
+        Promise.resolve().then(bindRenameHandlers);
+    }
+})();
+// === FIN RENOMBRAR CUENTAS, TC Y PRESTAMOS ===

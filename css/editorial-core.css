@@ -2561,3 +2561,503 @@ body.no-animations .tx-confirm-wave * {
         animation: none !important;
     }
 }
+
+/* === SUBVISTA CUENTAS Y PRESUPUESTO (.pe-ab-*) === */
+.pe-ab-hero-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 13px 14px;
+    margin: 0 0 16px 0;
+    border-radius: 16px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.pe-ab-hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.55px;
+    color: var(--text-muted);
+}
+
+.pe-ab-hero-kicker svg {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.pe-ab-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pe-ab-kpi-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+}
+
+.pe-ab-kpi-box small {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pe-ab-kpi-box strong {
+    display: block;
+    font-size: 0.7812rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pe-ab-stacked-row {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px 2px;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+}
+
+.pe-ab-stacked-row:first-child {
+    padding-top: 4px;
+}
+
+.pe-ab-stacked-row:last-child {
+    border-bottom: none;
+    padding-bottom: 4px;
+}
+
+.pe-ab-stacked-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pe-ab-stacked-head strong {
+    display: block;
+    font-size: 0.8438rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.26;
+}
+
+.pe-ab-stacked-head small {
+    display: block;
+    font-size: 0.7188rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.pe-ab-badges-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pe-ab-badges-wrap > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1.25;
+}
+
+.pe-ab-inline-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+
+.pe-ab-inline-box.hidden {
+    display: none !important;
+}
+
+.pe-ab-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.pe-ab-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.pe-ab-seg-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 36px;
+    padding: 7px 6px;
+    border-radius: 11px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pe-ab-seg-btn:active {
+    background-color: var(--hover-bg);
+}
+
+.pe-ab-seg-btn.active,
+.pe-ab-seg-btn[aria-checked="true"],
+.pe-ab-seg-btn[aria-pressed="true"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+
+#profile-accounts-budget-view .sim-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#profile-accounts-budget-view .sim-chips-wrap .pe-ab-seg-btn {
+    min-width: fit-content;
+    padding: 7px 10px;
+}
+
+body.no-animations .pe-ab-seg-btn {
+    transition: none !important;
+}
+/* === FIN SUBVISTA CUENTAS Y PRESUPUESTO (.pe-ab-*) === */
+
+/* === PULIDO VISUAL R11 (COLORES TX, TC, RENOMBRAR, TIPOGRAFIA) === */
+/* 1. Colores semánticos de movimiento en "Pestaña inicial al tocar (+)" */
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"].active,
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-checked="true"],
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-pressed="true"] {
+    background-color: rgba(225, 29, 72, 0.11) !important;
+    border-color: rgba(225, 29, 72, 0.38) !important;
+    color: #E11D48 !important;
+}
+
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"].active,
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-checked="true"],
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-pressed="true"] {
+    background-color: rgba(5, 150, 105, 0.11) !important;
+    border-color: rgba(5, 150, 105, 0.38) !important;
+    color: #059669 !important;
+}
+
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"].active,
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-checked="true"],
+#profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-pressed="true"] {
+    background-color: rgba(0, 51, 170, 0.10) !important;
+    border-color: rgba(0, 51, 170, 0.35) !important;
+    color: #0033AA !important;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"].active,
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-checked="true"],
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-pressed="true"] {
+        background-color: rgba(251, 113, 133, 0.16) !important;
+        border-color: rgba(251, 113, 133, 0.42) !important;
+        color: #FB7185 !important;
+    }
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"].active,
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-checked="true"],
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-pressed="true"] {
+        background-color: rgba(0, 196, 159, 0.16) !important;
+        border-color: rgba(0, 196, 159, 0.42) !important;
+        color: #00C49F !important;
+    }
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"].active,
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-checked="true"],
+    html:not([data-color-mode="light"]) #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-pressed="true"] {
+        background-color: rgba(96, 165, 250, 0.16) !important;
+        border-color: rgba(96, 165, 250, 0.42) !important;
+        color: #60A5FA !important;
+    }
+}
+
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"].active,
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"].active,
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-checked="true"],
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="expense"][aria-checked="true"] {
+    background-color: rgba(251, 113, 133, 0.16) !important;
+    border-color: rgba(251, 113, 133, 0.42) !important;
+    color: #FB7185 !important;
+}
+
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"].active,
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"].active,
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-checked="true"],
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="income"][aria-checked="true"] {
+    background-color: rgba(0, 196, 159, 0.16) !important;
+    border-color: rgba(0, 196, 159, 0.42) !important;
+    color: #00C49F !important;
+}
+
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"].active,
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"].active,
+html[data-color-mode="dark"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-checked="true"],
+html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-ab-fab-type="transfer"][aria-checked="true"] {
+    background-color: rgba(96, 165, 250, 0.16) !important;
+    border-color: rgba(96, 165, 250, 0.42) !important;
+    color: #60A5FA !important;
+}
+
+/* 2. Bloque de Cuotas / Fianza al crear compra con Tarjeta de Crédito */
+#cc-installments-box {
+    padding: 12px 13px !important;
+}
+
+#cc-installments-box #tx-cc-details-wrap > div {
+    border-top: 1px solid var(--border-color) !important;
+    padding-top: 12px !important;
+    margin-top: 10px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#cc-installments-box .form-row {
+    margin: 0 !important;
+    gap: 8px !important;
+    align-items: end;
+}
+
+#cc-installments-box .form-group {
+    margin: 0 !important;
+    min-width: 0;
+}
+
+#cc-installments-box .form-group > label {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 0 0 5px 0 !important;
+    line-height: 1.25;
+}
+
+#cc-installments-box input[type="number"],
+#cc-installments-box input[type="text"],
+#cc-installments-box select {
+    width: 100%;
+    min-width: 0;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 6px 10px !important;
+    border-radius: 11px;
+    font-size: 0.8125rem !important;
+    font-weight: 700;
+    box-sizing: border-box;
+    background-color: var(--surface-card);
+}
+
+#cc-installments-box select {
+    padding-right: 26px !important;
+    font-size: 0.7812rem !important;
+}
+
+#cc-installments-box label:has(#trans-zero-interest) {
+    margin: 0 !important;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 11px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    box-sizing: border-box;
+}
+
+#cc-installments-box div:has(> label > #trans-fianza-iva) {
+    margin: 2px 0 2px 0 !important;
+    padding: 2px 2px 0 2px;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#cc-installments-box .dash-strip-grid {
+    margin: 0 !important;
+}
+
+#cc-installments-box #toggle-tx-amort-btn {
+    min-height: 36px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+/* 3. Botón y caja inline para editar nombre de Cuenta, TC y Préstamo */
+.detail-acc-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.detail-acc-rename-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.detail-acc-rename-btn:active,
+.detail-acc-rename-btn:hover {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.detail-acc-rename-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 12px;
+    margin: -4px 0 12px 0;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--accent-border);
+}
+
+.detail-acc-rename-box.hidden {
+    display: none !important;
+}
+
+.detail-acc-rename-box input {
+    width: 100%;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 7px 11px !important;
+    border-radius: 10px;
+    font-size: 0.875rem !important;
+    font-weight: 700;
+    box-sizing: border-box;
+    background-color: var(--surface-card);
+}
+
+.detail-acc-rename-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.detail-acc-rename-actions .btn {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 0.7812rem;
+    border-radius: 10px;
+}
+
+/* 4. Corrección de tamaños de letra grandes y solapamiento en Variación y Nómina */
+#tx-budget-variance-box.tx-variance-box:not(.hidden) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 8px 12px;
+    margin: 0 0 10px 0;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.75rem !important;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-muted);
+    position: relative;
+    z-index: 1;
+}
+
+#tx-budget-variance-box.tx-variance-box b,
+#tx-budget-variance-box.tx-variance-box strong {
+    font-size: 0.7812rem !important;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+#non-salary-items-list .ns-item-name,
+#non-salary-items-list .ns-item-amount {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 6px 11px !important;
+    font-size: 0.8125rem !important;
+    font-weight: 700;
+    border-radius: 10px;
+    box-sizing: border-box;
+}
+
+#non-salary-items-list .ns-item-month {
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 0.75rem !important;
+    font-weight: 700;
+}
+
+#non-salary-items-list .btn-remove-ns-item {
+    width: 38px;
+    height: 38px;
+}
+/* === FIN PULIDO VISUAL R11 === */
