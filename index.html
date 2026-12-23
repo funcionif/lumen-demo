@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0B0F19" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Lumen">
-    <title>Lumen &bull; Demo Interactiva</title>
+    <title>Lumen - Demo Interactiva</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://localhost capacitor://localhost; script-src 'self' https://localhost capacitor://localhost https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://localhost capacitor://localhost https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; font-src 'self' data: https://localhost capacitor://localhost; connect-src 'self' https://localhost capacitor://localhost blob: data: https://www.datos.gov.co https://open.er-api.com https://api.frankfurter.app https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://www.googletagmanager.com; worker-src 'self' blob: https://localhost capacitor://localhost; manifest-src 'self' https://localhost capacitor://localhost; object-src 'none'; base-uri 'self'; form-action 'self';">
@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.1-r13"></script>
-    <script src="demo-data.js?v=2.3.1-r13"></script>
-    <script src="demo-showcase.js?v=2.3.1-r13"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.1-r13"></script>
-    <script src="security.js?v=2.3.1-r13"></script>
-    <script src="theme.js?v=2.3.1-r13"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/views.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.1-r13">
-    <link rel="stylesheet" href="css/components.css?v=2.3.1-r13">
+    <script src="demo-analytics.js?v=2.3.2-r12"></script>
+    <script src="demo-data.js?v=2.3.2-r12"></script>
+    <script src="demo-showcase.js?v=2.3.2-r12"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.2-r12"></script>
+    <script src="security.js?v=2.3.2-r12"></script>
+    <script src="theme.js?v=2.3.2-r12"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/views.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r12">
+    <link rel="stylesheet" href="css/components.css?v=2.3.2-r12">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -212,7 +212,7 @@
     </style>
 </head>
 <body class="app-locked">
-    <!-- SPLASH ANIMADO DE APERTURA (CAMBIA "adaptive" POR "vivid" SI QUIERES FONDO 100% RELLENO ESTILO NU/DAVIPLATA) -->
+    <!-- SPLASH ANIMADO DE APERTURA (CAMBIA "adaptive" POR "vivid" SI QUIERES FONDO 100% RELLENO ESTILO BANCA MÓVIL) -->
     <div id="lumen-splash-screen" data-splash-variant="adaptive" aria-hidden="true">
         <div style="display:flex; flex-direction:column; align-items:center; gap:16px;">
             <div class="lumen-splash-tile">
@@ -272,7 +272,7 @@
                 <div id="welcome-step-1">
                     <div class="auth-brand-bar">
                         <span class="auth-brand-name">Función IF</span>
-                        <span class="drawer-version-pill">v2.3.0</span>
+                        <span class="drawer-version-pill">v2.3.2</span>
                     </div>
 
                     <div class="welcome-isologo">
@@ -420,7 +420,7 @@
             <div id="login-view" class="hidden">
                 <div class="auth-brand-bar">
                     <span class="auth-brand-name">Función IF</span>
-                    <span class="drawer-version-pill">v2.3.0</span>
+                    <span class="drawer-version-pill">v2.3.2</span>
                 </div>
                 <div class="lock-icon">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -807,7 +807,7 @@
                     <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <h2>Lumen</h2>
-                <button type="button" id="drawer-version-btn" class="drawer-version-pill" title="Ver notas de versión">v2.3.1</button>
+                <button type="button" id="drawer-version-btn" class="drawer-version-pill" title="Ver notas de versión">v2.3.2</button>
             </div>
             <button type="button" id="close-drawer-btn" class="drawer-close-btn" aria-label="Cerrar menú">✕</button>
         </div>
@@ -1029,7 +1029,7 @@
 
             <button type="button" class="drawer-item" id="drawer-pc-bridge" data-lumen-cmd="openPcBridgeModal" data-lumen-args="[]" data-track="drawer_pc_bridge">
                 <div class="drawer-item-left">
-                    <span class="drawer-icon-box" style="background: rgba(0, 196, 159, 0.14); color: var(--accent);">
+                    <span class="drawer-icon-box" style="background: rgba(0, 196, 159, 0.14); color: #2563EB;">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                     </span>
                     <span>Lumen en PC</span>
@@ -1058,11 +1058,17 @@
                     <span class="drawer-chevron" style="transform: rotate(-90deg);">▼</span>
                 </button>
                 <div id="drawer-config-sub" class="drawer-accordion-content hidden" style="padding-left: 16px;">
+                    <button type="button" class="drawer-sub-item" id="drawer-dian-radar">
+                        <span class="drawer-icon-box" style="width:28px; height:28px; background: rgba(29, 78, 216, 0.12); color: #1d4ed8;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        </span>
+                        <span>Radar DIAN y Contador</span>
+                    </button>
                     <button type="button" class="drawer-sub-item" id="drawer-tax">
                         <span class="drawer-icon-box" style="width:28px; height:28px; background: rgba(245, 158, 11, 0.14); color: #f59e0b;">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                         </span>
-                        <span>Parámetros UVT / SMMLV</span>
+                        <span>Parámetros Legales y SFC</span>
                     </button>
                     <button type="button" class="drawer-sub-item" id="drawer-backup">
                         <span class="drawer-icon-box" style="width:28px; height:28px; background: rgba(100, 116, 139, 0.16); color: #94a3b8;">
@@ -1109,7 +1115,7 @@
                         <span>Política de Privacidad</span>
                     </button>
                     <button type="button" class="drawer-sub-item" id="drawer-system-storage">
-                        <span class="drawer-icon-box" style="width:28px; height:28px; color: var(--accent);">
+                        <span class="drawer-icon-box" style="width:28px; height:28px; color: #2563EB;">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
                         </span>
                         <span>Estado de Memoria</span>
@@ -1800,7 +1806,7 @@
 <!-- PIE DE PÁGINA CLICABLE EN INICIO -->
     <footer class="main-app-footer" style="justify-content: center;">
         <button type="button" id="home-version-btn" class="version-footer-btn" title="Ver notas de versión y novedades">
-            &copy; 2026 Función IF • v2.3.1
+            &copy; 2026 Función IF • v2.3.2
         </button>
     </footer>
 
@@ -2159,14 +2165,14 @@
                         </div>
                     </div>
 
-                    <!-- 4B. BLOQUE ASIGNACIÓN DE PAGO A PASIVOS EN TRANSFERENCIA -->
+                    <!-- 4B. BLOQUE BIDIRECCIONAL DE LIQUIDACION A PASIVOS EN TRANSFERENCIA -->
                     <div id="transfer-debt-allocation-box" class="glass-sub-box hidden">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                             <strong style="font-size:0.7812rem; display:inline-flex; align-items:center; gap:6px;">
                                 <span style="color:var(--accent); display:inline-flex;">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                                 </span>
-                                <span>Aplicación del Abono</span>
+                                <span>Aplicaci&oacute;n del Abono</span>
                             </strong>
                             <span id="transfer-alloc-badge" class="widget-badge">0 selec.</span>
                         </div>
@@ -2176,6 +2182,7 @@
                                 <select id="transfer-payment-mode">
                                     <option value="installments">Cuota(s) del mes</option>
                                     <option value="extraordinary">Abono extraordinario a capital</option>
+                                    <option value="full_payoff">Pago total / Liquidar deuda</option>
                                 </select>
                             </div>
                             <div class="form-group hidden" id="extraordinary-strategy-group">
@@ -2188,12 +2195,76 @@
                         </div>
                         <div id="transfer-pending-items-list"></div>
 
-                        <div class="form-group" style="margin-top:8px; margin-bottom:4px; padding-top:8px; border-top:1px dashed var(--border-color);">
-                            <label style="font-size:0.6562rem;">Intereses / Seguros / Cargos extra ($ • Opc.)</label>
-                            <input type="text" id="transfer-extra-charges" class="money-input" inputmode="decimal" placeholder="0,00 (No abona a capital)">
+                        <div id="transfer-settlement-buckets" class="tx-settle-buckets">
+                            <div class="tx-settle-grid">
+                                <div class="form-group">
+                                    <label for="transfer-settle-principal">Abono a Capital ($)</label>
+                                    <input type="text" id="transfer-settle-principal" class="money-input" inputmode="decimal" placeholder="0,00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="transfer-settle-interest">Intereses ($)</label>
+                                    <input type="text" id="transfer-settle-interest" class="money-input" inputmode="decimal" placeholder="0,00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="transfer-settle-fees">Fianza / Seguros / Manejo ($)</label>
+                                    <input type="text" id="transfer-settle-fees" class="money-input" inputmode="decimal" placeholder="0,00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="transfer-settle-fees-desc">Motivo del cargo</label>
+                                    <input type="text" id="transfer-settle-fees-desc" maxlength="44" placeholder="Ej. Fianza o seguro">
+                                </div>
+                            </div>
+                            <input type="hidden" id="transfer-extra-charges" value="">
+                            <div id="transfer-bidir-diff-bar" class="tx-settle-diff-bar hidden"></div>
                         </div>
 
                         <small id="transfer-allocation-summary" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:6px;"></small>
+                    </div>
+
+                    <!-- 4C. DESPRENDIBLE Y DESCUENTOS DE NOMINA EN INGRESO DE SALARIO -->
+                    <div id="tx-payroll-settlement-box" class="glass-sub-box hidden">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                            <strong style="font-size:0.7812rem; display:inline-flex; align-items:center; gap:6px; color:var(--text-main);">
+                                <span style="color:var(--sem-income); display:inline-flex;">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                </span>
+                                <span>Descuentos de N&oacute;mina (Colilla)</span>
+                            </strong>
+                            <select id="tx-payroll-period-select" class="tx-payroll-period-sel" aria-label="Periodo de nomina">
+                                <option value="M">Mensual</option>
+                                <option value="1Q">1ra Quincena</option>
+                                <option value="2Q">2da Quincena</option>
+                            </select>
+                        </div>
+                        <div class="tx-settle-grid" style="margin-bottom:8px;">
+                            <div class="form-group" style="grid-column:1 / -1;">
+                                <label for="tx-payroll-base-net">Neto laboral antes de libranzas y ahorros ($)</label>
+                                <input type="text" id="tx-payroll-base-net" class="money-input" inputmode="decimal" placeholder="0,00">
+                            </div>
+                        </div>
+                        <div id="tx-payroll-items-list" class="tx-payroll-items-list"></div>
+                        <small id="tx-payroll-settlement-summary" style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:6px;"></small>
+                    </div>
+
+                    <!-- 4D. RECARGO / INTERES DE MORA / COMISION OPCIONAL EN GASTOS -->
+                    <div id="tx-expense-surcharge-box" class="tx-surcharge-box hidden">
+                        <button type="button" id="btn-toggle-expense-surcharge" class="tx-surcharge-toggle" aria-expanded="false">
+                            <span>+ Separar inter&eacute;s de mora, recargo o comisi&oacute;n</span>
+                            <span id="tx-expense-surcharge-badge" class="tx-surcharge-pill hidden">Activo</span>
+                        </button>
+                        <div id="tx-expense-surcharge-fields" class="tx-settle-grid hidden" style="margin-top:8px;">
+                            <div class="form-group">
+                                <label for="tx-expense-surcharge-amount">Mora / Comisi&oacute;n ($)</label>
+                                <input type="text" id="tx-expense-surcharge-amount" class="money-input" inputmode="decimal" placeholder="0,00">
+                            </div>
+                            <div class="form-group">
+                                <label for="tx-expense-surcharge-desc">Concepto financiero</label>
+                                <input type="text" id="tx-expense-surcharge-desc" maxlength="44" placeholder="Ej. Interes de mora">
+                            </div>
+                            <small id="tx-expense-surcharge-hint" style="grid-column:1 / -1; font-size:0.6562rem; color:var(--text-muted); line-height:1.35;">
+                                El gasto base va a su categor&iacute;a real y el recargo se registra aparte en <b>Cuotas / Intereses</b> sin alterar el total pagado.
+                            </small>
+                        </div>
                     </div>
 
                     <!-- 5. BANDEJA HORIZONTAL DE HERRAMIENTAS OPCIONALES -->
@@ -4295,7 +4366,7 @@
                             </div>
                         </details>
 
-                        <div class="form-group"><input type="text" id="new-card-name" placeholder="Nombre (Ej. Visa Nu)" required aria-label="Nombre de la tarjeta de crédito"></div>
+                        <div class="form-group"><input type="text" id="new-card-name" placeholder="Nombre (Ej. Tarjeta Principal)" required aria-label="Nombre de la tarjeta de crédito"></div>
                         <div class="form-row">
                             <div class="form-group"><label>Cupo Total ($)</label><input type="text" id="new-card-limit" class="money-input" inputmode="decimal" placeholder="Ej. 5.000.000" required></div>
                             <div class="form-group"><label>Deuda Actual (Opcional)</label><input type="text" id="new-card-debt" class="money-input" inputmode="decimal" placeholder="0,00"></div>
@@ -4653,7 +4724,7 @@
                                     </button>
                                     <select id="new-debt-fianza-mode" class="hidden" aria-hidden="true" tabindex="-1">
                                         <option value="deduct_from_disbursement">Descontar del desembolso (Libranza / Banco)</option>
-                                        <option value="add_to_principal">Sumar al capital financiado (Addi / Cupo)</option>
+                                        <option value="add_to_principal">Sumar al capital financiado (Cupo / BNPL)</option>
                                     </select>
                                 </div>
                                 <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.6875rem; color:var(--text-muted); font-weight:600; margin:-2px 0 10px 0; cursor:pointer;">
@@ -4788,7 +4859,7 @@
                                         </div>
                                         <div style="display:flex; align-items:flex-start; gap:8px; padding-top:8px; border-top:1px dashed var(--border-color);">
                                             <span style="width:18px; height:18px; border-radius:50%; background:var(--sem-alert-soft); color:var(--sem-alert); font-size:0.625rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">2</span>
-                                            <div><strong style="color:var(--text-main);">Prestar Cupo (Addi), Tarjeta o Crédito:</strong> Elige esa obligación en <i>¿De dónde salió?</i>. Ocupa tu cupo legal pero queda respaldado 1 a 1 por cobrar (Patrimonio Neto $0). Al cobrar eliges si <b>pagó directo a la entidad</b> o si te transfirió a ti.</div>
+                                            <div><strong style="color:var(--text-main);">Prestar Cupo (BNPL), Tarjeta o Crédito:</strong> Elige esa obligación en <i>¿De dónde salió?</i>. Ocupa tu cupo legal pero queda respaldado 1 a 1 por cobrar (Patrimonio Neto $0). Al cobrar eliges si <b>pagó directo a la entidad</b> o si te transfirió a ti.</div>
                                         </div>
                                         <div style="display:flex; align-items:flex-start; gap:8px; padding-top:8px; border-top:1px dashed var(--border-color);">
                                             <span style="width:18px; height:18px; border-radius:50%; background:var(--sem-alert-soft); color:var(--sem-alert); font-size:0.625rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">3</span>
@@ -4834,7 +4905,7 @@
                                 <select id="new-recv-account" class="hidden" aria-hidden="true" tabindex="-1"></select>
                             </div>
 
-                            <!-- CONTROLES DINÁMICOS DE CRÉDITO PUENTE (ADDI / TARJETA / PRÉSTAMO) -->
+                            <!-- CONTROLES DINÁMICOS DE CRÉDITO PUENTE (BNPL / TARJETA / PRÉSTAMO) -->
                             <div id="new-recv-bridge-box" class="glass-sub-box hidden" style="margin-bottom:12px; padding:11px 12px; border-color:color-mix(in srgb, var(--accent) 32%, var(--border-color));">
                                 <div class="form-group" style="margin-bottom:8px;">
                                     <label style="font-size:0.6562rem;">¿Cómo pagará esta persona?</label>
@@ -5174,7 +5245,7 @@
 
                         <div class="form-group">
                             <label id="label-new-sub-name">Nombre / Servicio o Gasto Fijo</label>
-                            <input type="text" id="new-sub-name" placeholder="Ej. Internet, Celular, iCloud, Administración" required>
+                            <input type="text" id="new-sub-name" placeholder="Ej. Internet, Celular, Nube, Administración" required>
                         </div>
                         <div class="form-row" style="grid-template-columns: 1.55fr 0.85fr;">
                             <div class="form-group">
@@ -5651,6 +5722,22 @@
                             <span class="profile-menu-arrow" aria-hidden="true">›</span>
                         </button>
 
+                        <button type="button" class="profile-menu-btn" id="menu-dian-radar-btn">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:rgba(29,78,216,0.12); color:#1d4ed8;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Radar DIAN y Contador</strong>
+                                    <small id="menu-dian-radar-sub">Topes de renta, Cédula General y exportación</small>
+                                </div>
+                            </div>
+                            <div class="profile-row-end">
+                                <span id="menu-dian-status-badge" class="profile-row-pill">Renta</span>
+                                <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                            </div>
+                        </button>
+
                         <button type="button" class="profile-menu-btn" id="menu-tax-params-btn">
                             <div class="profile-row-main">
                                 <span class="profile-menu-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
@@ -5658,7 +5745,7 @@
                                 </span>
                                 <div class="profile-menu-text">
                                     <strong>Parámetros Legales</strong>
-                                    <small id="menu-tax-params-sub">SMMLV, Aux. Transporte y topes del año</small>
+                                    <small id="menu-tax-params-sub">UVT, SMMLV, SFC (Usura) y topes de ley</small>
                                 </div>
                             </div>
                             <div class="profile-row-end">
@@ -5788,7 +5875,7 @@
                         <span>Calificar Lumen</span>
                     </button>
                     <button type="button" id="profile-version-btn" class="version-footer-btn" title="Ver notas de versión y novedades">
-                        &copy; 2026 Función IF • v2.3.0
+                        &copy; 2026 Función IF • v2.3.2
                     </button>
                 </footer>
             </div>
@@ -5800,7 +5887,7 @@
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                         <span>Volver</span>
                     </button>
-                    <button type="button" id="shortcut-to-tax-params-btn" class="mini-action-btn" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; font-size:0.75rem; color:var(--accent); border-color:var(--accent-border);">
+                    <button type="button" id="shortcut-to-tax-params-btn" class="mini-action-btn" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; font-size:0.75rem; color:#059669; border-color:var(--accent-border);">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
                         <span>Topes y UVT</span>
                     </button>
@@ -5815,7 +5902,7 @@
                     <!-- BLOQUE BENTO 1: CONTRATO Y SALARIO BASE -->
                     <div class="glass-sub-box" style="margin:0; padding:13px 14px; border-radius:16px;">
                         <div style="display:flex; align-items:center; gap:7px; margin-bottom:10px;">
-                            <span style="width:24px; height:24px; border-radius:7px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                            <span style="width:24px; height:24px; border-radius:7px; background:color-mix(in srgb, #059669 14%, transparent); color:#059669; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
                             </span>
                             <strong style="font-size:0.7812rem; font-weight:800; color:var(--text-main);">Contrato y Salario Base</strong>
@@ -5878,9 +5965,9 @@
                                     </div>
                                 </div>
 
-                                <div class="switch-row" style="margin-bottom:8px; padding:8px 10px; background:var(--accent-soft); border-radius:11px; border:1px solid var(--accent-border);">
+                                <div class="switch-row" style="margin-bottom:8px; padding:8px 10px; background:rgba(16,185,129,0.14); border-radius:11px; border:1px solid var(--accent-border);">
                                     <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                                        <span style="color:var(--accent); display:flex; flex-shrink:0;">
+                                        <span style="color:#059669; display:flex; flex-shrink:0;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
                                         </span>
                                         <div style="min-width:0;">
@@ -6024,9 +6111,9 @@
                             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:9px;">
                                 <div style="min-width:0; flex:1;">
                                     <strong style="font-size:0.75rem; color:var(--text-main); display:block;">Conceptos No Salariales</strong>
-                                    <small id="non-salary-month-summary" style="display:block; font-size:0.6562rem; color:var(--accent); font-weight:700; margin-top:2px; line-height:1.35;">0 guardados • Activos este mes: $ 0</small>
+                                    <small id="non-salary-month-summary" style="display:block; font-size:0.6562rem; color:#059669; font-weight:700; margin-top:2px; line-height:1.35;">0 guardados • Activos este mes: $ 0</small>
                                 </div>
-                                <button type="button" id="btn-toggle-non-salary-list" class="mini-action-btn hidden" style="padding:5px 9px; font-size:0.6875rem; font-weight:700; color:var(--accent); border-color:var(--accent-border); flex-shrink:0; white-space:nowrap;">
+                                <button type="button" id="btn-toggle-non-salary-list" class="mini-action-btn hidden" style="padding:5px 9px; font-size:0.6875rem; font-weight:700; color:#059669; border-color:var(--accent-border); flex-shrink:0; white-space:nowrap;">
                                     Mostrar ▾
                                 </button>
                             </div>
@@ -6038,7 +6125,7 @@
                             <div id="non-salary-items-list" class="hidden" style="display:flex; flex-direction:column; gap:8px;"></div>
 
                             <details class="changelog-accordion" style="margin-top:8px; background:var(--hover-bg); border:1px solid var(--border-color); border-radius:10px; padding:8px 10px; box-shadow:none;">
-                                <summary style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.6875rem; font-weight:700; color:var(--accent); cursor:pointer;">
+                                <summary style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.6875rem; font-weight:700; color:#059669; cursor:pointer;">
                                     <span style="display:inline-flex; align-items:center; gap:6px; line-height:1.3;">
                                         <svg style="flex-shrink:0;" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                                         <span>¿Cómo aplica la Ley 1393 (40%) y la Retefuente?</span>
@@ -6056,7 +6143,7 @@
                                         <span>Solo los ítems con el check <b>"Base Retefuente"</b> activo suman a tu ingreso gravable mensual.</span>
                                     </div>
                                     <div style="padding:10px 11px; border-radius:11px; background:var(--card-bg); border:1px solid color-mix(in srgb, var(--accent) 28%, var(--border-color));">
-                                        <strong style="display:block; color:var(--accent); margin-bottom:8px;">Ejemplos prácticos <span style="white-space:nowrap;">(Base $ 5.000.000):</span></strong>
+                                        <strong style="display:block; color:#059669; margin-bottom:8px;">Ejemplos prácticos <span style="white-space:nowrap;">(Base $ 5.000.000):</span></strong>
 
                                         <!-- Ejemplo 1: No excede -->
                                         <div style="padding:9px 10px; border-radius:10px; background:rgba(16, 185, 129, 0.06); border:1px solid rgba(16, 185, 129, 0.25); margin-bottom:8px; font-size:0.6562rem; display:flex; flex-direction:column; gap:4px;">
@@ -6149,7 +6236,7 @@
                         </div>
 
                         <details class="changelog-accordion" style="margin:0; padding:9px 11px; border-radius:11px; background:var(--card-bg); border:1px solid var(--border-color); box-shadow:none;">
-                            <summary style="color:var(--accent); font-size:0.7188rem; font-weight:700;">
+                            <summary style="color:#059669; font-size:0.7188rem; font-weight:700;">
                                 <span style="display:inline-flex; align-items:center; gap:6px;">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                     Alivios Tributarios / Deducciones (Opcional)
@@ -6339,7 +6426,7 @@
                         <!-- BLOQUE BENTO 2: CESANTÍAS E INTERESES -->
                         <div class="glass-sub-box" style="margin:0; padding:12px 13px; border-radius:16px;">
                             <div style="display:flex; align-items:center; gap:6px; margin-bottom:9px;">
-                                <span style="width:22px; height:22px; border-radius:6px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                <span style="width:22px; height:22px; border-radius:6px; background:color-mix(in srgb, #059669 14%, transparent); color:#059669; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>
                                 </span>
                                 <strong style="font-size:0.75rem; font-weight:800; color:var(--text-main);">Cesantías y Rendimientos</strong>
@@ -6401,7 +6488,7 @@
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:8px; border-top:1px dashed rgba(16,185,129,0.28);">
                                 <div>
                                     <span style="font-size:0.625rem; color:var(--text-muted); display:block;">Días año (Ces. / Vac.)</span>
-                                    <strong id="liq-days-year" style="font-size:0.7812rem; color:var(--accent); font-weight:800; white-space:nowrap;">0 días</strong>
+                                    <strong id="liq-days-year" style="font-size:0.7812rem; color:#059669; font-weight:800; white-space:nowrap;">0 días</strong>
                                 </div>
                                 <div style="text-align:right;">
                                     <span style="font-size:0.625rem; color:var(--text-muted); display:block;">Días semestre (Prima)</span>
@@ -6433,7 +6520,7 @@
                         <!-- BLOQUE BENTO 2: CESANTÍAS E INTERESES PROPORCIONALES -->
                         <div class="glass-sub-box" style="margin:0; padding:12px 13px; border-radius:16px;">
                             <div style="display:flex; align-items:center; gap:6px; margin-bottom:9px;">
-                                <span style="width:22px; height:22px; border-radius:6px; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                <span style="width:22px; height:22px; border-radius:6px; background:color-mix(in srgb, #059669 14%, transparent); color:#059669; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>
                                 </span>
                                 <strong style="font-size:0.75rem; font-weight:800; color:var(--text-main);">Cesantías y Rendimientos</strong>
@@ -6452,7 +6539,7 @@
                             </div>
 
                             <!-- Fila Intereses Prop. -->
-                            <div class="liq-item-card" style="background:transparent; border:none; padding:0; margin:0; box-shadow:none; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                            <div class="liq-item-card" style="background:transparent; border:none; border-radius:0; overflow:visible; padding:0; margin:0; box-shadow:none; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                                 <div style="min-width:0; flex:1;">
                                     <strong style="font-size:0.7812rem; color:var(--text-main); display:block;">Int. Cesantías Prop.</strong>
                                     <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.35;">12% sobre cesantías acumuladas</small>
@@ -6495,7 +6582,7 @@
 
                         <!-- RECORDATORIO LEGAL DE PROMEDIOS (ART. 253, 306 Y 192 CST) -->
                         <details id="legal-average-reminder-box" class="changelog-accordion" style="margin-top:10px; border-color: var(--accent-border);">
-                            <summary style="color: var(--accent);">
+                            <summary style="color: #059669;">
                                 <span style="display:flex; align-items:center; gap:7px; min-width:0;">
                                     <svg style="flex-shrink:0;" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                                     <span>Cómo se calculan tus bases y promedios (Ley Colombia)</span>
@@ -6539,7 +6626,7 @@
                     </details>
 
                     <details class="changelog-accordion" style="margin-top:10px;">
-                        <summary style="color:var(--accent);">
+                        <summary style="color:#059669;">
                             <span style="display:inline-flex; align-items:center; gap:6px;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                                 Simulador de Bonificación Ocasional
@@ -6567,140 +6654,260 @@
                 </div>
             </div>
 
-            <!-- SUBVISTA PARÁMETROS TRIBUTARIOS (BENTO) -->
-            <div id="profile-tax-params-view" class="profile-body hidden" style="overflow-y:auto;">
+            <!-- SUBVISTA RADAR DIAN Y PAQUETE PARA EL CONTADOR (EDITORIAL 3 PESTAÑAS) -->
+            <div id="profile-dian-radar-view" class="profile-body hidden" data-dian-pane="renta" style="overflow-y:auto;">
+                <div class="pe-legacy-hidden">
+                    <button type="button" id="back-from-dian-radar-btn" class="mini-action-btn">← Volver al Menú</button>
+                    <button type="button" id="shortcut-dian-to-tax-params-btn" class="mini-action-btn">UVT y SFC</button>
+                </div>
+
+                <div class="pe-salary-sticky-bar">
+                    <div id="dian-editorial-switcher" class="segmented-control is-three pe-salary-switcher" role="tablist" aria-label="Secciones de Radar DIAN">
+                        <button type="button" class="segmented-btn active" role="tab" data-dian-pane="renta" aria-selected="true"><span id="dian-tab-lbl-renta">Renta 2026</span></button>
+                        <button type="button" class="segmented-btn" role="tab" data-dian-pane="compare" aria-selected="false"><span id="dian-tab-lbl-compare">2026 vs. 2027</span></button>
+                        <button type="button" class="segmented-btn" role="tab" data-dian-pane="accountant" aria-selected="false">Contador</button>
+                    </div>
+                </div>
+
+                <div class="pe-dian-pane" data-dian-pane-body="renta">
+                    <p class="pe-lead">
+                        Monitorea tus topes UVT proyectados y el estimado de tu Cédula General según tus registros en Lumen.
+                    </p>
+                    <section class="pe-section" aria-label="Proyección de Renta">
+                        <div id="renta-proj-details" class="pe-renta-host"></div>
+                    </section>
+                </div>
+
+                <div class="pe-dian-pane" data-dian-pane-body="compare">
+                    <div id="interannual-tax-comp-box" class="pe-section"></div>
+                </div>
+
+                <div class="pe-dian-pane" data-dian-pane-body="accountant">
+                    <div id="dian-accountant-host"></div>
+                </div>
+            </div>
+
+            <!-- SUBVISTA PARÁMETROS LEGALES Y SFC (NUEVA IDENTIDAD EDITORIAL MATE) -->
+            <div id="profile-tax-params-view" class="profile-body hidden" data-tax-pane="base" style="overflow-y:auto;">
                 <div class="pe-legacy-hidden">
                     <button type="button" id="back-from-tax-params-btn" class="mini-action-btn">← Volver al Menú</button>
                     <button type="button" id="btn-reset-tax-params-2026" class="mini-action-btn">↺ Valores Base</button>
                 </div>
 
-                <p class="pe-lead">
-                    Monitorea tus topes de Renta y actualiza los valores oficiales del año. Todos los cálculos se ajustan automáticamente.
-                </p>
+                <div class="pe-salary-sticky-bar">
+                    <div id="tax-params-editorial-switcher" class="segmented-control is-three pe-salary-switcher" role="tablist" aria-label="Secciones de Parámetros Legales">
+                        <button type="button" class="segmented-btn active" role="tab" data-tax-pane="base" aria-selected="true">Año y UVT</button>
+                        <button type="button" class="segmented-btn" role="tab" data-tax-pane="sfc" aria-selected="false">Tasas SFC</button>
+                        <button type="button" class="segmented-btn" role="tab" data-tax-pane="caps" aria-selected="false">Topes de Ley</button>
+                    </div>
+                </div>
 
-                <form id="tax-params-form" class="data-form pe-stack" style="gap:18px; margin:0;">
-                    <!-- SECCIÓN 1: RADAR DE TOPES DIAN (PROYECCIÓN RENTA) -->
-                    <section class="pe-section" aria-label="Proyección de Renta">
-                        <div id="renta-proj-details" class="pe-renta-host">
-                            <!-- Se llena dinámicamente desde view-nomina.js -->
-                        </div>
-                    </section>
-
-                    <!-- SECCIÓN 2: INDICADORES OFICIALES DEL AÑO -->
-                    <section class="pe-section" aria-label="Indicadores Oficiales del Año">
-                        <div class="pe-section-head">
-                            <span class="pe-section-label">
-                                <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                </span>
-                                <span>Indicadores Oficiales del Año</span>
+                <form id="tax-params-form" class="data-form pe-tax-editorial-form" style="margin:0;">
+                    <div class="pe-tax-pane" data-tax-pane-body="base">
+                        <div class="pe-ab-hero-card" style="margin:0;" aria-label="Equivalencias activas del año">
+                            <span class="pe-ab-hero-kicker">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <span>Referencia legal activa</span>
                             </span>
-                        </div>
-
-                        <div class="form-row" style="gap:10px;">
-                            <div class="form-group">
-                                <label>Año Vigencia</label>
-                                <input type="number" id="param-tax-year" min="2020" max="2099">
-                            </div>
-                            <div class="form-group">
-                                <label>Valor UVT ($)</label>
-                                <input type="text" id="param-uvt" class="money-input" inputmode="decimal">
-                            </div>
-                        </div>
-
-                        <div class="form-row" style="gap:10px;">
-                            <div class="form-group">
-                                <label>SMMLV Año ($)</label>
-                                <input type="text" id="profile-smmlv" class="money-input" inputmode="decimal">
-                            </div>
-                            <div class="form-group">
-                                <label>Aux. Transporte ($)</label>
-                                <input type="text" id="profile-transport-aid" class="money-input" inputmode="decimal">
+                            <div class="pe-ab-kpi-grid">
+                                <div class="pe-ab-kpi-box">
+                                    <small>1.400 UVT</small>
+                                    <strong id="tax-kpi-renta-1400" class="privacy-sensitive" style="color:#3b82f6;">$ 0</strong>
+                                </div>
+                                <div class="pe-ab-kpi-box">
+                                    <small>2 SMMLV</small>
+                                    <strong id="tax-kpi-smmlv-2" class="privacy-sensitive" style="color:var(--accent);">$ 0</strong>
+                                </div>
+                                <div class="pe-ab-kpi-box">
+                                    <small>4 SMMLV</small>
+                                    <strong id="tax-kpi-fsp-4" class="privacy-sensitive">$ 0</strong>
+                                </div>
                             </div>
                         </div>
-                    </section>
 
-                    <!-- SECCIÓN 3: TOPES AVANZADOS EN ACORDEONES PLEGABLES -->
-                    <section class="pe-section" aria-label="Topes Tributarios y Seguridad Social">
-                        <details class="pe-accordion">
-                            <summary class="pe-accordion-sum">
+                        <section class="pe-section" aria-label="Indicadores Oficiales del Año">
+                            <div class="pe-section-head">
                                 <span class="pe-section-label">
-                                    <span class="pe-sec-icon" style="background:rgba(16,185,129,0.14); color:var(--positive);">
+                                    <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                    </span>
+                                    <span>Indicadores del Año</span>
+                                </span>
+                                <button type="button" id="shortcut-tax-to-dian-radar-btn" class="pe-head-pill-link"><span>Radar DIAN</span><span aria-hidden="true">›</span></button>
+                            </div>
+                            <p class="pe-section-desc">Al actualizar estos cuatro valores, Lumen recalcula tus topes de renta, nómina, prestaciones y 4×1000 exento.</p>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="param-tax-year">Año de vigencia</label>
+                                    <input type="number" id="param-tax-year" min="2020" max="2099">
+                                </div>
+                                <div class="form-group">
+                                    <label for="param-uvt">Valor UVT ($)</label>
+                                    <input type="text" id="param-uvt" class="money-input" inputmode="decimal">
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="profile-smmlv">SMMLV del año ($)</label>
+                                    <input type="text" id="profile-smmlv" class="money-input" inputmode="decimal">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profile-transport-aid">Auxilio de transporte ($)</label>
+                                    <input type="text" id="profile-transport-aid" class="money-input" inputmode="decimal">
+                                </div>
+                            </div>
+
+
+                        </section>
+                    </div>
+
+                    <div class="pe-tax-pane" data-tax-pane-body="sfc">
+                        <section id="sfc-tibc-accordion" class="pe-section" aria-label="Referencia SFC TIBC y Tasa de Usura">
+                            <div class="pe-section-head">
+                                <span class="pe-section-label">
+                                    <span class="pe-sec-icon" style="background:rgba(59,130,246,0.14); color:#3b82f6;">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                    </span>
+                                    <span>Tasa Bancaria (TIBC) y Usura</span>
+                                </span>
+                                <span class="pe-section-meta">Opcional</span>
+                            </div>
+                            <p class="pe-section-desc">Consulta la certificación vigente en datos abiertos o edítala manualmente para activar el aviso referencial de usura.</p>
+
+                            <div id="sfc-tibc-status-strip" class="sfc-status-strip">
+                                Sin consultar · Los simuladores muestran equivalencia % E.A. ↔ % M.V. sin alerta de usura hasta que consultes o ingreses la referencia vigente.
+                            </div>
+
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" id="btn-sync-sfc-tibc" class="btn btn-primary" style="flex:1; min-height:40px; font-size:0.75rem;">
+                                    Consultar TIBC oficial (SFC)
+                                </button>
+                                <button type="button" id="btn-clear-sfc-tibc" class="btn btn-secondary" style="min-height:40px; padding:0 14px; font-size:0.7188rem;">
+                                    Limpiar
+                                </button>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="sfc-ibc-consumo">IBC Consumo y Ordinario (% E.A.)</label>
+                                    <input type="text" id="sfc-ibc-consumo" inputmode="decimal" placeholder="Vacío = sin validar">
+                                    <small id="sfc-usura-consumo-hint" class="tax-uvt-hint" style="display:block; margin-top:2px;"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="sfc-ibc-bajo-monto">IBC Bajo Monto (% E.A.)</label>
+                                    <input type="text" id="sfc-ibc-bajo-monto" inputmode="decimal" placeholder="Vacío = sin validar">
+                                    <small id="sfc-usura-bajo-monto-hint" class="tax-uvt-hint" style="display:block; margin-top:2px;"></small>
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="sfc-ibc-prod-mayor">IBC Prod. Mayor Monto (% E.A.)</label>
+                                    <input type="text" id="sfc-ibc-prod-mayor" inputmode="decimal" placeholder="Vacío = sin validar">
+                                    <small id="sfc-usura-prod-mayor-hint" class="tax-uvt-hint" style="display:block; margin-top:2px;"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="sfc-valid-to">Vigencia hasta</label>
+                                    <input type="date" id="sfc-valid-to">
+                                    <small class="tax-uvt-hint" style="display:block; margin-top:2px;">Al vencer, la alerta se pausa</small>
+                                </div>
+                            </div>
+
+                            <div id="sfc-extra-modalities-box" class="sfc-extra-list hidden"></div>
+
+                            <button type="button" id="btn-save-sfc-tibc-manual" class="btn btn-secondary" style="width:100%; min-height:40px; font-size:0.75rem;">
+                                Guardar referencia SFC manual
+                            </button>
+
+                            <div class="lumen-notice" role="note">
+                                <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                                <div><strong>Aviso referencial:</strong> Al pulsar «Consultar TIBC oficial», Lumen realiza una petición pública voluntaria en solo lectura (<code>GET</code> sin datos personales) a <code>datos.gov.co</code> (Superintendencia Financiera, <code>pare-7x5i</code>). La tasa de usura referencial se estima como <code>1,5 × IBC</code> según modalidad y se pausa automáticamente al vencer su vigencia. No aplica a crédito hipotecario/vivienda (regido por el Banco de la República) ni reemplaza la resolución oficial de la SFC ni asesoría financiera o jurídica.</div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <div class="pe-tax-pane" data-tax-pane-body="caps">
+                        <section class="pe-section" aria-label="Topes Ley 2277 y Retefuente">
+                            <div class="pe-section-head">
+                                <span class="pe-section-label">
+                                    <span class="pe-sec-icon" style="background:rgba(0,196,159,0.14); color:#00C49F;">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                                     </span>
-                                    <span>Topes Ley 2277 / Retefuente (UVT)</span>
+                                    <span>Topes Ley 2277 y Retefuente</span>
                                 </span>
-                                <span class="pe-accordion-chev" aria-hidden="true">▾</span>
-                            </summary>
+                                <span class="pe-section-meta">En UVT</span>
+                            </div>
+                            <p class="pe-section-desc">Límites legales en UVT para rentas exentas y deducciones en la depuración mensual y anual.</p>
 
-                            <div class="pe-accordion-body">
-                                <div class="form-row" style="gap:10px;">
-                                    <div class="form-group">
-                                        <label>Tope 25% Exento (Año)</label>
-                                        <input type="text" id="param-exempt25-annual-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-exempt25-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Tope Global 40% (Año)</label>
-                                        <input type="text" id="param-global40-annual-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-global40-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="param-exempt25-annual-uvt">Tope 25% Exento (Año)</label>
+                                    <input type="text" id="param-exempt25-annual-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-exempt25-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="param-global40-annual-uvt">Tope Global 40% (Año)</label>
+                                    <input type="text" id="param-global40-annual-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-global40-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="param-prepaid-monthly-uvt">Med. Prepagada (Mes)</label>
+                                    <input type="text" id="param-prepaid-monthly-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-prepaid-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="param-dependents-monthly-uvt">Dependientes (Mes)</label>
+                                    <input type="text" id="param-dependents-monthly-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-dependents-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="param-housing-monthly-uvt">Int. Vivienda (Mes)</label>
+                                    <input type="text" id="param-housing-monthly-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-housing-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="param-voluntary-annual-uvt">AFC / FVP Vol. (Año)</label>
+                                    <input type="text" id="param-voluntary-annual-uvt" class="money-input" inputmode="decimal">
+                                    <small id="hint-voluntary-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
+                                </div>
+                            </div>
+
+                            <div class="pe-subsection-divider" style="display:flex; flex-direction:column; gap:10px;">
+                                <div class="form-group">
+                                    <label>Consumo Renta Exenta</label>
+                                    <button type="button" id="bento-trigger-param-ret-order" class="bento-select-trigger" data-target-select="param-ret-order" aria-haspopup="listbox">
+                                        <span class="bento-trigger-text">Seleccionar...</span>
+                                        <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                    </button>
+                                    <select id="param-ret-order" class="hidden" aria-hidden="true" tabindex="-1">
+                                        <option value="salary_first">Retención en Salario</option>
+                                        <option value="first_payment">Retención en primer pago realizado</option>
+                                    </select>
                                 </div>
 
-                                <div class="form-row" style="gap:10px;">
-                                    <div class="form-group">
-                                        <label>Med. Prepagada (Mes)</label>
-                                        <input type="text" id="param-prepaid-monthly-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-prepaid-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Dependientes (Mes)</label>
-                                        <input type="text" id="param-dependents-monthly-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-dependents-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
+                                <div class="form-group">
+                                    <label>Evaluación Tope Renta Exenta / Ley 1819</label>
+                                    <button type="button" id="bento-trigger-param-ret-cap-eval" class="bento-select-trigger" data-target-select="param-ret-cap-eval" aria-haspopup="listbox">
+                                        <span class="bento-trigger-text">Seleccionar...</span>
+                                        <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                    </button>
+                                    <select id="param-ret-cap-eval" class="hidden" aria-hidden="true" tabindex="-1">
+                                        <option value="monthly">Mensual (Divide topes entre 12)</option>
+                                        <option value="annual">Anual (Saldo acumulado año corrido)</option>
+                                    </select>
                                 </div>
+                            </div>
 
-                                <div class="form-row" style="gap:10px;">
-                                    <div class="form-group">
-                                        <label>Int. Vivienda (Mes)</label>
-                                        <input type="text" id="param-housing-monthly-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-housing-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>AFC / FVP Vol. (Año)</label>
-                                        <input type="text" id="param-voluntary-annual-uvt" class="money-input" inputmode="decimal">
-                                        <small id="hint-voluntary-cop" class="tax-uvt-hint" style="display:block; margin-top:2px; line-height:1.35;"></small>
-                                    </div>
-                                </div>
-
-                                <div class="pe-subsection-divider" style="display:flex; flex-direction:column; gap:10px;">
-                                    <div class="form-group">
-                                        <label>Consumo Renta Exenta</label>
-                                        <button type="button" id="bento-trigger-param-ret-order" class="bento-select-trigger" data-target-select="param-ret-order" aria-haspopup="listbox">
-                                            <span class="bento-trigger-text">Seleccionar...</span>
-                                            <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                        </button>
-                                        <select id="param-ret-order" class="hidden" aria-hidden="true" tabindex="-1">
-                                            <option value="salary_first">Retención en Salario</option>
-                                            <option value="first_payment">Retención en primer pago realizado</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label>Evaluación Tope Renta Exenta / Ley 1819</label>
-                                        <button type="button" id="bento-trigger-param-ret-cap-eval" class="bento-select-trigger" data-target-select="param-ret-cap-eval" aria-haspopup="listbox">
-                                            <span class="bento-trigger-text">Seleccionar...</span>
-                                            <svg class="bento-trigger-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                        </button>
-                                        <select id="param-ret-cap-eval" class="hidden" aria-hidden="true" tabindex="-1">
-                                            <option value="monthly">Mensual (Divide topes entre 12)</option>
-                                            <option value="annual">Anual (Saldo acumulado año corrido)</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <details class="changelog-accordion" style="margin:4px 0 0 0;">
-                                    <summary style="font-size:0.7188rem; color:var(--accent);">
+                            <details class="pe-ia-guide">
+                                    <summary>
                                         <span style="display:inline-flex; align-items:center; gap:6px;">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                                             <span>¿Cómo funcionan estas reglas de Retefuente?</span>
@@ -6719,38 +6926,38 @@
                                         </div>
                                     </div>
                                 </details>
-                            </div>
-                        </details>
+                        </section>
 
-                        <details class="pe-accordion">
-                            <summary class="pe-accordion-sum">
+                        <section class="pe-section pe-tax-sec-divider" aria-label="Seguridad Social Ley 1393 y FSP">
+                            <div class="pe-section-head">
                                 <span class="pe-section-label">
                                     <span class="pe-sec-icon" style="background:rgba(245,158,11,0.14); color:#d97706;">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                     </span>
                                     <span>Seguridad Social (Ley 1393 y FSP)</span>
                                 </span>
-                                <span class="pe-accordion-chev" aria-hidden="true">▾</span>
-                            </summary>
-                            <div class="pe-accordion-body">
-                                <div class="form-row" style="gap:10px;">
-                                    <div class="form-group">
-                                        <label>Tope Ley 1393 (% No Sal.)</label>
-                                        <input type="text" id="param-non-salary-cap-pct" inputmode="decimal">
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Umbral FSP (SMMLV)</label>
-                                        <input type="text" id="param-fsp-smmlv" inputmode="decimal">
-                                    </div>
+                                <span class="pe-section-meta">IBC laboral</span>
+                            </div>
+                            <p class="pe-section-desc">Tope porcentual de pagos no salariales exentos de IBC y umbral que activa Solidaridad Pensional.</p>
+
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="param-non-salary-cap-pct">Tope Ley 1393 (% No Sal.)</label>
+                                    <input type="text" id="param-non-salary-cap-pct" inputmode="decimal">
+                                </div>
+                                <div class="form-group">
+                                    <label for="param-fsp-smmlv">Umbral FSP (SMMLV)</label>
+                                    <input type="text" id="param-fsp-smmlv" inputmode="decimal">
                                 </div>
                             </div>
-                        </details>
-                    </section>
+                        </section>
+                    </div>
 
-                    <button type="submit" class="btn btn-primary" style="width:100%;">Guardar Parámetros del Año</button>
+                    <div id="tax-params-save-footer" class="pe-tax-save-footer">
+                        <button type="submit" class="btn btn-primary" style="width:100%;">Guardar Parámetros del Año</button>
+                    </div>
                 </form>
             </div>
-
             <!-- SUBVISTA PERSONALIZACIÓN ARMÓNICA (ESTUDIO DE COLOR) -->
             <div id="profile-calc-options-view" class="profile-body hidden" style="overflow-y:auto;">
             <div class="pe-legacy-hidden">
@@ -6841,13 +7048,60 @@
                                 <small>Cubre compras a 1 cuota antes que compras diferidas.</small>
                             </button>
                         </div>
-                        <small class="pe-sim-footnote" style="display:block; margin-top:6px;">
-                            También puedes definir excepciones por tarjeta en <b>Cupo/Tasa › Opciones avanzadas</b>.
-                        </small>
+                                <small class="pe-sim-footnote" style="display:block; margin-top:6px;">
+                                    También puedes definir excepciones por tarjeta en <b>Cupo/Tasa › Opciones avanzadas</b>.
+                                </small>
+                            </div>
+
+                    <div id="calc-extra-credit-rules-wrap">
+                        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <strong style="font-size:0.7812rem; color:var(--text-main);">Causaci&oacute;n de intereses (TC y Rotativos)</strong>
+                                <span class="pe-section-meta">Calendario</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                                <button type="button" data-daycount-choice="30_360" class="pe-choice-card">
+                                    <div class="pe-choice-top">
+                                        <strong>Mes comercial</strong>
+                                        <span class="pe-choice-pill">30/360</span>
+                                    </div>
+                                    <small>Proyecta periodos mensuales uniformes de 30 d&iacute;as en cada cuota.</small>
+                                </button>
+                                <button type="button" data-daycount-choice="act_365" class="pe-choice-card">
+                                    <div class="pe-choice-top">
+                                        <strong>D&iacute;as exactos</strong>
+                                        <span class="pe-choice-pill">Act/365</span>
+                                    </div>
+                                    <small>Calcula intereses seg&uacute;n los d&iacute;as reales desde la fecha de compra o corte (cupos BNPL y bancos CO).</small>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <strong style="font-size:0.7812rem; color:var(--text-main);">Fianza o Aval en Cupos Rotativos (BNPL)</strong>
+                                <span class="pe-section-meta">BNPL / Cupos</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                                <button type="button" data-fianza-mode-choice="per_installment" class="pe-choice-card">
+                                    <div class="pe-choice-top">
+                                        <strong>Por cuota (Fianza/N)</strong>
+                                        <span class="pe-choice-pill">Estándar BNPL</span>
+                                    </div>
+                                    <small>No infla tu capital pendiente ni cobra intereses sobre la fianza; la divide fija en cada cuota.</small>
+                                </button>
+                                <button type="button" data-fianza-mode-choice="capitalize" class="pe-choice-card">
+                                    <div class="pe-choice-top">
+                                        <strong>Al capital inicial</strong>
+                                    </div>
+                                    <small>Suma la fianza al monto de la compra desde el d&iacute;a 1 y amortiza intereses sobre el total.</small>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
-                <!-- SECCIÓN 2: AHORROS Y CDTS -->
+                        <!-- SECCIÓN 2: AHORROS Y CDTS -->
                 <section class="pe-section" aria-label="Ahorros y CDTs">
                     <div class="pe-section-head">
                         <span class="pe-section-label">
@@ -6990,6 +7244,27 @@
                     Ajusta cómo se ven tus cifras en pantalla y actualiza las tasas de cambio para usarlas sin internet.
                 </p>
 
+                <div id="currency-editorial-hero" class="pe-ab-hero-card" aria-label="Resumen de moneda y divisas">
+                    <span class="pe-ab-hero-kicker">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                        <span>Configuración activa</span>
+                    </span>
+                    <div class="pe-ab-kpi-grid">
+                        <div class="pe-ab-kpi-box">
+                            <small>Moneda base</small>
+                            <strong id="curr-hero-base" style="color:var(--accent);">COP</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>USD (TRM)</small>
+                            <strong id="curr-hero-usd" style="color:#3b82f6;">$ 0</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>EUR</small>
+                            <strong id="curr-hero-eur">$ 0</strong>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="pe-stack">
                     <!-- SECCIÓN 1: FORMATO DE CIFRAS -->
                     <section class="pe-section" aria-label="Formato de Cifras">
@@ -7096,7 +7371,9 @@
                                         </span>
                                         <span>Inflación de Referencia (%)</span>
                                     </span>
+                                    <span class="pe-section-meta">Manual · IPC</span>
                                 </div>
+                                <p class="pe-section-desc">Ingresa manualmente el IPC oficial del DANE para calcular el rendimiento real de tus ahorros y CDTs.</p>
                                 <div class="form-row" style="gap:10px;">
                                     <div class="form-group">
                                         <label id="label-inf-prev">Cierre Dic. (%)</label>
@@ -7111,7 +7388,7 @@
 
                             <div style="display:flex; gap:8px;">
                                 <button type="button" id="btn-sync-rates" class="btn btn-secondary" style="flex:1; font-size:0.75rem; color:var(--accent); padding:10px 8px;">
-                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="margin-right:4px;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Consultar
+                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="margin-right:4px;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Consultar USD/EUR
                                 </button>
                                 <button type="button" id="btn-save-rates" class="btn btn-primary" style="flex:1.5; font-size:0.75rem; padding:10px 8px;">Guardar Valores</button>
                             </div>
@@ -7129,6 +7406,27 @@
                 <p class="pe-lead">
                     Configura tu ciclo financiero mensual, avisos de vencimientos y recordatorios en tu calendario.
                 </p>
+
+                <div id="notif-editorial-hero" class="pe-ab-hero-card" aria-label="Resumen de alertas y calendario">
+                    <span class="pe-ab-hero-kicker">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        <span>Resumen de ciclo y avisos</span>
+                    </span>
+                    <div class="pe-ab-kpi-grid">
+                        <div class="pe-ab-kpi-box">
+                            <small>Inicio ciclo</small>
+                            <strong id="notif-hero-cycle" style="color:#3b82f6;">Día 1</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>Notificaciones</small>
+                            <strong id="notif-hero-status" style="color:var(--accent);">Activas</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>Alerta pres.</small>
+                            <strong id="notif-hero-budget">85%</strong>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="pe-stack">
                     <form id="notifications-config-form" class="data-form pe-stack" style="gap:18px; margin:0;">
@@ -7261,6 +7559,27 @@
                     Guarda copias protegidas de tu información, importa movimientos desde Excel o archiva años cerrados.
                 </p>
 
+                <div id="backup-editorial-hero" class="pe-ab-hero-card" aria-label="Estado de respaldo local">
+                    <span class="pe-ab-hero-kicker">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                        <span>Estado de respaldo local</span>
+                    </span>
+                    <div class="pe-ab-kpi-grid">
+                        <div class="pe-ab-kpi-box">
+                            <small>Última copia</small>
+                            <strong id="backup-hero-last" style="color:#3b82f6;">Sin copia</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>Registros</small>
+                            <strong id="backup-hero-count" style="color:var(--accent);">0</strong>
+                        </div>
+                        <div class="pe-ab-kpi-box">
+                            <small>Protección</small>
+                            <strong id="backup-hero-enc">AES-256</strong>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="pe-stack">
                     <!-- SECCIÓN 1: RESPALDO CON CONTRASEÑA -->
                     <section class="pe-section" aria-label="Respaldo Protegido">
@@ -7341,9 +7660,9 @@
                             Carga varios ingresos y gastos de una sola vez usando nuestra plantilla estándar.
                         </p>
 
-                        <details class="changelog-accordion" style="margin-bottom:2px;">
-                            <summary style="font-size:0.75rem; color:var(--positive);">
-                                <span style="display:inline-flex; align-items:center; gap:6px;">
+                        <details class="pe-ia-guide" style="margin-bottom:2px;">
+                            <summary>
+                                <span style="display:inline-flex; align-items:center; gap:8px;">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                                     <span>Ver instrucciones de llenado</span>
                                 </span>
@@ -7444,7 +7763,7 @@
                         <form id="profile-pin-form" class="data-form" style="margin:0;">
                             <div class="pe-flat-list">
                                 <div class="switch-row pe-flat-row">
-                                    <div><strong>Bloqueo con PIN al abrir</strong><small>Protege el acceso visual a tus saldos</small></div>
+                                    <div><strong>Bloqueo y cifrado al abrir</strong><small>Cifra tus datos locales (AES-256-GCM) y protege el acceso</small></div>
                                     <label class="switch"><input type="checkbox" id="profile-enable-pin"><span class="slider"></span></label>
                                 </div>
                             </div>
@@ -7524,6 +7843,20 @@
                         <button type="button" id="btn-recalculate-all" class="btn btn-secondary" style="width:100%; color:#0284c7;">Realizar Mantenimiento</button>
                     </section>
 
+                    <!-- SECCIÓN 2B: PRIVACIDAD Y DIAGNÓSTICO (ALOJAMIENTO TELEMETRÍA EN FILA PLANA) -->
+                    <section id="security-privacy-section" class="pe-section hidden" aria-label="Privacidad y Diagnóstico">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                </span>
+                                <span>Privacidad y Diagnóstico</span>
+                            </span>
+                            <span class="pe-section-meta">Sin saldos</span>
+                        </div>
+                        <div id="security-privacy-slot" class="pe-flat-list"></div>
+                    </section>
+
                     <!-- SECCIÓN 3: ZONA DE PELIGRO -->
                     <section class="pe-danger-zone" aria-label="Zona de Peligro">
                         <div class="pe-section-head">
@@ -7583,7 +7916,7 @@
                     </div>
                     <div class="form-group hidden" id="quick-income-fund-new-group">
                         <label>Entidad Administradora</label>
-                        <input type="text" id="quick-income-fund-entity" placeholder="Ej. Porvenir, Protección, FNA">
+                        <input type="text" id="quick-income-fund-entity" placeholder="Ej. Fondo de cesantías">
                     </div>
                     <div class="glass-sub-box" style="font-size:0.7188rem; display:flex; justify-content:space-between; align-items:center;">
                         <span style="color:var(--text-muted);">Nuevo saldo en Fondo:</span>
@@ -8450,7 +8783,7 @@
                     <div id="qs-accounts-grid" class="qs-chips-grid"></div>
 
                     <div id="qs-custom-account-wrap" class="qs-custom-acc-box hidden">
-                        <input type="text" id="qs-custom-account-name" class="qs-std-input" maxlength="28" autocomplete="off" placeholder="Nombre de la entidad (Ej. Banco Popular)" aria-label="Nombre de la entidad bancaria">
+                        <input type="text" id="qs-custom-account-name" class="qs-std-input" maxlength="28" autocomplete="off" placeholder="Nombre de la entidad (Ej. Banco principal)" aria-label="Nombre de la entidad bancaria">
                         <div id="qs-custom-bank-subtype-wrap" class="qs-segmented">
                             <button type="button" class="qs-seg-btn active" data-qs-bank-sub="savings">Cuenta de ahorros</button>
                             <button type="button" class="qs-seg-btn" data-qs-bank-sub="checking">Cuenta corriente</button>
@@ -8730,7 +9063,7 @@
                         <div class="lumen-mode-metrics-strip">
                             <span class="lumen-mode-metric-chip">14 widgets</span>
                             <span class="lumen-mode-metric-chip">4 gráficas</span>
-                            <span class="lumen-mode-metric-chip">4 asesores</span>
+                            <span class="lumen-mode-metric-chip">7 asesores</span>
                         </div>
                         <p class="lumen-mode-panel-lead">Suma cuotas de tarjeta, pagos fijos, calendario y asesores prácticos.</p>
                         <ul class="lumen-mode-checklist">
@@ -8738,7 +9071,7 @@
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Tarjetas y Préstamos pro:</strong> Cortes, pago mínimo, compras a cuotas y Capital vs. Interés.</span></li>
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Registro (+) y Movimientos:</strong> Plantillas, Pendientes por lote, Split, reembolso y vuelto.</span></li>
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Presupuesto y Super-Calendario:</strong> Subcategorías, Rollover, sobregiros, rendimientos y Calor/Flujo.</span></li>
-                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>4 Asesores, Viaje y Android:</strong> Mejor tarjeta hoy, Compra Inteligente, Modo Viaje y 4 widgets.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>7 Asesores, Viaje y Android:</strong> Mejor tarjeta, Compra Inteligente, Refinanciación, Compra Cartera, Perfil Crediticio, Modo Viaje y 4 widgets.</span></li>
                         </ul>
                         <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
                             <span>Ver comparativa completa (16 módulos)</span><span aria-hidden="true">›</span>
@@ -8753,14 +9086,14 @@
                         <div class="lumen-mode-metrics-strip">
                             <span class="lumen-mode-metric-chip">21 widgets</span>
                             <span class="lumen-mode-metric-chip">7 gráficas</span>
-                            <span class="lumen-mode-metric-chip">8 asesores · 57+ Lumi</span>
+                            <span class="lumen-mode-metric-chip">10 asesores · 60+ Lumi</span>
                         </div>
                         <p class="lumen-mode-panel-lead">Todo el motor salarial, bancario, patrimonial y tributario en Colombia.</p>
                         <ul class="lumen-mode-checklist">
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Nómina CO y Radar DIAN:</strong> Desprendible, Art. 383, Ley 1393, Integral, primas y UVT.</span></li>
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>4x1000 (GMF) y Banca Pro:</strong> Exentas 350/65 UVT, giro inverso, extractos y abono extra.</span></li>
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>CDTs, Activos Fijos y CxC:</strong> Renta fija 360/365, bienes (SOAT/Predial), A Favor y BNPL.</span></li>
-                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Estrategia y 4 Pilares:</strong> Avalancha/Nieve, Compra de Cartera, Proyección 30d y Matriz 12M.</span></li>
+                            <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Estrategia y 4 Pilares:</strong> Avalancha/Nieve, Refinanciación, Compra de Cartera, Perfil Crediticio y Proyección 30d.</span></li>
                             <li><span class="lumen-mode-check-mark" aria-hidden="true">+</span><span><strong>Suite Pro y Lumi 100%:</strong> SMS, USD/EUR, #Tags, Viaje Pro 35 divisas, DIAN CSV y 57+ guías.</span></li>
                         </ul>
                         <button type="button" class="lumen-mode-matrix-trigger" data-open-mode-matrix="all">
@@ -8780,49 +9113,51 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.1-r13"></script>
-    <script src="core.js?v=2.3.1-r13"></script>
-    <script src="js/nomina-co.js?v=2.3.1-r13"></script>
-    <script src="js/creditos.js?v=2.3.1-r13"></script>
-    <script src="js/rotativos.js?v=2.3.1-r13"></script>
-    <script src="js/proyecciones.js?v=2.3.1-r13"></script>
-    <script src="js/estadisticas.js?v=2.3.1-r13"></script>
-    <script src="js/recurrentes.js?v=2.3.1-r13"></script>
-    <script src="js/cxc.js?v=2.3.1-r13"></script>
-    <script src="js/viajes.js?v=2.3.1-r13"></script>
-    <script src="js/banca-co.js?v=2.3.1-r13"></script>
-    <script src="js/onboarding.js?v=2.3.1-r13"></script>
-    <script src="js/calculations.js?v=2.3.1-r13"></script>
-    <script src="js/info.js?v=2.3.1-r13"></script>
-    <script src="ui.js?v=2.3.1-r13"></script>
-    <script src="app.js?v=2.3.1-r13"></script>
-    <script src="js/app-auth-modals.js?v=2.3.1-r13"></script>
-    <script src="js/app-dashboard.js?v=2.3.1-r13"></script>
-    <script src="js/app-history.js?v=2.3.1-r13"></script>
-    <script src="js/app-omnimodal.js?v=2.3.1-r13"></script>
-    <script src="js/app-native-fx.js?v=2.3.1-r13"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.1-r13"></script>
-    <script src="js/app-tx-packs.js?v=2.3.1-r13"></script>
-    <script src="js/view-nomina.js?v=2.3.1-r13"></script>
-    <script src="js/view-ahorro.js?v=2.3.1-r13"></script>
-    <script src="js/view-recurrentes.js?v=2.3.1-r13"></script>
-    <script src="js/view-presupuesto.js?v=2.3.1-r13"></script>
-    <script src="js/view-cuentas.js?v=2.3.1-r13"></script>
-    <script src="js/view-simuladores.js?v=2.3.1-r13"></script>
-    <script src="js/view-activos.js?v=2.3.1-r13"></script>
-    <script src="js/view-analitica.js?v=2.3.1-r13"></script>
-    <script src="modules.js?v=2.3.1-r13"></script>
-    <script src="js/view-viajes.js?v=2.3.1-r13"></script>
-    <script src="js/view-bento-ui.js?v=2.3.1-r13"></script>
-    <script src="js/view-transactions.js?v=2.3.1-r13"></script>
-    <script src="js/view-onboarding.js?v=2.3.1-r13"></script>
-    <script src="js/view-perfil.js?v=2.3.1-r13"></script>
-    <script src="js/telemetry.js?v=2.3.1-r13"></script>
-    <script src="js/assistant.js?v=2.3.1-r13"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.1-r13"></script>
-    <script src="js/jsqr.min.js?v=2.3.1-r13"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.1-r13"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.1-r13"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.1-r13"></script>
+    <script src="js/db.js?v=2.3.2-r12"></script>
+    <script src="core.js?v=2.3.2-r12"></script>
+    <script src="js/nomina-co.js?v=2.3.2-r12"></script>
+    <script src="js/creditos.js?v=2.3.2-r12"></script>
+    <script src="js/puntaje-crediticio.js?v=2.3.2-r12"></script>
+    <script src="js/rotativos.js?v=2.3.2-r12"></script>
+    <script src="js/proyecciones.js?v=2.3.2-r12"></script>
+    <script src="js/estadisticas.js?v=2.3.2-r12"></script>
+    <script src="js/recurrentes.js?v=2.3.2-r12"></script>
+    <script src="js/cxc.js?v=2.3.2-r12"></script>
+    <script src="js/viajes.js?v=2.3.2-r12"></script>
+    <script src="js/banca-co.js?v=2.3.2-r12"></script>
+    <script src="js/onboarding.js?v=2.3.2-r12"></script>
+    <script src="js/calculations.js?v=2.3.2-r12"></script>
+    <script src="js/info.js?v=2.3.2-r12"></script>
+    <script src="ui.js?v=2.3.2-r12"></script>
+    <script src="app.js?v=2.3.2-r12"></script>
+    <script src="js/app-auth-modals.js?v=2.3.2-r12"></script>
+    <script src="js/app-dashboard.js?v=2.3.2-r12"></script>
+    <script src="js/app-history.js?v=2.3.2-r12"></script>
+    <script src="js/app-omnimodal.js?v=2.3.2-r12"></script>
+    <script src="js/app-native-fx.js?v=2.3.2-r12"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.2-r12"></script>
+    <script src="js/app-tx-packs.js?v=2.3.2-r12"></script>
+    <script src="js/view-nomina.js?v=2.3.2-r12"></script>
+    <script src="js/view-ahorro.js?v=2.3.2-r12"></script>
+    <script src="js/view-recurrentes.js?v=2.3.2-r12"></script>
+    <script src="js/view-presupuesto.js?v=2.3.2-r12"></script>
+    <script src="js/view-cuentas.js?v=2.3.2-r12"></script>
+    <script src="js/view-simuladores.js?v=2.3.2-r12"></script>
+    <script src="js/view-activos.js?v=2.3.2-r12"></script>
+    <script src="js/view-analitica.js?v=2.3.2-r12"></script>
+    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r12"></script>
+    <script src="modules.js?v=2.3.2-r12"></script>
+    <script src="js/view-viajes.js?v=2.3.2-r12"></script>
+    <script src="js/view-bento-ui.js?v=2.3.2-r12"></script>
+    <script src="js/view-transactions.js?v=2.3.2-r12"></script>
+    <script src="js/view-onboarding.js?v=2.3.2-r12"></script>
+    <script src="js/view-perfil.js?v=2.3.2-r12"></script>
+    <script src="js/telemetry.js?v=2.3.2-r12"></script>
+    <script src="js/assistant.js?v=2.3.2-r12"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.2-r12"></script>
+    <script src="js/jsqr.min.js?v=2.3.2-r12"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r12"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.2-r12"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.2-r12"></script>
 </body>
 </html>

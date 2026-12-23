@@ -198,7 +198,12 @@ const processAutoRecurringEntries = (refDate = currentDate) => {
                 needsAutoReview: !financeData.isDemoMode,
                 scheduledAutoAmount: amtCop,
                 linkedSubscriptionId: sub.id,
-                prevSubscriptionBillingDate: dueIso
+                prevSubscriptionBillingDate: dueIso,
+                ...((String(sub.currency || 'COP').toUpperCase() === 'USD' || String(sub.currency || 'COP').toUpperCase() === 'EUR') && Number(sub.amount) > 0 ? {
+                    originalCurrency: String(sub.currency).toUpperCase(),
+                    originalAmount: round2(Number(sub.amount)),
+                    exchangeRateApplied: round2(amtCop / Number(sub.amount))
+                } : {})
             };
 
             const inheritedSubTags = Array.isArray(sub.tags)

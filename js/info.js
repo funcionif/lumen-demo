@@ -1,8 +1,8 @@
 // ==========================================
-// INFO.JS - CENTRO DE AYUDA, LEGAL Y NOTAS DE VERSIÓN (v2.3.0)
+// INFO.JS - CENTRO DE AYUDA, LEGAL Y NOTAS DE VERSIÓN (v2.3.2)
 // Módulo independiente para mantener app.js ligero y limpio.
 // ==========================================
-const APP_VERSION = '2.3.1';
+const APP_VERSION = '2.3.2';
 
 const getLumenLegalPlatform = () => {
     const capPlatform = window.Capacitor?.getPlatform?.();
@@ -260,8 +260,8 @@ function openUniversalInfoModal(sectionKey) {
                     <h4 style="color:var(--accent); font-size:0.8125rem; margin:0 0 8px 0; border-bottom:1px solid var(--border-color); padding-bottom:4px; display:flex; align-items:center; gap:6px;">
                         ${typeof renderIcon === 'function' ? renderIcon('briefcase', 16) : ''} 7. Nómina, 4x1000 (GMF) y Tributación Colombia (DIAN)
                     </h4>
-                    <p style="margin-bottom:8px;"><b>Nómina Integral y Retefuente Art. 383 E.T.:</b> Depura salud, pensión, FSP, anticipos, libranzas y pagos no salariales (tope 40% Ley 1393), calcula prima, cesantías y vacaciones, aplica Procedimiento 1 o 2 y compara años fiscales (UVT/SMMLV).</p>
-                    <p style="margin-bottom:14px;"><b>4x1000 Exacto y Radar DIAN:</b> Controla topes exentos de 350 UVT y 65 UVT (incluyendo cálculo inverso para retirar el saldo exacto), monitorea topes de declaración de renta (1.400 y 4.500 UVT) y genera el <b>Paquete para el Contador</b> (<code>.lumen-csv</code>). <i>Nota: Cálculos informativos basados en tus registros; no sustituyen extractos ni exógena oficial.</i></p>
+                    <p style="margin-bottom:8px;"><b>Nómina Integral y Retefuente Art. 383 E.T. (2026 y 2027):</b> Motor bitemporal listo para la <i>Ley de Rescate Económico</i> (Salud progresiva del 4% al 6,5%, tramo del 9% desde 65 UVT, exención Fuerza Pública y modo Contratista/Independiente con PILA abr-2027), además de pensión, FSP, anticipos, libranzas, pagos no salariales (Ley 1393) y Simulador de Negociación.</p>
+                    <p style="margin-bottom:14px;"><b>4x1000 Exacto, Radar DIAN y Dividendos:</b> Controla topes exentos de 350 UVT y 65 UVT (con cálculo inverso), vigila tus topes de declaración (4.500 y 1.400 UVT en 2026; 1.040 UVT en ingresos y 720 UVT en RLG desde 2027), liquida aparte tus <i>Dividendos</i> (10% sobre 300 UVT) y exporta el <b>Paquete para el Contador</b>.</p>
 
                     <h4 style="color:var(--accent); font-size:0.8125rem; margin:0 0 8px 0; border-bottom:1px solid var(--border-color); padding-bottom:4px; display:flex; align-items:center; gap:6px;">
                         ${typeof renderIcon === 'function' ? renderIcon('database', 16) : ''} 8. Copiloto Lumi (64 Habilidades), Excel, Respaldos y Cierre Anual
@@ -276,15 +276,15 @@ function openUniversalInfoModal(sectionKey) {
             html: `
                 <div class="glass-sub-box" style="font-size:0.75rem; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:0.6875rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <b>Última actualización:</b> 20 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
+                        <b>Última actualización:</b> 22 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
                         <b>Titular y desarrollador:</b> Función IF<br>
                         <b>Jurisdicción:</b> República de Colombia • <b>Soporte oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
 
-                    <p style="margin-bottom:10px;">Por favor, lee detenidamente estos Términos y Condiciones antes de descargar, instalar o utilizar <b>Lumen</b>. Al adquirir, instalar o usar la aplicación en dispositivos Android (Google Play Store), dispositivos iOS (Apple App Store) o mediante la app instalada (sesión activa en <b>${_legalCtx.osName}</b>), aceptas quedar vinculado por las disposiciones aquí establecidas.</p>
+                    <p style="margin-bottom:10px;">Por favor, lee detenidamente estos Términos y Condiciones antes de descargar, instalar o utilizar <b>Lumen</b>. Al adquirir, instalar o usar la aplicación en dispositivos Android (Google Play Store), dispositivos iOS (Apple App Store) o mediante la versión web o app instalada (sesión activa en <b>${_legalCtx.osName}</b>), aceptas quedar vinculado por todas las disposiciones, alcances y liberaciones de responsabilidad aquí establecidas.</p>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">1. Objeto y licencia de uso</h4>
-                    <p style="margin-bottom:6px;">Lumen es una aplicación de software diseñada para el registro, organización y simulación de finanzas personales. Mediante su adquisición o acceso autorizado a través de los canales oficiales, <b>Función IF</b> te otorga una licencia personal, mundial, no exclusiva, intransferible y revocable para instalar y ejecutar la aplicación en los dispositivos compatibles asociados a tu cuenta personal, sujeta adicionalmente a los términos de la plataforma correspondiente:</p>
+                    <p style="margin-bottom:6px;">Lumen es una aplicación de software diseñada exclusivamente para el registro personal, organización y simulación matemática referencial de finanzas personales. Mediante su adquisición o acceso autorizado a través de los canales oficiales, <b>Función IF</b> te otorga una licencia personal, mundial, no exclusiva, intransferible y revocable para instalar y ejecutar la aplicación en los dispositivos compatibles asociados a tu cuenta personal, sujeta adicionalmente a los términos de la plataforma correspondiente:</p>
                     <ul style="margin:0 0 8px 18px; padding:0;">
                         <li style="margin-bottom:4px;"><b>En Android:</b> Sujeta a los <a href="https://play.google.com/intl/es_co/about/play-terms/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Términos de Servicio de Google Play</a>.</li>
                         <li style="margin-bottom:0;"><b>En iOS (iPhone y iPad):</b> Sujeta al <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Acuerdo de Licencia de Usuario Final Estándar (EULA) de Apple</a> y a los Términos de los Servicios de Contenido Multimedia de Apple.</li>
@@ -297,40 +297,42 @@ function openUniversalInfoModal(sectionKey) {
                         <li style="margin-bottom:0;">El desarrollador se reserva el derecho de publicar en el futuro aplicaciones independientes, ediciones o servicios complementarios distintos bajo sus propios términos.</li>
                     </ul>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Naturaleza de la herramienta y exención de asesoría financiera, laboral y tributaria</h4>
-                    <p style="margin-bottom:8px;"><b>Lumen es exclusivamente una herramienta tecnológica de apoyo organizativo y cálculo matemático.</b> Función IF no es una entidad bancaria, establecimiento de crédito, cooperativa financiera, sociedad fiduciaria ni firma de asesoría financiera, laboral, contable, jurídica, tributaria o de inversión.</p>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Naturaleza estrictamente referencial y exención integral de asesoría y responsabilidad</h4>
+                    <p style="margin-bottom:8px;"><b>Lumen es exclusivamente una herramienta tecnológica de apoyo organizativo y cálculo matemático referencial.</b> Función IF no es una entidad bancaria, establecimiento de crédito, cooperativa financiera, sociedad fiduciaria, operador de información crediticia (central de riesgo) ni firma de asesoría financiera, crediticia, laboral, contable, jurídica, tributaria o de inversión.</p>
                     <div style="background:var(--bg-body); border-left:3px solid var(--accent); padding:9px 11px; border-radius:8px; margin-bottom:8px;">
-                        <b>AVISO IMPORTANTE:</b> Toda la información, simulaciones, métricas, reportes y exportaciones generadas en Lumen (incluyendo el <i>Paquete para el Contador</i>, el simulador de negociación salarial y el radar de declaración de renta) se construyen exclusivamente de acuerdo con los datos registrados manualmente por el usuario. <b>NO reemplazan la realidad económica del usuario, los desprendibles de nómina, los extractos o certificados oficiales de entidades financieras ni la información exógena oficial con la que la DIAN u otras entidades validan tus obligaciones fiscales o crediticias.</b>
+                        <b>DESCARGO INTEGRAL — DATOS MANUALES Y VOLUNTARIOS:</b> Toda la información, cálculos, proyecciones, estimaciones, puntajes, diagnósticos, alertas, tablas, comparativas, respuestas de <b>Lumi</b>, reportes PDF y exportaciones en Lumen se generan <b>única y exclusivamente con base en los datos, saldos, tasas, fechas y parámetros ingresados manual y voluntariamente por el usuario</b>. <b>NO reemplazan la realidad económica o jurídica del usuario, los extractos o contratos bancarios, los reportes oficiales de centrales de riesgo, las resoluciones de la Superfinanciera, los desprendibles de nómina ni la información exógena de la DIAN.</b>
                     </div>
                     <ul style="margin:0 0 8px 18px; padding:0;">
-                        <li style="margin-bottom:4px;"><b>Carácter referencial de los cálculos:</b> Las proyecciones de amortización, capital e intereses, cuotas mínimas, fianzas, compra de cartera, estrategias de salida de deudas (Avalancha, Híbrida o Bola de Nieve), escalera de fondo de emergencia, renta fija (CDT/CDAT), liquidación y negociación salarial, retención en la fuente, aportes a seguridad social y FSP, 4x1000 (GMF), gastos hormiga, reembolsos y respuestas del copiloto local <b>Lumi</b> se calculan mediante fórmulas matemáticas estándar y parámetros ingresados por el usuario.</li>
-                        <li style="margin-bottom:4px;"><b>Variaciones frente a terceros:</b> Los resultados pueden diferir respecto a liquidaciones oficiales de bancos, empleadores, fondos de pensiones/cesantías o entidades gubernamentales por políticas de redondeo, seguros, comisiones, acuerdos laborales o cambios normativos. Siempre prevalecerá la liquidación oficial de tu entidad o el criterio de tu contador público o asesor legal.</li>
-                        <li style="margin-bottom:0;"><b>Responsabilidad de las decisiones:</b> Toda decisión de endeudamiento, pago anticipado, compra de cartera, negociación laboral, ahorro, inversión o declaración tributaria tomada a partir de Lumen es responsabilidad exclusiva del usuario.</li>
+                        <li style="margin-bottom:5px;"><b>Perfil Crediticio Estimado (150–950) y Simulador:</b> Modelo heurístico estrictamente local y educativo. <b>NO</b> proviene de ninguna central de riesgo ni operador de información financiera (Ley 1266 de 2008 / Ley 2157 de 2021), no conoce antecedentes no digitados por el usuario ni constituye garantía de aprobación, cupo o tasa bancaria.</li>
+                        <li style="margin-bottom:5px;"><b>Referencia voluntaria TIBC / Tasa de Usura (SFC) y conversión % E.A. ↔ % M.V.:</b> La consulta a <code>datos.gov.co</code> (<code>pare-7x5i</code>) o el ingreso manual y el cálculo referencial <code>1,5 × IBC</code> dependen de la modalidad elegida por el usuario y de su fecha de vigencia. <b>NO</b> aplica a crédito de vivienda/hipotecario (topes Banco de la República), no constituye dictamen regulatorio ni prueba de usura y Función IF no garantiza disponibilidad ni exactitud de portales públicos externos.</li>
+                        <li style="margin-bottom:5px;"><b>Refinanciación, Rediferido, Compra de Cartera y Ley 1555 de 2012:</b> Aplicar un acuerdo en Lumen solo reorganiza registros locales y <b>NO</b> realiza trámites, pagos ni novaciones reales ante bancos. Las referencias a la Ley 1555 de 2012 (consumo en pesos ≤ 880 SMMLV en entidades vigiladas) son ilustrativas; verifica siempre tu contrato oficial.</li>
+                        <li style="margin-bottom:5px;"><b>4×1000 (GMF), Nómina CO, Radar DIAN, Ahorro, CDTs, SMS/OCR y Lumi:</b> Todo cálculo, ruteador de cuentas, lectura de texto y respuesta local es meramente orientativo. Siempre prevalecerá la liquidación oficial de tu banco, empleador, la DIAN o el criterio de un contador público o abogado.</li>
+                        <li style="margin-bottom:5px;"><b>Notificaciones locales y recordatorios:</b> Dependen del sistema operativo y ahorro de batería; Función IF no responde por moras, recargos ni vencimientos derivados de alertas no entregadas o no atendidas.</li>
+                        <li style="margin-bottom:0;"><b>Responsabilidad exclusiva de las decisiones:</b> Toda decisión financiera, crediticia, de refinanciación, compra de cartera, negociación laboral, ahorro, inversión o tributaria tomada a partir de Lumen es responsabilidad exclusiva del usuario, liberando a Función IF de todo perjuicio derivado.</li>
                     </ul>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">4. Custodia local, bóveda cifrada, widgets y respaldo de la información</h4>
-                    <p style="margin-bottom:6px;">Lumen almacena tu información financiera localmente en tu dispositivo para proteger tu privacidad. Si habilitas el bloqueo por PIN o Clave Maestra en contextos seguros, tus datos locales se protegen mediante cifrado autenticado <b>AES-256-GCM + PBKDF2</b>.</p>
+                    <p style="margin-bottom:6px;">Lumen almacena tu información financiera localmente en tu dispositivo. Si habilitas PIN o Clave Maestra en contextos seguros, tus datos locales se protegen con cifrado autenticado <b>AES-256-GCM + PBKDF2</b>.</p>
                     <ul style="margin:0 0 8px 18px; padding:0;">
-                        <li style="margin-bottom:4px;"><b>Widgets opcionales de pantalla de inicio (Android):</b> La activación de widgets informativos en el escritorio del teléfono es opcional y voluntaria. El usuario es responsable de la visibilidad física de la pantalla de inicio de su dispositivo frente a terceros y dispone de controles integrados (modo discreto mediante ícono de ojo y desactivación inmediata en <i>Perfil</i>) para ocultar dicha información cuando lo requiera.</li>
-                        <li style="margin-bottom:4px;"><b>Responsabilidad exclusiva de copias y credenciales:</b> El usuario es el único responsable de generar copias de seguridad periódicas (<code>.lumen</code>) y de custodiar su PIN, Clave Maestra, código de recuperación y las contraseñas elegidas para cifrar respaldos o reportes (<code>.lumen-csv</code>).</li>
-                        <li style="margin-bottom:0;"><b>Imposibilidad técnica de recuperación:</b> Función IF no almacena copias de tus registros ni de tus contraseñas en servidores propios, y no será responsable por la pérdida total o parcial de información derivada de olvido de credenciales, desinstalación de la app, borrado de datos del navegador, daño físico, robo, extravío o restablecimiento de fábrica del dispositivo.</li>
+                        <li style="margin-bottom:4px;"><b>Widgets opcionales (Android) y Lumen en PC:</b> Su activación es voluntaria; el usuario responde por la privacidad física de su pantalla, por usar equipos y redes locales de confianza y por cerrar su sesión al terminar.</li>
+                        <li style="margin-bottom:4px;"><b>Responsabilidad exclusiva de copias y credenciales:</b> El usuario es el único responsable de generar respaldos periódicos (<code>.lumen</code>) y custodiar su PIN, Clave Maestra, código de recuperación y contraseñas de <code>.lumen</code>, <code>.lumen-pack</code> y <code>.lumen-csv</code>.</li>
+                        <li style="margin-bottom:0;"><b>Imposibilidad técnica de recuperación:</b> Función IF no guarda copias ni contraseñas en servidores propios y no responde por pérdida de datos por olvido de credenciales, desinstalación, borrado del navegador, daño, robo o restablecimiento del equipo.</li>
                     </ul>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">5. Pagos, impuestos y política de reembolsos</h4>
-                    <p style="margin-bottom:8px;">Cuando apliquen transacciones comerciales en tiendas oficiales, estas son gestionadas directamente por <b>Google Play Store</b> (en Android) o <b>Apple App Store</b> (en iOS), quienes aplican los impuestos locales correspondientes según el país del comprador. Cualquier solicitud de devolución o reembolso deberá tramitarse directamente a través de los canales oficiales de la tienda donde realizaste la operación, rigiéndose por sus políticas y plazos vigentes.</p>
+                    <p style="margin-bottom:8px;">Las transacciones en tiendas oficiales son gestionadas directamente por <b>Google Play Store</b> (Android) o <b>Apple App Store</b> (iOS), aplicándose sus políticas y plazos de devolución vigentes.</p>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">6. Propiedad intelectual</h4>
-                    <p style="margin-bottom:6px;">Todos los derechos de propiedad intelectual sobre <b>Lumen</b> —incluyendo su código fuente, arquitectura de software, diseño de interfaz (UI/UX), widgets nativos, motor de cálculos, textos, gráficos, logotipos e iconos— pertenecen de forma exclusiva a <b>Función IF</b> y están protegidos por las leyes colombianas e internacionales de derechos de autor.</p>
-                    <p style="margin-bottom:8px;">Queda estrictamente prohibido copiar, modificar, descompilar, realizar ingeniería inversa, distribuir paquetes de instalación (<code>.apk</code>, <code>.aab</code>, <code>.ipa</code>) por canales no autorizados o comercializar total o parcialmente la aplicación.</p>
+                    <p style="margin-bottom:8px;">Todos los derechos sobre <b>Lumen</b> pertenecen exclusivamente a <b>Función IF</b>. Queda prohibido copiar, modificar, descompilar, aplicar ingeniería inversa o redistribuir paquetes no autorizados.</p>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">7. Limitación de responsabilidad</h4>
-                    <p style="margin-bottom:8px;">En la máxima medida permitida por la legislación aplicable, Lumen se proporciona <i>"tal cual"</i> y <i>"según disponibilidad"</i>. Función IF no garantiza ausencia total de interrupciones derivadas de fallos propios del sistema operativo (Android o iOS), navegadores, actualizaciones de terceros o incompatibilidades de hardware, y no será responsable por daños indirectos, lucro cesante o pérdidas financieras derivadas del uso o imposibilidad de uso de la aplicación.</p>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">7. Limitación integral de responsabilidad</h4>
+                    <p style="margin-bottom:8px;">En la máxima medida permitida por la ley, Lumen se proporciona <i>"tal cual"</i> y <i>"según disponibilidad"</i>. Función IF no será responsable por daños directos o indirectos, lucro cesante, sanciones tributarias, intereses bancarios, rechazos de crédito ni pérdidas financieras derivadas del uso de la app, de la disponibilidad de portales públicos externos o de la inexactitud o desactualización de los datos ingresados manual y voluntariamente por el usuario.</p>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">8. Soporte técnico y contacto</h4>
-                    <p style="margin-bottom:8px;">Para reportar fallos técnicos, enviar sugerencias o realizar consultas sobre el funcionamiento de la aplicación, puedes comunicarte con nuestro equipo de soporte en el correo oficial <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a> o a través de los canales oficiales de atención integrados en el menú de ayuda de la app. En el caso de usuarios de iOS, Apple no tiene obligación alguna de prestar servicios de mantenimiento o soporte respecto a Lumen.</p>
+                    <p style="margin-bottom:8px;">Soporte oficial: <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>. En iOS, Apple no tiene obligación de prestar mantenimiento o soporte respecto a Lumen.</p>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">9. Legislación aplicable y resolución de controversias</h4>
-                    <p style="margin-bottom:10px;">Estos Términos y Condiciones se rigen e interpretan de conformidad con las leyes de la República de Colombia, incluyendo las disposiciones aplicables del Estatuto del Consumidor (Ley 1480 de 2011). Cualquier controversia derivada de su interpretación o ejecución se someterá a la jurisdicción de los jueces competentes en Colombia.</p>
+                    <p style="margin-bottom:10px;">Estos Términos se rigen por las leyes de la República de Colombia (incluyendo la Ley 1480 de 2011) ante los jueces competentes en Colombia.</p>
 
                     <p style="font-size:0.6875rem; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px; margin:0;">
                         Documento legal oficial de <b>Lumen</b> • Desarrollado por <b>Función IF</b> • <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
@@ -344,56 +346,32 @@ function openUniversalInfoModal(sectionKey) {
             html: `
                 <div class="glass-sub-box" style="font-size:0.75rem; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:0.6875rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <b>Última actualización:</b> 20 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
+                        <b>Última actualización:</b> 22 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
                         <b>Responsable del tratamiento:</b> Función IF<br>
                         <b>Ubicación:</b> República de Colombia • <b>Contacto oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
 
-                    <p style="margin-bottom:10px;">En <b>Lumen</b> respetamos tu privacidad financiera. Esta Política de Privacidad explica de manera transparente qué información se procesa al utilizar nuestra aplicación en Android, iOS (iPhone/iPad) o en su versión web o app instalada, cómo se protege y cuáles son tus derechos conforme a las políticas de Google Play, Apple App Store y la normativa aplicable en Colombia (incluyendo la Ley 1581 de 2012).</p>
+                    <p style="margin-bottom:10px;">En <b>Lumen</b> respetamos tu privacidad financiera. Esta Política explica de forma transparente qué información se procesa en Android, iOS o versión web/app instalada, qué consultas públicas voluntarias existen y cuáles son tus derechos conforme a Google Play, Apple App Store y la Ley 1581 de 2012 en Colombia.</p>
 
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">1. Arquitectura 100% Local-First (Sin servidores propios)</h4>
-                    <p style="margin-bottom:6px;">Lumen funciona bajo un modelo de almacenamiento estrictamente local en tu dispositivo (<i>offline-first</i>). Toda la información que registras (incluyendo cuentas, saldos, ingresos, gastos, reembolsos, presupuestos, tarjetas, deudas, bolsillos, CDTs/CDATs, activos fijos, agenda anual, nómina y parámetros tributarios) <b>se guarda exclusivamente en la memoria local de tu dispositivo</b> (<code>localStorage</code> e <code>IndexedDB</code>), mientras que los borradores temporales de formularios sin guardar residen únicamente en memoria RAM volátil.</p>
-                    <p style="margin-bottom:8px;"><b>Función IF</b> no posee bases de datos externas ni servidores propios que reciban, lean, analicen, compartan o comercialicen tus datos financieros. Tanto el copiloto <b>Lumi</b> como el extractor de texto de alertas bancarias (SMS pegados manualmente por el usuario) operan 100% de forma local en tu dispositivo; Lumen no solicita permiso de lectura de SMS en segundo plano ni envía tus consultas a servicios de inteligencia artificial en la nube.</p>
+                    <p style="margin-bottom:6px;">Toda la información que registras de forma manual y voluntaria (cuentas, saldos, movimientos, tarjetas, deudas, acuerdos locales de refinanciación/compra de cartera, calibración opcional del perfil crediticio estimado, bolsillos, CDTs, activos, nómina y parámetros) <b>se guarda exclusivamente en tu dispositivo</b> (<code>localStorage</code> e <code>IndexedDB</code>), manteniendo borradores solo en RAM.</p>
+                    <p style="margin-bottom:8px;"><b>Función IF</b> no posee servidores propios que reciban o lean tus finanzas. El copiloto <b>Lumi</b>, el <i>Perfil Crediticio Estimado (150–950)</i>, los simuladores, el extractor de SMS pegados manualmente y el OCR en Android operan 100% local en tu equipo sin consultar centrales de riesgo ni IA en la nube.</p>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">2. Desglose de datos, cifrado, widgets y permisos del sistema</h4>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">2. Desglose de datos, cifrado, consultas voluntarias y permisos</h4>
                     <ul style="margin:0 0 8px 18px; padding:0;">
-                        <li style="margin-bottom:4px;"><b>Bóveda cifrada en disco (AES-256-GCM):</b> Cuando activas un PIN numérico o una Clave Maestra alfanumérica en contextos seguros (app instalada o HTTPS), Lumen cifra localmente tus registros financieros y el archivo histórico de <code>IndexedDB</code> usando cifrado autenticado <b>AES-256-GCM</b> con derivación <b>PBKDF2-SHA256 (210.000 iteraciones)</b>, protege la ventana frente a capturas en Android (<code>FLAG_SECURE</code>), cubre la pantalla al pasar a segundo plano y bloquea automáticamente la sesión tras 30 segundos de inactividad.</li>
-                        <li style="margin-bottom:4px;"><b>Widgets de pantalla de inicio en Android (Opcionales):</b> Los widgets de atajos rápidos (<code>4×1</code> y <code>2×2</code>) funcionan como lanzadores puros sin leer ni almacenar datos fuera de la bóveda. Los widgets informativos (<i>Pulso Financiero</i> y <i>Próximos Vencimientos sin saldos</i>) vienen <b>desactivados por defecto</b>: únicamente si el usuario los activa de forma expresa en <i>Perfil › Notificaciones y Alertas</i>, Lumen guarda ese resumen mínimo en almacenamiento privado interno de la app en Android (<code>MODE_PRIVATE</code>, excluido de respaldos en la nube mediante <code>allowBackup="false"</code>). Incluyen control nativo de privacidad (ícono de ojo) en la pantalla de inicio y sus datos se eliminan de inmediato al desactivar la opción o reiniciar la aplicación.</li>
-                        <li style="margin-bottom:4px;"><b>Autenticación biométrica:</b> Si habilitas el acceso mediante huella dactilar, Face ID o Touch ID, dicha verificación se ejecuta de forma aislada mediante las API nativas de seguridad de Android, iOS o WebAuthn. Lumen jamás accede, captura ni almacena tus plantillas biométricas.</li>
-                        <li style="margin-bottom:4px;"><b>Consultas voluntarias de tasas de cambio (TRM):</b> Lumen bloquea conexiones externas silenciosas y aloja localmente su tipografía. Únicamente cuando pulsas de forma manual la opción para consultar tasas de cambio, la app realiza una petición puntual de solo lectura (<code>GET</code> sin credenciales ni datos personales) a fuentes públicas de tasa de cambio (<code>datos.gov.co</code>, <code>open.er-api.com</code> y <code>api.frankfurter.app</code>).</li>
-                        <li style="margin-bottom:4px;"><b>Notificaciones locales (opcionales):</b> Si activas recordatorios en dispositivos compatibles, las alertas se programan localmente en tu equipo sin servidores push externos.</li>
-                        <li style="margin-bottom:4px;"><b>Soporte voluntario sin saldos:</b> Si decides contactarnos por correo electrónico o canales oficiales de atención adjuntando el diagnóstico técnico de la app, dicha cadena contiene únicamente metadatos técnicos de versión y plataforma, excluyendo saldos, cuentas o movimientos.</li>
-                        <li style="margin-bottom:4px;"><b>Datos de compra y facturación:</b> La adquisición en tiendas oficiales se procesa íntegramente mediante <b>Google Play Billing</b> (Android) o <b>Apple App Store</b> (iOS). Función IF no tiene acceso a números de tarjeta ni credenciales bancarias.</li>
-                        <li style="margin-bottom:0;"><b>Diagnósticos anónimos de tienda:</b> Google Play Console o Apple pueden recopilar de manera agregada y anónima métricas técnicas sobre bloqueos (<i>crashes</i>) o rendimiento conforme a la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Google</a> o la <a href="https://www.apple.com/legal/privacy/es-la/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Apple</a>.</li>
+                        <li style="margin-bottom:4px;"><b>Bóveda cifrada en disco (AES-256-GCM + PBKDF2 210.000 iter.):</b> Cifra localmente registros, comprobantes fotográficos, calibración crediticia opcional y archivo histórico en <code>IndexedDB</code>, con protección <code>FLAG_SECURE</code> en Android, purga del DOM al bloquear y auto-bloqueo tras 30 s.</li>
+                        <li style="margin-bottom:4px;"><b>Perfil Crediticio Estimado (100% local):</b> Jamás consulta, transmite ni intercambia información con centrales de riesgo, burós ni bancos.</li>
+                        <li style="margin-bottom:4px;"><b>Consultas públicas voluntarias de solo lectura (TRM y TIBC / Usura SFC):</b> Lumen bloquea conexiones silenciosas. Únicamente cuando pulsas manualmente la opción correspondiente, realiza una consulta puntual <code>GET</code> HTTPS sin credenciales ni datos personales a <code>www.datos.gov.co</code> (<code>32sa-8pi3</code> para TRM y <code>pare-7x5i</code> para TIBC oficial de la Superfinanciera), <code>open.er-api.com</code> y <code>api.frankfurter.app</code>. La referencia TIBC se guarda solo en tu equipo con su <code>vigencia_hasta</code>, se pausa al vencer y puedes editarla o eliminarla cuando quieras.</li>
+                        <li style="margin-bottom:4px;"><b>Lumen en PC (Red local) y Widgets Android (Opcionales):</b> En Android, <i>Lumen en PC</i> usa <code>FOREGROUND_SERVICE_DATA_SYNC</code> y <code>ACCESS_NETWORK_STATE</code> solo bajo inicio manual con cifrado extremo a extremo (<b>X25519 + ChaCha20-Poly1305</b>) y 0 datos en el disco del PC. Los widgets informativos vienen desactivados por defecto (<code>MODE_PRIVATE</code>, <code>allowBackup="false"</code>) con ícono de ojo.</li>
+                        <li style="margin-bottom:4px;"><b>Biometría, notificaciones locales y soporte sin saldos:</b> La biometría corre en APIs nativas sin acceso a plantillas; los recordatorios son locales sin servidores push; el diagnóstico técnico excluye saldos, tasas y movimientos.</li>
+                        <li style="margin-bottom:0;"><b>Compras y diagnósticos de tienda:</b> Gestionados por <b>Google Play</b> o <b>Apple App Store</b> conforme a la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Google</a> y la <a href="https://www.apple.com/legal/privacy/es-la/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Política de Privacidad de Apple</a>.</li>
                     </ul>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Cero publicidad y estadísticas de uso anónimas (Google Analytics 4 / Firebase)</h4>
-                    <p style="margin-bottom:6px;">Lumen <b>no muestra anuncios</b>, no integra redes publicitarias, no recoge el Identificador de Publicidad (<code>AD_ID</code>) ni comparte tus registros financieros con bancos, centrales de riesgo o terceros.</p>
-                    <p style="margin-bottom:6px;">Con el único fin de entender qué funciones y modos de uso resultan más útiles para mejorar la experiencia, nuestros activos digitales (sitio web, demo interactiva y aplicación móvil) utilizan <b>Google Analytics 4</b> y, en la app móvil, <b>Google Analytics para Firebase</b> (servicios de Google LLC / Google Ireland Limited):</p>
-                    <ul style="margin:0 0 8px 18px; padding:0;">
-                        <li style="margin-bottom:4px;"><b>Qué se recopila:</b> Únicamente eventos técnicos y de interacción agregados (como pantallas visitadas, clics en botones de navegación y modo de uso seleccionado), apoyados en cookies (en entorno web) o identificadores técnicos de instancia de la app. Jamás se envían datos personales identificables, saldos, montos, nombres de cuentas ni textos escritos por el usuario.</li>
-                        <li style="margin-bottom:4px;"><b>Tratamiento por parte de Google:</b> Puedes consultar cómo Google recopila y trata estos datos en <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">Cómo utiliza Google la información de sitios web o aplicaciones que utilizan nuestros servicios</a>.</li>
-                        <li style="margin-bottom:0;"><b>Control y exclusión (Opt-out):</b> Puedes activar o desactivar el envío de estadísticas anónimas en cualquier momento desde <i>Mi Perfil › Seguridad y PIN › Estadísticas de uso anónimas</i>. En entorno web puedes bloquear cookies desde tu navegador.</li>
-                    </ul>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Cero publicidad y estadísticas de uso anónimas (GA4 / Firebase)</h4>
+                    <p style="margin-bottom:6px;">Lumen <b>no muestra anuncios</b>, no recoge <code>AD_ID</code> ni comparte registros con terceros. Únicamente eventos agregados de navegación pueden medirse con Google Analytics 4 / Firebase (sin saldos, montos, puntajes, tasas ni textos libres), con control de activación/exclusión en <i>Mi Perfil › Seguridad y PIN › Estadísticas de uso anónimas</i> y detalles en <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:600;">privacidad de Google</a>.</p>
 
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">4. Copias de seguridad y reportes exportados</h4>
-                    <p style="margin-bottom:8px;">Lumen te permite exportar copias de seguridad cifradas con contraseña (<code>.lumen</code>) y reportes contables cifrados (<code>.lumen-csv</code>) o en texto plano (<code>.csv</code>) directamente en tu dispositivo. Una vez exportado un archivo, su custodia, almacenamiento en servicios de terceros (como iCloud Drive, Google Drive, OneDrive o correo electrónico) y el resguardo de su contraseña son responsabilidad exclusiva del usuario.</p>
-
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">5. Retención y eliminación de datos</h4>
-                    <p style="margin-bottom:6px;">Dado que tus datos no se almacenan en servidores de Función IF, la retención depende únicamente de ti. Puedes eliminar tus registros de forma inmediata e irreversible mediante:</p>
-                    <ul style="margin:0 0 8px 18px; padding:0;">
-                        <li style="margin-bottom:4px;">Las opciones internas de borrado o <i>Reiniciar Lumen</i> dentro de la aplicación (que limpian el almacenamiento local, <code>IndexedDB</code>, preferencias de widgets en Android y llaves biométricas asociadas).</li>
-                        <li style="margin-bottom:0;">La desinstalación de la aplicación en tu dispositivo Android o iOS, o el borrado de datos del sitio en los ajustes de tu navegador si utilizas la versión web o la app instalada.</li>
-                    </ul>
-
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">6. Derechos del titular de la información</h4>
-                    <p style="margin-bottom:8px;">Tienes derecho a conocer, actualizar, rectificar y suprimir tu información en cualquier momento directamente desde tu dispositivo. Para consultas sobre privacidad, ejercicio de derechos de Habeas Data o protección de datos personales, puedes escribirnos al canal oficial <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>.</p>
-
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">7. Privacidad de menores de edad</h4>
-                    <p style="margin-bottom:8px;">Lumen es una herramienta de organización financiera dirigida al público general adulto y no está diseñada para menores de 13 años. No recopilamos intencionalmente datos personales de menores de edad.</p>
-
-                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">8. Modificaciones a esta política</h4>
-                    <p style="margin-bottom:10px;">Nos reservamos el derecho de actualizar esta Política de Privacidad para reflejar nuevas funcionalidades o cambios normativos. Cualquier actualización entrará en vigor desde su publicación en esta misma URL.</p>
+                    <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">4. Copias de seguridad, retención y derechos (Ley 1581 de 2012)</h4>
+                    <p style="margin-bottom:10px;">La custodia de archivos exportados (<code>.lumen</code>, <code>.lumen-pack</code>, <code>.lumen-csv</code>, <code>.csv</code>, PDF) y sus contraseñas corresponde al usuario. Puedes eliminar tus datos en cualquier momento desde <i>Reiniciar Lumen</i> o desinstalando la app. Consultas de Habeas Data: <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>. No dirigida a menores de 13 años.</p>
 
                     <p style="font-size:0.6875rem; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px; margin:0;">
                         Documento legal oficial de <b>Lumen</b> • Desarrollado por <b>Función IF</b> • <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
@@ -424,269 +402,290 @@ function openUniversalInfoModal(sectionKey) {
                 <div class="glass-sub-box" style="text-align:center; padding:14px 16px;">
                     <p style="font-size:0.7812rem; font-weight:700; color:var(--text-main); margin:0 0 6px 0;">Claridad real sobre cada peso.</p>
                     <p style="font-size:0.7188rem; color:var(--text-muted); line-height:1.52; margin:0 0 12px 0;">
-                        Tu espacio privado para organizar liquidez, presupuestos, deudas, ahorro e impuestos en Colombia, con la seguridad de una bóveda directamente en tu dispositivo.
+                        Tu espacio privado para organizar tu dinero, presupuestos, deudas, ahorro e impuestos en Colombia, guardado y protegido directamente en tu dispositivo.
                     </p>
                     <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
-                        <span style="font-size:0.6562rem; font-weight:700; color:var(--accent); background:var(--accent-soft); border:none; border-left:2.5px solid var(--accent); padding:0.1875rem 0.5625rem 0.1875rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem;">100% Local-First</span>
-                        <span style="font-size:0.6562rem; font-weight:700; color:var(--text-main); background:var(--surface-subtle); border:none; border-left:2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent); padding:0.1875rem 0.5625rem 0.1875rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem;">Bóveda AES-256</span>
+                        <span style="font-size:0.6562rem; font-weight:700; color:var(--accent); background:var(--accent-soft); border:none; border-left:2.5px solid var(--accent); padding:0.1875rem 0.5625rem 0.1875rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem;">100% en tu dispositivo</span>
+                        <span style="font-size:0.6562rem; font-weight:700; color:var(--text-main); background:var(--surface-subtle); border:none; border-left:2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent); padding:0.1875rem 0.5625rem 0.1875rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem;">Bóveda cifrada</span>
                         <span style="font-size:0.6562rem; font-weight:700; color:var(--text-main); background:var(--surface-subtle); border:none; border-left:2.5px solid color-mix(in srgb, var(--text-muted) 65%, transparent); padding:0.1875rem 0.5625rem 0.1875rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem;">Sin nube ni rastreo</span>
                     </div>
                 </div>
 
                 <h4 style="font-size:13px; font-weight:800; margin:14px 0 8px 0; text-align:left;">Historial de Versiones</h4>
 
-                <details class="changelog-accordion" data-changelog-v231="1" open>
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.1 • Lumen en PC, Modos de Uso, Presupuesto Inteligente y OCR Local (Actual)</span><span>▾</span></summary>
+                <details class="changelog-accordion" data-changelog-v232="1" open>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.2 • Pagos más Claros, Perfil Crediticio y Mayor Velocidad (Actual)</span><span>▾</span></summary>
+                    <ul data-v232-full="1">
+                        <li><b>Nuevo • Transición guiada 2027 (Ley de Rescate Económico):</b> Recorrido interactivo de 4 pasos (con aviso el 1 de enero) para elegir cuándo activar 2027 dejando tu cierre 2026 intacto, con Salud progresiva (4% a 6,5%), Retefuente desde 65 UVT (tramo 9%), exención Fuerza Pública, modo Contratista/Independiente (PILA abr-2027), Radar DIAN 2027 (ingresos 1.040 UVT) y Cédula de Dividendos (10% sobre 300 UVT).</li>
+                        <li><b>Nuevo • Perfil Crediticio Estimado (150–950):</b> Calcula un rango referencial en tu equipo (sin centrales), con explicación en <i>Solicitudes de crédito (90d)</i> y menú desplegable de escenarios en el simulador.</li>
+                        <li><b>Nuevo • Refinanciación y Rediferido:</b> Renegocia plazo o tasa y unifica compras de una misma tarjeta, cupo o préstamo sin crear cuentas puente.</li>
+                        <li><b>Nuevo • Pago total / Liquidar deuda:</b> Nueva opción al abonar para dejar una tarjeta o préstamo en <b>$ 0,00</b>, con atajo para pagar solo capital.</li>
+                        <li><b>Mejora • Pago unificado en doble vía:</b> Tarjetas, cupos y préstamos ahora comparten un solo desglose (<i>Capital</i>, <i>Intereses</i> y <i>Otros cargos</i>): si editas un rubro, el total se actualiza solo.</li>
+                        <li><b>Mejora • Nómina, libranzas y recargos:</b> Elige <i>Descuento de Nómina (Colilla)</i> para registrar o corregir libranzas sin descontar de tu banco, edita el desglose de tu colilla (antes era todo o nada) y usa <i>Separar mora o comisión</i> ordenado dentro de <i>Opciones adicionales</i>.</li>
+                        <li><b>Mejora • Fianza por cuota, Compra de Cartera y cierre exacto:</b> Difiere fianza o aval por cuota sin inflar intereses, elige <i>Tarjeta de Crédito</i> como destino en <i>Compra de Cartera</i> y cierra tablas al centavo en <b>$ 0,00</b>.</li>
+                        <li><b>Mejora • Pago de cuota más rápido:</b> <i>Pagar Cuota</i> abre el registro con el ciclo correcto ya marcado, ajusta diferencias al centavo y vuelve a tu crédito al terminar.</li>
+                        <li><b>Mejora • Colores al instante e íconos fijos:</b> <i>Personalización Visual</i> cambia al momento (con 6 acentos en Modo Claro y vista previa del lienzo elegido) y los íconos de cada módulo conservan su color.</li>
+                        <li><b>Mejora • Apertura fluida y ejemplos sin marcas:</b> La app inicia sin tirones y la demo, vista previa de CDT y sugerencias de <i>Recurrentes</i> (<i>Nube</i>, <i>Streaming</i>, <i>Música</i>) usan nombres genéricos.</li>
+                        <li><b>Corrección • Transferencias y pulido visual:</b> <i>Cuenta Origen</i> y <i>Cuenta Destino</i> se sincronizan (destino vacío en transferencias nuevas), barras de pestañas al ras en iOS (<i>Nómina</i>, <i>Radar DIAN</i> y <i>Parámetros Legales</i>) y ajustes en <i>Perfil Crediticio</i> y <i>Tarjetas</i>.</li>
+                    </ul>
+                </details>
+
+                <details class="changelog-accordion" data-changelog-v231="1">
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.1 • Lumen en PC, Modos de Uso y Presupuesto Inteligente</span><span>▾</span></summary>
                     <ul data-v231-full="1">
-                        <li><b>Nuevo • Lumen en PC (Android Wi-Fi/Hotspot y app instalada en iOS P2P) + Bento Desktop:</b> Conecta tu teléfono al navegador del PC mediante túnel cifrado <b>X25519 + ChaCha20-Poly1305</b>, código temporal de 6 dígitos y cero rastro en disco (servidor local en Android y canal directo WebRTC sin servidor en app instalada iOS/Web). En escritorio disfruta barra lateral fija, grilla Bento, atajos (<code>N</code>, <code>/</code>, <code>P</code>, <code>Esc</code>), Drag &amp; Drop e impresión PDF A4.</li>
-                        <li><b>Nuevo • Modos de Uso (Esencial, Intermedio y Experto), Mi Perfil e Interfaz Minimalista:</b> Adapta cuántas herramientas ves sin borrar datos ni alterar saldos, separa <i>Mi Perfil</i> de <i>Personalización Visual</i> (con control de velocidad de animaciones, pantalla al guardar y sonido), simplifica formularios con <i>Opciones avanzadas</i> desplegables y adopta ejemplos neutros universales.</li>
-                        <li><b>Nuevo • Centro «Cuentas y Presupuesto» en Configuración:</b> Apartado dedicado con indicadores en vivo para gestionar cuenta predeterminada, reglas contables activas, tope mensual global, método de presupuesto, meta de ahorro, escalas de lectura, criterio contable de tarjetas, proyecciones futuras y captura rápida <code>(+)</code> con retorno contextual directo.</li>
-                        <li><b>Nuevo • Vista «Ahorros», Presupuesto por % de Ingresos y 5 Reglas Opcionales:</b> Selector <i>Gastos · Ingresos · Ahorros</i> en Presupuesto (con meta mensual en <code>$</code> o <code>%</code> y plan por Bolsillos), modo complementario <b>Monto fijo (<code>$</code>) / <code>%</code> sobre ingresos</b> al crear o editar categorías, 4 escalas de lectura, <b>5 reglas guiadas con ejemplos</b> (<i>Base Cero, 50/30/20, Págate Primero, Quincenas y Piso y Capas</i>), reorganización Categorías ↔ Subcategorías y 24 íconos SVG.</li>
-                        <li><b>Nuevo • Exportación a Excel por Periodos (.csv / .zip con clave) y Paquetes .lumen-pack:</b> Descarga movimientos eligiendo entre 9 rangos de fechas con formato <code>;</code> o <code>,</code>, opción de proteger en archivo <b>.ZIP con contraseña</b> compatible con cualquier sistema (manteniendo lectura de <code>.lumen-csv</code>) y paquetes cifrados <code>.lumen-pack</code> para compartir meses, viajes o cuentas sin duplicados.</li>
-                        <li><b>Nuevo • Comprobantes Cifrados, OCR Offline y Calculadora Integrada:</b> Adjunta fotos de facturas cifradas con <b>AES-256-GCM</b> con manifiesto de integridad en respaldos <code>.lumen</code> y purga en Papelera, extrae monto, comercio y fecha 100% sin conexión en Android (<b>Leer datos</b>) y opera campos monetarios con la hoja de calculadora numérica con <code>+10%</code> de servicio.</li>
-                        <li><b>Nuevo • Cuentas Pro, Remuneradas (% E.A.), Monogramas y Divisas Nativas:</b> Proyección neta diaria, mensual o anual en cuentas remuneradas, cuentas nativas en <b>USD / EUR</b> con conversión a tu moneda base, moneda secundaria de referencia, <i>Agrupar por entidad</i> con Bolsillos y CDTs anidados (y exención intra-banco de 4×1000 cuando aplique), sello de arqueo con fecha y hora, cuentas archivadas y exclusión de gráficas.</li>
-                        <li><b>Nuevo • Movimientos en 5 Vistas, Entrada Rápida y Re-edición de Splits:</b> Vistas <i>Diario · Calendario · Semanal · Mensual · Total</i>, modo <b>TC: Consumo vs. Caja</b>, arrastre de saldo acumulado, campo <i>Comercio / Lugar</i>, limpieza total de sugerencias de Autocompletar, <code>#etiquetas</code> heredables en recurrentes con Gestor de Etiquetas, edición unificada de divisiones (<i>Split</i>), tasa histórica congelada e ingreso diferible al próximo ciclo.</li>
-                        <li><b>Mejora • Tarjetas, Convenios Bancarios y Transferencias Aisladas:</b> Exoneración de cuota de manejo por convenio, saldo o ingresos mínimos, alertas de sobrecupo y vencimiento <code>MM/AA</code>, recordatorios flexibles, flujo bidireccional en cuentas ilíquidas (traslado como gasto y retorno como ingreso) e ícono monocromo blindado en notificaciones Android.</li>
-                        <li><b>Mejora • Copiloto Lumi Ampliado (64 habilidades offline):</b> Consultas por comercio, rendimiento de cuentas remuneradas, avance de meta de ahorro, guía de <i>Lumen en PC</i> y sugerencias rápidas adaptadas a tu modo activo.</li>
-                        <li><b>Mejora • Privacidad Transparente, Estadísticas Opcionales y Android 15+ Edge-to-Edge:</b> Métricas agregadas opcionales (sin saldos, montos, textos libres ni <code>AD_ID</code>) controlables en <i>Seguridad y Privacidad</i>, actualización de Términos y Política de Privacidad, pantalla completa <i>Edge-to-Edge</i> (Material 1.14) y monogramas vectoriales SVG con contraste accesible WCAG AA.</li>
+                        <li><b>Nuevo • Lumen en PC y vista de escritorio:</b> Abre tu teléfono en el computador con conexión cifrada y código de 6 dígitos (Wi-Fi/Hotspot en Android o directo en iPhone), sin dejar datos en el PC. En pantallas grandes incluye barra fija, atajos (<code>N</code>, <code>/</code>, <code>P</code>, <code>Esc</code>), arrastrar y soltar e impresión PDF A4.</li>
+                        <li><b>Nuevo • Modos de Uso y Mi Perfil separado:</b> Alterna entre <i>Esencial</i>, <i>Intermedio</i> y <i>Experto</i> sin borrar datos ni saldos. Separa <i>Mi Perfil</i> de <i>Personalización Visual</i> (con velocidad de animaciones, pantalla al guardar y sonido) y agrupa ajustes en <i>Opciones avanzadas</i>.</li>
+                        <li><b>Nuevo • Centro «Cuentas y Presupuesto»:</b> Reúne en un solo lugar tu cuenta principal, tope mensual, meta de ahorro, método de presupuesto, escalas, regla de tarjetas, proyecciones y comportamiento de <code>(+)</code>.</li>
+                        <li><b>Nuevo • Vista Ahorros, topes por % y 5 reglas guiadas:</b> Alterna entre <i>Gastos · Ingresos · Ahorros</i>, fija límites en <code>$</code> o <code>%</code> de tus ingresos, elige entre 4 escalas, activa 5 reglas con ejemplos (<i>Base Cero, 50/30/20, Págate Primero, Quincenas y Piso y Capas</i>), reorganiza categorías y elige entre 24 íconos.</li>
+                        <li><b>Nuevo • Exportar a Excel y paquetes compartidos:</b> Descarga movimientos en 9 rangos de fechas con formato <code>;</code> o <code>,</code>, opción de <code>.zip</code> con contraseña y archivos cifrados <code>.lumen-pack</code> para compartir meses, viajes o cuentas sin duplicados.</li>
+                        <li><b>Nuevo • Recibos cifrados y lectura automática:</b> Adjunta fotos protegidas dentro de tus respaldos <code>.lumen</code> (se borran también desde la Papelera), lee monto, comercio y fecha sin internet en Android (<b>Leer datos</b>) y usa la calculadora con <code>+10%</code>.</li>
+                        <li><b>Nuevo • Cuentas remuneradas y divisas propias:</b> Proyecta rendimientos diarios, mensuales o anuales (<code>% E.A.</code>), crea cuentas en <b>USD / EUR</b>, agrupa productos por banco con exención de 4×1000 entre ellos, sella arqueos con fecha y archiva cuentas o exclúyelas de gráficas.</li>
+                        <li><b>Nuevo • 5 vistas en Movimientos y gastos divididos editables:</b> Alterna entre <i>Diario · Calendario · Semanal · Mensual · Total</i>, elige <i>TC: Consumo o Caja</i>, añade <i>Comercio / Lugar</i>, limpia sugerencias, hereda <code>#etiquetas</code> en recurrentes, edita gastos divididos en grupo, congela tasas y difiere ingresos al siguiente mes.</li>
+                        <li><b>Mejora • Convenios bancarios y alertas de tarjeta:</b> Exonera cuota de manejo por convenio, saldo o ingresos mínimos, recibe avisos de sobrecupo y vencimiento <code>MM/AA</code>, separa flujos en cuentas no líquidas y mejora el ícono en notificaciones Android.</li>
+                        <li><b>Mejora • Lumi ampliado (64 consultas sin internet):</b> Responde por comercio, cuentas remuneradas, meta de ahorro y guía de <i>Lumen en PC</i> según tu modo activo.</li>
+                        <li><b>Mejora • Privacidad y pantalla completa Android 15+:</b> Estadísticas opcionales sin saldos ni anuncios (controlables en <i>Seguridad y PIN</i>), textos legales actualizados, pantalla completa en Android 15+ e íconos con buen contraste.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v230="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 • Nueva Generación Editorial, Modo Viaje Pro y Calculadora Global</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 • Diseño Renovado, Modo Viaje Pro y Calculadora Global</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Identidad Editorial y Resumen Renovado:</b> Cabecera simétrica de una fila, barra inferior flotante con píldora deslizante, menú lateral organizado en 3 secciones, botón <i>Volver (‹)</i> en todos los módulos y botón flotante para subir al inicio. En <i>Resumen</i> se estrenan <b>Gastos de la semana</b>, <b>Movimientos recientes</b>, <i>Libre seguro hoy</i> en la tarjeta protagonista, <i>Hoja de Balance</i> con grupos desplegables y reordenamiento táctil de widgets.</li>
-                        <li><b>Nuevo • Estudio de Color, Foto de Perfil y Tarjetas a Medida:</b> Motor de armonía cromática con contraste <b>AA</b> automático (<i>Claro, Oscuro y AMOLED</i>), degradado tonal unificado en todas las tarjetas Hero (incluyendo <i>Tarjetas de Crédito</i> y <i>Hoja de Balance</i>), <b>18 tonos curados</b>, <b>color personalizado libre</b>, botón <i>Restablecer</i>, <b>3 estilos de tarjeta</b> (<i>Sólida, Tintada y Borde</i>), contraste automático en barras Hero y editor de <b>foto de perfil con recorte y zoom</b>.</li>
-                        <li><b>Nuevo • Modo Viaje Pro (Multi-destino, 35 Divisas y Grupos):</b> Crea varios países o tramos más una bolsa general (<i>Vuelos y reservas</i>) con barra de distribución de presupuesto, buscador de <b>35 monedas</b> con tasas actualizables y aislamiento total por viaje. Divide gastos con varias personas en <b>partes iguales o porcentajes (%)</b>, excluye participantes por gasto con vista previa en vivo, registra <b>abonos entre viajeros</b> con sincronización bancaria opcional y liquida el grupo en mínimos pagos con devolución de sobrante al bolsillo o cuenta elegida.</li>
-                        <li><b>Nuevo • Calculadora Global Automática y Registro Inteligente (+):</b> Al tocar cualquier campo de dinero se abre directamente la calculadora integrada de Lumen sin desplegar el teclado del teléfono (signos alineados <i>÷, ×, −, +</i>, tecla <i>000</i> y <i>+10% Serv.</i>). El registro recuerda tu última cuenta por tipo de movimiento, agrupa herramientas en <i>Opciones adicionales</i>, añade <b>división rápida por número de personas</b> en gastos compartidos, acordeón de asignación en pagos de deuda y onda animada de confirmación con nuevo saldo.</li>
-                        <li><b>Nuevo • Opciones de Cálculo y Simulador del 4×1000:</b> En <i>Mi Perfil › Opciones de Cálculo</i> elige amortización <i>Francesa</i> o <i>Alemana</i> en tarjetas (global o individual), activa <i>1 cuota sin interés</i>, define base anual de CDT (<i>360/365 días</i>) y configura el redondeo del 4×1000 por cuenta. Incluye nuevo <b>Simulador 4×1000</b> en <i>Asesores Inteligentes</i> (con registro directo a Gasto o Transferencia), barra mensual de consumo en UVT y exclusión automática de <i>Efectivo</i> del tope de 350 UVT.</li>
-                        <li><b>Mejora • Deudas, Movimientos, Presupuesto, Análisis y Simuladores:</b> Planes de amortización en <b>tarjetas verticales</b> (en <i>Préstamos</i> y <i>Simulador de Crédito</i>), extractos y compras diferidas en acordeones, <i>Movimientos</i> con barra de totales en vivo, <b>pendientes agrupados</b> y filtro combinable Estado + <i>#Etiquetas</i>, nueva hoja de <b>Opciones de presupuesto</b> con indicador de ritmo diario, filtros por año y tipo en <b>Archivo Histórico</b>, <i>Top 3</i> de <i>#Etiquetas</i> desplegable, horizontes en <i>Proyección de caja</i>, chips rápidos en <i>Compra Inteligente</i> y <i>Asesor de Tarjetas</i>, filtro por periodo en detalle de cuentas y guías <i>(?)</i> unificadas.</li>
-                        <li><b>Mejora • Primeros Pasos, Perfil, Bóveda y Experiencia Nativa (iOS / Android):</b> Rediseño editorial de las 7 subvistas de <i>Mi Perfil</i> (con pestañas <i>Mi Desprendible / Configurar</i> en Nómina y sincronización de adelantos), registro de efectivo y billeteras extra con animación de preparación en <i>Primeros Pasos</i>, barra visual de <i>Estado de memoria</i>, bóveda reforzada con respaldo espejo local, exportación <i>.lumen</i> y PDF afinados en móvil, navegación <i>Atrás</i> jerárquica y bloqueo automático al pasar a segundo plano.</li>
+                        <li><b>Nuevo • Resumen y navegación renovados:</b> Barra superior alineada, menú inferior flotante, menú lateral en 3 secciones y botón flotante para subir. En <i>Resumen</i> llegan <b>Gastos de la semana</b>, <b>Movimientos recientes</b>, <i>Libre seguro hoy</i>, <i>Hoja de Balance</i> desplegable y ordenamiento táctil de widgets.</li>
+                        <li><b>Nuevo • Personalización Visual y foto de perfil:</b> Temas <i>Claro, Oscuro y AMOLED</i> con contraste automático, <b>18 tonos</b>, color libre, botón <i>Restablecer</i>, <b>3 estilos de tarjeta</b> (<i>Sólida, Tintada y Borde</i>) y foto de perfil con recorte y zoom.</li>
+                        <li><b>Nuevo • Modo Viaje Pro (varios destinos y 35 monedas):</b> Organiza países o tramos y una bolsa para vuelos y reservas, con tasas en <b>35 monedas</b>, gastos divididos por partes iguales o <code>%</code>, exclusión por gasto, abonos entre viajeros y cierre en mínimos pagos.</li>
+                        <li><b>Nuevo • Calculadora integrada y registro más rápido:</b> Al tocar cualquier campo de dinero se abre la calculadora de Lumen (<code>÷ × − +</code>, <code>000</code> y <code>+10% Serv.</code>). Recuerda tu última cuenta, divide gastos por número de personas y muestra confirmación con el nuevo saldo.</li>
+                        <li><b>Nuevo • Opciones de Cálculo y Simulador 4×1000:</b> Elige cuota fija o abono fijo a capital en tarjetas, <i>1 cuota sin interés</i>, base CDT de <i>360 o 365 días</i> y redondeo del 4×1000. Incluye <b>Simulador 4×1000</b> directo, barra de consumo en UVT y exclusión de <i>Efectivo</i> del tope de 350 UVT.</li>
+                        <li><b>Mejora • Deudas, Movimientos, Presupuesto y Archivo:</b> Tablas de pago en tarjetas verticales, totales en vivo en <i>Movimientos</i>, filtro combinado de Estado + <code>#Etiquetas</code>, opciones de presupuesto con ritmo diario, filtros por año en <i>Archivo Histórico</i>, Top 3 de <code>#Etiquetas</code> y guías <i>(?)</i> unificadas.</li>
+                        <li><b>Mejora • Perfil, memoria y experiencia móvil:</b> 7 subvistas de <i>Mi Perfil</i> rediseñadas, pestañas en Nómina, barra de <i>Estado de memoria</i>, respaldo espejo en el equipo, navegación <i>Atrás</i> ordenada y bloqueo automático al minimizar la app.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v228="1">
                     <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> Versión 2.2.8 • Inicio Guiado en 1 Minuto y Salario Integral</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Asistente de Primeros Pasos (60s):</b> Configura tu base financiera en cuatro pasos conectados: elige tu cuenta principal según su naturaleza (<i>Ahorros, Billetera digital o Efectivo</i>) con aplicación exacta del 4x1000 en Colombia (<b>350 UVT</b> en ahorros y <b>65 UVT</b> automáticas en billeteras), proyecta tu ingreso mensual, desglosa tus pagos fijos y servicios públicos (<i>Luz, Agua, Gas, Aseo</i>, mensual o bimestral), define tus topes cotidianos y consulta tu margen libre estimado.</li>
-                        <li><b>Nuevo • Detección y Motor de Salario Integral:</b> Al ingresar un sueldo igual o superior a <b>13 SMMLV</b> en <i>Mi Perfil › Mi Salario</i> o en el asistente inicial, Lumen habilita la modalidad de <i>Salario Integral</i> (Art. 132 CST): cotiza Salud, Pensión y FSP sobre el <b>70%</b> (respetando el techo legal de 25 SMMLV), depura tu Retefuente exacta, pausa los recurrentes automáticos de prima y cesantías (incluidos en el 30% prestacional) y mantiene tus vacaciones sobre el 100%.</li>
-                        <li><b>Nuevo • Confirmación Inteligente de Asientos Automáticos:</b> Cuando un ingreso de nómina o pago recurrente tiene activo <i>Registrar automáticamente</i>, Lumen te notifica en la fecha programada y despliega al abrir la app una tarjeta de verificación rápida para confirmar el monto en 1 toque, ajustar el valor real recibido/pagado (recalculando 4x1000 y presupuesto) o dejarlo pendiente si aún no ha ocurrido.</li>
-                        <li><b>Mejora • Edición Precisa de Montos y Resumen Limpio:</b> Corrección del formateo numérico en vivo al borrar dígitos junto a separadores de miles (evitando saltos involuntarios a decimales) y arranque garantizado con los 5 bloques esenciales de <i>Resumen</i> al instalar o reiniciar la aplicación.</li>
-                        <li><b>Mejora • Mi Perfil y Conceptos No Salariales:</b> Cabecera compacta automática al navegar en subvistas internas para ampliar el área útil de lectura, campos horizontales separados en <i>Conceptos No Salariales</i> sin recortes de texto y pulido de bordes y botones en los tres temas (<i>Claro, Oscuro y AMOLED</i>).</li>
+                        <li><b>Nuevo • Inicio guiado (60 segundos):</b> Configura tu cuenta principal en 4 pasos con 4×1000 automático (<b>350 UVT</b> en ahorros y <b>65 UVT</b> en billeteras), ingreso mensual, gastos fijos y servicios (mensual o bimestral) para ver tu dinero libre estimado.</li>
+                        <li><b>Nuevo • Salario Integral automático:</b> Con sueldos desde <b>13 SMMLV</b>, calcula salud, pensión y fondo solidario sobre el <b>70%</b> (tope 25 SMMLV), ajusta retención en la fuente, pausa prima y cesantías (ya incluidas en el 30%) y mantiene tus vacaciones sobre el 100%.</li>
+                        <li><b>Nuevo • Confirmación de movimientos automáticos:</b> En la fecha programada te muestra una tarjeta para confirmar el pago o ingreso en 1 toque, cambiar el valor real o dejarlo pendiente.</li>
+                        <li><b>Mejora • Edición de montos y Resumen inicial:</b> Corrige saltos a decimales al borrar cifras grandes y arranca siempre con los 5 bloques esenciales en <i>Resumen</i>.</li>
+                        <li><b>Mejora • Mi Perfil y pagos no salariales:</b> Cabecera más compacta al abrir submenús, campos más claros en <i>Conceptos No Salariales</i> y mejor acabado en los 3 temas.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v227="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Versión 2.2.7 • Sincronización Total y Blindaje de Producción</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Versión 2.2.7 • Plan de Deudas, Fondo de Emergencia y Estabilidad</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Plan de Salida de Deudas v2 (Estrategia Híbrida):</b> Compara en paralelo <i>Avalancha</i>, <i>Híbrida</i> y <i>Bola de Nieve</i> con cambio en 1 toque, mes estimado de tu primera deuda liquidada, costo exacto de priorizar motivación y desglose del ahorro en intereses y seguros fijos mensuales.</li>
-                        <li><b>Nuevo • Simulador de Negociación y Contraoferta Salarial:</b> En <i>Mi Salario y Proyecciones</i> despeja el sueldo básico necesario para llegar a tu meta de <i>Neto Total</i> o evalúa una oferta con desglose de Salud, Pensión, tope FSP (4 SMMLV), Retefuente (UVT), paquete anual integral y alternativas de bono no salarial (Ley 1393) y trabajo remoto.</li>
-                        <li><b>Nuevo • Escalera de Fondo de Emergencia en Bolsillos:</b> Calcula tus metas de 1, 3 y 6 meses sobre tus gastos fijos y cuotas reales, muestra cuántos meses cubres hoy y ofrece 3 ritmos de ahorro aterrizados a tu flujo libre y margen diario para aplicarlos en 1 toque.</li>
-                        <li><b>Mejora • Fugas y Gastos Hormiga (Este mes / 90 días):</b> Vista unificada en <i>Analítica</i> con selector de período para medir cuotas de manejo, 4x1000 y compras pequeñas sin contradicciones, destacando el ahorro bancario evitable (con simulación directa en deudas) y filtrando alzas menores en recurrentes.</li>
-                        <li><b>Mejora • Sincronización Total (Presupuesto, Recurrentes y Activos Fijos):</b> Vincula obligaciones anuales con recurrentes existentes sin duplicarlos y conserva su reserva en Presupuesto. Al desmarcar, pausar, editar o eliminar un recurrente, el cambio se refleja automáticamente en los tres módulos.</li>
-                        <li><b>Mejora • Formularios Protegidos y Borrador Temporal:</b> Confirmación antes de perder avances en formularios largos (Movimientos, Préstamos, Tarjetas y Nómina) y recuperación en 1 toque si cierras por accidente un movimiento a medio llenar (solo en memoria temporal, nunca en disco).</li>
-                        <li><b>Mejora • Estabilidad, Carga Fluida y Seguridad:</b> Aislamiento por bloques con opción de reintentar en Inicio y Análisis, bloqueo de PINs obvios (como <code>1234</code> o dígitos repetidos), estados de carga claros al cifrar o consultar tasas y registro técnico local sin saldos en <i>Reportar un Problema</i>.</li>
-                        <li><b>Correcciones • Cupos Rotativos y Pulido Visual:</b> Los créditos rotativos con límite ahora muestran su barra real de consumo en <i>Préstamos Vigentes</i> sin alterar el porcentaje global pagado; además, corregimos el encuadre del aviso en <i>Ajustes contables</i> y renovamos el ícono de huella dactilar en el acceso biométrico.</li>
-                        ${_plat === 'android' ? '<li><b>Nuevo • 4 Widgets de Pantalla de Inicio (Claro/Oscuro):</b> Registra movimientos o abre Lumi en 1 toque (<b>4×1</b> y <b>2×2</b>), revisa tus <i>Próximos Vencimientos</i> sin exponer saldos y consulta tu <i>Libre Seguro Hoy</i> con botón de ojo discreto en el escritorio.</li>' : ''}
+                        <li><b>Nuevo • Plan de salida de deudas (3 estrategias):</b> Compara <i>Avalancha</i>, <i>Híbrida</i> y <i>Bola de Nieve</i> para ver cuándo saldas tu primera deuda y cuánto ahorras en intereses y seguros.</li>
+                        <li><b>Nuevo • Simulador de negociación salarial:</b> Calcula el sueldo bruto necesario para lograr tu <i>Neto Total</i> o compara una oferta con descuentos de ley (fondo solidario desde 4 SMMLV), retención, bonos y trabajo remoto.</li>
+                        <li><b>Nuevo • Escalera de fondo de emergencia:</b> Calcula metas de 1, 3 y 6 meses sobre tus gastos reales y ofrece 3 ritmos de ahorro aplicables en 1 toque en <i>Bolsillos</i>.</li>
+                        <li><b>Mejora • Gastos hormiga y fugas bancarias:</b> Alterna entre <i>Este mes</i> y <i>90 días</i> para medir cuotas de manejo, 4×1000 y compras pequeñas evitables.</li>
+                        <li><b>Mejora • Sincronización entre módulos:</b> Conecta obligaciones anuales de <i>Activos Fijos</i> con <i>Recurrentes</i> y <i>Presupuesto</i> sin duplicar reservas; al editar o pausar, todo se actualiza junto.</li>
+                        <li><b>Mejora • Protección de formularios:</b> Avisa antes de salir sin guardar y permite recuperar en 1 toque un movimiento cerrado por accidente.</li>
+                        <li><b>Mejora • Seguridad y estabilidad:</b> Bloqueo de PINs obvios (como <code>1234</code>), opción de reintentar si un bloque falla, avisos de carga claros y reporte técnico sin saldos.</li>
+                        <li><b>Corrección • Cupos rotativos y huella:</b> Los cupos muestran su porcentaje real usado sin afectar el total pagado de préstamos, se corrigió el aviso en <i>Ajustes contables</i> y se renovó el ícono de huella.</li>
+                        ${_plat === 'android' ? '<li><b>Nuevo • 4 widgets de inicio (Claro/Oscuro):</b> Registra o abre Lumi en 1 toque (<b>4×1</b> y <b>2×2</b>), mira <i>Próximos Vencimientos</i> sin exponer saldos y consulta tu <i>Libre Seguro Hoy</i> con botón para ocultar cifras.</li>' : ''}
                     </ul>
                 </details>
+
                 <details class="changelog-accordion" data-changelog-v226="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Versión 2.2.6 • Lumi Conversacional, Super-Calendario y Nómina en Recurrentes</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Versión 2.2.6 • Lumi en Chat, Calendario Completo y Nómina Programada</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Lumi Conversacional:</b> Chat multi-turno con memoria temporal (se purga al bloquear la app), comprensión tolerante a errores al escribir, botones de acción en 1 toque y nuevas consultas de deuda, Renta DIAN y anomalías.</li>
-                        <li><b>Nuevo • Pulso del Día y Campana:</b> Radar en Inicio que resalta baches de caja, vencimientos o tu margen libre diario, con botón <b>✓</b> para mover avisos a la campana de notificaciones.</li>
-                        <li><b>Nuevo • Tips en Vivo y Radar de Anomalías:</b> Consejos al instante al registrar pagos (como cambiar a la tarjeta con más plazo a 0%) y detector de gastos atípicos o subidas en suscripciones.</li>
-                        <li><b>Nuevo • Siguiente Mejor Acción y Calibrador de Topes:</b> Recomendación prioritaria en <i>Salud Financiera</i> y ajuste automático de tus límites según tu mediana real de gasto.</li>
-                        <li><b>Nuevo • Super-Calendario Financiero:</b> Modos <i>Calor · Flujo · Saldo</i> para liquidez y tarjetas, vista ampliada desde el menú lateral y saldo proyectado en <i>Próximos 7 Días</i>.</li>
-                        <li><b>Nuevo • Créditos al Detalle y Presupuesto Ágil:</b> Tasas con 4 decimales, seguros mensuales separados, histórico de aportes, ingresos recurrentes con asiento automático, conciliación dual y guía de <i>Primeros pasos</i>.</li>
-                        <li><b>Nuevo • Nómina y Prestaciones en Recurrentes:</b> Al configurar tu salario, Lumen programa automáticamente tu sueldo (con festivos de Colombia), primas, intereses (12%) y cesantías sin duplicarlos en tu calendario ni proyecciones.</li>
-                        <li><b>Nuevo • Cesantías sin Inflar tu Liquidez:</b> Tu consignación al fondo aparece como <i>Fondo · No líquido</i> con botón directo <b>Consignar</b>. No altera tu efectivo diario y suma exacto a tu bolsillo y topes de Renta DIAN.</li>
-                        <li><b>Nuevo • Conciliación en Pagos Divididos y Tardíos:</b> Si pagas un gasto fijo entre dos cuentas (por ejemplo, banco + tarjeta), ambos tramos se enlazan al mismo compromiso y la fecha avanza una sola vez. Pagar un recibo vencido días después cubre el mes correcto sin ocultar el siguiente.</li>
-                        <li><b>Mejora • Ingresos Recurrentes en Toda la App:</b> El filtro <i>Pendientes</i>, las sugerencias en <b>+</b>, el planificador y <b>Lumi</b> ahora distinguen con claridad tus ingresos programados de tus gastos fijos.</li>
-                        <li><b>Correcciones • Precisión Contable y Seguridad:</b> Ajustes en fechas de fin de mes, mejor filtrado en alertas de crédito y mayor privacidad en el diagnóstico técnico cuando la bóveda está bloqueada.</li>
+                        <li><b>Nuevo • Lumi en conversación:</b> Recuerda la charla mientras la app está abierta, entiende errores al escribir, ofrece botones de acción y consulta deudas, Renta DIAN y gastos inusuales.</li>
+                        <li><b>Nuevo • Pulso del Día y campana:</b> Destaca falta de dinero futura, vencimientos o tu margen diario; pulsa <b>✓</b> para pasar avisos a la campana.</li>
+                        <li><b>Nuevo • Tips al registrar y detector de alzas:</b> Sugiere pagar con la tarjeta que dé más plazo a 0% y avisa sobre gastos atípicos o subidas en suscripciones.</li>
+                        <li><b>Nuevo • Siguiente Mejor Acción y ajuste de topes:</b> Recomendación principal en <i>Salud Financiera</i> y ajuste sugerido de límites según tu gasto real.</li>
+                        <li><b>Nuevo • Calendario financiero completo:</b> Vistas <i>Calor · Flujo · Saldo</i> para cuentas y tarjetas, más saldo proyectado en <i>Próximos 7 Días</i>.</li>
+                        <li><b>Nuevo • Créditos detallados y presupuesto ágil:</b> Tasas con 4 decimales, seguros separados, historial de aportes, ingresos recurrentes automáticos y guía de primeros pasos.</li>
+                        <li><b>Nuevo • Nómina programada sola:</b> Programa sueldo (con festivos de Colombia), primas, intereses (12%) y cesantías en <i>Recurrentes</i> sin duplicarlos.</li>
+                        <li><b>Nuevo • Cesantías separadas de tu efectivo:</b> Se muestran como <i>Fondo · No líquido</i> con botón <b>Consignar</b>: no inflan tu dinero diario, pero sí suman al bolsillo y topes DIAN.</li>
+                        <li><b>Nuevo • Pagos divididos y tardíos:</b> Si pagas un servicio entre dos cuentas, ambos pagos se vinculan y la fecha avanza solo una vez; pagar tarde cubre el mes correcto.</li>
+                        <li><b>Mejora • Ingresos recurrentes claros:</b> <i>Pendientes</i>, sugerencias en <code>+</code>, planificador y Lumi distinguen mejor ingresos y gastos fijos.</li>
+                        <li><b>Corrección • Fechas y privacidad:</b> Ajustes en cierres de fin de mes, alertas de crédito y mayor privacidad en el reporte técnico con la app bloqueada.</li>
                     </ul>
                 </details>
+
                 <details class="changelog-accordion" data-changelog-v225="1">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('users', 14) : ''} Versión 2.2.5 • A Favor Inteligente y Gastos Compartidos Multipersona</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('users', 14) : ''} Versión 2.2.5 • Deudas a Favor y Gastos Compartidos</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • A Favor (Por Cobrar) y Cupos Prestados:</b> Diferencia préstamos propios, ventas por cobrar (suman al ingreso real y DIAN al cobrarse) y tarjetas o cupos prestados sin alterar tus gastos personales.</li>
-                        <li><b>Nuevo • Cobros en 1 Toque y «Solo Capital»:</b> Elige si te pagaron directo a la entidad o a tu cuenta, cobra solo capital en tarjetas con interés, activa el <i>Escudo DataCrédito</i> y descarga soporte en PDF.</li>
-                        <li><b>Nuevo • Gasto Compartido Multipersona:</b> Divide un gasto entre varias personas con atajos de <b>50%</b> y <b>100%</b>, multimoneda o cuotas, y revierte todo junto desde la Papelera.</li>
-                        <li><b>Mejora • Lumi y Fluidez en iOS:</b> Lumi detalla quién te debe y cómo afecta tus topes DIAN; además eliminamos destellos en el gesto <i>Atrás</i> y mejoramos la accesibilidad del menú.</li>
+                        <li><b>Nuevo • Por Cobrar y cupos prestados:</b> Separa préstamos propios, ventas por cobrar (cuentan como ingreso y tope DIAN al cobrarse) y tarjetas o cupos prestados sin inflar tus gastos.</li>
+                        <li><b>Nuevo • Cobros en 1 toque y «Solo capital»:</b> Elige si te pagaron directo al banco o a tu cuenta, cobra solo capital en tarjetas con interés, recibe alertas de cuidado crediticio y descarga soporte en PDF.</li>
+                        <li><b>Nuevo • Gasto compartido entre varias personas:</b> Reparte con atajos de <b>50%</b> y <b>100%</b>, distintas monedas o cuotas, y revierte todo junto desde la Papelera.</li>
+                        <li><b>Mejora • Lumi y fluidez en iPhone:</b> Lumi detalla quién te debe y su efecto en DIAN; se eliminaron destellos al usar el gesto <i>Atrás</i> y mejoró el menú.</li>
                     </ul>
                 </details>
+
                 <details class="changelog-accordion" data-changelog-v224="1">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('home', 14) : ''} Versión 2.2.4 • Nuevos Widgets para personalización de hoja "Resumen"</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('home', 14) : ''} Versión 2.2.4 • Navegación Continua y Widgets de Resumen</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Tres Hojas Principales Nativas:</b> <i>Resumen</i>, <i>Movimientos</i> y <i>Presupuesto</i> ahora viven en un flujo continuo con periodo sincronizado y <i>Reportes</i> dedicados en el menú lateral.</li>
-                        <li><b>Nuevo • Gestor de Widgets en Perfil:</b> Activa, oculta, busca, reordena y previsualiza en vivo los 20 bloques de tu pantalla de inicio desde <i>Perfil › Widgets de Resumen</i>.</li>
-                        <li><b>Mejora • Fluidez Móvil:</b> Pantalla de carga adaptativa (Claro/Oscuro/AMOLED), botón flotante <i>Volver arriba</i> y soporte completo para el botón físico <i>Atrás</i>.</li>
+                        <li><b>Nuevo • Tres vistas principales integradas:</b> <i>Resumen</i>, <i>Movimientos</i> y <i>Presupuesto</i> comparten el mismo periodo activo, y <i>Análisis</i> pasa al menú lateral.</li>
+                        <li><b>Nuevo • Gestor de widgets en Perfil:</b> Busca, activa, oculta, ordena y previsualiza los 20 bloques de inicio desde <i>Perfil › Widgets de Resumen</i>.</li>
+                        <li><b>Mejora • Fluidez móvil:</b> Pantalla de inicio adaptada al tema (<i>Claro, Oscuro o AMOLED</i>), botón <i>Volver arriba</i> y soporte completo del botón <i>Atrás</i>.</li>
                     </ul>
                 </details>
+
                 <details class="changelog-accordion" data-changelog-v223="1">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('shield', 14) : ''} Versión 2.2.3 • Bóveda Cifrada y Presupuesto Vivo</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Seguridad • Bóveda Cifrada Real (AES-256):</b> Activa PIN, Clave Maestra o biometría para cifrar tus datos en el dispositivo, con cortina de privacidad al minimizar y auto-bloqueo a los 30 segundos.</li>
-                        <li><b>Seguridad • Respaldos Cifrados (.lumen):</b> Exporta e importa copias de seguridad protegidas con contraseña, retrocompatibles con archivos <code>.json</code> y sin telemetría externa.</li>
-                        <li><b>Nuevo • Recurrentes y Captura Rápida:</b> Pagos fijos en COP/USD/EUR, plantillas en 1 toque, confirmación por lote, extractor offline de SMS bancarios, detector de duplicados y <i>Modo Reembolso</i> sin inflar ingresos.</li>
-                        <li><b>Nuevo • Presupuesto Vivo e Historial:</b> Consulta tu balance en cualquier fecha pasada, revisa tu margen diario hasta la próxima nómina, cubre sobregiros moviendo cupo libre y busca en años archivados.</li>
-                        <li><b>Nuevo • Estrategia Patrimonial y DIAN:</b> Simulador de <i>Compra de Cartera</i>, abonos extra en tarjetas, redondeo de ahorro digital, agenda anual de activos (SOAT, Predial) y <i>Paquete para el Contador</i>.</li>
-                        <li><b>Mejora • Lumi Contextual y Precisión Contable:</b> Sugerencias según la pantalla abierta, alertas al 80% del tope 4x1000 y ajustes de exactitud en nómina, tarjetas y iOS Safari.</li>
+                        <li><b>Seguridad • Bóveda cifrada:</b> Usa PIN, Clave Maestra o biometría para proteger tus datos en el equipo, con pantalla privada al minimizar y bloqueo automático a los 30 segundos.</li>
+                        <li><b>Seguridad • Respaldos con clave (.lumen):</b> Guarda y restaura copias protegidas con contraseña, compatibles con archivos <code>.json</code> y sin enviar datos a terceros.</li>
+                        <li><b>Nuevo • Recurrentes y captura rápida:</b> Pagos fijos en COP, USD y EUR, plantillas, confirmación por lote, lectura de SMS bancarios sin internet, detector de duplicados y <i>Reembolsos</i> sin inflar ingresos.</li>
+                        <li><b>Nuevo • Balance histórico y sobregiros:</b> Revisa tu saldo en fechas pasadas, tu margen diario hasta la próxima nómina, cubre sobregiros moviendo cupo libre y busca en años archivados.</li>
+                        <li><b>Nuevo • Estrategia patrimonial y DIAN:</b> Simulador de <i>Compra de Cartera</i>, abonos extra en tarjetas, redondeo de ahorro, agenda anual de activos (SOAT, Predial) y <i>Paquete para el Contador</i>.</li>
+                        <li><b>Mejora • Lumi y precisión contable:</b> Consejos según la pantalla abierta, alerta al 80% del tope 4×1000 y ajustes en nómina, tarjetas y iPhone.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('trending-up', 14) : ''} Versión 2.2.2 • Bienvenido Lumi (BETA) y Renta Fija</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('trending-up', 14) : ''} Versión 2.2.2 • Lumi sin Internet y Renta Fija (CDT)</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Lumi: Tu Copiloto Financiero 100% Offline:</b> Asistente inteligente local con más de 60 habilidades financieras que analiza tus datos reales sin conexión a internet. Consulta tu <i>Libre Seguro Hoy</i>, qué tarjeta te conviene usar según su fecha de corte, proyecciones de cierre de mes, detección de gastos hormiga, simulaciones de abonos a capital, rastreo de <code>#etiquetas</code> y guías paso a paso sobre el funcionamiento de Lumen.</li>
-                        <li><b>Nuevo • Módulo de Renta Fija (CDT y CDAT):</b> Simula y controla tus certificados de depósito a término (CDT desde 30 días y CDAT desde 5 días) con conversión exacta de tasa Efectiva Anual (<code>% E.A.</code>), base comercial o calendario (360/365 días), retención en la fuente del 4%, avance diario, vista de ganancias causadas y alertas inteligentes de vencimiento.</li>
-                        <li><b>Nuevo • Desbloqueo Automático por PIN:</b> Activa el interruptor en <i>Perfil > Seguridad y PIN</i> para entrar directamente a Lumen en el instante en que termines de digitar tu PIN correcto, sin necesidad de pulsar el botón de confirmación.</li>
-                        <li><b>Mejora • Escudo de Modo Viaje Compartido (50/50):</b> Protección a nivel de sistema (<i>Kernel Shield</i>) al registrar gastos pagados por tu acompañante (<code>CxC_Gastos_Acompanante</code>) para evitar descontar saldos de tus cuentas personales y asegurar un cruce exacto 50/50 al finalizar el viaje.</li>
-                        <li><b>Mejora • Selección Múltiple y Papelera en Cascada:</b> Mantén pulsado un movimiento en el historial (o toca <i>Seleccionar</i>) para eliminar registros en lote de forma segura. Además, los movimientos vinculados (intereses y libranzas) se envían y restauran en conjunto desde la Papelera.</li>
-                        <li><b>Mejora • Soporte Integrado y Mantenimiento:</b> Lumi incorpora guías exactas para liquidar CDTs vencidos sin descuadrar rendimientos, recuperar registros borrados y ejecutar la herramienta de <i>Sincronización y Recálculo</i>.</li>
+                        <li><b>Nuevo • Copiloto Lumi sin internet:</b> Más de 60 consultas con tus datos reales: <i>Libre Seguro Hoy</i>, mejor tarjeta según corte, cierre de mes, gastos hormiga, abonos a capital, <code>#etiquetas</code> y guías de uso.</li>
+                        <li><b>Nuevo • CDT y CDAT:</b> Simula e ingresa inversiones (CDT desde 30 días y CDAT desde 5) con tasa <code>% E.A.</code>, base 360 o 365 días, retención del 4%, ganancias acumuladas y alertas de vencimiento.</li>
+                        <li><b>Nuevo • Entrada automática con PIN:</b> Actívalo en <i>Perfil › Seguridad y PIN</i> para entrar apenas digites el último número correcto.</li>
+                        <li><b>Mejora • Modo Viaje 50/50 protegido:</b> Los gastos pagados por tu acompañante no descuentan tus cuentas y aseguran un cruce exacto al finalizar el viaje.</li>
+                        <li><b>Mejora • Selección múltiple y Papelera:</b> Mantén pulsado un movimiento para borrar varios a la vez; los intereses y libranzas vinculados se eliminan y restauran en grupo.</li>
+                        <li><b>Mejora • Guías de mantenimiento:</b> Lumi explica paso a paso cómo cerrar CDTs vencidos, recuperar borrados y usar <i>Sincronización y Recálculo</i>.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('award', 14) : ''} Versión 2.2.1 • Lanzamiento Lumen</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nueva Identidad • Evolución a Lumen:</b> Evolucionamos nuestro nombre e imagen visual con un nuevo isologo y una paleta fintech de alto contraste (Verde Menta y Azul Zafiro), acompañada de una pantalla de bienvenida para usuarios sin alterar tu información guardada.</li>
-                        <li><b>Nuevo • Restauración Selectiva de Respaldos:</b> Al importar un archivo <code>.json</code>, una nueva hoja Bento analiza su contenido y te permite elegir exactamente qué módulos deseas restaurar (Cuentas, Movimientos, Presupuesto, etc.) conservando intactos tus datos actuales en los módulos no seleccionados.</li>
-                        <li><b>Nuevo • Sincronización y Recálculo:</b> Añadimos una herramienta de mantenimiento en <i>Preferencias</i> que escanea todo tu historial, corrige desajustes matemáticos de decimales y limpia transacciones huérfanas de forma segura.</li>
-                        <li><b>Mejora • Salud Financiera en Lenguaje Claro:</b> Tradujimos todos los diagnósticos y recomendaciones (Flujo, Liquidez, Deuda y Patrimonio) a un lenguaje cotidiano, directo y sin tecnicismos bancarios para que sepas exactamente qué paso dar.</li>
-                        <li><b>Mejora • Rediseño de Cuentas y Plan de Deudas:</b> Renovamos la lista de liquidez con un diseño de tarjeta premium y saldos dinámicos (verde/rojo). Además, transformamos el cronograma de deudas en tarjetas verticales Bento, eliminando el scroll horizontal en móviles.</li>
-                        <li><b>Mejora • Personalización Visual Unificada:</b> Ahora todos los botones principales, alertas y el degradado cristalino de la cabecera se sincronizan dinámicamente con el color principal que elijas en tu perfil.</li>
-                        <li><b>Mejora • Ecosistema Bento y Cristal Acelerado:</b> Reemplazo de menús nativos y cuadros de diálogo por hojas inferiores deslizantes y modales Glassmorphism con buscador instantáneo, agrupación inteligente y desenfoque acelerado por hardware en iOS y Android.</li>
-                        <li><b>Nuevo • Descubrimiento de Biometría:</b> Banner inteligente de bienvenida que detecta automáticamente si tu dispositivo soporta Face ID o Huella Dactilar, invitándote a activarlo con un solo toque.</li>
-                        <li><b>Corrección • Proyecciones, Modales Móviles y CxC:</b> Colores dinámicos (verde/rojo) aplicados a la <i>Proyección Realista Híbrida</i>, límite de altura responsiva en la ventana de <i>Nuevo Movimiento</i> para evitar recortes en celulares, ajuste de etiquetas en <i>Modo Viaje</i>, cabeceras fijas al hacer scroll y ajuste contable en Cuentas por Cobrar.</li>
-                        <li><b>Técnico • Sincronización de App Instalada y Portapapeles:</b> Actualización del Service Worker a una estrategia <i>Network-First</i> para recibir mejoras al instante, sumado a un respaldo nativo para la copia segura del código de recuperación.</li>
+                        <li><b>Nueva identidad • Ahora somos Lumen:</b> Nuevo nombre, logo y paleta de alto contraste (Verde Menta y Azul Zafiro), con bienvenida renovada sin alterar tus datos.</li>
+                        <li><b>Nuevo • Restauración por secciones:</b> Al importar un archivo <code>.json</code> puedes elegir qué módulos restaurar (Cuentas, Movimientos, Presupuesto, etc.) sin borrar el resto.</li>
+                        <li><b>Nuevo • Sincronización y Recálculo:</b> Herramienta en <i>Preferencias</i> que corrige decimales y limpia registros sueltos de forma segura.</li>
+                        <li><b>Mejora • Salud Financiera clara:</b> Diagnósticos y consejos (Flujo, Liquidez, Deuda y Patrimonio) en lenguaje sencillo y directo.</li>
+                        <li><b>Mejora • Cuentas y plan de deudas vertical:</b> Tarjetas de liquidez renovadas (verde/rojo) y cronograma de deudas vertical sin deslizar hacia los lados.</li>
+                        <li><b>Mejora • Color principal unificado:</b> Botones principales, alertas y cabecera toman automáticamente el color que elijas.</li>
+                        <li><b>Mejora • Menús deslizantes con buscador:</b> Reemplazo de menús del navegador por hojas deslizantes con búsqueda rápida y mejor fluidez en iOS y Android.</li>
+                        <li><b>Nuevo • Aviso para biometría:</b> Detecta si tu equipo soporta Face ID o Huella y te invita a activarlo en 1 toque.</li>
+                        <li><b>Corrección • Proyecciones y modales:</b> Colores correctos en proyecciones, mejor altura en <i>Nuevo Movimiento</i> en celulares, etiquetas en <i>Modo Viaje</i>, cabeceras fijas al bajar y ajustes en <i>Por Cobrar</i>.</li>
+                        <li><b>Mejora • Actualizaciones y portapapeles:</b> Mejoras recibidas al instante al abrir la app y copia más confiable del código de recuperación.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('layers', 14) : ''} Versión 2.2.0</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('layers', 14) : ''} Versión 2.2.0 • Recorrido Inicial, 4×1000 y Modo Viaje</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Recorrido Interactivo de Bienvenida (Coachmarks):</b> Tutorial guiado paso a paso con foco iluminado tras el registro inicial que presenta los 4 puntos clave de navegación y seguridad, con ajuste automático al teclado en iOS.</li>
-                        <li><b>Nuevo • Control y Cálculo de 4x1000 (GMF):</b> Configura tus cuentas exentas o gravadas con el Gravamen a los Movimientos Financieros y visualiza el impacto real del impuesto en tus retiros y transferencias.</li>
-                        <li><b>Nuevo • Modo Viaje y División Compartida 50/50:</b> Aísla el presupuesto de tus vacaciones con etiqueta automática (<code>#destino</code>), vincúlalo a un bolsillo de ahorro (con asistente para transferir o conservar el sobrante al volver) y activa el modo <b>Viaje Compartido 50/50</b> para registrar con un toque quién pagó cada gasto y generar la liquidación automática (cuenta por cobrar o deuda) al cerrar el viaje.</li>
-                        <li><b>Nuevo • Resumen de Cierre de Mes (Recap) y Balance Anual Proactivo:</b> Carrusel interactivo en tarjetas Bento con logros desbloqueables, gráficas comparativas SVG, consejos estacionales personalizados para cada mes del año, alertas de alzas en suscripciones o gastos hormiga, diagnóstico de memoria local y activación inteligente solo cuando existe historial cerrado.</li>
-                        <li><b>Nuevo • Gestor Múltiple de Pagos No Salariales y Primas Extralegales:</b> Activa el interruptor en <i>Nómina y Prestaciones</i> para agregar bonos, auxilios o primas extralegales con nombre personalizado, valor, mes específico de pago (o fijo mensual), control individual de <i>Base Retefuente</i>, validación automática del tope del 40% de la Ley 1393 y guía visual con ejemplos comparativos.</li>
-                        <li><b>Nuevo • Contadores de Días Restantes en Cabecera:</b> Indicadores flotantes alineados sobre el selector de fechas que muestran en tiempo real cuántos días faltan para terminar el mes y el año en curso.</li>
-                        <li><b>Mejorado • Diálogos de Confirmación:</b> Reemplazo de las alertas nativas del navegador por modales personalizados con iconografía vectorial, integrados al tema activo y compatibles con modo claro, oscuro y AMOLED.</li>
-                        <li><b>Mejorado • Nueva Visual del Modal de Registro de Movimientos:</b> Interfaz renovada, más limpia y ergonómica con selector segmentado, conversión de Dólar (USD) y Euro (EUR) a COP en vivo, etiquetas rápidas (<code>#tags</code>), ahorro de vueltos, división de gastos y controles contextuales inteligentes.</li>
-                        <li><b>Mejorado • Asesores Inteligentes y Simuladores Financieros:</b> Optimización del <i>Asesor de Tarjetas</i> (días de gracia, cupo y exoneración de cuota de manejo), <i>Simulador de Compra Inteligente</i> (equivalencia en horas/días de trabajo e impacto en tu punto más bajo de caja a 30 días), <i>Comparador de Créditos (Banco A vs. B)</i> y <i>Proyección de Efectivo Día por Día</i>.</li>
-                        <li><b>Mejorado • Motor Laboral con Promedios CST y Retroactivos:</b> Cálculo de promedios salariales ponderados para Prima (Art. 306 CST) y Cesantías (Art. 253 CST), simulación de aumentos con retroactivo, sincronización mensual en presupuesto y proyección anual de Renta DIAN.</li>
-                        <li><b>Mejorado • Navegación y Distribución en Cuentas y Liquidez:</b> Reinicio automático al listado principal al cerrar el modal, liberación de altura fija en el historial para aprovechar toda la pantalla y cálculo exacto al 100% en la barra de distribución excluyendo cuentas por cobrar (<code>CxC_</code>).</li>
-                        <li><b>Corregido • Auditoría del Motor Financiero y Ciclos Personalizados:</b> Exclusión estricta de movimientos en la Papelera y gastos pagados por acompañantes en Modo Viaje en todos los cálculos (topes de 4x1000, extractos de tarjetas, cupos rotativos, topes DIAN, Salud Financiera y cierre de año), además de sincronizar el día de inicio de mes personalizado en <i>Libre Seguro Hoy</i>, mapa de calor y proyección de efectivo.</li>
-                        <li><b>Corregido • Estabilidad Visual y Compatibilidad en Safari iOS:</b> Reparación de reglas globales de caja en CSS, aislamiento del desenfoque (<code>blur</code>) en bordes de modales en iPhone, eliminación del doble desplazamiento en presupuestos anuales, cabeceras ancladas con <code>position: sticky</code> y ajuste de saltos de línea en cifras monetarias.</li>
+                        <li><b>Nuevo • Recorrido guiado inicial:</b> Tutorial de 4 pasos al registrarte para conocer las zonas principales y la seguridad de Lumen.</li>
+                        <li><b>Nuevo • Control de 4×1000:</b> Marca cuentas exentas o gravadas y mira el costo del impuesto en tus retiros y transferencias.</li>
+                        <li><b>Nuevo • Modo Viaje y 50/50:</b> Presupuesto aislado con etiqueta automática (<code>#destino</code>), enlace a un bolsillo de ahorro y liquidación 50/50 al regresar.</li>
+                        <li><b>Nuevo • Resumen mensual y balance anual:</b> Tarjetas con logros, gráficas comparativas, consejos por mes y avisos de alzas en suscripciones o gastos hormiga.</li>
+                        <li><b>Nuevo • Pagos no salariales y primas extralegales:</b> Agrega bonos y auxilios con fecha fija o mensual, control de retención y validación automática del tope del 40%.</li>
+                        <li><b>Nuevo • Días restantes en cabecera:</b> Muestra en vivo cuántos días faltan para terminar el mes y el año.</li>
+                        <li><b>Mejora • Avisos y confirmaciones propios:</b> Ventanas integradas al diseño y tema activo (Claro, Oscuro o AMOLED) en vez de alertas del navegador.</li>
+                        <li><b>Mejora • Registro de movimientos renovado:</b> Conversión USD y EUR a COP en vivo, <code>#etiquetas</code> rápidas, ahorro de vueltos y división de gastos.</li>
+                        <li><b>Mejora • Simuladores más precisos:</b> Ajustes en <i>Asesor de Tarjetas</i>, <i>Compra Inteligente</i> (horas de trabajo), <i>Banco A vs. B</i> y <i>Proyección de efectivo</i>.</li>
+                        <li><b>Mejora • Nómina y Renta DIAN:</b> Promedios salariales para prima y cesantías, simulación de aumentos con retroactivo y proyección anual de renta.</li>
+                        <li><b>Mejora • Cuentas y liquidez:</b> Regreso automático a la lista al cerrar, historial más alto y barra de distribución exacta sin contar cuentas por cobrar.</li>
+                        <li><b>Corrección • Cálculos y ciclos personalizados:</b> Excluye movimientos en Papelera y gastos pagados por acompañantes en todos los cálculos y sincroniza el día de inicio de mes.</li>
+                        <li><b>Corrección • Ajustes visuales en iPhone:</b> Cabeceras fijas al hacer scroll, menos cortes en bordes y mejor acomodo de cifras largas.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('chart', 14) : ''} Versión 2.1.0</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('chart', 14) : ''} Versión 2.1.0 • Asesores Inteligentes, Divisas y Renta DIAN</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Modo Viaje con Presupuesto Aislado:</b> Activa un tope exclusivo para vacaciones sin alterar tus categorías mensuales habituales, con guía interactiva, auto-etiquetado (<code>#destino</code>), filtro rápido de gastos y color de tema dedicado.</li>
-                        <li><b>Cálculo y Conversión de Dólar (USD) y Euro (EUR) a COP:</b> Selector de divisa directo en el registro de movimientos con <b>cálculo en vivo a pesos colombianos</b>, constancia del valor original en la descripción, auto-etiquetado (<code>#usd</code> / <code>#eur</code>), tasas configurables y consulta de TRM oficial en tiempo real con respaldo 100% offline.</li>
-                        <li><b>Asesor de Tarjetas (¿Con qué tarjeta pago hoy?):</b> Analiza días de gracia hasta la fecha de pago, cupo disponible, cuotas sin interés y metas de exoneración de cuota de manejo para recomendarte la mejor tarjeta en cada compra.</li>
-                        <li><b>Simulador de Compra Inteligente:</b> Convierte cualquier precio en horas y días de trabajo según tu nómina, evalúa el impacto en tu <i>Libre Seguro Hoy</i>, el punto más bajo de caja a 30 días y el costo financiero si difieres a cuotas.</li>
-                        <li><b>Simulador de Crédito y Comparador (Banco A vs. B):</b> Proyecta cuotas fijas con conversión automática <code>% E.A.</code> ↔ <code>% M.V.</code>, seguros, abonos extra a capital, cálculo de cupo máximo endeudable y comparativa real entre dos entidades financieras.</li>
-                        <li><b>Proyección de Efectivo Día por Día:</b> Línea de tiempo interactiva desde <i>Libre Seguro Hoy</i> (fin de mes, 15, 30 y 60 días) con detalle desplegable por fecha y detección del punto más bajo de liquidez.</li>
-                        <li><b>Calculadora de Ahorro (Interés Compuesto):</b> Proyecta el crecimiento de tu capital por edades, frecuencia de aporte y tasa E.A., con integración a tus bolsillos, gráfica SVG y tabla año por año.</li>
-                        <li><b>Resumen y Cierre del Mes:</b> Carrusel guiado de 3 tarjetas Bento para revisar tu tasa de ahorro, detectar desviaciones de presupuesto y transferir excedentes directos a un bolsillo.</li>
-                        <li><b>Detector de Gastos Hormiga y Alzas en Suscripciones:</b> Nueva tarjeta en Análisis con tope configurable, impacto anualizado (<code>×12</code>), ranking de compras pequeñas frecuentes y alertas de incrementos en servicios recurrentes.</li>
-                        <li><b>Hoja de Balance Comparativa en Análisis:</b> Nueva tarjeta que contrasta el cierre del mes anterior contra el corte actual cuenta por cuenta, con barra de solvencia, variación neta y filtros (<i>Todos</i>, <i>Con cambios</i>, <i>Activos</i>, <i>Pasivos</i>).</li>
-                        <li><b>Extractos y Proyección de Tarjetas de Crédito:</b> Selector de extractos mensuales (<code>-1</code> a <code>+4</code> meses), gráfica de barras interactiva, exoneración de cuota de manejo por compras o por ingresos en cuenta y botón para cargar cargos al saldo.</li>
-                        <li><b>Cuentas Líquidas vs. Aisladas:</b> Opción en cada cuenta para excluirla del cálculo de <i>Libre Seguro Hoy</i> (ideal para CDTs o fondos intocables) sin sacarla de tu Patrimonio Neto.</li>
-                        <li><b>Sistema de Etiquetas (#Tags) y Analítica de Proyectos:</b> Sugerencias rápidas de etiquetas al registrar, filtro instantáneo con total acumulado en historial y tarjeta de proyectos en Análisis.</li>
-                        <li><b>Papelera de Reciclaje y Duplicación Rápida:</b> Borrado seguro reversible para restaurar movimientos eliminados y botón <i>Duplicar</i> para clonar transacciones frecuentes con fecha de hoy.</li>
-                        <li><b>Ciclos de Fecha Personalizados:</b> Configura el día de corte de tu mes financiero (ej. día 5, 15 o 16) con indicador visible del rango activo en la cabecera.</li>
-                        <li><b>Pendientes Virtuales (To-Do List Financiero):</b> Inyección automática en el filtro <i>Pendientes</i> de suscripciones próximas, cuotas de préstamos, pagos mínimos de tarjetas y gastos fijos por ejecutar.</li>
-                        <li><b>Proyección de Declaración de Renta (Colombia):</b> Evaluación automática de topes DIAN en UVT (patrimonio, ingresos, consignaciones, tarjetas y compras) y simulación de Cédula General (Art. 241 E.T.).</li>
-                        <li><b>Mapa de Calor Diario en Calendario:</b> Visualiza la intensidad de gasto diario en modo <i>Solo variable</i> o <i>Gasto total</i>, conteo de días sin gasto y promedio por día activo.</li>
-                        <li><b>Cierre de Año en IndexedDB y Monitor de Memoria:</b> Escáner de almacenamiento local con alertas preventivas y archivo histórico por año sin perder el respaldo detallado.</li>
-                        <li><b>Reportes Ejecutivos PDF y Modo Demo:</b> Generación de extracto mensual, soporte de deudas a favor y liquidación laboral imprimibles, además de datos de prueba en un toque para explorar la app.</li>
-                        <li><b>Personalización Avanzada:</b> Formato de moneda configurable (símbolo, negativos y decimales), abreviación de cifras (<code>k</code>, <code>M</code>), modo pantalla Negro Puro (AMOLED) y modo rendimiento.</li>
+                        <li><b>Modo Viaje aislado:</b> Tope propio para vacaciones con <code>#destino</code> y color dedicado sin afectar tus gastos del mes.</li>
+                        <li><b>Dólar (USD) y Euro (EUR) a COP:</b> Conversión en vivo al registrar, valor original guardado, etiquetas (<code>#usd</code>, <code>#eur</code>) y tasas actualizables.</li>
+                        <li><b>¿Con qué tarjeta pago hoy?:</b> Recomienda la tarjeta con más días sin interés, cupo disponible y avance para exonerar cuota de manejo.</li>
+                        <li><b>Simulador de Compra Inteligente:</b> Muestra cuántas horas o días de trabajo cuesta un producto y su impacto en tu dinero libre a 30 días.</li>
+                        <li><b>Simulador y comparador de créditos:</b> Cuotas fijas con conversión <code>% E.A.</code> ↔ <code>% M.V.</code>, seguros, abonos extra, cupo máximo y <i>Banco A vs. B</i>.</li>
+                        <li><b>Proyección de efectivo diaria:</b> Evolución día por día (fin de mes, 15, 30 y 60 días) resaltando el día con menor saldo.</li>
+                        <li><b>Calculadora de ahorro (interés compuesto):</b> Proyecta tu capital por edad, aporte y tasa E.A., con gráfica y tabla anual.</li>
+                        <li><b>Resumen y cierre del mes:</b> 3 tarjetas para revisar tu ahorro, desviaciones y pasar el sobrante a un bolsillo.</li>
+                        <li><b>Gastos hormiga y alzas en recurrentes:</b> Tope configurable, costo anual (<code>×12</code>), compras pequeñas repetidas y avisos de subidas.</li>
+                        <li><b>Hoja de Balance comparativa:</b> Contrasta mes anterior vs. actual cuenta por cuenta con filtros por activos, pasivos o cambios.</li>
+                        <li><b>Extractos y proyección de tarjetas:</b> Mira cortes de <code>-1</code> a <code>+4</code> meses, gráfica de barras, exoneración de manejo y carga de cargos al saldo.</li>
+                        <li><b>Cuentas líquidas o aisladas:</b> Excluye fondos intocables del <i>Libre Seguro Hoy</i> sin sacarlos de tu Patrimonio.</li>
+                        <li><b>Etiquetas (#tags) por proyecto:</b> Sugerencias rápidas, filtro con total acumulado y resumen por proyectos en Análisis.</li>
+                        <li><b>Papelera y duplicación rápida:</b> Recupera registros borrados y duplica movimientos frecuentes con fecha de hoy.</li>
+                        <li><b>Ciclos personalizados:</b> Define qué día inicia tu mes financiero (por ejemplo, día 5, 15 o 16).</li>
+                        <li><b>Pendientes automáticos:</b> Muestra en <i>Pendientes</i> tus suscripciones próximas, cuotas y pagos mínimos por hacer.</li>
+                        <li><b>Proyección de Renta DIAN (Colombia):</b> Evalúa topes en UVT (patrimonio, ingresos, consignaciones, tarjetas y compras) y simula impuesto estimado.</li>
+                        <li><b>Mapa de calor diario:</b> Intensidad de gasto por día (variable o total), días sin gasto y promedio diario.</li>
+                        <li><b>Cierre de año y monitor de memoria:</b> Alerta preventiva de espacio y archivo de años anteriores dentro del equipo.</li>
+                        <li><b>Reportes PDF y Modo Demo:</b> Extracto mensual, soporte por cobrar y liquidación imprimibles, además de datos de prueba para explorar.</li>
+                        <li><b>Formato a tu gusto:</b> Configura símbolo, negativos, decimales, abreviaciones (<code>k</code>, <code>M</code>), tema AMOLED y modo rendimiento.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('sliders', 14) : ''} Versión 2.0.2</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Sistema de Etiquetas (#Tags):</b> Clasifica movimientos por proyecto o evento y consulta sus totales acumulados en Análisis.</li>
-                        <li><b>Papelera de Reciclaje y Duplicación:</b> Recupera movimientos eliminados por error y clona registros frecuentes con fecha de hoy.</li>
-                        <li><b>Ciclos de Fecha Personalizados:</b> Configura el día de corte de tu mes financiero (ej. día 15 o 16) para presupuestos y gráficos.</li>
-                        <li><b>Reporte Ejecutivo PDF y Cierre de Año:</b> Generación de extracto mensual imprimible y compresión histórica en <code>IndexedDB</code>.</li>
+                        <li><b>Etiquetas (#tags):</b> Agrupa movimientos por proyecto o evento y mira sus totales en Análisis.</li>
+                        <li><b>Papelera y duplicación:</b> Recupera movimientos borrados y clona registros frecuentes con fecha de hoy.</li>
+                        <li><b>Ciclos personalizados:</b> Elige el día de inicio de tu mes financiero (ej. día 15 o 16).</li>
+                        <li><b>Reporte PDF y cierre de año:</b> Extracto mensual imprimible y archivo histórico en tu equipo.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('calendar', 14) : ''} Versión 2.0.1</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Control Anual Rediseñado:</b> Nueva vista de balance anual con diseño vertical Bento UI, reemplazando la tabla horizontal para una mejor experiencia móvil sin scroll.</li>
-                        <li><b>Formateador Ultracompacto:</b> Eliminación de decimales en el reporte anual para optimizar el espacio y mejorar la legibilidad de la cuadrícula.</li>
-                        <li><b>Gestión de Deudas a Favor:</b> Nuevo selector de motivo en el registro de cobros (Préstamo vs Venta/Servicio) con vinculación directa al presupuesto de ingresos.</li>
-                        <li><b>Correcciones (Bugfixes):</b> Solución al cálculo del presupuesto global en categorías que contienen subcategorías, y estabilización del scroll en el menú lateral.</li>
+                        <li><b>Control anual vertical:</b> Nueva vista anual sin desplazarte hacia los lados en el celular.</li>
+                        <li><b>Cifras más compactas:</b> Quita decimales en la tabla anual para leer mejor cada mes.</li>
+                        <li><b>Motivo en Deudas a Favor:</b> Diferencia cobros de préstamos frente a ventas o servicios y los conecta al presupuesto.</li>
+                        <li><b>Correcciones:</b> Ajuste en totales de categorías con subcategorías y scroll más estable en el menú lateral.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('palette', 14) : ''} Versión 2.0.0</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('palette', 14) : ''} Versión 2.0.0 • Rediseño Completo</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Estética Fintech Editorial y Bento UI:</b> Superficies mate de alto contraste, tipografía tabular con decimales atenuados y derivación tonal dinámica (<code>color-mix</code>).</li>
-                        <li><b>Formularios Plegables e Inteligentes:</b> Todos los formularios de creación ahora son desplegables para maximizar el espacio en pantalla y se cierran al guardar.</li>
-                        <li><b>Iconografía Vectorial 100% Unificada:</b> Eliminación total de emojis residuales en categorías, reemplazados por íconos SVG planos y espaciado optimizado.</li>
-                        <li><b>Presupuesto Adaptativo y Barra Global:</b> Los formularios mutan dinámicamente entre límites de gasto y metas de ingreso, incorporando una barra de progreso global.</li>
-                        <li><b>Guía Contextual de Arrastre (Rollover):</b> Nuevo aviso explicativo dinámico que detalla el impacto del sobrante o déficit según el modo elegido.</li>
-                        <li><b>Lógica Bancaria Avanzada (TC):</b> Cálculo inteligente de pagos mínimos, cuota de manejo (condicional) y seguro de deudores.</li>
-                        <li><b>Ahorro de Monedas:</b> Redondeo inteligente del efectivo con contabilidad en doble partida.</li>
-                        <li><b>Gestor Educativo:</b> Módulo de matrícula universitaria con plan de pagos, trámites extra y alertas a 7 días.</li>
-                        <li><b>Gastos Compartidos y Deudas a Favor:</b> Divide cuentas pagadas por otros y gestiona cuentas por cobrar independientes de tu liquidez.</li>
-                        <li><b>Presupuesto Restante Dinámico:</b> Auto-llenado del saldo disponible al registrar gastos y revisión de saldo en tiempo real.</li>
-                        <li><b>Aumento de Sueldo y Retroactivos:</b> Simula incrementos salariales con impacto neto real y programa pagos retroactivos.</li>
-                        <li><b>Ahorro Automático (Nómina):</b> Nueva opción "Descuento por nómina" en Bolsillos que abona a tus metas de ahorro automáticamente.</li>
-                        <li><b>Bolsillos Ocultos:</b> Excluye metas de ahorro de la hoja de balance para proteger tu capital psicológico.</li>
-                        <li><b>Suscripciones y Fijos:</b> Gestiona tus servicios recurrentes y recibe alertas tempranas para pagarlos con 1 solo toque.</li>
-                        <li><b>Modo Privacidad Global:</b> Nuevo botón oculto en la cabecera ("Ojo"). Tapa al instante todos tus saldos reales con asteriscos.</li>
-                        <li><b>Préstamos Fijos Flexibles:</b> Permiten registrar desembolsos adicionales manteniendo su base de amortización.</li>
-                        <li><b>Analítica Suavizada y Personalizable:</b> Gráficos SVG rediseñados y reorganizables a tu gusto.</li>
+                        <li><b>Diseño limpio en tarjetas:</b> Mayor contraste, cifras alineadas y colores automáticos según el tema.</li>
+                        <li><b>Formularios desplegables:</b> Se pliegan al guardar para dejar más espacio en pantalla.</li>
+                        <li><b>Íconos limpios:</b> Reemplazo de emojis en categorías por íconos vectoriales uniformes.</li>
+                        <li><b>Presupuesto adaptable:</b> Cambia entre topes de gasto y metas de ingreso con barra general de avance.</li>
+                        <li><b>Guía de arrastre de saldo:</b> Explica qué pasa con el sobrante o faltante del mes anterior según el modo elegido.</li>
+                        <li><b>Cálculo bancario en tarjetas:</b> Pagos mínimos, cuota de manejo condicional y seguro de deudores.</li>
+                        <li><b>Ahorro de monedas:</b> Redondeo de efectivo con registro automático en tus cuentas.</li>
+                        <li><b>Gestor educativo:</b> Plan de pagos de matrícula, trámites extra y avisos con 7 días de anticipación.</li>
+                        <li><b>Gastos compartidos y Por Cobrar:</b> Divide cuentas con terceros y separa lo que te deben de tu dinero disponible.</li>
+                        <li><b>Presupuesto restante en vivo:</b> Muestra cuánto queda disponible en la categoría al registrar un gasto.</li>
+                        <li><b>Aumentos y retroactivos:</b> Simula incrementos de sueldo con impacto real y programa retroactivos.</li>
+                        <li><b>Ahorro automático en nómina:</b> Opción de descuento por nómina en <i>Bolsillos</i> para ahorrar sin olvidar cuotas.</li>
+                        <li><b>Bolsillos ocultos:</b> Saca metas de ahorro de la vista general para evitar gastarlas antes de tiempo.</li>
+                        <li><b>Suscripciones y pagos fijos:</b> Control de recurrentes con aviso previo para pagarlos en 1 toque.</li>
+                        <li><b>Modo Privacidad (Ojo):</b> Botón en la parte superior para ocultar tus cifras con asteriscos al instante.</li>
+                        <li><b>Préstamos flexibles:</b> Permite añadir nuevos desembolsos manteniendo la tabla base de pagos.</li>
+                        <li><b>Gráficas reorganizables:</b> Gráficos rediseñados que puedes ordenar a tu gusto.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('diamond', 14) : ''} Versión 1.2.0</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Onboarding Mejorado:</b> Nueva experiencia de bienvenida en dos pasos, con firma visual de Función IF.</li>
-                        <li><b>Cupos Rotativos Consolidados:</b> Registra múltiples compras por comercio dentro de un mismo cupo (financiación a plazos).</li>
-                        <li><b>Bolsillos Inteligentes:</b> Cálculo automático de cuotas y fechas objetivo para tus metas de ahorro.</li>
-                        <li><b>Fondo de Cesantías:</b> Nuevo sistema para acumular y separar tus cesantías año tras año.</li>
-                        <li><b>Historial de Activos y ROI:</b> Lleva el registro de la valorización o depreciación de tu patrimonio.</li>
-                        <li><b>Liquidación Completa:</b> Módulo mejorado de nómina con vacaciones compensadas y bonos ocasionales.</li>
-                        <li><b>Bolsillos en Transferencias:</b> Transfiere dinero desde o hacia tus bolsillos de ahorro directamente.</li>
+                        <li><b>Bienvenida mejorada:</b> Inicio en dos pasos con la nueva identidad de Función IF.</li>
+                        <li><b>Cupos rotativos por compras:</b> Registra varias compras dentro de un mismo cupo a plazos.</li>
+                        <li><b>Bolsillos inteligentes:</b> Calcula cuotas y fechas objetivo automáticamente.</li>
+                        <li><b>Fondo de cesantías:</b> Separa y acumula tus cesantías año tras año.</li>
+                        <li><b>Historial de activos:</b> Registra si tus bienes ganan o pierden valor con el tiempo.</li>
+                        <li><b>Liquidación más completa:</b> Añade vacaciones compensadas y bonos ocasionales en nómina.</li>
+                        <li><b>Transferencias a bolsillos:</b> Mueve dinero directamente desde o hacia tus metas.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('heart-pulse', 14) : ''} Versión 1.1.2</span><span>▾</span></summary>
                     <ul>
-                        <li>Nuevo tablero visual con anillos SVG de Salud Financiera en 4 pilares y Metas de Ahorro.</li>
-                        <li>Soporte para Cupos Rotativos / BNPL (financiación a plazos) con simulador de impacto en salud.</li>
-                        <li>Descuento por libranza de préstamos integrado en el cálculo de nómina neta.</li>
+                        <li>Nuevo tablero visual con 4 pilares de Salud Financiera y metas de ahorro.</li>
+                        <li>Soporte para cupos rotativos a cuotas con impacto en tu puntaje de salud.</li>
+                        <li>Descuento por libranza integrado en el cálculo del salario neto.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('calculator', 14) : ''} Versión 1.1.0</span><span>▾</span></summary>
                     <ul>
-                        <li>Módulo completo de Nómina Colombia (Art. 383 E.T., Ley 1393, FSP, quincenas y simulador de bonos).</li>
-                        <li>Planificador multi-deuda con métodos Avalancha y Bola de Nieve.</li>
-                        <li>Calculadora matemática integrada sin uso de <code>eval()</code>.</li>
+                        <li>Cálculo de Nómina Colombia (retención en la fuente, fondo solidario, quincenas y simulador de bonos).</li>
+                        <li>Planificador para salir de varias deudas con métodos <i>Avalancha</i> y <i>Bola de Nieve</i>.</li>
+                        <li>Calculadora matemática integrada y segura.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
                     <summary><span>${typeof renderIcon === 'function' ? renderIcon('check', 14) : ''} Versión 1.0.0</span><span>▾</span></summary>
                     <ul>
-                        <li>Lanzamiento inicial Local-First con bloqueo por PIN cifrado, Hoja de Balance y presupuestos.</li>
+                        <li>Primera versión guardada en tu dispositivo con bloqueo por PIN, Hoja de Balance y presupuestos.</li>
                     </ul>
                 </details>
             `
@@ -981,7 +980,7 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
         if (!uModal) return res;
 
         if (sectionKey === 'about') {
-            uModal.querySelectorAll('details.changelog-accordion:not([data-changelog-v231])').forEach((det) => {
+            uModal.querySelectorAll('details.changelog-accordion:not([data-changelog-v232])').forEach((det) => {
                 det.removeAttribute('open');
                 const sumSpan = det.querySelector('summary > span:first-child');
                 if (sumSpan && /\(actual\)/i.test(sumSpan.textContent || '')) {
@@ -1010,11 +1009,11 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 const sec = document.createElement('div');
                 sec.id = 'lumen-privacy-v231-block';
                 sec.className = 'glass-sub-box';
-                sec.style.cssText = 'margin-top:10px; font-size:0.7812rem; line-height:1.48; color:var(--text-muted);';
+                sec.style.cssText = 'margin-top:10px; font-size:0.75rem; line-height:1.48; color:var(--text-muted);';
                 sec.innerHTML = `
-                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Comprobantes cifrados, Paquetes .lumen-pack y Lumen en PC (v${APP_VERSION})</strong>
-                    • <b>Comprobantes fotográficos:</b> Las imágenes adjuntas a movimientos se comprimen localmente y se cifran con <b>AES-256-GCM</b> cuando tu bóveda tiene PIN o Clave Maestra, viajando incluidas en tus respaldos <code>.lumen</code>.<br>
-                    • <b>Lumen en PC (Red local):</b> En Android, solo cuando activas manualmente <i>Lumen en PC</i>, se inicia un servicio local visible (<code>FOREGROUND_SERVICE_DATA_SYNC</code>) usando <code>ACCESS_NETWORK_STATE</code> únicamente para detectar tu IP privada Wi-Fi o Hotspot (sin permisos de ubicación ni servidores externos). El navegador del computador opera exclusivamente en memoria RAM con cifrado extremo a extremo (<b>X25519 + ChaCha20-Poly1305</b>) y limpia toda la sesión al desconectar o bloquear la bóveda.<br>
+                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de transparencia v${APP_VERSION} (SFC voluntaria y Perfil Crediticio 100% local)</strong>
+                    • <b>Referencia TIBC / Usura SFC (Opcional):</b> Solo se consulta <code>datos.gov.co/pare-7x5i</code> vía <code>GET</code> de solo lectura cuando pulsas manualmente <i>Consultar TIBC oficial</i>, sin enviar saldos, tasas ni datos personales.<br>
+                    • <b>Perfil Crediticio Estimado (150–950):</b> Tanto el cálculo como los 3 datos opcionales de calibración viven exclusivamente cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
                     • <b>Titular y responsable:</b> Función IF • República de Colombia.
                 `;
                 bodyHost.appendChild(sec);
@@ -1025,12 +1024,12 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 const sec = document.createElement('div');
                 sec.id = 'lumen-terms-v231-block';
                 sec.className = 'glass-sub-box';
-                sec.style.cssText = 'margin-top:10px; font-size:0.7812rem; line-height:1.48; color:var(--text-muted);';
+                sec.style.cssText = 'margin-top:10px; font-size:0.75rem; line-height:1.48; color:var(--text-muted);';
                 sec.innerHTML = `
-                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Alcance adicional v${APP_VERSION} (Cuentas Remuneradas, Respaldos y Red Local)</strong>
-                    • Las proyecciones de cuentas de ahorro remuneradas (% E.A.), retención en la fuente, escalas presupuestales y simulaciones de Lumi son referenciales y no sustituyen extractos oficiales.<br>
-                    • El usuario es responsable de utilizar equipos y redes locales de confianza al activar <i>Lumen en PC</i>, así como de custodiar las contraseñas de sus respaldos <code>.lumen</code>, paquetes parciales <code>.lumen-pack</code> y archivos <code>.zip / .lumen-csv</code> protegidos.<br>
-                    • Todos los derechos de propiedad intelectual pertenecen exclusivamente a <b>Función IF</b>.
+                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de exención de responsabilidad v${APP_VERSION}</strong>
+                    • Lumen es una herramienta estrictamente referencial que opera únicamente con los datos ingresados manual y voluntariamente por el usuario.<br>
+                    • El <i>Perfil Crediticio Estimado (150–950)</i>, la referencia voluntaria de <i>TIBC/Usura SFC</i>, los asesores de <i>Refinanciación</i>, <i>Compra de Cartera</i>, <i>Ley 1555</i>, <i>4×1000</i>, <i>Nómina</i>, <i>DIAN</i> y <i>Lumi</i> no reemplazan reportes oficiales, resoluciones vigentes, extractos bancarios ni asesoría profesional.<br>
+                    • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1043,6 +1042,18 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 helpCard.style.cssText = 'margin-bottom:10px;';
                 helpCard.innerHTML = `
                     <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida • Novedades v${APP_VERSION}</strong>
+                    <details class="changelog-accordion" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el cambio a 2027 (Ley de Rescate), Fuerza Pública, Contratistas y Dividendos?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Tú eliges cuándo activar 2027:</b> Lumen mantiene tu <b>2026 (Ley 2277)</b> intacto hasta que confirmes el cambio en el recorrido de 4 pasos (se activa por aviso el 1 de enero o en <b>Perfil › Parámetros Legales › Revisar y activar</b>), guardando 2026 en historial para Renta y Contador.<br>• <b>Nómina 2027:</b> Aplica Salud progresiva (4% hasta 3 SMMLV y hasta 6,5% en salarios altos) y Retefuente desde <b>65 UVT (9%)</b>. Al activar 2027 se habilitan en <i>Configurar Nómina</i> el modo <b>Contratista / Independiente</b> (IBC 40%, ARL y PILA retenida desde abril 2027) y el switch <b>Fuerza Pública</b> (exento del tramo del 9%).<br>• <b>Dividendos y Radar DIAN 2027:</b> Registra dividendos en <b>(+) › Ingreso › Rendimientos › Dividendos</b>; Lumen los liquida en su cédula propia (<b>0% hasta 300 UVT y 10% exceso</b>) y ajusta el tope de ingresos brutos a <b>1.040 UVT</b>. Recuerda confirmar los valores definitivos de decretos y resolución UVT.</p>
+                    </details>
+                    <details class="changelog-accordion" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funcionan Refinanciación, Compra de Cartera y el Perfil Crediticio (150–950)?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Refinanciación y Rediferido:</b> renegocia plazo o tasa de <i>una sola obligación</i> (tarjeta, cupo rotativo o préstamo) sin borrar tu historial ni crear cuentas puente.<br>• <b>Compra de Cartera:</b> traslada una o varias deudas hacia un <i>Préstamo</i> o hacia otra <i>Tarjeta de Crédito</i> validando cupo disponible y opción de compra parcial.<br>• <b>Perfil Crediticio Estimado (150–950):</b> estimación 100% local en 4 dimensiones (Mi puntaje, Diagnóstico, Simulador y Plan de mejora) que usa rango referencial si faltan datos externos y <b>nunca consulta centrales de riesgo</b>. Todo cálculo es referencial según los datos que ingresaste manualmente.</p>
+                    </details>
+                    <details class="changelog-accordion" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona la consulta voluntaria de TIBC / Tasa de Usura SFC?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">En <b>Mi Perfil › Parámetros Tributarios › Referencia SFC: TIBC y Usura (Opcional)</b> puedes pulsar manualmente <b>Consultar TIBC oficial (SFC)</b> (petición pública <code>GET</code> de solo lectura a <code>datos.gov.co</code>, sin enviar datos tuyos) o ingresarla a mano. La usura referencial (<code>1,5 × IBC</code>) se evalúa según la modalidad que elijas, se pausa automáticamente al vencer su fecha de vigencia y <b>no aplica a créditos de vivienda/hipotecarios</b> (regidos por el Banco de la República). La conversión <b>% E.A. ↔ % M.V.</b> funciona siempre 100% offline.</p>
+                    </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo uso Lumen en mi computador (Wi-Fi, Hotspot o app instalada en iPhone)?</span><span>▾</span></summary>
                         <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del PC e ingresa el código de 6 dígitos (funciona en Wi-Fi o Hotspot sin internet).<br>• <b>En iPhone / iPad (app instalada):</b> abre en tu PC la dirección que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía por AirDrop) e ingresa los 6 dígitos. Todo opera en RAM con cifrado X25519 y deja <b>0 datos</b> en el disco del PC.</p>
@@ -1187,7 +1198,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
 (() => {
     'use strict';
 
-    const REQUIRED_LEGAL_VERSION = '2.3.1';
+    const REQUIRED_LEGAL_VERSION = '2.3.1.1';
     const LEGAL_ACCEPT_KEY = 'lumenLegalAcceptedVersion';
     const LEGAL_ACCEPT_AT_KEY = 'lumenLegalAcceptedAt';
     const MODAL_ID = 'lumen-legal-update-modal';
@@ -1243,7 +1254,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                         </span>
                         <div>
                             <h3 id="lumen-legal-update-title" style="margin:0; font-size:15.5px; line-height:1.25;">Actualizamos nuestras políticas</h3>
-                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 20 de diciembre de 2026</p>
+                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 22 de diciembre de 2026</p>
                         </div>
                     </div>
                 </div>
@@ -1256,16 +1267,16 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                     <div class="glass-sub-box" style="margin:0 0 12px 0; padding:12px 14px;">
                         <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px;">
                             <li>
-                                <b>Privacidad 100% Local-First intacta:</b> tus cuentas, saldos, movimientos, deudas, nómina y el copiloto Lumi siguen viviendo únicamente en tu dispositivo, protegidos con cifrado local <b>AES-256-GCM</b>.
+                                <b>Carácter estrictamente referencial (descargo integral):</b> todos los cálculos, simuladores, proyecciones, alertas, <i>Perfil Crediticio Estimado (150–950)</i> y respuestas de Lumi se construyen <b>únicamente con los datos ingresados manual y voluntariamente por ti</b>; no reemplazan reportes oficiales, extractos bancarios ni asesoría profesional.
                             </li>
                             <li>
-                                <b>Estadísticas de uso anónimas (Firebase Analytics):</b> incorporamos métricas agregadas de navegación (pantallas, botones y modo de uso) para mejorar la app. <b>Nunca</b> se envían saldos, montos, textos libres ni identificador publicitario (<code>AD_ID</code>).
+                                <b>Consulta voluntaria SFC (TIBC / Usura) de solo lectura:</b> únicamente si pulsas manualmente <i>Consultar TIBC oficial</i>, Lumen realiza una consulta pública <code>GET</code> a <code>datos.gov.co</code> sin enviar datos personales, con pausa automática al vencer vigencia y excluida de vivienda/hipotecario.
                             </li>
                             <li>
-                                <b>Control total en tus manos:</b> puedes activar o desactivar las estadísticas anónimas en cualquier momento desde <b>Mi Perfil › Seguridad y Privacidad</b>.
+                                <b>Perfil Crediticio Estimado 100% local:</b> se calcula exclusivamente en tu dispositivo (con cifrado <b>AES-256-GCM</b> si activaste PIN) y <b>nunca</b> consulta ni reporta a centrales de riesgo.
                             </li>
                             <li>
-                                <b>Modos progresivos (v${REQUIRED_LEGAL_VERSION}):</b> incorporamos los modos <i>Esencial</i>, <i>Intermedio</i> y <i>Experto</i>, actualizando la documentación legal conforme a la Ley 1581 de 2012.
+                                <b>Control total y privacidad (Ley 1581 de 2012):</b> tus finanzas siguen siendo 100% Local-First y puedes activar o desactivar las estadísticas agregadas anónimas (sin saldos, montos ni <code>AD_ID</code>) en <b>Mi Perfil › Seguridad y Privacidad</b>.
                             </li>
                         </ul>
                     </div>
@@ -1549,13 +1560,16 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 case 'expenses_month': clickOrFn('#drawer-expenses', null); break;
                 case 'trip': clickOrFn('#drawer-trip-mode', null); break;
                 case 'card_advisor': clickOrFn('#drawer-card-advisor', window.openCardAdvisorModal); break;
+                case 'accounts_budget': clickOrFn('#drawer-accounts', window.openAccountsOverviewFlow); break;
                 case 'debt_planner': clickOrFn('#drawer-debt-planner', window.openDebtPlannerFlow); break;
-                case 'buyout': clickOrFn('#open-portfolio-buyout-btn', window.openPortfolioBuyoutFlow); break;
+                case 'buyout': clickOrFn('#drawer-portfolio-buyout', window.openPortfolioBuyoutFlow); break;
+                case 'refinance': clickOrFn('#drawer-debt-refinance', window.openDebtRefinanceFlow); break;
+                case 'credit_score': clickOrFn('#drawer-credit-score', window.openCreditScoreFlow); break;
                 case 'smart_purchase': clickOrFn('#drawer-smart-purchase', window.openSmartPurchaseModal); break;
                 case 'credit_sim': clickOrFn('#drawer-credit-sim', window.openCreditSimulatorModal); break;
                 case 'credit_compare': clickOrFn('#drawer-credit-compare', window.openCreditCompareModal); break;
-                case 'savings_calc': clickOrFn('#drawer-savings-calc', null); break;
-                case 'gmf_calc': clickOrFn('#drawer-gmf-calc', null); break;
+                case 'savings_calc': clickOrFn('#drawer-savings-calc', window.openSavingsCalcFlow); break;
+                case 'gmf_calc': clickOrFn('#drawer-gmf-calc', window.openGmfCalculatorFlow); break;
                 case 'recap': clickOrFn('#drawer-month-recap', window.openMonthlyRecapModal); break;
                 case 'modes': clickOrFn('.drawer-mode-pill', window.openLumenModeSelector); break;
                 case 'pc_bridge': clickOrFn('#drawer-pc-bridge', window.openPcBridgeModal); break;
@@ -1564,6 +1578,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 case 'profile': openProfileSubview(''); break;
                 case 'profile_account': if (typeof window.openProfileAccountView === 'function') window.openProfileAccountView(); else openProfileSubview(''); break;
                 case 'salary': openProfileSubview('menu-salary-btn'); break;
+                case 'dian_radar': openProfileSubview('menu-dian-radar-btn'); break;
                 case 'tax': openProfileSubview('menu-tax-params-btn'); break;
                 case 'calc_opts': openProfileSubview('menu-calc-options-btn'); break;
                 case 'currency': openProfileSubview('menu-currency-btn'); break;
@@ -1694,7 +1709,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 170, my: 82, dx: 295, dy: 42, title: 'Plantillas 1 Toque y Extractor SMS Offline', mode: 'Intermedio', what: 'Carga gastos repetitivos con un toque o pega el texto del SMS/notificación bancaria (notificaciones o SMS de tu banco o billetera digital) para extraer monto, comercio y fecha 100% sin conexión.', where: 'Franja de chips debajo del selector Gasto / Ingreso / Transferencia en (+).', jump: 'new_tx', jumpLabel: 'Abrir Nuevo movimiento' },
                 { mx: 84, my: 114, dx: 295, dy: 69, title: 'Calculadora (+10%) y Multimoneda Congelada', mode: 'Esencial', what: 'Opera sumas/divisiones en el monto (con botón +10% para propinas) y cambia entre COP, USD, EUR o divisa de viaje congelando la tasa histórica aplicada (editable) sin alterar compras pasadas cuando cambie la TRM.', where: 'Tarjeta del monto en (+). En Alertas y Calendario puedes activar que (+) abra directo en el monto.', jump: 'new_tx', jumpLabel: 'Probar calculadora' },
                 { mx: 120, my: 149, dx: 295, dy: 98, title: 'Cuenta, Categoría Predictiva, 4×1000 y Duplicados', mode: 'Esencial', what: 'Sugiere categoría según lo que escribes, muestra saldo/cupo real, calcula el 4×1000 (con ajuste inverso si vacías la cuenta), lanza tips de Lumi en vivo y avisa si ya existe un registro igual ese día.', where: 'Selectores Cuenta / Tarjeta y Categoría en (+).', jump: 'new_tx', jumpLabel: 'Registrar en (+)' },
-                { mx: 120, my: 177, dx: 295, dy: 122, title: 'Descripción, Comercio / Lugar y Autocompletar', mode: 'Intermedio', what: 'Separa el detalle de la compra del Comercio / Lugar (ej. supermercado, restaurante, transporte) con chips predictivos para consultar luego tus gastos por establecimiento. La memoria de autocompletar se pausa o limpia en Perfil.', where: 'Campos Descripción y Comercio / Lugar dentro de (+).', jump: 'accounts_budget', jumpLabel: 'Cuentas y Presupuesto rápida' },
+                { mx: 120, my: 177, dx: 295, dy: 122, title: 'Descripción, Comercio / Lugar y Autocompletar', mode: 'Intermedio', what: 'Separa el detalle de la compra del Comercio / Lugar (ej. supermercado, restaurante, transporte) con chips predictivos para consultar luego tus gastos por establecimiento. La memoria de autocompletar se pausa o limpia en Perfil.', where: 'Campos Descripción y Comercio / Lugar dentro de (+).', jump: 'new_tx', jumpLabel: 'Probar en (+)' },
                 { mx: 187, my: 205, dx: 335, dy: 146, title: 'Foto de Recibo AES-256 y Escaneo OCR Offline', mode: 'Intermedio', what: 'Adjunta la foto comprimida de tu factura cifrada con AES-256-GCM (viaja incluida en tus respaldos .lumen). En Android, pulsa "Leer datos" para extraer monto, comercio y fecha por OCR local sin internet.', where: 'Botón Recibo junto a la fecha en (+) o soltando una imagen en PC.', jump: 'new_tx', jumpLabel: 'Adjuntar recibo' },
                 { mx: 120, my: 232, dx: 295, dy: 160, title: 'Split Re-editable, Compartido, Vueltos y Reembolso', mode: 'Intermedio', what: 'Divide en varias categorías o cuentas (Split con botón Editar grupo), cobra la parte de terceros (Gasto Compartido → CxC), redondea vueltos a un bolsillo o marca un Ingreso como Reembolso/Cashback sin inflar DIAN.', where: 'Desplegable Opciones adicionales en (+) y switch Reembolso en Ingreso.', jump: 'new_tx', jumpLabel: 'Ver opciones adicionales' },
                 { mx: 50, my: 260, dx: 253, dy: 184, title: 'Ráfaga (+ Otro), Programados e Ingreso Diferible', mode: 'Esencial', what: 'Guarda varios recibos seguidos con "+ Otro", agenda pagos futuros como Pendientes (con alarma .ics) o difiere tu sueldo de fin de mes al presupuesto del próximo ciclo sin alterar tu saldo bancario hoy.', where: 'Pie de guardado en (+) y opción de ciclo en la pestaña Ingreso.', jump: 'new_tx', jumpLabel: 'Abrir (+)' }
@@ -1820,8 +1835,8 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 70, my: 77, dx: 150, dy: 70, title: 'Salud Financiera (0–100), Cupo Sano y NBA', mode: 'Esencial', what: 'Evalúa Flujo, Liquidez, Deuda y Solvencia con metas ajustables, calcula tu Capacidad Sana de Endeudamiento mensual y te propone tu Siguiente Mejor Acción (NBA) personalizada.', where: 'Menú › Salud Financiera y Cupo (o widget en Inicio).', jump: 'health', jumpLabel: 'Ver Salud Financiera' },
                 { mx: 170, my: 77, dx: 278, dy: 70, title: 'Calendario Financiero y Proyección 15d/30d/60d', mode: 'Intermedio', what: 'Combina el Mapa de Calor Diario (intensidad de gasto y días en $0) con la Proyección de Efectivo día a día para alertarte exactamente en qué fecha futura se apretará tu caja.', where: 'Menú › Calendario Financiero y widget Proyección de caja.', jump: 'calendar', jumpLabel: 'Abrir Calendario' },
                 { mx: 120, my: 133, dx: 150, dy: 126, title: '¿Con qué Tarjeta Pago Hoy? y Compra en Horas', mode: 'Intermedio', what: 'El asesor de tarjetas te indica cuál plástico tiene hoy más días al 0% tras su corte; y Compra Inteligente traduce cualquier precio a cuántas horas reales de tu trabajo equivale.', where: 'Menú › Asesores Inteligentes.', jump: 'card_advisor', jumpLabel: 'Abrir Asesores' },
-                { mx: 70, my: 183, dx: 278, dy: 126, title: 'Simulador Crédito, Banco A vs. B y Compra Cartera', mode: 'Experto', what: 'Simula préstamos nuevos contra tu capacidad real, enfrenta dos ofertas bancarias lado a lado o selecciona tus deudas actuales para verificar si una Compra de Cartera te ahorra intereses.', where: 'Menú › Asesores Inteligentes.', jump: 'buyout', jumpLabel: 'Simular Compra de Cartera' },
-                { mx: 170, my: 183, dx: 144, dy: 175, title: 'Calculadoras de Ahorro Compuesto y 4×1000', mode: 'Intermedio', what: 'Proyecta cuánto crecerá un ahorro periódico con tasa % E.A. o calcula en segundos el 4×1000 directo e inverso antes de mover dinero entre bancos.', where: 'Menú › Asesores Inteligentes.', jump: 'gmf_calc', jumpLabel: 'Abrir Calculadoras' },
+                { mx: 70, my: 183, dx: 278, dy: 126, title: 'Refinanciación, Compra de Cartera, Crédito y Banco A vs. B', mode: 'Intermedio', what: 'Renegocia una obligación sin perder historial, traslada deudas a otro préstamo o tarjeta validando cupo, simula créditos con conversión % E.A. ↔ % M.V. y referencia voluntaria SFC, o compara dos ofertas lado a lado.', where: 'Menú › Asesores Inteligentes y detalle de cada tarjeta o préstamo.', jump: 'buyout', jumpLabel: 'Abrir Asesores de Deuda' },
+                { mx: 170, my: 183, dx: 144, dy: 175, title: 'Perfil Crediticio (150–950), Ahorro y Ruteador 4×1000', mode: 'Intermedio', what: 'Consulta tu estimación crediticia 100% local con simulador de impacto (sin centrales de riesgo), proyecta ahorro compuesto y verifica con el ruteador 4×1000 desde cuál de tus cuentas pagas menos GMF hoy.', where: 'Menú › Asesores Inteligentes y Salud Financiera.', jump: 'gmf_calc', jumpLabel: 'Abrir Calculadoras' },
                 { mx: 84, my: 232, dx: 224, dy: 175, title: '7 Gráficas SVG, Gasto Hormiga y Matriz Anual 12M', mode: 'Esencial', what: 'Analiza Patrimonio, Flujo, Balance, Ritmo Diario, Dona de Categorías, #Etiquetas y Gasto Hormiga, además del Control Anual Matricial de 12 meses (Presupuesto vs. Real).', where: 'Menú › Reportes y Gráficos (y botón Matriz Anual en Presupuesto).', jump: 'analytics', jumpLabel: 'Abrir Reportes y Gráficos' },
                 { mx: 180, my: 232, dx: 304, dy: 175, title: 'Resumen del Mes (Recap) y Reporte PDF Ejecutivo A4', mode: 'Intermedio', what: 'Revisa el balance narrativo de tus logros del mes y genera un Reporte PDF Ejecutivo limpio en formato A4 listo para guardar o imprimir (incluso desde Modo Oscuro o AMOLED).', where: 'Menú › Asesores › Resumen del Mes y botón PDF en Reportes y Gráficos.', jump: 'recap', jumpLabel: 'Ver Resumen del Mes' }
             ]
@@ -1849,9 +1864,9 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 120, my: 59, dx: 132, dy: 58, title: 'Mi Desprendible: Ordinario, Integral, Salud, Pensión y FSP', mode: 'Experto', what: 'Liquida salario mensual o quincenal (con días personalizados) y Salario Integral, depurando Salud (4%), Pensión (4%), Fondo de Solidaridad Pensional desde 4 SMMLV y auxilio de transporte.', where: 'Perfil y Configuración › Mi Salario y Proyecciones.', jump: 'salary', jumpLabel: 'Abrir Mi Salario' },
                 { mx: 84, my: 108, dx: 196, dy: 82, title: 'Pagos No Salariales (Ley 1393 · 40%), Anticipos y Libranzas', mode: 'Experto', what: 'Registra bonos o auxilios por mes vigilando automáticamente el exceso del 40% (Ley 1393), descuenta anticipos de quincena y cruza libranzas hacia tus préstamos o bolsillos.', where: 'Perfil › Mi Salario y Proyecciones › pestaña Configurar.', jump: 'salary', jumpLabel: 'Configurar Nómina' },
                 { mx: 176, my: 126, dx: 162, dy: 118, title: 'Prestaciones a Hoy y Simulador de Negociación Salarial', mode: 'Experto', what: 'Muestra cuánto llevas causado al día de hoy en Prima, Cesantías, Intereses (12%) y Vacaciones, y simula aumentos u ofertas laborales para conocer el neto real tras retefuente y FSP.', where: 'Perfil › Mi Salario y Proyecciones.', jump: 'salary', jumpLabel: 'Simular Aumento' },
-                { mx: 70, my: 173, dx: 290, dy: 64, title: 'Retefuente Art. 383 (Proc. 1 y 2) y Parámetros UVT', mode: 'Experto', what: 'Aplica alivios de ley (dependientes, prepagada, vivienda, AFC/FPV, 25% exento hasta 790 UVT y tope 40% / 1.340 UVT) y compara el impacto de cambios de UVT y SMMLV entre años (ej. 2026 vs. 2027).', where: 'Perfil › Parámetros Legales (UVT / SMMLV).', jump: 'tax', jumpLabel: 'Abrir Parámetros Legales' },
+                { mx: 70, my: 173, dx: 290, dy: 64, title: 'Retefuente Art. 383, Salud Progresiva y Parámetros 2026/2027', mode: 'Experto', what: 'Aplica alivios de ley (dependientes, prepagada, vivienda, AFC) en 2026 (desde 95 UVT) o 2027+ (tramo 9% desde 65 UVT, Salud progresiva 4%–6,5%, exención Fuerza Pública y modo Contratista) sin alterar tu cierre de 2026.', how: 'En Perfil › Parámetros Legales revisa la transición guiada a 2027, ajusta UVT/SMMLV/Auxilio y activa las nuevas opciones en Nómina › Configurar.' },
                 { mx: 170, my: 173, dx: 290, dy: 115, title: 'Cupos Exentos 4×1000 (350 UVT Banco / 65 UVT Billeteras)', mode: 'Experto', what: 'Respeta la norma colombiana: 1 cuenta de ahorros marcada exenta hasta 350 UVT/mes, depósitos de bajo monto con 65 UVT/mes propios y alerta preventiva al consumir el 80%.', where: 'Detalle de cuenta bancaria y widget 4×1000 y Radar DIAN.', jump: 'accounts', jumpLabel: 'Revisar 4×1000' },
-                { mx: 74, my: 229, dx: 156, dy: 171, title: 'Radar Tributario DIAN (Topes 1.400 y 4.500 UVT)', mode: 'Experto', what: 'Monitorea tu avance anual frente a los 5 topes de declaración de renta: Patrimonio Bruto (4.500 UVT), Ingresos Brutos, Consumos TC, Compras y Consignaciones (1.400 UVT).', where: 'Widget 4×1000 y Radar DIAN o Perfil › Mi Salario / Parámetros.', jump: 'tax', jumpLabel: 'Ver Radar DIAN' },
+                { mx: 74, my: 229, dx: 156, dy: 171, title: 'Radar Tributario DIAN (2026 y 2027 + Dividendos)', mode: 'Experto', what: 'Monitorea tu avance anual frente a los topes de declaración (4.500 UVT patrimonio; 1.400 UVT en TC, compras y consignaciones; ingresos 1.400 UVT en 2026 y 1.040 UVT + RLG 720 UVT en 2027+) y separa la Cédula de Dividendos (10% sobre 300 UVT).', how: 'Abre Perfil › Radar DIAN para revisar tu año actual, comparar 2026 vs. 2027 en vivo y descargar el Paquete para el Contador.' },
                 { mx: 176, my: 229, dx: 274, dy: 171, title: 'Paquete Cifrado para el Contador (.lumen-csv)', mode: 'Experto', what: 'Consolida ingresos, deducciones, 4×1000 certificado y saldos a 31 de diciembre en un sobre cifrado AES-256 (.lumen-csv) listo para desbloquear en Excel cuando lo entregues.', where: 'Sección Radar DIAN y Perfil › Copia de Seguridad.', jump: 'backup', jumpLabel: 'Exportar Paquete' }
             ]
         },
@@ -2297,6 +2312,14 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
 globalThis.LUMEN_GUIDE_EXTRA_DATA = {
     novelties: [
         {
+            q: '¿Cómo activo el cambio de año 2027 (Ley de Rescate) sin dañar mi cierre 2026?',
+            a: 'Lumen te avisa desde el 1 de enero (y también puedes abrirlo cuando quieras en <b>Perfil › Parámetros Legales › Revisar y activar</b>) con un recorrido de 4 pasos donde ves qué cambia, el impacto real en tu sueldo y los valores base editables (UVT, SMMLV y Auxilio). Al confirmar, <b>2026 (Ley 2277) queda congelado intacto</b> en el historial para tu Renta 2026 y Contador, y en <i>Nómina › Configurar</i> se desbloquean las opciones de <b>Contratista / Independiente</b> y <b>Fuerza Pública</b>.'
+        },
+        {
+            q: '¿Cómo registro mis Dividendos en Lumen para que tributen en su cédula propia?',
+            a: 'Desde <b>(+) › Ingreso</b> selecciona <b>Rendimientos › Dividendos</b> (o escribe <i>Dividendo</i> en la descripción para que Lumen lo detecte automáticamente). En el <b>Radar DIAN</b> y en el <b>Paquete para el Contador</b>, estos ingresos suman al tope de ingresos brutos pero se liquidan aparte en su cédula propia: en 2027+, <b>0% hasta 300 UVT y 10% sobre el exceso</b>.'
+        },
+        {
             q: `¿Cómo uso Lumen en PC (Android Wi-Fi/Hotspot o app instalada en iPhone)?`,
             a: `• <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del computador e ingresa el código de 6 dígitos. Funciona incluso sin internet usando el Hotspot del celular.<br>• <b>En iPhone / iPad (app instalada):</b> abre en tu PC el enlace que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía con AirDrop / Portapapeles) e ingresa los 6 dígitos. Opera 100% en memoria RAM cifrada (X25519) dejando <b>0 datos</b> en el disco del PC.`
         },
@@ -2366,10 +2389,16 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             jumpLbl: `Consultar tarjeta hoy`
         },
         {
-            q: `Tengo un dinero extra para abonar a deuda o me ofrecieron Compra de Cartera`,
-            a: `• Entra al detalle de tu préstamo o tarjeta para simular <b>Reducir plazo vs. Reducir cuota</b> antes de abonar a capital.<br>• Si tienes varias deudas, abre el <b>Planificador Avalancha / Bola de Nieve</b> (puedes incluir primas de junio/diciembre) o valida la oferta del banco en <b>Compra de Cartera</b>.`,
+            q: `Me ofrecieron rediferir una tarjeta, refinanciar un crédito o hacer Compra de Cartera`,
+            a: `• Si renegocias <b>una sola obligación</b> (o compras internas de la misma tarjeta), usa <b>Refinanciación y Rediferido</b>: compara cuota de solo capital vs. cuota real con intereses y aplica el acuerdo sin crear cuentas puente ni borrar compras pasadas.<br>• Si <b>otra entidad u otra tarjeta</b> recoge una o varias deudas, usa <b>Compra de Cartera</b> (soporta destino Préstamo o Tarjeta con control de cupo y compra parcial).<br>• Si tienes dinero extra, revisa el <b>Planificador Avalancha / Bola de Nieve</b> o la ruta referencial de prepago sin multa (Ley 1555). Todo cálculo es referencial según los datos que ingreses manualmente.`,
             jump: `debt_planner`,
             jumpLbl: `Abrir Planificador`
+        },
+        {
+            q: `¿Cómo funciona el Perfil Crediticio Estimado (150–950) y la referencia de Tasa de Usura SFC?`,
+            a: `• El <b>Perfil Crediticio Estimado</b> analiza localmente puntualidad, uso de cupos, antigüedad y mezcla de portafolio a partir de tus datos en Lumen, mostrando un rango referencial y un simulador interactivo. <b>Nunca consulta centrales de riesgo</b> ni reemplaza reportes oficiales.<br>• La <b>Referencia SFC (TIBC y Usura)</b> es opcional: en <i>Parámetros Tributarios</i> puedes consultarla manualmente desde <code>datos.gov.co</code> o editarla a mano; se evalúa según la modalidad elegida, se pausa al vencer vigencia y no aplica a crédito de vivienda/hipotecario.`,
+            jump: `credit_score`,
+            jumpLbl: `Abrir Perfil Crediticio`
         },
         {
             q: `Mi crédito o cupo BNPL (financiación a plazos) cobra fianza o seguro mensual fijo`,
@@ -2448,8 +2477,8 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             id: 'annual',
             label: '4. Fin de año y Renta DIAN (Colombia)',
             items: [
-                { id: 'yr_uvt', title: 'Actualizar UVT y SMMLV del nuevo año en Parámetros Legales', sub: 'Usa el Comparador Interanual en Mi Salario para prever cambios en retefuente.' },
-                { id: 'yr_dian', title: 'Auditar los 5 topes en el Radar DIAN (4.500 y 1.400 UVT)', sub: 'Confirma que reembolsos y transferencias propias no estén registrados como ingresos.' },
+                { id: 'yr_uvt', title: 'Confirmar UVT, SMMLV y vigencia del nuevo año en Parámetros Legales', sub: 'Usa el recorrido guiado de 4 pasos (o el Comparador 2026 vs. 2027 en Radar DIAN) y verifica los decretos oficiales.' },
+                { id: 'yr_dian', title: 'Auditar tus topes en el Radar DIAN (4.500, 1.400 y 1.040 UVT en 2027+)', sub: 'Confirma que reembolsos no inflen ingresos y que tus dividendos estén en Rendimientos › Dividendos.' },
                 { id: 'yr_ob', title: 'Actualizar avalúo comercial de Activos Fijos y fechas de SOAT / Predial', sub: 'Deja programados los recordatorios con descuento de pronto pago.' },
                 { id: 'yr_csv', title: 'Exportar Paquete para el Contador (.lumen-csv) y Reporte PDF A4', sub: 'Contiene saldos a 31 de diciembre, ingresos, patrimonio y 4×1000 certificado.' },
                 { id: 'yr_arch', title: 'Exportar respaldo .lumen anual y ejecutar Cierre de Año', sub: 'Archiva el año anterior cifrado en IndexedDB manteniendo búsqueda instantánea.' }
@@ -2464,15 +2493,19 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         { term: 'Fecha de Corte vs. Fecha de Pago', plain: 'El día de corte cierra las compras que entran en la factura actual; el día de pago es la fecha máxima para pagarla. Comprar a 1 cuota justo después del corte te da hasta ~45 días a 0% de interés.' },
         { term: 'TC: Consumo vs. TC: Caja', plain: 'En Consumo ves tus compras con tarjeta en la fecha en que las hiciste; en Caja ves la salida de dinero cuando pagas el extracto desde tu cuenta bancaria.' },
         { term: '4×1000 (GMF), Topes 350 / 65 UVT y Giro Inverso', plain: 'Impuesto de $ 4 por cada $ 1.000 retirados o transferidos. La ley permite 1 cuenta de ahorros exenta hasta 350 UVT/mes, billeteras digitales con 65 UVT/mes propios y exención entre cuentas propias del mismo banco. El giro inverso calcula cuánto transferir para vaciar una cuenta gravada al centavo.' },
-        { term: 'UVT y Radar DIAN (4.500 y 1.400 UVT)', plain: 'Unidad tributaria anual en Colombia. Superar en el año 4.500 UVT de patrimonio bruto o 1.400 UVT en ingresos, compras, consumos con tarjeta o consignaciones activa la obligación de declarar renta.' },
+        { term: 'UVT y Radar DIAN (2026 y 2027+)', plain: 'Unidad tributaria anual en Colombia. Obliga a declarar superar 4.500 UVT en patrimonio bruto o 1.400 UVT en tarjetas, compras o consignaciones; en ingresos brutos el tope es 1.400 UVT en 2026 y baja a 1.040 UVT en 2027+ (junto con Renta Líquida Gravable > 720 UVT). Los dividendos registrados en Rendimientos › Dividendos se liquidan aparte (10% sobre 300 UVT desde 2027).' },
         { term: 'Ley 1393 (Tope 40%) y FSP en Nómina', plain: 'Los pagos laborales no constitutivos de salario que excedan el 40% del total devengado pasan a cotizar seguridad social (Ley 1393). El Fondo de Solidaridad Pensional (FSP) aplica desde 4 SMMLV (1% a 2%).' },
-        { term: 'Retefuente Art. 383 (Procedimiento 1 y 2)', plain: 'Anticipo mensual de renta en salarios. Lumen depura ingresos no constitutivos, dependientes, medicina prepagada, intereses de vivienda, aportes AFC/FPV, 25% exento (hasta 790 UVT/año) y el límite global del 40% (1.340 UVT/año).' },
+        { term: 'Retefuente Art. 383 (2026 y 2027+)', plain: 'Anticipo mensual de renta en salarios y honorarios sin costos. En 2026 inicia desde 95 UVT (topes anuales 790 / 1.340 UVT); desde 2027 (Ley de Rescate) abre un tramo del 9% entre 65 y 95 UVT (exento para Fuerza Pública) y ajusta topes a 630 / 1.180 UVT.' },
+        { term: 'Ley de Rescate Económico (Transición 2027)', plain: 'Régimen tributario bitemporal en Lumen que solo se activa cuando tú lo confirmas en el recorrido de 4 pasos, dejando 2026 intacto. Incorpora Salud progresiva (4% a 6,5% asalariados y 12,5% a 14% independientes), Retefuente desde 65 UVT, retención de PILA a contratistas (abril 2027) y Cédula de Dividendos al 10% (> 300 UVT).' },
         { term: 'Rollover (+ / +/-) y Cubrir Sobregiro', plain: 'Rollover define si el presupuesto sobrante o excedido de una categoría se arrastra al mes siguiente. Cubrir sobregiro reasigna cupo libre entre dos categorías en el mismo mes sin alterar tu presupuesto total.' },
         { term: 'Split vs. Gasto Compartido (CxC)', plain: 'Split reparte una misma compra tuya entre varias categorías o cuentas (re-editable con Editar grupo). Gasto Compartido separa lo que pagaste por terceros enviándolo a Deudas a Favor (CxC).' },
         { term: 'Ingreso Diferible al Próximo Ciclo', plain: 'Ideal si recibes tu sueldo el 28, 29, 30 o 31: suma el dinero hoy mismo a tu cuenta bancaria real, pero lo reserva para el presupuesto del mes que está por empezar.' },
         { term: 'Cuenta Remunerada vs. Bolsillo vs. CDT / CDAT', plain: 'Cuenta remunerada y Bolsillo rentan (% E.A.) con liquidez inmediata; el CDT o CDAT pacta plazo fijo (base 360 o 365 días) con retención del 4% sobre rendimientos.' },
         { term: 'Fianza / Aval + IVA (19%) y Cargos Fijos', plain: 'Costo de garantía frecuente en cupos BNPL (financiación a plazos) o libranzas que puede sumarse al crédito o descontarse del desembolso, junto a seguros mensuales fijos.' },
-        { term: 'Avalancha, Bola de Nieve y Compra de Cartera', plain: 'Avalancha prioriza la deuda con mayor tasa de interés; Bola de Nieve prioriza la de menor saldo; Compra de Cartera unifica varias deudas en un nuevo crédito a menor tasa.' },
+        { term: 'Refinanciación vs. Compra de Cartera', plain: 'Refinanciación o rediferido renegocia plazo/tasa dentro de una sola obligación existente sin perder historial; Compra de Cartera traslada una o varias deudas hacia otro préstamo o tarjeta de crédito.' },
+        { term: 'TIBC y Tasa de Usura Referencial (SFC)', plain: 'La Tasa de Interés Bancario Corriente certificada por la Superfinanciera varía por modalidad y vigencia; 1,5 × IBC marca la referencia de usura (no aplica a vivienda/hipotecario). En Lumen es una consulta voluntaria opcional y meramente referencial.' },
+        { term: 'Perfil Crediticio Estimado (150–950)', plain: 'Estimación matemática 100% local basada en puntualidad, uso de cupos, antigüedad y mezcla según tus registros manuales. No consulta centrales de riesgo ni garantiza aprobaciones bancarias.' },
+        { term: 'Avalancha, Bola de Nieve y Ley 1555', plain: 'Avalancha prioriza la deuda con mayor tasa; Bola de Nieve la de menor saldo. La Ley 1555 de 2012 (referencial) permite prepagos sin penalidad en créditos de consumo en pesos ≤ 880 SMMLV en entidades vigiladas.' },
         { term: 'Conciliación Tap-to-Clear (✓) y Arqueo', plain: 'Tap-to-Clear puntea cada transacción ya validada contra tu extracto bancario. El Arqueo ("✓ Cuadra hoy") registra fecha y hora en que verificaste que el saldo total de la cuenta es exacto.' },
         { term: 'ROI Real en Activos Fijos', plain: 'Retorno neto de un bien (inmueble, vehículo, equipo) comparando su valor comercial actual frente al precio de compra más todos los mantenimientos, mejoras e impuestos invertidos.' },
         { term: 'Bóveda AES-256-GCM + PBKDF2 y Código IF-XXXX-XX', plain: 'Cifrado autenticado con 210.000 iteraciones. Tus datos y fotos quedan ilegibles en disco sin tu PIN, Clave Maestra o tu código local de emergencia IF-XXXX-XX.' },
@@ -2484,7 +2517,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         {
             title: '1. Privacidad Local-First, Bóveda AES-256-GCM, Biometría y Widgets Android',
             paragraphs: [
-                '<b>Almacenamiento 100% Local-First y Espejo Extendido IndexedDB:</b> Toda tu contabilidad vive únicamente en tu dispositivo (<code>localStorage</code> + motor <code>LumenDB</code> en <code>IndexedDB</code> que supera el límite clásico de 5 MB sin pérdida de velocidad, manteniendo borradores solo en RAM). El cortafuegos interno bloquea conexiones silenciosas; solo consulta tasas TRM públicas en modo lectura cuando tú lo pides.',
+                '<b>Almacenamiento 100% Local-First y Espejo Extendido IndexedDB:</b> Toda tu contabilidad vive únicamente en tu dispositivo (<code>localStorage</code> + motor <code>LumenDB</code> en <code>IndexedDB</code> que supera el límite clásico de 5 MB sin pérdida de velocidad, manteniendo borradores solo en RAM). El cortafuegos interno bloquea conexiones silenciosas; solo ejecuta consultas públicas <code>GET</code> de solo lectura (sin datos personales) para TRM o TIBC oficial de la SFC cuando tú lo solicitas manualmente.',
                 '<b>Bóveda Cifrada Real (AES-256-GCM + PBKDF2 210.000 iteraciones):</b> En <i>Perfil › Seguridad y PIN</i> activa PIN numérico (4–6 dígitos con filtro de PIN obvio y protección anti-fuerza bruta), <b>Clave Maestra alfanumérica</b> (8–64 caracteres), auto-desbloqueo al completar dígitos y <b>Biometría nativa</b> (Huella, Face ID, Touch ID, WebAuthn). Cifra registros, cierres anuales y fotos de recibos; protege contra capturas en Android (<code>FLAG_SECURE</code>), cubre la pantalla en segundo plano y bloquea a los 30 segundos.',
                 '<b>Código Local de Recuperación (IF-XXXX-XX), Ojo de Privacidad y Borrado Seguro:</b> Tu llave <code>IF-XXXX-XX</code> permite desencriptar la bóveda localmente si olvidas el PIN. El ojo superior (tecla <code>P</code> en PC) oculta todas las cifras con <code>****</code>, y las acciones críticas exigen escribir <code>ELIMINAR</code>.',
                 '<b>4 Widgets en Android, Estadísticas Opcionales y Diagnóstico:</b> Disfruta widgets de atajos (<code>4×1</code> y <code>2×2</code>) y widgets informativos opcionales (<i>Pulso Financiero</i> y <i>Próximos Vencimientos</i> con ojito de privacidad). En <i>Seguridad y PIN</i> controlas las métricas anónimas opcionales (sin saldos ni textos), y en <i>Centro de Ayuda</i> cuentas con <b>Estado de Memoria</b> y diagnóstico técnico limpio.'
@@ -2538,10 +2571,11 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             ]
         },
         {
-            title: '8. Suite de 8 Asesores Inteligentes y Simuladores Financieros',
+            title: '8. Suite de 10 Asesores Inteligentes, Perfil Crediticio y Simuladores',
             paragraphs: [
-                '<b>Decisiones Cotidianas y Endeudamiento Sano:</b> 1) <i>¿Con qué tarjeta pago hoy?</i> (máximos días a 0% y cupo), 2) <i>Compra Inteligente</i> (costo real en horas de tu trabajo), 3) <i>Simulador de Crédito</i> (validado contra tu capacidad real) y 4) <i>Comparador Banco A vs. Banco B</i>.',
-                '<b>Salida de Deudas, Ahorro e Impuestos:</b> 5) <i>Abono Extra: Reducir plazo vs. Reducir cuota</i>, 6) <i>Planificador Avalancha / Bola de Nieve / Híbrido</i> (integrando primas salariales y excluyendo 0%), 7) <i>Asesor de Compra de Cartera</i> con tus deudas reales, 8) <i>Calculadora de Ahorro Compuesto</i>, <i>Calculadora del 4×1000 directo/inverso</i> y <i>Resumen Ejecutivo del Mes</i>.'
+                '<b>Decisiones Cotidianas y Crédito (todos conectados con Lumi):</b> 1) <i>¿Con qué tarjeta pago hoy?</i> (días a 0%, semáforo de cupo y pago dividido sugerido), 2) <i>Compra Inteligente</i> (costo en horas de trabajo), 3) <i>Simulador de Crédito</i> (monto o cupo máximo sin valores quemados, conversión viva <code>% E.A. ↔ % M.V.</code> y referencia voluntaria TIBC/Usura SFC) y 4) <i>Banco A vs. Banco B</i> (Francés/Alemán, carga de deuda real y punto de cruce).',
+                '<b>Reestructuración, Perfil Crediticio, Ahorro y 4×1000:</b> 5) <i>Refinanciación y Rediferido</i> (una obligación sin cuentas puente, desglose solo capital vs. cuota real y ruta referencial Ley 1555), 6) <i>Compra de Cartera</i> (destino préstamo o tarjeta con control de cupo y compra parcial), 7) <i>Perfil Crediticio Estimado (150–950)</i> en 4 dimensiones 100% local sin centrales de riesgo, 8) <i>Calculadora de Ahorro Compuesto</i>, 9) <i>Simulador y Ruteador real del 4×1000</i> contra tus topes UVT y 10) <i>Resumen Ejecutivo del Mes</i>, complementados con el <i>Planificador Avalancha / Bola de Nieve</i>.',
+                '<b>Carácter estrictamente referencial:</b> Todos los asesores, estimaciones, tasas consultadas y recomendaciones de Lumi operan únicamente sobre los datos ingresados manual y voluntariamente por el usuario; nunca sustituyen contratos, extractos, reportes oficiales ni asesoría profesional.'
             ]
         },
         {
@@ -2562,7 +2596,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             title: '11. Nómina Colombiana, Ley 1393, Retefuente Art. 383, 4×1000 y Radar DIAN',
             paragraphs: [
                 '<b>Mi Salario, Prestaciones y Simulador de Negociación:</b> Calcula contrato ordinario o Salario Integral (mensual o quincenal), Salud, Pensión, FSP escalonado, auxilio de transporte, anticipos, libranzas, pagos no salariales con validación del <b>40% (Ley 1393)</b>, acumulado diario de Prima, Cesantías, Intereses y Vacaciones, y aumentos salariales.',
-                '<b>Retefuente Art. 383, Comparador UVT, 4×1000 y Paquete Contador:</b> Depura Procedimiento 1 y 2 con todas las deducciones y rentas exentas en UVT, compara años fiscales (UVT/SMMLV), controla topes exentos de 4×1000 (350 y 65 UVT) y vigila los 5 topes del <b>Radar DIAN</b> exportando el <b>Paquete Cifrado para el Contador (<code>.lumen-csv</code>)</b>.'
+                '<b>Retefuente Art. 383 (2026/2027), Salud Progresiva, Comparador UVT, Dividendos y Contador:</b> Depura Procedimiento 1 y 2 con alivios en UVT, alterna entre 2026 (Ley 2277) y 2027+ (Ley de Rescate Económico con recorrido guiado de 4 pasos, Salud progresiva, Fuerza Pública, Contratistas PILA abr-2027 y Dividendos en <i>Rendimientos › Dividendos</i>), vigila topes de 4×1000 y descarga el Paquete para el Contador.'
             ]
         },
         {

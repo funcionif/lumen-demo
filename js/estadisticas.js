@@ -873,6 +873,7 @@ const _ltBuildTip = ({
 // Filtro contable limpio para ventana móvil de 90 días (excluye eliminados, ajustes, viajes aislados, acompañante, GMF, cuota de manejo y CxC)
 const _isCleanExpenseSample90d = (t) => {
     if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || t.isCxcWriteOff || t.isGmfTax || t.isAccountMgmtFee) return false;
+    if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return false;
     if (t.isSharedTrip && t.paidBy === 'companion') return false;
     if (String(t.account || '').startsWith('CxC_')) return false;
     if (t.type !== 'expense' || !isTxClosed(t)) return false;
@@ -3080,6 +3081,7 @@ const computeAnnualControlMatrix = (year) => {
                 const directReal = round2(financeData.transactions
                     .filter(t => {
                         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || (type === 'expense' && t.isTripIsolated) || getTxMonthId(t) !== mId || t.type !== type || t.category !== catObj.name || t.isAdjustment || !isTxClosed(t)) return false;
+                        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return false;
                         if (type === 'income' && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return false;
                         if (type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return false;
                         if (type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return false;
@@ -3156,7 +3158,7 @@ const computeMonthlyRecapData = (targetMonthId = getMonthId(viewDate)) => {
         const limit = getCategoryLimitForMonth(catObj, mIdx, year);
         const rawSpent = round2(
             financeData.transactions
-                .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && getTxMonthId(t) === targetMonthId && t.type === 'expense' && !t.isAdjustment && isTxClosed(t) && t.category === catObj.name)
+                .filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && !(typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) && getTxMonthId(t) === targetMonthId && t.type === 'expense' && !t.isAdjustment && isTxClosed(t) && t.category === catObj.name)
                 .reduce((s, t) => s + round2(t.amount), 0)
         );
         const refSpent = round2(
@@ -3372,6 +3374,7 @@ const evaluateExpenseLeaks90d = (options = {}) => {
 
     financeData.transactions.forEach(t => {
         if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || t.isCxcWriteOff) return;
+        if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return;
         if (t.isSharedTrip && t.paidBy === 'companion') return;
         if (String(t.account || '').startsWith('CxC_')) return;
         if (t.type !== 'expense' || !isTxClosed(t)) return;
@@ -3550,10 +3553,13 @@ const calculateFinancialHealth = (monthId, snap) => {
     const activePillarsCount = activePillars.length;
     const flow = getMonthlyFlow(monthId, false);
 
-    // Patrimonio Total: Incluye CxC_ para visión realista de riqueza a largo plazo
-    const totalAssets = round2(snap.assetsTotal + snap.cxcTotal + snap.fixedAssetsTotal + snap.allPocketsTotal);
+    const cdtCapitalActive = snap.cdtTotal !== undefined
+        ? round2(snap.cdtTotal || 0)
+        : (typeof getCDTPortfolioInsights === 'function' ? round2(getCDTPortfolioInsights(currentDate).capitalTotal || 0) : 0);
+    // Patrimonio Total: Incluye CxC_ y CDTs activos para visión realista de riqueza a largo plazo
+    const totalAssets = round2(snap.assetsTotal + snap.cxcTotal + snap.fixedAssetsTotal + snap.allPocketsTotal + cdtCapitalActive);
 
-    if (flow.inc === 0 && flow.exp === 0 && snap.assetsTotal === 0 && snap.liabilitiesTotal === 0 && snap.pocketsTotal === 0 && snap.fixedAssetsTotal === 0) {
+    if (flow.inc === 0 && flow.exp === 0 && snap.assetsTotal === 0 && snap.liabilitiesTotal === 0 && snap.pocketsTotal === 0 && snap.fixedAssetsTotal === 0 && cdtCapitalActive === 0) {
         return {
             isNeutral: true,
             mode: activeMode,

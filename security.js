@@ -81,6 +81,8 @@
     // --- 2. ESCUDO REACTIVO DEL DOM Y CONVERSOR CSP-SAFE (SIN EVAL NI LISTENERS SUELTOS) ---
     const BLOCKED_TAGS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'APPLET', 'BASE', 'META', 'LINK', 'FOREIGNOBJECT', 'ANIMATE', 'SET']);
     const ALLOWED_CMD_NAMES = new Set([
+            'openTaxYearTransitionModal',
+        'previewTax2027PushFlow',
         'setLumenMode',
         'switchLumenModeFlow',
         'openLumenModeSelector',
@@ -136,6 +138,15 @@
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
         'openPortfolioBuyoutFlow',
+        'openPortfolioBuyoutModal',
+        'openDebtRefinanceFlow',
+        'openDebtRefinanceModal',
+        'openCreditScoreFlow',
+        'openCreditScoreModal',
+        'openCreditCompareFlow',
+        'openCreditCompareModal',
+        'openGmfCalculatorFlow',
+        'openSavingsCalcFlow',
         'openCardAdvisorModal',
         'openSmartPurchaseModal',
         'openCreditSimulatorModal',
@@ -325,16 +336,15 @@
         'ui.js',
         'app.js',
         'modules.js',
+        'puntaje-crediticio.js',
+        'view-puntaje-crediticio.js',
         'assistant.js',
         'pc-bridge-boot.js',
         'pc-bridge-crypto.js',
         'jsqr.min.js',
         'pc-bridge-webrtc.js',
         'pc-bridge-host.js',
-        'pc-bridge-client.js',
-        'demo-analytics.js',
-        'demo-data.js',
-        'demo-showcase.js'
+        'pc-bridge-client.js'
     ]);
 
     const IS_AUTHORIZED_WEB_DEMO = Boolean(
@@ -937,14 +947,19 @@
         'myFinances',
         'myFinancesSalary',
         'myFinancesTaxParams',
+        'myFinancesTaxParamsByYear',
         'lumen_cdts_v1',
-        'lumenPayrollQuincenaAlert'
+        'lumenPayrollQuincenaAlert',
+        'lumen_tx_last_acc_by_type_v1'
     ]);
 
     const toB64 = (buf) => {
-        const bytes = new Uint8Array(buf);
+        const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
         let bin = '';
-        for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+        const step = 0x4000;
+        for (let i = 0; i < bytes.byteLength; i += step) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+        }
         return btoa(bin);
     };
 
@@ -1315,7 +1330,7 @@
     };
 
     const openArchiveDBInternal = () => new Promise((resolve, reject) => {
-        if (typeof indexedDB === 'undefined') { resolve(null); return; }
+        if (typeof indexedDB === 'undefined' || globalThis.LUMEN_IS_WEB_DEMO === true || globalThis.LUMEN_IS_PC_CLIENT === true) { resolve(null); return; }
         const req = indexedDB.open(ARCHIVE_IDB_NAME, 1);
         req.onupgradeneeded = (e) => {
             const db = e.target.result;
@@ -1806,6 +1821,9 @@
             financeData.plannerExtras = [];
             financeData.dismissedAlerts = [];
             financeData.categoryBudgets = {};
+            financeData.monthlyBudget = 0;
+            delete financeData.sfcTibcRef;
+            delete financeData.creditScoreCalibration;
             financeData.tripMode = { active: false };
             financeData.customAccounts = [{ id: 'Efectivo', name: 'Efectivo', category: 'asset', isDefault: false, showWhenZero: false }];
         }
@@ -1985,10 +2003,15 @@
         const salt = randomBytes(16);
         const key = await deriveKekFromSecret(password, salt, PBKDF2_ITERATIONS);
 
-        const rawArchived = await readAllArchiveRecordsInternal();
-        const plainArchived = await Promise.all(
-            rawArchived.map((r) => decryptRecordFromArchive(r).catch(() => null))
-        );
+        let plainArchived = [];
+        if (globalThis.LUMEN_IS_PC_CLIENT === true && typeof globalThis.getArchivedTransactions === 'function') {
+            plainArchived = await globalThis.getArchivedTransactions(null).catch(() => []);
+        } else {
+            const rawArchived = await readAllArchiveRecordsInternal();
+            plainArchived = await Promise.all(
+                rawArchived.map((r) => decryptRecordFromArchive(r).catch(() => null))
+            );
+        }
 
         const safeBytesToB64 = (u8) => {
             let bin = '';
@@ -2001,6 +2024,7 @@
 
         const bundledAttachments = [];
         let bundledAttBytes = 0;
+        let omittedAttachments = 0;
         const MAX_BACKUP_ATT_BYTES = 24 * 1024 * 1024;
         if (typeof globalThis.LumenDB?.listAttachments === 'function' && typeof globalThis.LumenDB?.getAttachment === 'function') {
             try {
@@ -2011,7 +2035,7 @@
                     if (!full || !full.blob) continue;
                     const ab = await full.blob.arrayBuffer();
                     const u8 = new Uint8Array(ab);
-                    if (bundledAttBytes + u8.byteLength > MAX_BACKUP_ATT_BYTES) break;
+                    if (bundledAttBytes + u8.byteLength > MAX_BACKUP_ATT_BYTES) { omittedAttachments++; continue; }
                     bundledAttBytes += u8.byteLength;
                     bundledAttachments.push({
                         id: String(full.id),
@@ -2038,11 +2062,12 @@
         const bundle = {
             exportDate: new Date().toISOString(),
             app: 'Lumen',
-            version: '2.3.1',
+            version: '2.3.2',
             ...(storedProfileName ? { auth: { name: storedProfileName } } : {}),
             finances: finSnapshot,
             salary: safeParseOrFallback(rawStorage.getItem('myFinancesSalary'), null),
             taxParams: safeParseOrFallback(rawStorage.getItem('myFinancesTaxParams'), null),
+            taxParamsByYear: safeParseOrFallback(rawStorage.getItem('myFinancesTaxParamsByYear'), null),
             cdts: safeParseOrFallback(rawStorage.getItem('lumen_cdts_v1'), []),
             archivedTransactions: plainArchived.filter(Boolean),
             attachments: bundledAttachments,
@@ -2050,7 +2075,8 @@
                 categories: expCatList.length + incCatList.length,
                 subcategories: subcatTotal,
                 transactions: Array.isArray(finSnapshot?.transactions) ? finSnapshot.transactions.length : 0,
-                attachments: bundledAttachments.length
+                attachments: bundledAttachments.length,
+                omittedAttachments
             },
             theme: rawGet('myFinancesTheme') || 'lumen',
             colorMode: rawGet('myFinancesColorMode') || 'auto',
@@ -2063,7 +2089,7 @@
         const enc = await aesGcmEncryptBytes(key, plainBytes);
         return JSON.stringify({
             lumenEncryptedBackup: true,
-            version: '2.3.1',
+            version: '2.3.2',
             kdf: 'PBKDF2-SHA256',
             iterations: PBKDF2_ITERATIONS,
             salt: toB64(salt),
@@ -2076,8 +2102,8 @@
         if (isPinConfigured() && !vaultUnlocked) {
             throw new Error('Debes desbloquear la aplicacion antes de importar un respaldo.');
         }
-        if (typeof rawFileText !== 'string' || rawFileText.length > 45 * 1024 * 1024) {
-            throw new Error('El archivo excede el tamano maximo permitido (45 MB).');
+        if (typeof rawFileText !== 'string' || rawFileText.length > 75 * 1024 * 1024) {
+            throw new Error('El archivo excede el tamano maximo permitido (75 MB).');
         }
         const envelope = JSON.parse(rawFileText);
         if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
@@ -2117,6 +2143,7 @@
                     finances: safeFinances,
                     salary: cleanedLegacy?.salary ? deepCleanObject(cleanedLegacy.salary) : null,
                     taxParams: cleanedLegacy?.taxParams ? deepCleanObject(cleanedLegacy.taxParams) : null,
+                    taxParamsByYear: cleanedLegacy?.taxParamsByYear ? deepCleanObject(cleanedLegacy.taxParamsByYear) : null,
                     cdts: Array.isArray(cleanedLegacy?.cdts || cleanedLegacy?.lumen_cdts_v1)
                         ? deepCleanObject(cleanedLegacy.cdts || cleanedLegacy.lumen_cdts_v1)
                         : null,
@@ -2160,6 +2187,7 @@
                 finances: safeFinances,
                 salary: cleaned?.salary !== undefined ? cleaned.salary : (cleaned?.myFinancesSalary || null),
                 taxParams: cleaned?.taxParams !== undefined ? cleaned.taxParams : (cleaned?.myFinancesTaxParams || null),
+                taxParamsByYear: cleaned?.taxParamsByYear !== undefined ? cleaned.taxParamsByYear : (cleaned?.myFinancesTaxParamsByYear || null),
                 cdts: Array.isArray(cleaned?.cdts || cleaned?.lumen_cdts_v1)
                     ? (cleaned.cdts || cleaned.lumen_cdts_v1)
                     : [],

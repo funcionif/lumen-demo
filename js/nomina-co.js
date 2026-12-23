@@ -14,15 +14,167 @@ const DEFAULT_TAX_PARAMS_2026 = {
     global40AnnualUvt: 1340,
     prepaidMonthlyUvt: 16,
     dependentsMonthlyUvt: 32,
+    dependentsExtraAnnualUvt: 72,
     housingMonthlyUvt: 100,
     voluntaryAnnualUvt: 3800,
     nonSalaryCapPct: 40,
-    fspSmmlvThreshold: 4
+    fspSmmlvThreshold: 4,
+    declPatrimonioUvt: 4500,
+    declIngresosUvt: 1400,
+    declFlowUvt: 1400,
+    declRentaGravableUvt: 1090,
+    dividendsExemptUvt: 1090,
+    dividendsRatePct: 19,
+    electronicInvoiceAnnualUvt: 240,
+    taxRegime: 'ley2277'
+};
+
+// Semilla editable 2027 — Ley de Rescate Económico (PL 477/2026C - 328/2026S)
+const DEFAULT_TAX_PARAMS_2027 = {
+    year: 2027,
+    uvt: 55673,
+    smmlv: 1927746,
+    transportAid: 294254,
+    exempt25AnnualUvt: 630,
+    global40AnnualUvt: 1180,
+    prepaidMonthlyUvt: 16,
+    dependentsMonthlyUvt: 32,
+    dependentsExtraAnnualUvt: 40,
+    housingMonthlyUvt: 100,
+    voluntaryAnnualUvt: 3800,
+    nonSalaryCapPct: 40,
+    fspSmmlvThreshold: 4,
+    declPatrimonioUvt: 4500,
+    declIngresosUvt: 1040,
+    declFlowUvt: 1400,
+    declRentaGravableUvt: 720,
+    dividendsExemptUvt: 300,
+    dividendsRatePct: 10,
+    electronicInvoiceAnnualUvt: 240,
+    taxRegime: 'rescate2027'
+};
+
+const ARL_RATES_PCT_BY_CLASS = Object.freeze({
+    0: 0,
+    1: 0.522,
+    2: 1.044,
+    3: 2.436,
+    4: 4.35,
+    5: 6.96
+});
+
+const HISTORICAL_OFFICIAL_TAX_PARAMS = Object.freeze({
+    2024: Object.freeze({ year: 2024, uvt: 47065, smmlv: 1300000, transportAid: 162000, taxRegime: 'ley2277' }),
+    2025: Object.freeze({ year: 2025, uvt: 49799, smmlv: 1423500, transportAid: 200000, taxRegime: 'ley2277' })
+});
+
+const getBaseTaxDefaultsForYear = (targetYear) => {
+    const yr = parseInt(targetYear, 10) || 2026;
+    if (yr >= 2027) {
+        return { ...DEFAULT_TAX_PARAMS_2027, year: yr };
+    }
+    if (HISTORICAL_OFFICIAL_TAX_PARAMS[yr]) {
+        return { ...DEFAULT_TAX_PARAMS_2026, ...HISTORICAL_OFFICIAL_TAX_PARAMS[yr], year: yr };
+    }
+    return { ...DEFAULT_TAX_PARAMS_2026, year: yr };
+};
+
+const isRescateFiscalRegime = (paramsOrYear) => {
+    if (typeof paramsOrYear === 'number' || typeof paramsOrYear === 'string') {
+        return (parseInt(paramsOrYear, 10) || 0) >= 2027;
+    }
+    if (paramsOrYear && typeof paramsOrYear === 'object') {
+        if (paramsOrYear.taxRegime === 'ley2277') return false;
+        if (paramsOrYear.taxRegime === 'rescate2027') return true;
+        return (parseInt(paramsOrYear.year, 10) || 0) >= 2027;
+    }
+    return false;
+};
+
+const calcWorkerHealthRatePct = (ibc, smmlv, { isReform2027 = false, workerType = 'employee' } = {}) => {
+    const cleanIbc = Math.max(0, round2(ibc || 0));
+    const cleanSm = Math.max(0, round2(smmlv || 0));
+    const isIndep = workerType === 'independent';
+    if (isIndep) {
+        if (cleanIbc <= 0) return 0;
+        if (!isReform2027 || cleanSm <= 0) return 12.5;
+        if (cleanIbc <= round2(cleanSm * 3)) return 12.5;
+        if (cleanIbc <= round2(cleanSm * 4)) return 13.0;
+        if (cleanIbc <= round2(cleanSm * 10)) return 13.5;
+        return 14.0;
+    }
+    if (!isReform2027 || cleanSm <= 0) return 4.0;
+    if (cleanIbc <= round2(cleanSm * 3)) return 4.0;
+    if (cleanIbc <= round2(cleanSm * 4)) return 4.5;
+    if (cleanIbc <= round2(cleanSm * 10)) return 5.5;
+    if (cleanIbc <= round2(cleanSm * 20)) return 6.0;
+    return 6.5;
+};
+
+const calcArt241AnnualTableUVT = (uvtBase, opts = {}) => {
+    const b = Math.max(0, Number(uvtBase) || 0);
+    const useReform = opts && typeof opts === 'object'
+        ? (opts.isReform2027 !== undefined ? Boolean(opts.isReform2027) : isRescateFiscalRegime(opts.params || opts))
+        : false;
+    const isPublicForce = Boolean(opts?.isPublicForce);
+    if (!useReform || isPublicForce) {
+        if (b > 31000) return (b - 31000) * 0.39 + 10352;
+        if (b > 18970) return (b - 18970) * 0.37 + 5901;
+        if (b > 8670) return (b - 8670) * 0.35 + 2296;
+        if (b > 4100) return (b - 4100) * 0.33 + 788;
+        if (b > 1700) return (b - 1700) * 0.28 + 116;
+        if (b > 1090) return (b - 1090) * 0.19;
+        return 0;
+    }
+    if (b > 31000) return (b - 31000) * 0.39 + 10385;
+    if (b > 18970) return (b - 18970) * 0.37 + 5934;
+    if (b > 8670) return (b - 8670) * 0.35 + 2329;
+    if (b > 4100) return (b - 4100) * 0.33 + 821;
+    if (b > 1700) return (b - 1700) * 0.28 + 149;
+    if (b > 1090) return (b - 1090) * 0.19 + 33;
+    if (b > 720) return (b - 720) * 0.09;
+    return 0;
+};
+
+const calcDividendsTaxCOP = (dividendosCOP, uvt, { isReform2027 = true } = {}) => {
+    const cleanDiv = Math.max(0, round2(dividendosCOP || 0));
+    const cleanUvt = Math.max(1, round2(uvt || 52374));
+    const divUvt = cleanDiv / cleanUvt;
+    if (isReform2027) {
+        const taxUvt = divUvt > 300 ? (divUvt - 300) * 0.10 : 0;
+        return {
+            dividendosCOP: cleanDiv,
+            dividendosUVT: round2(divUvt),
+            exemptUVT: 300,
+            ratePct: 10,
+            impuestoCOP: round2(taxUvt * cleanUvt)
+        };
+    }
+    const raw241 = calcArt241AnnualTableUVT(divUvt, { isReform2027: false });
+    const disc19 = divUvt > 1090 ? (divUvt - 1090) * 0.19 : 0;
+    const netUvt = Math.max(0, raw241 - disc19);
+    return {
+        dividendosCOP: cleanDiv,
+        dividendosUVT: round2(divUvt),
+        exemptUVT: 1090,
+        ratePct: 19,
+        impuestoCOP: round2(netUvt * cleanUvt)
+    };
+};
+
+const _healLegacy2027TransportSeed = (obj) => {
+    if (obj && typeof obj === 'object' && Number(obj.year) === 2027 && (Number(obj.transportAid) === 274254 || Number(obj.transportAid) === 264041)) {
+        return { ...obj, transportAid: 294254 };
+    }
+    return obj;
 };
 
 const getTaxParams = () => {
     const stored = safeJsonParse(localStorage.getItem('myFinancesTaxParams'), null);
-    if (stored && typeof stored === 'object') return { ...DEFAULT_TAX_PARAMS_2026, ...stored };
+    if (stored && typeof stored === 'object') {
+        const baseForStored = getBaseTaxDefaultsForYear(stored.year || 2026);
+        return _healLegacy2027TransportSeed({ ...baseForStored, ...stored });
+    }
     const sCfg = safeJsonParse(localStorage.getItem('myFinancesSalary'), null);
     if (sCfg && typeof sCfg === 'object') {
         return {
@@ -41,45 +193,37 @@ const getTaxParamsByYearMap = () => {
     return { ...((legacy && typeof legacy === 'object') ? legacy : {}), ...fromMain };
 };
 
-const HISTORICAL_OFFICIAL_TAX_PARAMS = Object.freeze({
-    2024: Object.freeze({ year: 2024, uvt: 47065, smmlv: 1300000, transportAid: 162000 }),
-    2025: Object.freeze({ year: 2025, uvt: 49799, smmlv: 1423500, transportAid: 200000 })
-});
-
 const getTaxParamsForYear = (targetYear) => {
     const current = getTaxParams();
     const yr = parseInt(targetYear, 10);
     if (!yr) return current;
+    const baseYr = getBaseTaxDefaultsForYear(yr);
+    const sharedRules = {
+        ...(current.retOrder ? { retOrder: current.retOrder } : {}),
+        ...(current.retCapEval ? { retCapEval: current.retCapEval } : {})
+    };
     const byYear = getTaxParamsByYearMap();
     if (byYear[yr] && typeof byYear[yr] === 'object') {
-        return { ...DEFAULT_TAX_PARAMS_2026, ...byYear[yr], year: yr };
+        return _healLegacy2027TransportSeed({ ...baseYr, ...sharedRules, ...byYear[yr], year: yr });
     }
-    if (Number(current.year) === yr) return current;
-    if (yr === 2026) {
-        return {
-            ...DEFAULT_TAX_PARAMS_2026,
-            ...(current.retOrder ? { retOrder: current.retOrder } : {}),
-            ...(current.retCapEval ? { retCapEval: current.retCapEval } : {})
-        };
-    }
-    if (HISTORICAL_OFFICIAL_TAX_PARAMS[yr]) {
-        return {
-            ...DEFAULT_TAX_PARAMS_2026,
-            ...HISTORICAL_OFFICIAL_TAX_PARAMS[yr],
-            ...(current.retOrder ? { retOrder: current.retOrder } : {}),
-            ...(current.retCapEval ? { retCapEval: current.retCapEval } : {})
-        };
-    }
-    return { ...current, year: yr };
+    if (Number(current.year) === yr) return _healLegacy2027TransportSeed({ ...baseYr, ...current, year: yr });
+    return { ...baseYr, ...sharedRules, year: yr };
 };
 
 const saveTaxParams = (params) => {
     const prev = getTaxParams();
     const { byYear: _prevBy, ...cleanPrev } = prev || {};
     const { byYear: _newBy, ...cleanInput } = params || {};
-    const merged = { ...DEFAULT_TAX_PARAMS_2026, ...cleanInput };
+    const targetYr = parseInt(cleanInput.year, 10) || parseInt(cleanPrev.year, 10) || 2026;
+    const baseForTarget = getBaseTaxDefaultsForYear(targetYr);
+    const merged = {
+        ...baseForTarget,
+        ...cleanInput,
+        year: targetYr,
+        taxRegime: cleanInput.taxRegime || (targetYr >= 2027 ? 'rescate2027' : 'ley2277')
+    };
     const byYear = { ...getTaxParamsByYearMap() };
-    if (cleanPrev.year) byYear[cleanPrev.year] = { ...cleanPrev };
+    if (cleanPrev.year) byYear[cleanPrev.year] = { ...getBaseTaxDefaultsForYear(cleanPrev.year), ...cleanPrev };
     if (merged.year) byYear[merged.year] = { ...merged };
     const toStore = { ...merged, byYear };
     localStorage.setItem('myFinancesTaxParams', JSON.stringify(toStore));
@@ -87,21 +231,56 @@ const saveTaxParams = (params) => {
     return merged;
 };
 
+const confirmTaxYearTransitionTo2027 = ({ uvt = null, smmlv = null, transportAid = null, targetYear = 2027 } = {}) => {
+    const yr = Math.max(2027, parseInt(targetYear, 10) || 2027);
+    const cur = getTaxParams();
+    if (Number(cur.year) <= 2026) {
+        saveTaxParams({ ...cur, year: Number(cur.year) || 2026, taxRegime: 'ley2277' });
+    }
+    const base27 = getTaxParamsForYear(yr);
+    const applied = saveTaxParams({
+        ...base27,
+        year: yr,
+        taxRegime: 'rescate2027',
+        uvt: round2(Number(uvt) > 0 ? Number(uvt) : base27.uvt),
+        smmlv: round2(Number(smmlv) > 0 ? Number(smmlv) : base27.smmlv),
+        transportAid: Number(transportAid) >= 0 && transportAid !== null && transportAid !== ''
+            ? round2(Number(transportAid))
+            : base27.transportAid,
+        retOrder: cur.retOrder || 'salary_first',
+        retCapEval: cur.retCapEval || 'monthly'
+    });
+    try {
+        localStorage.setItem('lumen_tax_transition_2027_v1', JSON.stringify({
+            status: 'confirmed',
+            confirmedYear: yr,
+            updatedAt: new Date().toISOString()
+        }));
+    } catch (_) {}
+    return applied;
+};
+
 const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null, explicitTxs = null) => {
     const params = customParams || getTaxParamsForYear(year);
-    const uvt = params.uvt || 52374;
-    // Topes DIAN en UVT (Art. 592 y 594-3 E.T.)
+    const isReform2027 = isRescateFiscalRegime(params);
+    const uvt = params.uvt || (isReform2027 ? 55673 : 52374);
+    const ingresosLimitUvt = Number(params.declIngresosUvt) || (isReform2027 ? 1040 : 1400);
+    const flowLimitUvt = Number(params.declFlowUvt) || 1400;
+    const patrimonioLimitUvt = Number(params.declPatrimonioUvt) || 4500;
+    const rlgLimitUvt = Number(params.declRentaGravableUvt) || (isReform2027 ? 720 : 1090);
+
     const limits = {
-        patrimonio: 4500 * uvt,
-        ingresos: 1400 * uvt,
-        tarjetas: 1400 * uvt,
-        compras: 1400 * uvt,
-        consignaciones: 1400 * uvt
+        patrimonio: round2(patrimonioLimitUvt * uvt),
+        ingresos: round2(ingresosLimitUvt * uvt),
+        tarjetas: round2(flowLimitUvt * uvt),
+        compras: round2(flowLimitUvt * uvt),
+        consignaciones: round2(flowLimitUvt * uvt),
+        rentaGravable: round2(rlgLimitUvt * uvt)
     };
-
     let patrimonio = 0, ingresos = 0, tarjetas = 0, compras = 0, consignaciones = 0;
+    let dividendosBrutos = 0, comprasElectronicas = 0;
 
-    const resolveFiscalCalendarYear = (tx) => {
+const resolveFiscalCalendarYear = (tx) => {
         const rawTs = Number(tx?.id);
         if (Number.isFinite(rawTs) && rawTs > 946684800000) {
             return new Date(rawTs).getFullYear();
@@ -122,6 +301,12 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
         .filter(c => c && c.estado !== 'liquidado' && (!c.fechaApertura || String(c.fechaApertura) <= `${year}-12-31`))
         .reduce((s, c) => round2(s + Math.max(0, round2(c.capital || 0))), 0);
     patrimonio = round2(snap.assetsTotal + snap.fixedAssetsTotal + snap.allPocketsTotal + snap.cxcTotal + cdtCapitalDec31);
+    (Array.isArray(cdtsForYear) ? cdtsForYear : []).forEach((c) => {
+        if (c && String(c.fechaApertura || '').startsWith(`${year}-`)) {
+            const capOpened = Math.max(0, round2(c.capital || 0));
+            if (capOpened > 0) consignaciones = round2(consignaciones + capOpened);
+        }
+    });
 
     // 2. Sumatoria de flujos durante el año calendario (1 Ene - 31 Dic, independiente de monthStartDay)
     const isPhysicalCashAccount = (acc) => Boolean(
@@ -144,18 +329,24 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
             if (t.type === 'income') {
                 // Causar una venta en CxC_ suma $0 a Ingresos Brutos y $0 a Consignaciones (solo cuenta en Patrimonio al cierre)
                 if (String(t.account || '').startsWith('CxC_')) return;
-                if (!(typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t))) {
-                    ingresos = round2(ingresos + val);
-                }
-                if (!isPhysicalCashAccount(accObj)) {
-                    consignaciones = round2(consignaciones + val);
-                }
-            } else if (t.type === 'expense') {
-                if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
-                compras = round2(compras + val);
-                if (accObj?.category === 'credit_card') {
-                    tarjetas = round2(tarjetas + val);
-                }
+                            if (!(typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t))) {
+                                ingresos = round2(ingresos + val);
+                                if (typeof isDividendIncomeTx === 'function' && isDividendIncomeTx(t)) {
+                                    dividendosBrutos = round2(dividendosBrutos + val);
+                                }
+                            }
+                            if (!isPhysicalCashAccount(accObj)) {
+                                consignaciones = round2(consignaciones + val);
+                            }
+                        } else if (t.type === 'expense') {
+                            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+                            compras = round2(compras + val);
+                            if (!isPhysicalCashAccount(accObj) && !t.isGmfTax && !t.isAccountMgmtFee) {
+                                comprasElectronicas = round2(comprasElectronicas + val);
+                            }
+                            if (accObj?.category === 'credit_card') {
+                                tarjetas = round2(tarjetas + val);
+                            }
             } else if (t.type === 'transfer' && t.toAccount) {
                 const toAccObj = getAccountObj(t.toAccount);
                 // Compras realizadas con tu Tarjeta de Crédito para un tercero (CxC_) sí reportan en Exógena de Consumos TC
@@ -172,8 +363,14 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
                             consignaciones = round2(consignaciones + val);
                         }
                     }
-                } else if (isPhysicalCashAccount(accObj) && toAccObj?.category === 'asset' && !String(toAccObj.id || '').startsWith('CxC_') && !isPhysicalCashAccount(toAccObj)) {
-                    consignaciones = round2(consignaciones + val);
+                } else if (toAccObj?.category === 'asset' && !String(toAccObj.id || '').startsWith('CxC_') && !isPhysicalCashAccount(toAccObj)) {
+                    const sameBankExempt = !isPhysicalCashAccount(accObj) && (
+                        Boolean(t.isSameBankTransfer) ||
+                        (typeof areAccountsSameBankGroup === 'function' && areAccountsSameBankGroup(t.account, t.toAccount))
+                    );
+                    if (isPhysicalCashAccount(accObj) || !sameBankExempt) {
+                        consignaciones = round2(consignaciones + val);
+                    }
                 }
             }
         }
@@ -280,37 +477,88 @@ const checkRentaDeclaration = (year, customParams = null, customSalaryCfg = null
         const baseNeta25Anual = Math.max(0, round2(rentaLiquidaAnual - deduccionesArt387Anual - dedVoluntaryAnual));
         const exempt25Anual = Math.min(round2(baseNeta25Anual * 0.25), round2((params.exempt25AnnualUvt || 790) * uvt));
 
-        const beneficiosBrutosAnuales = round2(deduccionesArt387Anual + dedVoluntaryAnual + exempt25Anual);
-        const tope40Anual = Math.min(round2(rentaLiquidaAnual * 0.40), round2((params.global40AnnualUvt || 1340) * uvt));
+        const cesantiasAnualesExentas = (!lastMetrics?.isIntegral && lastMetrics && workedMonthsInYear > 0)
+            ? round2(((lastMetrics.projCesantiasBase || lastMetrics.basic || 0) * (workedMonthsInYear / 12)) * 1.12)
+            : 0;
+        let gmfPaidInYear = 0;
+        sourceTxs.forEach((gt) => {
+            if (!gt || gt.isDeleted || gt.isAdjustment || !isTxClosed(gt) || gt.type !== 'expense') return;
+            if (resolveFiscalCalendarYear(gt) !== year) return;
+            if (gt.isGmfTax || /\b(4x1000|gmf)\b/i.test(`${gt.category || ''} ${gt.subcategory || ''} ${gt.description || ''}`)) {
+                gmfPaidInYear = round2(gmfPaidInYear + Math.max(0, round2(gt.amount || 0)));
+            }
+        });
+                const gmfDeductible50Anual = !isReform2027 ? round2(gmfPaidInYear * 0.5) : 0;
+        const gmfTaxCredit50Anual = (isReform2027 && Boolean(sCfg.gmfEconomicCausality)) ? round2(gmfPaidInYear * 0.5) : 0;
+        if (cesantiasAnualesExentas > 0) {
+            ingresosBrutosAnuales = round2(ingresosBrutosAnuales + cesantiasAnualesExentas);
+        }
+        const rentaLiquidaCedula = Math.max(0, round2(ingresosBrutosAnuales - incrngoAnual));
+        const beneficiosBrutosAnuales = round2(deduccionesArt387Anual + dedVoluntaryAnual + exempt25Anual + cesantiasAnualesExentas + gmfDeductible50Anual);
+        const effGlobal40Uvt = Number(params.global40AnnualUvt) || (isReform2027 ? 1180 : 1340);
+        const tope40Anual = Math.min(round2(rentaLiquidaCedula * 0.40), round2(effGlobal40Uvt * uvt));
         const beneficiosLimitadosAnuales = Math.min(beneficiosBrutosAnuales, tope40Anual);
         const depCountAnual = (sCfg.dedDependents && ingresosBrutosAnuales > 0)
             ? Math.max(1, Math.min(4, parseInt(sCfg.dependentsCount, 10) || 1))
             : 0;
-        const extraDepArt336Anual = depCountAnual > 0 ? round2(depCountAnual * 72 * uvt) : 0;
+        const depExtraUvtPerCap = Number(params.dependentsExtraAnnualUvt) || (isReform2027 ? 40 : 72);
+        const extraDepArt336Anual = depCountAnual > 0 ? round2(depCountAnual * depExtraUvtPerCap * uvt) : 0;
+        const dedFacturaElectronicaAnual = sCfg.dedElectronicInvoice
+            ? Math.min(round2(comprasElectronicas * 0.01), round2((Number(params.electronicInvoiceAnnualUvt) || 240) * uvt))
+            : 0;
 
-        baseGravableAnual = Math.max(0, round2(rentaLiquidaAnual - beneficiosLimitadosAnuales - extraDepArt336Anual));
+        baseGravableAnual = Math.max(0, round2(rentaLiquidaCedula - beneficiosLimitadosAnuales - extraDepArt336Anual - dedFacturaElectronicaAnual));
         baseGravableUVT = uvt > 0 ? baseGravableAnual / uvt : 0;
 
-        let impuestoUVT = 0;
-        if (baseGravableUVT > 31000) impuestoUVT = (baseGravableUVT - 31000) * 0.39 + 10352;
-        else if (baseGravableUVT > 18970) impuestoUVT = (baseGravableUVT - 18970) * 0.37 + 5901;
-        else if (baseGravableUVT > 8670) impuestoUVT = (baseGravableUVT - 8670) * 0.35 + 2296;
-        else if (baseGravableUVT > 4100) impuestoUVT = (baseGravableUVT - 4100) * 0.33 + 788;
-        else if (baseGravableUVT > 1700) impuestoUVT = (baseGravableUVT - 1700) * 0.28 + 116;
-        else if (baseGravableUVT > 1090) impuestoUVT = (baseGravableUVT - 1090) * 0.19;
-
-        impuestoEstimado = round2(impuestoUVT * uvt);
+        const impuestoUVT = calcArt241AnnualTableUVT(baseGravableUVT, {
+            isReform2027,
+            isPublicForce: Boolean(sCfg.isPublicForce && sCfg.workerType !== 'independent')
+        });
+        const impuestoCedulaGeneral = Math.max(0, round2(round2(impuestoUVT * uvt) - gmfTaxCredit50Anual));
+        const divCalc = calcDividendsTaxCOP(dividendosBrutos, uvt, { isReform2027 });
+        impuestoEstimado = round2(impuestoCedulaGeneral + divCalc.impuestoCOP);
         retencionesEstimadas = round2(retMensualSumada + retPrimasAnual);
         saldoAPagar = round2(impuestoEstimado - retencionesEstimadas);
     }
 
+    const divStandalone = calcDividendsTaxCOP(dividendosBrutos, uvt, { isReform2027 });
+    if (!sCfg && divStandalone.impuestoCOP > 0) {
+        impuestoEstimado = divStandalone.impuestoCOP;
+        saldoAPagar = divStandalone.impuestoCOP;
+    }
+    const impuestoCedulaGeneralOut = Math.max(0, round2(impuestoEstimado - divStandalone.impuestoCOP));
+    const rlgTotalUVT = round2(baseGravableUVT + (isReform2027 && divStandalone.dividendosUVT > 300 ? (divStandalone.dividendosUVT - 300) : 0));
+    exceeds.rentaGravable = isReform2027 ? (rlgTotalUVT > rlgLimitUvt) : false;
+    const finalMustDeclare = Object.values(exceeds).some(Boolean);
+
     return {
-        year, limits, uvt,
-        current: { patrimonio, ingresos, tarjetas, compras, consignaciones },
-        exceeds, mustDeclare,
-        taxSimulation: { hasSalaryConfig: !!sCfg, baseGravableAnual, baseGravableUVT, impuestoEstimado, retencionesEstimadas, saldoAPagar }
+        year,
+        isReform2027,
+        taxRegime: isReform2027 ? 'rescate2027' : 'ley2277',
+        uvtMeta: { ingresosLimitUvt, flowLimitUvt, patrimonioLimitUvt, rlgLimitUvt },
+        limits,
+        uvt,
+        current: { patrimonio, ingresos, tarjetas, compras, consignaciones, dividendos: dividendosBrutos, comprasElectronicas },
+        exceeds,
+        mustDeclare: finalMustDeclare,
+        taxSimulation: {
+            hasSalaryConfig: !!sCfg,
+            isReform2027,
+            baseGravableAnual,
+            baseGravableUVT,
+            impuestoCedulaGeneral: impuestoCedulaGeneralOut,
+            dividendosBrutos,
+            dividendosUVT: divStandalone.dividendosUVT,
+            impuestoDividendos: divStandalone.impuestoCOP,
+            comprasElectronicas,
+            dedFacturaElectronicaAnual: sCfg?.dedElectronicInvoice ? Math.min(round2(comprasElectronicas * 0.01), round2((Number(params.electronicInvoiceAnnualUvt) || 240) * uvt)) : 0,
+            impuestoEstimado,
+            retencionesEstimadas,
+            saldoAPagar
+        }
     };
 };
+globalThis.checkRentaDeclaration = checkRentaDeclaration;
 
 const getPocketPayrollMonthlyQuota = (pocket, refDate = currentDate) => {
     if (!pocket || !pocket.payrollDeduction) return 0;
@@ -340,15 +588,31 @@ const getPocketPayrollMonthlyQuota = (pocket, refDate = currentDate) => {
     return customQuota > 0 ? customQuota : 0;
 };
 
-const calcArt383TableUVT = (uvtBase) => {
-    if (uvtBase <= 95) return 0;
-    if (uvtBase <= 150) return (uvtBase - 95) * 0.19;
-    if (uvtBase <= 360) return (uvtBase - 150) * 0.28 + 10;
-    if (uvtBase <= 640) return (uvtBase - 360) * 0.33 + 69;
-    if (uvtBase <= 945) return (uvtBase - 640) * 0.35 + 162;
-    if (uvtBase <= 2300) return (uvtBase - 945) * 0.37 + 268;
-    return (uvtBase - 2300) * 0.39 + 770;
+const calcArt383TableUVT = (uvtBase, opts = {}) => {
+    const b = Math.max(0, Number(uvtBase) || 0);
+    const useReform = opts && typeof opts === 'object'
+        ? (opts.isReform2027 !== undefined ? Boolean(opts.isReform2027) : isRescateFiscalRegime(opts.params || opts))
+        : false;
+    const isPublicForce = Boolean(opts?.isPublicForce);
+    if (!useReform || isPublicForce) {
+        if (b <= 95) return 0;
+        if (b <= 150) return (b - 95) * 0.19;
+        if (b <= 360) return (b - 150) * 0.28 + 10;
+        if (b <= 640) return (b - 360) * 0.33 + 69;
+        if (b <= 945) return (b - 640) * 0.35 + 162;
+        if (b <= 2300) return (b - 945) * 0.37 + 268;
+        return (b - 2300) * 0.39 + 770;
+    }
+    if (b <= 65) return 0;
+    if (b <= 95) return (b - 65) * 0.09;
+    if (b <= 150) return (b - 95) * 0.19 + 3;
+    if (b <= 360) return (b - 150) * 0.28 + 13;
+    if (b <= 640) return (b - 360) * 0.33 + 72;
+    if (b <= 945) return (b - 640) * 0.35 + 164;
+    if (b <= 2300) return (b - 945) * 0.37 + 271;
+    return (b - 2300) * 0.39 + 772;
 };
+globalThis.calcArt383TableUVT = calcArt383TableUVT;
 
 const calculateLaborMetrics = (config, today = new Date(), customParams = null, overrideTransport = null, capOverrides = null) => {
     const params = customParams || getTaxParams();
@@ -383,32 +647,58 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     }
 
     // Detección Salario Integral (Art. 132 CST: piso legal estricto de 13 SMMLV e IBC sobre el 70%)
+        const isReform2027 = isRescateFiscalRegime(params);
+    const workerType = (isReform2027 && config?.workerType === 'independent') ? 'independent' : 'employee';
+    const isIndependent = workerType === 'independent';
+    const isPublicForce = !isIndependent && Boolean(config?.isPublicForce);
+    const arlClass = isIndependent ? Math.max(0, Math.min(5, parseInt(config?.arlClass, 10) || 0)) : 0;
+    const arlRatePct = isIndependent ? (ARL_RATES_PCT_BY_CLASS[arlClass] || 0) : 0;
+
     const minIntegral13Smmlv = smmlv > 0 ? round2(smmlv * 13) : 0;
-    const canBeIntegral = minIntegral13Smmlv > 0 && basic >= minIntegral13Smmlv;
-    const isIntegral = Boolean(config.isIntegral && canBeIntegral);
+    const canBeIntegral = !isIndependent && minIntegral13Smmlv > 0 && basic >= minIntegral13Smmlv;
+    const isIntegral = Boolean(!isIndependent && config.isIntegral && canBeIntegral);
     const integralFactor70 = isIntegral ? round2(basic * 0.70) : 0;
     const integralFactor30 = isIntegral ? round2(basic - integralFactor70) : 0;
 
-    // Validación Ley 1393 (Tope 40% del total remunerado para IBC de Seguridad Social) y tope máximo 25 SMMLV (Ley 797)
     const totalRemuneration = round2(basic + nonSalary);
     const nonSalaryCapRatio = (params.nonSalaryCapPct || 40) / 100;
-    const maxNonSalary = round2(totalRemuneration * nonSalaryCapRatio);
-    const excessNonSalary = nonSalary > maxNonSalary ? round2(nonSalary - maxNonSalary) : 0;
-    const ibcSalaryBase = isIntegral ? integralFactor70 : basic;
-    const rawIbc = round2(ibcSalaryBase + excessNonSalary);
-    const ibc = smmlv > 0 ? Math.min(rawIbc, round2(smmlv * 25)) : rawIbc;
+    const maxNonSalary = isIndependent ? 0 : round2(totalRemuneration * nonSalaryCapRatio);
+    const excessNonSalary = (!isIndependent && nonSalary > maxNonSalary) ? round2(nonSalary - maxNonSalary) : 0;
+    let rawIbc = 0;
+    let ibc = 0;
+    if (isIndependent) {
+        rawIbc = round2(totalRemuneration * 0.40);
+        if (totalRemuneration > 0) {
+            const indepFloor = (smmlv > 0 && totalRemuneration >= smmlv) ? smmlv : 0;
+            ibc = indepFloor > 0
+                ? Math.min(Math.max(indepFloor, rawIbc), round2(smmlv * 25))
+                : (smmlv > 0 ? 0 : rawIbc);
+        }
+    } else {
+        const ibcSalaryBase = isIntegral ? integralFactor70 : basic;
+        rawIbc = round2(ibcSalaryBase + excessNonSalary);
+        ibc = smmlv > 0 ? Math.min(rawIbc, round2(smmlv * 25)) : rawIbc;
+    }
 
-    const isEligibleTransport = isIntegral ? false : ((config.transportAuto !== false) ? (basic > 0 && basic <= round2(smmlv * 2)) : (basic > 0));
+    const isEligibleTransport = (isIntegral || isIndependent) ? false : ((config.transportAuto !== false) ? (basic > 0 && basic <= round2(smmlv * 2)) : (basic > 0));
     const payTransportInNet = config.transportPayNet !== undefined ? !!config.transportPayNet : true;
     const includeTransportInBenefits = config.transportInBenefits !== undefined ? !!config.transportInBenefits : true;
 
-    const effectiveTransport = overrideTransport !== null ? round2(overrideTransport) : ((isEligibleTransport && payTransportInNet) ? rawTransport : 0);
-    const benefitsTransport = (isEligibleTransport && includeTransportInBenefits) ? rawTransport : 0;
+    const effectiveTransport = isIndependent ? 0 : (overrideTransport !== null ? round2(overrideTransport) : ((isEligibleTransport && payTransportInNet) ? rawTransport : 0));
+    const benefitsTransport = (!isIndependent && isEligibleTransport && includeTransportInBenefits) ? rawTransport : 0;
 
-    const health = round2(ibc * 0.04);
-    const pension = round2(ibc * 0.04);
+    const healthRatePct = ibc > 0 ? calcWorkerHealthRatePct(ibc, smmlv, { isReform2027, workerType }) : (isIndependent ? 12.5 : 4.0);
+    const pensionRatePct = isIndependent ? 16.0 : 4.0;
+    const health = round2(ibc * (healthRatePct / 100));
+    const pension = round2(ibc * (pensionRatePct / 100));
+    const arl = isIndependent && ibc > 0 ? round2(ibc * (arlRatePct / 100)) : 0;
+    const effRuleYear = parseInt(params.year, 10) || today.getFullYear();
+    const isPilaWithheldByClient = Boolean(isIndependent && (effRuleYear > 2027 || (effRuleYear === 2027 && today.getMonth() >= 3)));
+    const employerExtraParafiscal23 = (!isIndependent && isReform2027 && smmlv > 0 && ibc > round2(smmlv * 3))
+        ? round2((ibc - round2(smmlv * 3)) * 0.23)
+        : 0;
 
-    let fsp = 0;
+let fsp = 0;
     const fspThreshold = round2(smmlv * (params.fspSmmlvThreshold || 4));
     if (ibc >= fspThreshold && smmlv > 0) {
         if (ibc < round2(smmlv * 16)) fsp = ibc * 0.01;
@@ -422,8 +712,8 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
 
     // Base tributaria (Art. 103 E.T.): Solo suman los conceptos no salariales marcados con "Base Retefuente"
     const ingresosBrutos = round2(basic + taxableNonSalary);
-    const incrngo = round2(health + pension + fsp);
-    const rentaLiquida = Math.max(0, round2(ingresosBrutos - incrngo));
+                 const incrngo = round2(health + pension + fsp + arl);
+                 const rentaLiquida = Math.max(0, round2(ingresosBrutos - incrngo));
 
     const skipDeductions = !!(capOverrides && capOverrides.skipDeductions);
     const dedPrepaid = skipDeductions ? 0 : Math.min(round2(config.dedPrepaid || 0), round2((params.prepaidMonthlyUvt || 16) * uvt));
@@ -498,8 +788,13 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
                 else if (mIbc <= round2(smmlv * 20)) mFsp = mIbc * 0.018;
                 else mFsp = mIbc * 0.02;
             }
-            const mIngBrutos = round2(mBasic + mTaxNonSal);
-            const mIncrngo = round2(round2(mIbc * 0.04) + round2(mIbc * 0.04) + round2(mFsp));
+            const mEffIbc = isIndependent
+                            ? ((smmlv > 0 && mTotRem >= smmlv) ? Math.min(Math.max(smmlv, round2(mTotRem * 0.40)), round2(smmlv * 25)) : 0)
+                            : mIbc;
+                         const mHRate = mEffIbc > 0 ? calcWorkerHealthRatePct(mEffIbc, smmlv, { isReform2027, workerType }) : 0;
+                         const mPRate = mEffIbc > 0 ? (isIndependent ? 16 : 4) : 0;
+                         const mIngBrutos = round2(mBasic + mTaxNonSal);
+                         const mIncrngo = round2(round2(mEffIbc * (mHRate / 100)) + round2(mEffIbc * (mPRate / 100)) + round2(isIndependent ? (mEffIbc * (arlRatePct / 100)) : 0) + round2(mFsp));
             const mRentaLiq = Math.max(0, round2(mIngBrutos - mIncrngo));
             const mDedDep = (!skipDeductions && config.dedDependents) ? Math.min(round2(mIngBrutos * 0.10), round2((params.dependentsMonthlyUvt || 32) * uvt)) : 0;
             const mDedVol = skipDeductions ? 0 : Math.min(round2(config.dedVoluntary || 0), Math.min(round2(mIngBrutos * 0.30), round2(((params.voluntaryAnnualUvt || 3800) / 12) * uvt)));
@@ -530,8 +825,8 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     const retProc = config.retProc !== undefined ? String(config.retProc) : '1';
 
     let ret = 0, effectiveRetPct = 0;
-    if (retProc === '1') {
-        ret = round2(calcArt383TableUVT(numeroUVT) * uvt);
+                 if (retProc === '1') {
+                     ret = round2(calcArt383TableUVT(numeroUVT, { isReform2027, isPublicForce }) * uvt);
         effectiveRetPct = baseGravable > 0 ? round2((ret / baseGravable) * 100) : 0;
     } else if (retProc === '2') {
         effectiveRetPct = round2(config.retPct || 0);
@@ -563,14 +858,12 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     });
 
     const totalPayrollDeductions = round2(payrollDebtDeductions + payrollSavingsDeductions);
-    const grossNet = round2(basic + effectiveTransport + nonSalary - health - pension - fsp - ret);
-    const net = Math.max(0, round2(grossNet - totalPayrollDeductions));
-
-    const biweeklyRetMode = config.biweeklyRetMode || 'prorated';
-    const gross1Q = round2((basic + effectiveTransport + nonSalary) / 2);
-    const gross2Q = round2((basic + effectiveTransport + nonSalary) - gross1Q);
-
-    const ssTotal = round2(health + pension + fsp);
+                 const grossNet = round2(basic + effectiveTransport + nonSalary - health - pension - fsp - arl - ret);
+                 const net = Math.max(0, round2(grossNet - totalPayrollDeductions));
+                 const biweeklyRetMode = config.biweeklyRetMode || 'prorated';
+                 const gross1Q = round2((basic + effectiveTransport + nonSalary) / 2);
+                 const gross2Q = round2((basic + effectiveTransport + nonSalary) - gross1Q);
+                 const ssTotal = round2(health + pension + fsp + arl);
     const ss1Q = round2(ssTotal / 2);
     const ss2Q = round2(ssTotal - ss1Q);
 
@@ -609,8 +902,10 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     const excludedNonVariableRegex = /anticipo|adelanto|cesant[ií]a|interes(es)?\s*(de\s*)?cesant|vacacion|disfrutad|compensad|prima\b|parcial|liquidaci[oó]n|retroactivo/i;
 
     financeData.transactions.forEach(t => {
-        if (!t.isDeleted && !t.isAdjustment && t.type === 'income' && t.category && normalizeCategoryName(stripLeadingEmoji(t.category)).includes('nomina') && isTxClosed(t) && t.monthId) {
-            const [ty, tm] = t.monthId.split('-').map(Number);
+        if (!t.isDeleted && !t.isAdjustment && t.type === 'income' && t.category && normalizeCategoryName(stripLeadingEmoji(t.category)).includes('nomina') && isTxClosed(t)) {
+            const effDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, today) : new Date(Number(t.id) || today.getTime());
+            const ty = effDt.getFullYear();
+            const tm = effDt.getMonth() + 1;
             if (ty === currentYear) {
                 const mIdx = tm - 1;
                 const descLower = String(t.description || '').toLowerCase();
@@ -706,9 +1001,9 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
         const grav = Math.max(0, round2(halfBruta - ex25));
         const pUvt = uvt > 0 ? round2(grav / uvt) : 0;
         let rP = 0;
-        if (retProc === '1') rP = round2(calcArt383TableUVT(pUvt) * uvt);
-        else if (retProc === '2') rP = round2(grav * (effectiveRetPct / 100));
-        return { halfBruta, retPrima: rP, halfNeta: Math.max(0, round2(halfBruta - rP)) };
+        if (retProc === '1') rP = round2(calcArt383TableUVT(pUvt, { isReform2027, isPublicForce }) * uvt);
+                     else if (retProc === '2') rP = round2(grav * (effectiveRetPct / 100));
+                     return { halfBruta, retPrima: rP, halfNeta: Math.max(0, round2(halfBruta - rP)) };
 };
 
     const effSem1Start = startObj > startOfYear ? startObj : startOfYear;
@@ -731,31 +1026,29 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
         ? calcWeightedBaseBetween(effYearStart, dec30, fullYearDays).avgBase
         : baseMensualEstandar) + (fullYearDays > 0 ? (variableIncomeYear / fullYearMonthsDiv) : 0));
 
-    const zeroPrimaObj = { halfBruta: 0, retPrima: 0, halfNeta: 0 };
-    const effPrimaJunCalc = isIntegral ? zeroPrimaObj : primaJunCalc;
-    const effPrimaDecCalc = isIntegral ? zeroPrimaObj : primaDecCalc;
-    const effPrimaBase = isIntegral ? 0 : primaBase;
-    const effCesantiasBase = isIntegral ? 0 : cesantiasBase;
-    const effProjPrimaJunBase = isIntegral ? 0 : projPrimaJunBase;
-    const effProjPrimaDecBase = isIntegral ? 0 : projPrimaDecBase;
-    const effProjCesantiasBase = isIntegral ? 0 : projCesantiasBase;
-
-    const activePrimaCalc = currentMonthIdx < 6 ? effPrimaJunCalc : effPrimaDecCalc;
-    const halfPrimaBruta = activePrimaCalc.halfBruta;
-    const retPrima = activePrimaCalc.retPrima;
-    const halfPrimaNeta = activePrimaCalc.halfNeta;
-
-    const liqPrima = isIntegral ? 0 : round2((effPrimaBase * daysSemester) / 360);
-    const liqCesantias = isIntegral ? 0 : round2((effCesantiasBase * daysYear) / 360);
-    const liqIntereses = isIntegral ? 0 : round2((liqCesantias * daysYear * 0.12) / 360);
-
-    const vacDaysEarned = round2((daysTotalContract * 15) / 360);
-    const vacDaysTaken = Math.max(0, round2(config.vacDaysTaken || 0));
-    const vacDaysComp = Math.max(0, round2(config.vacDaysComp || 0));
-    const pureTakenDays = config._combinedVacDays ? Math.max(0, round2(vacDaysTaken - vacDaysComp)) : vacDaysTaken;
-    const totalConfigVacDays = config._combinedVacDays ? vacDaysTaken : round2(vacDaysTaken + vacDaysComp);
-    const vacDaysPending = Math.max(0, round2(vacDaysEarned - totalConfigVacDays));
-    const liqVacaciones = round2((basic * vacDaysPending) / 30);
+    const noBenefits = isIntegral || isIndependent;
+                 const zeroPrimaObj = { halfBruta: 0, retPrima: 0, halfNeta: 0 };
+                 const effPrimaJunCalc = noBenefits ? zeroPrimaObj : primaJunCalc;
+                 const effPrimaDecCalc = noBenefits ? zeroPrimaObj : primaDecCalc;
+                 const effPrimaBase = noBenefits ? 0 : primaBase;
+                 const effCesantiasBase = noBenefits ? 0 : cesantiasBase;
+                 const effProjPrimaJunBase = noBenefits ? 0 : projPrimaJunBase;
+                 const effProjPrimaDecBase = noBenefits ? 0 : projPrimaDecBase;
+                 const effProjCesantiasBase = noBenefits ? 0 : projCesantiasBase;
+                 const activePrimaCalc = currentMonthIdx < 6 ? effPrimaJunCalc : effPrimaDecCalc;
+                 const halfPrimaBruta = activePrimaCalc.halfBruta;
+                 const retPrima = activePrimaCalc.retPrima;
+                 const halfPrimaNeta = activePrimaCalc.halfNeta;
+                 const liqPrima = noBenefits ? 0 : round2((effPrimaBase * daysSemester) / 360);
+                 const liqCesantias = noBenefits ? 0 : round2((effCesantiasBase * daysYear) / 360);
+                 const liqIntereses = noBenefits ? 0 : round2((liqCesantias * daysYear * 0.12) / 360);
+                 const vacDaysEarned = isIndependent ? 0 : round2((daysTotalContract * 15) / 360);
+                 const vacDaysTaken = isIndependent ? 0 : Math.max(0, round2(config.vacDaysTaken || 0));
+                 const vacDaysComp = isIndependent ? 0 : Math.max(0, round2(config.vacDaysComp || 0));
+                 const pureTakenDays = config._combinedVacDays ? Math.max(0, round2(vacDaysTaken - vacDaysComp)) : vacDaysTaken;
+                 const totalConfigVacDays = config._combinedVacDays ? vacDaysTaken : round2(vacDaysTaken + vacDaysComp);
+                 const vacDaysPending = isIndependent ? 0 : Math.max(0, round2(vacDaysEarned - totalConfigVacDays));
+                 const liqVacaciones = isIndependent ? 0 : round2((basic * vacDaysPending) / 30);
 
     const SHORT_MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     const benefitPayments = {
@@ -767,19 +1060,17 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     };
 
     financeData.transactions.forEach(t => {
-        if (t.isDeleted || t.isAdjustment || t.type !== 'income' || !isTxClosed(t)) return;
+        if (t.isDeleted || !isTxClosed(t)) return;
+        const isCurrYearCesFund = Boolean(
+            t.isCesantiasFundDeposit &&
+            t.benefitType === 'cesantias' &&
+            Number(t.benefitCausationYear || 0) === currentYear
+        );
+        if (!isCurrYearCesFund && (t.isAdjustment || t.type !== 'income')) return;
 
-        let txYear = currentYear;
-        let txMonthIdx = 0;
-        if (t.monthId && /^\d{4}-\d{2}$/.test(t.monthId)) {
-            const [yStr, mStr] = t.monthId.split('-');
-            txYear = parseInt(yStr, 10);
-            txMonthIdx = Math.max(0, Math.min(11, parseInt(mStr, 10) - 1));
-        } else {
-            const txDate = new Date(t.id);
-            txYear = txDate.getFullYear();
-            txMonthIdx = txDate.getMonth();
-        }
+        const txDate = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, today) : new Date(Number(t.id) || today.getTime());
+        const txYear = isCurrYearCesFund ? currentYear : txDate.getFullYear();
+        const txMonthIdx = txDate.getMonth();
 
         if (txYear !== currentYear) return;
 
@@ -801,7 +1092,7 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
             }
         }
 
-        const entry = { amount: amt, monthIdx: txMonthIdx, monthLabel: SHORT_MONTHS_ES[txMonthIdx] || '' };
+        const entry = { amount: amt, monthIdx: txMonthIdx, monthLabel: SHORT_MONTHS_ES[txMonthIdx] || '', dateObj: txDate, isFundDeposit: isCurrYearCesFund };
         if (bType === 'prima') {
             if (txMonthIdx <= 5) benefitPayments.primaJun.push(entry);
             else benefitPayments.primaDec.push(entry);
@@ -833,6 +1124,33 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
     const advInt = paidIntereses.total;
     const advVac = paidVacaciones.total;
 
+    // Ajuste legal de Intereses de Cesantias (Ley 52/1975) por retiros parciales durante el ano:
+    const projCesantiasAnnual = noBenefits ? 0 : round2((effProjCesantiasBase * fullYearDays) / 360);
+                 const baseAnnualIntereses = noBenefits ? 0 : round2((projCesantiasAnnual * fullYearDays * 0.12) / 360);
+    let partialCesUnaccruedAnnualInt = 0;
+    let partialCesUnaccruedLiqInt = 0;
+    if (!isIntegral && benefitPayments.cesantias.length > 0 && fullYearDays > 0) {
+        benefitPayments.cesantias.forEach((p) => {
+            if (!p || p.amount <= 0 || p.isFundDeposit || !(p.dateObj instanceof Date)) return;
+            const isYearEndSettlement = p.monthIdx === 11 && p.dateObj.getDate() >= 25;
+            const daysAtPay = isYearEndSettlement
+                ? fullYearDays
+                : Math.max(0, Math.min(fullYearDays, calcCommercialDays(effYearStart, p.dateObj)));
+            const remYearDays = Math.max(0, fullYearDays - daysAtPay);
+            if (remYearDays > 0) {
+                partialCesUnaccruedAnnualInt = round2(partialCesUnaccruedAnnualInt + round2((p.amount * remYearDays * 0.12) / 360));
+            }
+            if (p.dateObj <= today && daysYear > 0) {
+                const daysAtLiq = Math.min(daysYear, daysAtPay);
+                const remLiqDays = Math.max(0, daysYear - daysAtLiq);
+                if (remLiqDays > 0) {
+                    partialCesUnaccruedLiqInt = round2(partialCesUnaccruedLiqInt + round2((p.amount * remLiqDays * 0.12) / 360));
+                }
+            }
+        });
+    }
+    const projAnnualIntereses = noBenefits ? 0 : Math.max(0, round2(baseAnnualIntereses - partialCesUnaccruedAnnualInt));
+
     // Equivalencia en pesos de días disfrutados y días compensados ingresados manualmente
     const vacTakenAmount = round2((basic * pureTakenDays) / 30);
     const vacCompAmount = round2((basic * vacDaysComp) / 30);
@@ -844,14 +1162,18 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
 
     return {
         params, uvt, smmlv, basic,
-        isIntegral, canBeIntegral, minIntegral13Smmlv, integralFactor70, integralFactor30,
-        nonSalary, taxableNonSalary, excessNonSalary, ibc, effectiveTransport, benefitsTransport, health, pension, fsp,
+                     isReform2027, taxRegime: isReform2027 ? 'rescate2027' : 'ley2277',
+                     workerType, isIndependent, isPublicForce,
+                     healthRatePct, pensionRatePct, arlClass, arlRatePct, arl, isPilaWithheldByClient, employerExtraParafiscal23,
+                     isIntegral, canBeIntegral, minIntegral13Smmlv, integralFactor70, integralFactor30,
+                     nonSalary, taxableNonSalary, excessNonSalary, ibc, effectiveTransport, benefitsTransport, health, pension, fsp,
         ingresosBrutos, incrngo, rentaLiquida, dedPrepaid, dedHousing, dedDependents, dedVoluntary, totalDeduccionesArt387,
         exempt25, exempt25MonthlyCapCOP, globalUvtMonthlyCapCOP, retCapEval, retOrder,
         totalBeneficiosBrutos, beneficiosLimitados, baseGravable, numeroUVT, retProc, effectiveRetPct, ret,
         net, grossNet, payrollDebtDeductions, payrollSavingsDeductions, biweeklyRetMode, gross1Q, gross2Q, ss1Q, ss2Q, ret1Q, ret2Q, net1Q, net2Q,
         prestacionesBase: effProjCesantiasBase, primaBase: effPrimaBase, cesantiasBase: effCesantiasBase,
         projPrimaJunBase: effProjPrimaJunBase, projPrimaDecBase: effProjPrimaDecBase, projCesantiasBase: effProjCesantiasBase,
+        projCesantiasAnnual, projAnnualIntereses, partialCesUnaccruedAnnualInt,
         halfPrimaJunNeta: effPrimaJunCalc.halfNeta, halfPrimaDecNeta: effPrimaDecCalc.halfNeta,
         halfPrimaJunBruta: effPrimaJunCalc.halfBruta, halfPrimaDecBruta: effPrimaDecCalc.halfBruta,
         retPrimaJun: effPrimaJunCalc.retPrima, retPrimaDec: effPrimaDecCalc.retPrima,
@@ -864,7 +1186,7 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
         paidPrimaJun, paidPrimaDec, paidPrimaActiveSem, paidCesantias, paidIntereses, paidVacaciones,
         liqPrima: isIntegral ? 0 : Math.max(0, round2(liqPrima - advPrima)),
         liqCesantias: isIntegral ? 0 : Math.max(0, round2(liqCesantias - advCes)),
-        liqIntereses: isIntegral ? 0 : Math.max(0, round2(liqIntereses - advInt)),
+        liqIntereses: isIntegral ? 0 : Math.max(0, round2(liqIntereses - partialCesUnaccruedLiqInt - advInt)),
         liqVacaciones: Math.max(0, round2(liqVacaciones - extraReceiptVacDeduction))
     };
 };
@@ -953,31 +1275,32 @@ const getHalfMonthIndex = (monthStr, period) => {
     return y * 24 + (m - 1) * 2 + (period === '2Q' ? 1 : 0);
 };
 
-const getArt383MarginalRatePct = (uvtBase) => {
-    if (uvtBase <= 95) return 0;
-    if (uvtBase <= 150) return 19;
-    if (uvtBase <= 360) return 28;
-    if (uvtBase <= 640) return 33;
-    if (uvtBase <= 945) return 35;
-    if (uvtBase <= 2300) return 37;
+const getArt383MarginalRatePct = (uvtBase, opts = {}) => {
+    const b = Math.max(0, Number(uvtBase) || 0);
+    const useReform = opts && typeof opts === 'object'
+        ? (opts.isReform2027 !== undefined ? Boolean(opts.isReform2027) : isRescateFiscalRegime(opts.params || opts))
+        : false;
+    if (useReform && !opts?.isPublicForce && b > 65 && b <= 95) return 9;
+    if (b <= 95) return 0;
+    if (b <= 150) return 19;
+    if (b <= 360) return 28;
+    if (b <= 640) return 33;
+    if (b <= 945) return 35;
+    if (b <= 2300) return 37;
     return 39;
 };
+globalThis.getArt383MarginalRatePct = getArt383MarginalRatePct;
 
 const computeSteadyAnnualLaborPackage = (m) => {
     if (!m) return { annualNetCash: 0, annualPrimaNeta: 0, annualCesantias: 0, annualIntCesantias: 0, annualVacaciones: 0, annualBenefits: 0, annualTotalComp: 0 };
-    const annualVacaciones = round2((m.basic || 0) * 0.5);
     const annualNetCash = round2((m.grossNet || 0) * 12);
-    if (m.isIntegral) {
-        return {
-            annualNetCash,
-            annualPrimaNeta: 0,
-            annualCesantias: 0,
-            annualIntCesantias: 0,
-            annualVacaciones,
-            annualBenefits: annualVacaciones,
-            annualTotalComp: round2(annualNetCash + annualVacaciones)
-        };
-    }
+                 if (m.isIndependent) {
+                     return { annualNetCash, annualPrimaNeta: 0, annualCesantias: 0, annualIntCesantias: 0, annualVacaciones: 0, annualBenefits: 0, annualTotalComp: annualNetCash };
+                 }
+                 const annualVacaciones = round2((m.basic || 0) * 0.5);
+                 if (m.isIntegral) {
+                     return { annualNetCash, annualPrimaNeta: 0, annualCesantias: 0, annualIntCesantias: 0, annualVacaciones, annualBenefits: annualVacaciones, annualTotalComp: round2(annualNetCash + annualVacaciones) };
+                 }
     const uvt = round2(m.uvt || 52374);
     const p = m.params || DEFAULT_TAX_PARAMS_2026;
     const benBase = round2((m.basic || 0) + (m.benefitsTransport || 0));
@@ -988,7 +1311,7 @@ const computeSteadyAnnualLaborPackage = (m) => {
     const gravP = Math.max(0, round2(halfBruta - ex25P));
     let retHalfP = 0;
     if (String(m.retProc) === '1') {
-        retHalfP = round2(calcArt383TableUVT(uvt > 0 ? round2(gravP / uvt) : 0) * uvt);
+                     retHalfP = round2(calcArt383TableUVT(uvt > 0 ? round2(gravP / uvt) : 0, { isReform2027: m.isReform2027, isPublicForce: m.isPublicForce }) * uvt);
     } else if (String(m.retProc) === '2') {
         retHalfP = round2(gravP * ((m.effectiveRetPct || 0) / 100));
     }
@@ -1039,9 +1362,19 @@ const detectColombianPayrollStepAlerts = (curM, newM) => {
         }
     }
 
-    if (String(newM.retProc) === '1') {
-        const curBr = getArt383MarginalRatePct(curM.numeroUVT || 0);
-        const newBr = getArt383MarginalRatePct(newM.numeroUVT || 0);
+    const curHRate = Number(curM.healthRatePct) || 4;
+                 const newHRate = Number(newM.healthRatePct) || 4;
+                 if (newHRate > curHRate + 0.05) {
+                     alerts.push({
+                         kind: 'warn',
+                         code: 'health_step_up',
+                         title: 'Subes de tramo en Salud Progresiva',
+                         detail: `Tu cotización a salud pasa de ${String(curHRate).replace('.', ',')}% a ${String(newHRate).replace('.', ',')}% sobre tu IBC (-${formatMoney(round2((newM.health || 0) - (curM.health || 0)))}/mes).`
+                     });
+                 }
+                 if (String(newM.retProc) === '1') {
+                     const curBr = getArt383MarginalRatePct(curM.numeroUVT || 0, { isReform2027: curM.isReform2027, isPublicForce: curM.isPublicForce });
+                     const newBr = getArt383MarginalRatePct(newM.numeroUVT || 0, { isReform2027: newM.isReform2027, isPublicForce: newM.isPublicForce });
         if (newBr > curBr) {
             alerts.push({
                 kind: 'info',
@@ -1215,7 +1548,7 @@ const computeSalaryNegotiationSimulation = ({ mode = 'from_net_total', inputAmou
         if (evalGN(maxB) < targetGrossNet) maxB = Math.ceil(curBasic + deltaGoal * 6 + smmlv * 6);
 
         const fspMult = params.fspSmmlvThreshold || 4;
-        const rawCuts = [2, fspMult, 16, 17, 18, 19, 20, 25].flatMap(k => {
+        const rawCuts = [2, 3, fspMult, 10, 16, 17, 18, 19, 20, 25].flatMap(k => {
             const directB = Math.floor(smmlv * k);
             const capAdjB = nonSalaryCapRatio < 1
                 ? Math.floor(((smmlv * k) / (1 - nonSalaryCapRatio)) - (curMetrics.nonSalary || 0))
@@ -1507,33 +1840,104 @@ const compareInterannualPayrollAndTax = ({
         simSalCfg = { ...rawSal, basicSalary: nextBasic, lastRaise: null, raiseSchedule: null };
         const cleanBaseCfg = { ...rawSal, lastRaise: null, raiseSchedule: null };
 
-        const mBase = calculateLaborMetrics(cleanBaseCfg, new Date(bYear, 5, 15), pBase);
-        const mSim = calculateLaborMetrics(simSalCfg, new Date(sYear, 5, 15), pSim);
+                const refClock = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate : new Date();
+        const evalMonthIdx = refClock.getMonth();
+        const mBase = calculateLaborMetrics(cleanBaseCfg, new Date(bYear, evalMonthIdx, 15), pBase);
+        const mSim = calculateLaborMetrics(simSalCfg, new Date(sYear, evalMonthIdx, 15), pSim);
+
+        // Mantener constantes las libranzas/ahorros de nómina vigentes hoy en ambos años para aislar el impacto legal real
+        const mCurrDedSnap = calculateLaborMetrics(cleanBaseCfg, refClock, pBase);
+        const activePayrollDebtDed = round2(mCurrDedSnap.payrollDebtDeductions || 0);
+        const activePayrollSavDed = round2(mCurrDedSnap.payrollSavingsDeductions || 0);
+        const activePayrollDed = round2(activePayrollDebtDed + activePayrollSavDed);
+
+        const baseGrossNet = round2(mBase.grossNet || 0);
+        const simGrossNet = round2(mSim.grossNet || 0);
+        const grossNetDiff = round2(simGrossNet - baseGrossNet);
+        const baseNetAligned = Math.max(0, round2(baseGrossNet - activePayrollDed));
+        const simNetAligned = Math.max(0, round2(simGrossNet - activePayrollDed));
+        const netDiffAligned = round2(simNetAligned - baseNetAligned);
+
+        // Calcular a partir de qué sueldo/honorario bruto exacto comienza Retefuente en simYear con el perfil actual
+        const simMinRetUVT = mSim.isPublicForce ? 95 : (mSim.isReform2027 ? 65 : 95);
+        let simRetEntryGrossEst = 0;
+        if (String(mSim.retProc) === '1') {
+            let lo = Math.max(100000, Math.round(pSim.smmlv || 1927746));
+            let hi = 80000000;
+            const probeRet = (bVal) => calculateLaborMetrics({ ...simSalCfg, basicSalary: bVal }, new Date(sYear, evalMonthIdx, 15), pSim).ret;
+            if (probeRet(lo) > 0) {
+                simRetEntryGrossEst = lo;
+            } else if (probeRet(hi) > 0) {
+                for (let it = 0; it < 27 && lo < hi; it++) {
+                    const mid = Math.floor((lo + hi) / 2);
+                    if (probeRet(mid) > 0) hi = mid;
+                    else lo = mid + 1;
+                }
+                simRetEntryGrossEst = lo;
+            }
+        }
 
         payrollComparison = {
+            isIndependent: Boolean(mSim.isIndependent),
+            isPublicForce: Boolean(mSim.isPublicForce),
             baseBasic,
             simBasic: nextBasic,
             basicDiff: round2(nextBasic - baseBasic),
+            baseNonSalary: round2(mBase.nonSalary || 0),
+            simNonSalary: round2(mSim.nonSalary || 0),
             baseTransport: mBase.effectiveTransport,
             simTransport: mSim.effectiveTransport,
+            transportDiff: round2(mSim.effectiveTransport - mBase.effectiveTransport),
+            baseDevengado: round2(mBase.basic + mBase.effectiveTransport + (mBase.nonSalary || 0)),
+            simDevengado: round2(mSim.basic + mSim.effectiveTransport + (mSim.nonSalary || 0)),
+            devengadoDiff: round2((mSim.basic + mSim.effectiveTransport + (mSim.nonSalary || 0)) - (mBase.basic + mBase.effectiveTransport + (mBase.nonSalary || 0))),
             lostTransportAid: mBase.effectiveTransport > 0 && mSim.effectiveTransport === 0,
             gainedTransportAid: mBase.effectiveTransport === 0 && mSim.effectiveTransport > 0,
+            baseHealth: mBase.health,
+            simHealth: mSim.health,
+            healthDiff: round2(mSim.health - mBase.health),
+            baseHealthRatePct: mBase.healthRatePct,
+            simHealthRatePct: mSim.healthRatePct,
+            basePension: mBase.pension,
+            simPension: mSim.pension,
+            pensionDiff: round2(mSim.pension - mBase.pension),
+            basePensionRatePct: mBase.pensionRatePct,
+            simPensionRatePct: mSim.pensionRatePct,
+            baseFsp: mBase.fsp,
+            simFsp: mSim.fsp,
+            fspDiff: round2(mSim.fsp - mBase.fsp),
+            baseArl: round2(mBase.arl || 0),
+            simArl: round2(mSim.arl || 0),
+            arlDiff: round2((mSim.arl || 0) - (mBase.arl || 0)),
             baseSS: mBase.incrngo,
             simSS: mSim.incrngo,
             ssDiff: round2(mSim.incrngo - mBase.incrngo),
             crossedFsp: mBase.fsp === 0 && mSim.fsp > 0,
             freedFsp: mBase.fsp > 0 && mSim.fsp === 0,
+            baseTaxableCOP: mBase.baseGravable,
+            simTaxableCOP: mSim.baseGravable,
+            baseNumeroUVT: mBase.numeroUVT,
+            simNumeroUVT: mSim.numeroUVT,
+            baseMinRetUVT: mBase.isPublicForce ? 95 : (mBase.isReform2027 ? 65 : 95),
+            simMinRetUVT,
+            simRetEntryGrossEst,
             baseRet: mBase.ret,
             simRet: mSim.ret,
             retDiff: round2(mSim.ret - mBase.ret),
-            baseNet: mBase.net,
-            simNet: mSim.net,
-            netDiff: round2(mSim.net - mBase.net),
-            netDiffAnnual: round2((mSim.net - mBase.net) * 12)
+            baseGrossNet,
+            simGrossNet,
+            grossNetDiff,
+            payrollDeductions: activePayrollDed,
+            payrollDebtDeductions: activePayrollDebtDed,
+            payrollSavingsDeductions: activePayrollSavDed,
+            baseNet: baseNetAligned,
+            simNet: simNetAligned,
+            netDiff: netDiffAligned,
+            netDiffAnnual: round2(netDiffAligned * 12)
         };
     }
 
-    const rentaBase = checkRentaDeclaration(evalFlowYear, pBase, hasSalary ? { ...rawSal, lastRaise: null, raiseSchedule: null } : null);
+const rentaBase = checkRentaDeclaration(evalFlowYear, pBase, hasSalary ? { ...rawSal, lastRaise: null, raiseSchedule: null } : null);
     const rentaSim = checkRentaDeclaration(evalFlowYear, pSim, simSalCfg);
 
     return {
@@ -1549,10 +1953,16 @@ const compareInterannualPayrollAndTax = ({
         hasSalary,
         payroll: payrollComparison,
         renta: {
-            patrimonioLimitBase: rentaBase.limits.patrimonio,
-            patrimonioLimitSim: rentaSim.limits.patrimonio,
-            flowLimitBase: rentaBase.limits.ingresos,
-            flowLimitSim: rentaSim.limits.ingresos,
+                         patrimonioLimitBase: rentaBase.limits.patrimonio,
+                         patrimonioLimitSim: rentaSim.limits.patrimonio,
+                         flowLimitBase: rentaBase.limits.ingresos,
+                         flowLimitSim: rentaSim.limits.ingresos,
+                         tcFlowLimitBase: rentaBase.limits.tarjetas,
+                         tcFlowLimitSim: rentaSim.limits.tarjetas,
+                         ingresosUvtBase: rentaBase.uvtMeta?.ingresosLimitUvt || 1400,
+                         ingresosUvtSim: rentaSim.uvtMeta?.ingresosLimitUvt || (isRescateFiscalRegime(pSim) ? 1040 : 1400),
+                         impuestoDividendosBase: rentaBase.taxSimulation.impuestoDividendos || 0,
+                         impuestoDividendosSim: rentaSim.taxSimulation.impuestoDividendos || 0,
             mustDeclareBase: rentaBase.mustDeclare,
             mustDeclareSim: rentaSim.mustDeclare,
             impuestoBase: rentaBase.taxSimulation.impuestoEstimado,
@@ -1769,7 +2179,13 @@ const formatAccountantPackageToCsv = (pkg) => {
     pushRow(`UVT ${pkg.year}`, fmtNum(pkg.params.uvt), '-', '-');
     pushRow(`SMMLV ${pkg.year}`, fmtNum(pkg.params.smmlv), '-', '-');
     pushRow('Patrimonio Bruto a 31 Dic (4.500 UVT)', fmtNum(pkg.renta.current.patrimonio), fmtNum(pkg.renta.limits.patrimonio), pkg.renta.exceeds.patrimonio ? 'SUPERA TOPE' : 'Bajo tope');
-    pushRow('Ingresos Brutos Anuales sin reembolsos (1.400 UVT)', fmtNum(pkg.renta.current.ingresos), fmtNum(pkg.renta.limits.ingresos), pkg.renta.exceeds.ingresos ? 'SUPERA TOPE' : 'Bajo tope');
+    pushRow(`Ingresos Brutos Anuales sin reembolsos (${pkg.renta.uvtMeta?.ingresosLimitUvt || (pkg.renta.isReform2027 ? 1040 : 1400)} UVT)`, fmtNum(pkg.renta.current.ingresos), fmtNum(pkg.renta.limits.ingresos), pkg.renta.exceeds.ingresos ? 'SUPERA TOPE' : 'Bajo tope');
+                 if (pkg.renta.isReform2027) {
+                     pushRow('Renta Líquida Gravable proyectada (720 UVT)', fmtNum(pkg.renta.taxSimulation?.baseGravableAnual || 0), fmtNum(pkg.renta.limits.rentaGravable || 0), pkg.renta.exceeds.rentaGravable ? 'SUPERA TOPE' : 'Bajo tope');
+                 }
+                 if ((pkg.renta.current.dividendos || 0) > 0) {
+                     pushRow('Dividendos registrados (Cédula Propia)', fmtNum(pkg.renta.current.dividendos), pkg.renta.isReform2027 ? '0% <= 300 UVT / 10% exceso' : 'Tabla Art. 242 E.T.', fmtNum(pkg.renta.taxSimulation?.impuestoDividendos || 0));
+                 }
     pushRow('Consumos con Tarjetas de Crédito (1.400 UVT)', fmtNum(pkg.renta.current.tarjetas), fmtNum(pkg.renta.limits.tarjetas), pkg.renta.exceeds.tarjetas ? 'SUPERA TOPE' : 'Bajo tope');
     pushRow('Compras y Consumos Totales (1.400 UVT)', fmtNum(pkg.renta.current.compras), fmtNum(pkg.renta.limits.compras), pkg.renta.exceeds.compras ? 'SUPERA TOPE' : 'Bajo tope');
     pushRow('Consignaciones Bancarias (1.400 UVT)', fmtNum(pkg.renta.current.consignaciones), fmtNum(pkg.renta.limits.consignaciones), pkg.renta.exceeds.consignaciones ? 'SUPERA TOPE' : 'Bajo tope');
@@ -1795,7 +2211,8 @@ const formatAccountantPackageToCsv = (pkg) => {
     pkg.pocketsDec31.forEach(p => pushRow(`Bolsillo: ${p.nombre}`, p.entidad || 'Ahorro / Bolsillo', fmtNum(p.total)));
     pkg.activeCdts.forEach(c => pushRow(`${c.tipo}: ${c.nombre}`, `Tasa ${c.tasaEA}% E.A.`, fmtNum(c.capital)));
     pkg.fixedAssetsDec31.forEach(fa => pushRow(`Activo Fijo: ${fa.nombre}`, fa.categoria, fmtNum(fa.valorActual)));
-    pushRow('TOTAL PATRIMONIO NETO A 31 DIC', 'Activos - Pasivos', fmtNum(pkg.snapDec31.netWorth));
+    const totalFiscalNetWorthDec31 = round2((pkg.renta?.current?.patrimonio || 0) - (pkg.snapDec31?.liabilitiesTotal || 0));
+    pushRow('TOTAL PATRIMONIO NETO A 31 DIC', 'Activos (incl. CDTs) - Pasivos', fmtNum(totalFiscalNetWorthDec31));
     pushRow('');
 
     pushRow('4. CONSUMOS ANUALES POR TARJETA DE CRÉDITO', 'TOTAL CONSUMIDO (COP)');
@@ -1939,9 +2356,26 @@ const getResolvedSalaryPayDays = (config = {}, year = currentDate.getFullYear(),
 globalThis.getResolvedSalaryPayDays = getResolvedSalaryPayDays;
 globalThis.isColombianBusinessDay = isColombianBusinessDay;
 
-const api = Object.freeze({
-        countryCode: 'CO',
-        DEFAULT_TAX_PARAMS_2026,
+globalThis.DEFAULT_TAX_PARAMS_2027 = DEFAULT_TAX_PARAMS_2027;
+             globalThis.ARL_RATES_PCT_BY_CLASS = ARL_RATES_PCT_BY_CLASS;
+             globalThis.getBaseTaxDefaultsForYear = getBaseTaxDefaultsForYear;
+             globalThis.isRescateFiscalRegime = isRescateFiscalRegime;
+             globalThis.calcWorkerHealthRatePct = calcWorkerHealthRatePct;
+             globalThis.calcArt241AnnualTableUVT = calcArt241AnnualTableUVT;
+             globalThis.calcDividendsTaxCOP = calcDividendsTaxCOP;
+             globalThis.confirmTaxYearTransitionTo2027 = confirmTaxYearTransitionTo2027;
+
+             const api = Object.freeze({
+                 countryCode: 'CO',
+                 DEFAULT_TAX_PARAMS_2026,
+                 DEFAULT_TAX_PARAMS_2027,
+                 ARL_RATES_PCT_BY_CLASS,
+                 getBaseTaxDefaultsForYear,
+                 isRescateFiscalRegime,
+                 calcWorkerHealthRatePct,
+                 calcArt241AnnualTableUVT,
+                 calcDividendsTaxCOP,
+                 confirmTaxYearTransitionTo2027,
         getTaxParams,
         getTaxParamsByYearMap,
         getTaxParamsForYear,

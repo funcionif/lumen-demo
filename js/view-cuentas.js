@@ -3444,8 +3444,11 @@ document.getElementById('new-debt-form')?.addEventListener('submit', (e) => {
     const fianzaVal = parseMoneyInput(document.getElementById('new-debt-fianza')?.value);
     const fianzaType = document.getElementById('new-debt-fianza-type')?.value || 'pct';
     const fianzaIva = !!document.getElementById('new-debt-fianza-iva')?.checked;
+    const revFianzaPref = (debtType === 'revolving' && window.LumenCalc?.resolveRevolvingFianzaMode)
+        ? window.LumenCalc.resolveRevolvingFianzaMode(null)
+        : 'per_installment';
     const fianzaMode = debtType === 'revolving'
-        ? 'add_to_principal'
+        ? (revFianzaPref === 'capitalize' ? 'add_to_principal' : 'per_installment')
         : (document.getElementById('new-debt-fianza-mode')?.value || 'deduct_from_disbursement');
     const fianzaAmt = typeof calculateFianzaAmount === 'function'
         ? calculateFianzaAmount(rawOriginal, fianzaVal, fianzaType, fianzaIva)
@@ -3545,19 +3548,30 @@ document.getElementById('new-debt-form')?.addEventListener('submit', (e) => {
             const remSchedule = amort.schedule.slice(paidQuotes);
             const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
             const extraPrincipalPaid = current < rawRemCapital ? round2(rawRemCapital - current) : 0;
-            const fianzaNote = fianzaAmt > 0 ? ` (+Fianza ${formatCompact(fianzaAmt)})` : '';
+            const fianzaPerQuotaInit = (fianzaMode === 'per_installment' && fianzaAmt > 0) ? round2(fianzaAmt / totalQuotes) : 0;
+            const fianzaNote = fianzaAmt > 0
+                ? ` (+Fianza ${fianzaPerQuotaInit > 0 ? `${formatCompact(fianzaPerQuotaInit)}/c` : formatCompact(fianzaAmt)})`
+                : '';
 
             financeData.transactions.push({
                 id: safeTxId(now.getTime()), monthId: getMonthId(now), type: 'expense', status: 'closed',
                 account: id, category: comprasCat, subcategory: 'General',
                 description: `${commerceName || 'Compra Inicial Cupo'}${fianzaNote}`,
                 amount: original,
-                ...(fianzaAmt > 0 ? { basePurchaseAmount: rawOriginal, fianzaAmount: fianzaAmt, fianzaRate: fianzaVal, fianzaType, fianzaHasIva: fianzaIva } : {}),
+                ...(fianzaAmt > 0 ? {
+                    basePurchaseAmount: rawOriginal,
+                    fianzaAmount: fianzaAmt,
+                    fianzaRate: fianzaVal,
+                    fianzaType,
+                    fianzaHasIva: fianzaIva,
+                    fianzaMode: fianzaPerQuotaInit > 0 ? 'per_installment' : 'capitalize',
+                    ...(fianzaPerQuotaInit > 0 ? { fianzaPerQuota: fianzaPerQuotaInit } : {})
+                } : {}),
                 date: dateStr,
                 isAdjustment: !isNewExpense,
                 installments: totalQuotes, paidInstallments: paidQuotes,
                 rate, rateType, zeroInterest: rate === 0,
-                monthlyQuota: monthlyPay, totalWithInterest: amort.totalWithInterest,
+                monthlyQuota: round2(monthlyPay + fianzaPerQuotaInit), totalWithInterest: round2(amort.totalWithInterest + (fianzaPerQuotaInit > 0 ? fianzaAmt : 0)),
                 extraPrincipalPaid
             });
 
@@ -4173,19 +4187,21 @@ window.openAccountDetail = (accountId, originType = 'home') => {
         if (payCardMinBtn) {
             payCardMinBtn.onclick = () => {
                 const activeStmt = statementSeries.find(s => s.monthOffset === selectedOffset) || defaultStmt;
-                const suggestedPay = (activeStmt && !activeStmt.isHistorical && activeStmt.minPayment > 0)
-                    ? activeStmt.minPayment
-                    : (est.totalMinPayment > 0 ? est.totalMinPayment : currentBal);
+                const cleanCardTitle = stripLeadingEmoji(acc.name);
+                window.returnToAccountDetail = { accountId: acc.id, originType: lastAccountViewOrigin || 'credit_card' };
+                if (typeof forceCloseAllModals === 'function') forceCloseAllModals();
+                else document.getElementById('accounts-modal')?.classList.add('hidden');
                 openOmniModal({
                     type: 'transfer',
-                    title: `Abonar a ${stripLeadingEmoji(acc.name)}`,
+                    title: `Pagar tarjeta \u00B7 ${cleanCardTitle}`,
                     account: getDefaultAccountId(true),
                     toAccount: acc.id,
-                    amount: suggestedPay,
-                    description: `Pago tarjeta ${stripLeadingEmoji(acc.name)}`,
+                    amount: '',
+                    description: `Pago tarjeta ${cleanCardTitle}`,
                     lockType: true,
                     hideRecurrence: true,
-                    autoSelectBilled: true
+                    autoSelectBilled: true,
+                    autoExpandAlloc: true
                 });
             };
 
@@ -5344,6 +5360,9 @@ const renderCardOrRevolvingExtraSimUI = (acc, currentBal) => {
         resultsSlot.querySelectorAll('.crev-apply-extra-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 const chosenStrategy = btn.getAttribute('data-strategy') || 'reduce_term';
+                window.returnToAccountDetail = { accountId: acc.id, originType: lastAccountViewOrigin || (isCard ? 'credit_card' : 'debt') };
+                if (typeof forceCloseAllModals === 'function') forceCloseAllModals();
+                else document.getElementById('accounts-modal')?.classList.add('hidden');
                 openOmniModal({
                     type: 'transfer',
                     title: `Abono extra a ${stripLeadingEmoji(acc.name)}`,
@@ -5358,7 +5377,7 @@ const renderCardOrRevolvingExtraSimUI = (acc, currentBal) => {
                 const payModeSel = document.getElementById('transfer-payment-mode');
                 const stratSel = document.getElementById('transfer-extra-strategy');
                 if (payModeSel) {
-                    payModeSel.value = 'extraordinary';
+                    payModeSel.value = sim.isFullPayoff ? 'full_payoff' : 'extraordinary';
                     payModeSel.dispatchEvent(new Event('change', { bubbles: true }));
                 }
                 if (stratSel) {
@@ -5578,19 +5597,24 @@ document.getElementById('revolving-new-purchase-form')?.addEventListener('submit
     const fianzaAmt = typeof calculateFianzaAmount === 'function'
         ? calculateFianzaAmount(rawOriginal, fianzaVal, fianzaType, fianzaIva)
         : (fianzaVal > 0 ? (fianzaType === 'pct' ? round2(rawOriginal * (fianzaVal / 100)) : fianzaVal) : 0);
-    const original = round2(rawOriginal + fianzaAmt);
-    const name = fianzaAmt > 0 ? `${rawName} (+Fianza ${formatCompact(fianzaAmt)})` : rawName;
-    const currentStr = document.getElementById('rev-purch-current').value;
-    const current = currentStr ? parseMoneyInput(currentStr) : original;
     const totalQuotes = Math.max(1, parseInt(document.getElementById('rev-purch-total-quotes').value, 10) || 1);
     const paidQuotes = Math.max(0, parseInt(document.getElementById('rev-purch-paid-quotes').value, 10) || 0);
+    const usePerInstFianza = acc.debtType === 'revolving'
+        && (window.LumenCalc?.resolveRevolvingFianzaMode ? window.LumenCalc.resolveRevolvingFianzaMode(acc) === 'per_installment' : true);
+    const fianzaPerQuota = (usePerInstFianza && fianzaAmt > 0) ? round2(fianzaAmt / totalQuotes) : 0;
+    const original = usePerInstFianza ? rawOriginal : round2(rawOriginal + fianzaAmt);
+    const name = fianzaAmt > 0
+        ? `${rawName} (+Fianza ${usePerInstFianza ? `${formatCompact(fianzaPerQuota)}/c` : formatCompact(fianzaAmt)})`
+        : rawName;
+    const currentStr = document.getElementById('rev-purch-current').value;
+    const current = currentStr ? parseMoneyInput(currentStr) : original;
     const rate = parseMoneyInput(document.getElementById('rev-purch-rate').value);
     const rateType = document.getElementById('rev-purch-rate-type').value;
     const isNewExpense = !!document.getElementById('rev-purch-is-new-expense')?.checked;
 
     const amort = calculateAmortization(original, totalQuotes, rate, rateType);
     const customQuota = parseMoneyInput(document.getElementById('rev-purch-monthly-payment').value);
-    const monthlyQuota = customQuota > 0 ? customQuota : amort.payment;
+    const monthlyQuota = customQuota > 0 ? customQuota : round2(amort.payment + fianzaPerQuota);
 
     const remSchedule = amort.schedule.slice(paidQuotes);
     const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
@@ -5621,7 +5645,15 @@ document.getElementById('revolving-new-purchase-form')?.addEventListener('submit
         subcategory: 'General',
         description: name,
         amount: original,
-        ...(fianzaAmt > 0 ? { basePurchaseAmount: rawOriginal, fianzaAmount: fianzaAmt, fianzaRate: fianzaVal, fianzaType, fianzaHasIva: fianzaIva } : {}),
+        ...(fianzaAmt > 0 ? {
+            basePurchaseAmount: rawOriginal,
+            fianzaAmount: fianzaAmt,
+            fianzaRate: fianzaVal,
+            fianzaType,
+            fianzaHasIva: fianzaIva,
+            fianzaMode: usePerInstFianza ? 'per_installment' : 'capitalize',
+            ...(fianzaPerQuota > 0 ? { fianzaPerQuota } : {})
+        } : {}),
         date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
         isAdjustment: !isNewExpense,
         installments: totalQuotes,
@@ -5658,7 +5690,32 @@ document.getElementById('revolving-new-purchase-form')?.addEventListener('submit
 });
 
 document.getElementById('edit-debt-settings-btn')?.addEventListener('click', () => { document.getElementById('edit-debt-form')?.classList.toggle('hidden'); document.getElementById('pay-installment-box')?.classList.add('hidden'); document.getElementById('amortization-panel')?.classList.add('hidden'); });
-document.getElementById('open-pay-installment-btn')?.addEventListener('click', () => { document.getElementById('pay-installment-box')?.classList.toggle('hidden'); document.getElementById('edit-debt-form')?.classList.add('hidden'); document.getElementById('amortization-panel')?.classList.add('hidden'); });
+document.getElementById('open-pay-installment-btn')?.addEventListener('click', (ev) => {
+    ev?.preventDefault?.();
+    document.getElementById('pay-installment-box')?.classList.add('hidden');
+    document.getElementById('edit-debt-form')?.classList.add('hidden');
+    document.getElementById('amortization-panel')?.classList.add('hidden');
+    const accountId = document.getElementById('reconcile-account-id')?.value;
+    const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+    if (!acc || typeof window.openOmniModal !== 'function') return;
+    const cleanDebtTitle = stripLeadingEmoji(acc.name);
+    window.returnToAccountDetail = { accountId: acc.id, originType: lastAccountViewOrigin || 'debt' };
+    if (typeof forceCloseAllModals === 'function') forceCloseAllModals();
+    else document.getElementById('accounts-modal')?.classList.add('hidden');
+    const originAcc = acc.payrollDeduction ? '__PAYROLL_DEDUCTION__' : getDefaultAccountId(true);
+    window.openOmniModal({
+        type: 'transfer',
+        title: `Pagar cuota \u00B7 ${cleanDebtTitle}`,
+        account: originAcc,
+        toAccount: acc.id,
+        amount: '',
+        description: `Pago cuota ${cleanDebtTitle}`,
+        lockType: true,
+        hideRecurrence: true,
+        autoSelectBilled: true,
+        autoExpandAlloc: true
+    });
+});
 document.getElementById('toggle-amortization-btn')?.addEventListener('click', () => { document.getElementById('amortization-panel')?.classList.toggle('hidden'); document.getElementById('edit-debt-form')?.classList.add('hidden'); document.getElementById('pay-installment-box')?.classList.add('hidden'); });
 
 document.getElementById('sim-extra-payment')?.addEventListener('input', (e) => {
@@ -7922,3 +7979,79 @@ globalThis.LumenViewCuentas = Object.freeze({
     }
 })();
 // === FIN RENOMBRAR CUENTAS, TC Y PRESTAMOS ===
+
+// ============================================================
+// EXTENSION V2.3.1.1: NIVELADOR DE COMPRAS PENDIENTES VS. DEUDA REGISTRADA
+// ============================================================
+(() => {
+    const removeDriftBanners = () => {
+        document.querySelectorAll('.rev-drift-level-bar[data-drift-banner="1"]').forEach(el => el.remove());
+    };
+
+    const mountPendingDriftBanner = (accountId) => {
+        removeDriftBanners();
+        document.getElementById('pay-installment-box')?.classList.add('hidden');
+        if (window.LumenSecurity?.isVaultLocked?.() || !window.LumenSettlement?.getPendingVsLedgerDrift) return;
+        const acc = (financeData?.customAccounts || []).find(a => String(a.id) === String(accountId));
+        if (!acc || (acc.category !== 'credit_card' && acc.debtType !== 'revolving')) return;
+
+        const info = window.LumenSettlement.getPendingVsLedgerDrift(acc.id);
+        if (!info || !info.hasDrift) return;
+
+        const anchorList = acc.category === 'credit_card'
+            ? document.getElementById('card-deferred-list')
+            : document.getElementById('revolving-purchases-list');
+        if (!anchorList) return;
+
+        const insertTarget = anchorList.closest('details') || anchorList;
+        if (!insertTarget.parentElement) return;
+
+        const absDrift = Math.abs(info.drift);
+        const signTxt = info.drift > 0 ? '+' : '-';
+        const bar = document.createElement('div');
+        bar.className = 'rev-drift-level-bar';
+        bar.setAttribute('data-drift-banner', '1');
+        bar.innerHTML = `
+            <div style="min-width:0; flex:1; line-height:1.35;">
+                <strong style="display:block; font-size:0.7188rem; color:var(--text-main);">Desfase heredado en compras: ${signTxt}${formatMoney(absDrift)}</strong>
+                <small style="display:block; font-size:0.6562rem; color:var(--text-muted);">Compras: <b class="privacy-sensitive">${formatMoney(info.pendingSum)}</b> \u00B7 Deuda real: <b class="privacy-sensitive">${formatMoney(info.ledgerBalance)}</b></small>
+            </div>
+            <button type="button" class="tx-settle-pill-btn is-primary" data-action="level-drift" style="flex:0 0 auto; padding:6px 11px;">Nivelar ahora</button>
+        `;
+
+        insertTarget.insertAdjacentElement('beforebegin', bar);
+        bar.querySelector('[data-action="level-drift"]')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const res = window.LumenSettlement.levelPendingPurchasesToLedger(acc.id);
+            if (res && res.ok) {
+                updateDashboard();
+                window.openAccountDetail?.(acc.id, typeof lastAccountViewOrigin !== 'undefined' ? lastAccountViewOrigin : 'debt');
+                window.showLumenToast?.('Compras pendientes niveladas al centavo con tu deuda registrada', 'success');
+            }
+        });
+    };
+
+    const bindDriftLevelerWrapper = () => {
+        const prevOpen = window.openAccountDetail;
+        if (typeof prevOpen === 'function' && !prevOpen._driftWrappedV2311) {
+            const wrapped = function (accountId, originType = 'home') {
+                const out = prevOpen.call(this, accountId, originType);
+                mountPendingDriftBanner(accountId);
+                return out;
+            };
+            wrapped._driftWrappedV2311 = true;
+            wrapped._proWrappedV231 = prevOpen._proWrappedV231;
+            wrapped._debtLedgerWrapped = prevOpen._debtLedgerWrapped;
+            window.openAccountDetail = wrapped;
+        }
+    };
+
+    if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => queueMicrotask(bindDriftLevelerWrapper));
+    } else {
+        setTimeout(bindDriftLevelerWrapper, 0);
+    }
+
+    window.addEventListener('lumen:vault-locked', removeDriftBanners);
+})();

@@ -482,11 +482,36 @@
         };
     };
 
-    const resolveHeroSpec = (stateObj = currentState) => {
+    const _r30OrigResolveHeroSpec = (stateObj = currentState) => {
         if (stateObj && stateObj.heroId === 'custom' && HEX_RE.test(String(stateObj.customHeroHex || ''))) {
             return buildCustomHeroSpec(stateObj.customHeroHex);
         }
         return HERO_BASES[stateObj?.heroId] || HERO_BASES[DEFAULT_STATE.heroId];
+    };
+    const _R30_LIGHT_SNOW_FALLBACKS = Object.freeze([
+        { id: 'rose_coral', label: 'Rosa Coral', hex: '#E11D48' },
+        { id: 'indigo_vivo', label: 'Índigo Vivo', hex: '#4F46E5' },
+        { id: 'emerald_deep', label: 'Verde Bosque', hex: '#059669' },
+        { id: 'amber_gold', label: 'Ámbar Alerta', hex: '#D97706' },
+        { id: 'obsidian_ink', label: 'Noche Profunda', hex: '#0F172A' }
+    ]);
+    const _r30IsLightModeNow = () => {
+        let rawM = 'auto';
+        try { rawM = globalThis.localStorage?.getItem(STORAGE_MODE_KEY) || 'auto'; } catch (_) {}
+        return rawM === 'light' || (rawM === 'auto' && !globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
+    };
+    const resolveHeroSpec = (stateObj) => {
+        const raw = _r30OrigResolveHeroSpec(stateObj);
+        if (!raw || !Array.isArray(raw.accents) || !_r30IsLightModeNow()) return raw;
+        const used = new Set(raw.accents.map((a) => String(a?.hex || '').toUpperCase()));
+        if (raw.swatch) used.add(String(raw.swatch).toUpperCase());
+        const nextAccents = raw.accents.map((acc) => {
+            if (String(acc?.hex || '').toUpperCase() !== '#F8FAFC') return acc;
+            const rep = _R30_LIGHT_SNOW_FALLBACKS.find((fb) => !used.has(fb.hex.toUpperCase())) || _R30_LIGHT_SNOW_FALLBACKS[0];
+            used.add(rep.hex.toUpperCase());
+            return rep;
+        });
+        return { ...raw, accents: nextAccents };
     };
 
     const sanitizeHarmonyState = (raw) => {
@@ -740,6 +765,64 @@
         styleTarget.setProperty('--dock-fab-shadow', dockFabShadow);
     };
 
+    let _harmonyVaultFlushTimer = null;
+    let _harmonyVaultFlushPending = false;
+    const flushHarmonyVaultNow = () => {
+        if (!_harmonyVaultFlushPending) return;
+        _harmonyVaultFlushPending = false;
+        if (_harmonyVaultFlushTimer) {
+            clearTimeout(_harmonyVaultFlushTimer);
+            _harmonyVaultFlushTimer = null;
+        }
+        const fd = resolveLiveFinanceRef();
+        if (!globalThis.LumenSecurity?.isVaultLocked?.() && fd && typeof fd === 'object') {
+            try { globalThis.localStorage?.setItem('myFinances', JSON.stringify(fd)); } catch (_) {}
+        }
+    };
+    const scheduleHarmonyVaultFlush = () => {
+        _harmonyVaultFlushPending = true;
+        if (_harmonyVaultFlushTimer) clearTimeout(_harmonyVaultFlushTimer);
+        _harmonyVaultFlushTimer = setTimeout(flushHarmonyVaultNow, 350);
+    };
+    if (typeof globalThis.addEventListener === 'function') {
+        globalThis.addEventListener('pagehide', flushHarmonyVaultNow);
+        globalThis.document?.addEventListener?.('visibilitychange', () => {
+            if (globalThis.document.visibilityState === 'hidden') flushHarmonyVaultNow();
+        });
+    }
+
+    let _themeDashDirty = false;
+    let _themeDashTimer = null;
+    let _themeModalCloseObsBound = false;
+    const runThemeDashboardSyncNow = () => {
+        if (!_themeDashDirty) return;
+        _themeDashDirty = false;
+        if (_themeDashTimer) { clearTimeout(_themeDashTimer); _themeDashTimer = null; }
+        const _nowSync = Date.now();
+        if (_nowSync - (globalThis._lumenLastThemeDashSyncAt || 0) < 150) return;
+        if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
+            globalThis._lumenLastThemeDashSyncAt = _nowSync;
+            try { globalThis.updateDashboard(); } catch (_) {}
+        }
+    };
+    const scheduleThemeDashboardSync = () => {
+        _themeDashDirty = true;
+        const profModal = globalThis.document?.getElementById?.('profile-modal');
+        if (profModal && !profModal.classList.contains('hidden')) {
+            if (!_themeModalCloseObsBound && typeof MutationObserver === 'function') {
+                _themeModalCloseObsBound = true;
+                new MutationObserver(() => {
+                    if (profModal.classList.contains('hidden') && _themeDashDirty) {
+                        requestAnimationFrame(runThemeDashboardSyncNow);
+                    }
+                }).observe(profModal, { attributes: true, attributeFilter: ['class'] });
+            }
+            return;
+        }
+        if (_themeDashTimer) clearTimeout(_themeDashTimer);
+        _themeDashTimer = setTimeout(runThemeDashboardSyncNow, 260);
+    };
+
     const persistHarmonyState = (syncVault = true) => {
         try {
             globalThis.localStorage?.setItem(STORAGE_HARMONY_KEY, JSON.stringify(currentState));
@@ -762,7 +845,7 @@
                     dockContrast: getStoredDockContrast(),
                     semantics: { ...currentState.semantics }
                 };
-                globalThis.localStorage?.setItem('myFinances', JSON.stringify(fd));
+                scheduleHarmonyVaultFlush();
             } catch (_) {}
         }
     };
@@ -782,6 +865,12 @@
     };
 
     const applyTokensToRoot = () => {
+        const _r30DocRoot = typeof document !== 'undefined' ? document.documentElement : null;
+        if (_r30DocRoot) {
+            _r30DocRoot.classList.add('lumen-theme-switching');
+            clearTimeout(globalThis._r30ThemeSwitchTimer);
+            globalThis._r30ThemeSwitchTimer = setTimeout(() => _r30DocRoot.classList.remove('lumen-theme-switching'), 48);
+        }
         if (typeof document === 'undefined' || !document.documentElement) return;
         const root = document.documentElement;
         const rawMode = getStoredColorMode();
@@ -977,7 +1066,7 @@
     const refreshEntityColorViews = () => {
         try {
             const bals = (typeof currentBalances === 'object' && currentBalances) ? currentBalances : null;
-            if (typeof updateDashboard === 'function') updateDashboard();
+            if (typeof updateDashboard === 'function') scheduleThemeDashboardSync();
             if (bals && typeof renderAccountsBreakdown === 'function' && !document.getElementById('accounts-modal')?.classList.contains('hidden')) {
                 renderAccountsBreakdown(bals);
             }
@@ -1108,23 +1197,46 @@
     };
 
     // --- 8. SUSCRIPTORES Y RETROCOMPATIBILIDAD CON APP.JS / MODULES.JS ---
+    let _themeNotifyRaf = 0;
+    let _themeEventTimer = null;
     const notifyThemeSubscribers = () => {
-        if (typeof globalThis.applyNavBarUI === 'function') {
-            try { globalThis.applyNavBarUI(); } catch (_) {}
+        if (!_themeNotifyRaf) {
+            const runVisualSync = () => {
+                _themeNotifyRaf = 0;
+                if (typeof globalThis.LumenUI?.syncThemeStudioUI === 'function') {
+                    try { globalThis.LumenUI.syncThemeStudioUI(); } catch (_) {}
+                }
+                if (typeof globalThis.applyNavBarUI === 'function') {
+                    try { globalThis.applyNavBarUI(); } catch (_) {}
+                }
+            };
+            if (typeof globalThis.requestAnimationFrame === 'function') {
+                _themeNotifyRaf = globalThis.requestAnimationFrame(runVisualSync);
+            } else {
+                runVisualSync();
+            }
         }
-        if (typeof globalThis.LumenUI?.syncThemeStudioUI === 'function') {
-            try { globalThis.LumenUI.syncThemeStudioUI(); } catch (_) {}
-        }
-        if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-            try {
-                globalThis.dispatchEvent(new CustomEvent('lumen:theme-updated', { detail: getPublicState() }));
-            } catch (_) {}
-        }
+        if (_themeEventTimer) clearTimeout(_themeEventTimer);
+        _themeEventTimer = setTimeout(() => {
+            _themeEventTimer = null;
+            if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                try {
+                    globalThis.dispatchEvent(new CustomEvent('lumen:theme-updated', { detail: getPublicState() }));
+                } catch (_) {}
+            }
+        }, 180);
     };
 
     const setColorMode = (mode) => {
         const cleanMode = ['auto', 'light', 'dark', 'black'].includes(mode) ? mode : 'auto';
         try { globalThis.localStorage?.setItem(STORAGE_MODE_KEY, cleanMode); } catch (_) {}
+        const isEffectiveLight = cleanMode === 'light' || (cleanMode === 'auto' && !globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
+        if (isEffectiveLight && String(currentState?.accentHex || '').toUpperCase() === '#F8FAFC') {
+            const hSpec = resolveHeroSpec(currentState);
+            const safeAcc = (hSpec?.accents || []).find((a) => String(a?.hex || '').toUpperCase() !== '#F8FAFC');
+            currentState = sanitizeHarmonyState({ ...currentState, accentHex: safeAcc?.hex || '#00C49F' });
+            persistHarmonyState(true);
+        }
         applyTokensToRoot();
         if (typeof document !== 'undefined') {
             document.querySelectorAll('#theme-mode-segmented .segmented-btn').forEach((btn) => {
@@ -1263,12 +1375,21 @@
         }));
     };
 
-    const buildAllHarmonizedPalettes = (heroHex) => ({
+    const _r30OrigBuildAllHarmonizedPalettes = (heroHex) => ({
         income: buildHarmonizedRoleOptions('income', heroHex),
         expense: buildHarmonizedRoleOptions('expense', heroHex),
         savings: buildHarmonizedRoleOptions('savings', heroHex),
         alert: buildHarmonizedRoleOptions('alert', heroHex)
     });
+    const _r30HarmonizedCache = new Map();
+    const buildAllHarmonizedPalettes = (heroHex) => {
+        const key = String(heroHex || '').toUpperCase();
+        if (_r30HarmonizedCache.has(key)) return _r30HarmonizedCache.get(key);
+        const res = _r30OrigBuildAllHarmonizedPalettes(heroHex);
+        if (_r30HarmonizedCache.size > 24) _r30HarmonizedCache.clear();
+        _r30HarmonizedCache.set(key, res);
+        return res;
+    };
 
     const resolveSemanticDisplayHex = (role, storedCanonicalHex, heroHex, fallbackHex) => {
         const cleanStored = normalizeHex(storedCanonicalHex, fallbackHex);
@@ -1368,10 +1489,10 @@
             ...nextBaseState,
             semantics: nextSem
         });
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
-            try { globalThis.updateDashboard(); } catch (_) {}
+            try { scheduleThemeDashboardSync(); } catch (_) {}
         }
         notifyThemeSubscribers();
         return true;
@@ -1379,8 +1500,8 @@
 
     const setHarmonyAccent = (accentHex) => {
         currentState = sanitizeHarmonyState({ ...currentState, accentHex });
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         notifyThemeSubscribers();
         return true;
     };
@@ -1393,8 +1514,8 @@
         } else {
             return false;
         }
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         notifyThemeSubscribers();
         return true;
     };
@@ -1412,10 +1533,10 @@
             ...currentState,
             semantics: { ...currentState.semantics, [role]: targetCanonical }
         });
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
-            try { globalThis.updateDashboard(); } catch (_) {}
+            try { scheduleThemeDashboardSync(); } catch (_) {}
         }
         notifyThemeSubscribers();
         return true;
@@ -1427,10 +1548,10 @@
             ...currentState,
             semantics: computeRecommendedSemantics(heroSpec.swatch)
         });
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
-            try { globalThis.updateDashboard(); } catch (_) {}
+            try { scheduleThemeDashboardSync(); } catch (_) {}
         }
         notifyThemeSubscribers();
         return true;
@@ -1439,8 +1560,8 @@
     const setDockContrast = (mode) => {
         const cleanMode = DOCK_CONTRAST_MODES.includes(mode) ? mode : 'medium';
         try { globalThis.localStorage?.setItem(STORAGE_DOCK_KEY, cleanMode); } catch (_) {}
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         applyTripThemeOverride();
         notifyThemeSubscribers();
         return true;
@@ -1450,10 +1571,10 @@
         currentState = sanitizeHarmonyState(DEFAULT_STATE);
         try { globalThis.localStorage?.setItem(STORAGE_DOCK_KEY, 'medium'); } catch (_) {}
         ensureCurrentSemanticsHarmonized();
-        persistHarmonyState(true);
         applyTokensToRoot();
+        persistHarmonyState(true);
         if (typeof globalThis.updateDashboard === 'function' && !globalThis.LumenSecurity?.isVaultLocked?.()) {
-            try { globalThis.updateDashboard(); } catch (_) {}
+            try { scheduleThemeDashboardSync(); } catch (_) {}
         }
         notifyThemeSubscribers();
         return true;

@@ -2694,7 +2694,7 @@ window.openCxcCollectAction = (accountId, returnOrigin = 'receivable') => {
         return;
     }
 
-    // Flujo Crédito Puente (Addi / Tarjeta de Crédito / Préstamo a tu nombre)
+    // Flujo Crédito Puente (BNPL / Tarjeta de Crédito / Préstamo a tu nombre)
     const sessionUid = `bridge_${Date.now()}`;
     let collectRoute = bInfo.defaultRepaymentMode === 'via_me' ? 'via_me' : 'direct_to_lender';
     let interestCovered = round2(bInfo.nextDebtorInterestTotal || 0);
@@ -3381,8 +3381,8 @@ window.runLumenEncryptedExport = async () => {
 
 window.runLumenEncryptedImport = async (file) => {
     if (!file) return null;
-    if (file.size > 45 * 1024 * 1024) {
-        throw new Error('El archivo supera el tamano maximo seguro (45 MB).');
+    if (file.size > 75 * 1024 * 1024) {
+        throw new Error('El archivo supera el tamano maximo seguro (75 MB).');
     }
     const rawText = await file.text();
     let parsedEnvelope = null;
@@ -3538,7 +3538,7 @@ const applyDemoData = () => {
     financeData.subscriptions = [
     {
         id: 'Demo_Sub1',
-        name: 'Netflix Premium',
+        name: 'Streaming Video',
         amount: 39900,
         currency: 'COP',
         cycle: 'monthly',

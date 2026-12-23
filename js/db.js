@@ -21,8 +21,10 @@
         'myFinances',
         'myFinancesSalary',
         'myFinancesTaxParams',
+        'myFinancesTaxParamsByYear',
         'lumen_cdts_v1',
-        'lumenPayrollQuincenaAlert'
+        'lumenPayrollQuincenaAlert',
+        'lumen_tx_last_acc_by_type_v1'
     ]);
 
     const IGNORED_KEYS = new Set([

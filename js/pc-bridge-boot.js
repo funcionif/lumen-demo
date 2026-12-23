@@ -29,10 +29,11 @@
 
     // Semillas en RAM para evitar pantallas de bienvenida o avisos legales antes de hidratar
     ramLocal.set('myFinancesAuth', JSON.stringify({ name: 'Lumen en PC', pinEnabled: false }));
-    ramLocal.set('myFinancesTermsAcceptedVersion', '2.3.1');
-    ramLocal.set('myFinancesLastSeenVersion', '2.3.1');
+    ramLocal.set('myFinancesTermsAcceptedVersion', '2.3.2');
+    ramLocal.set('myFinancesLastSeenVersion', '2.3.2');
     ramLocal.set('myFinancesCoachmarksDone', 'true');
     ramLocal.set('lumen_lumi_release_v1', '1');
+    ramLocal.set('lumen_release_lumi_v1', '1');
 
     const pickMap = (target) => (target === globalThis.sessionStorage ? ramSession : ramLocal);
 

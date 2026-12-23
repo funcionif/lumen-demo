@@ -1126,3 +1126,7 @@ globalThis.LumenViewActivos = Object.freeze({
     toggleEditAssetFormVisibility,
     renderAssetAnnualObligationsUI
 });
+window.addEventListener('lumen:vault-locked', () => {
+    ["asset-detail-history-list","assets-list"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    ["asset-detail-modal","assets-modal"].forEach((id) => { document.getElementById(id)?.classList.add('hidden'); });
+});

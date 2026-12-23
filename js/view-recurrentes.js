@@ -41,7 +41,7 @@ const pickDefaultSubscriptionCategory = (catSelect, serviceName = '', subType = 
                 const healthOpt = opts.find(o => /salud|deporte|bienestar/i.test(o.value));
                 if (healthOpt) { catSelect.value = healthOpt.value; return; }
             }
-            if (/icloud|google|chatgpt|claude|office|microsoft|adobe|canva|dropbox|dominio|hosting|software/.test(cleanName)) {
+            if (/nube|cloud|icloud|google|chatgpt|claude|office|microsoft|adobe|canva|dropbox|dominio|hosting|software/.test(cleanName)) {
                 const techOpt = opts.find(o => /tecnolog|software|suscrip|entreten/i.test(o.value));
                 if (techOpt) { catSelect.value = techOpt.value; return; }
             }
@@ -124,7 +124,7 @@ const renderSubQuickChipsByType = (subType = 'expense') => {
     const isInc = subType === 'income';
     const presets = isInc
         ? ['Arriendo cobrado', 'Honorarios fijos', 'Asesoría mensual', 'Mesada / Pensión', 'Rendimientos']
-        : ['Internet', 'Celular', 'Administración', 'iCloud+', 'Netflix', 'Spotify', 'Gimnasio'];
+        : ['Internet', 'Celular', 'Administración', 'Nube', 'Streaming', 'Música', 'Gimnasio'];
     chipsBar.innerHTML = presets.map(p =>
         `<button type="button" class="sub-quick-chip" data-sub-preset="${p}" style="white-space:nowrap; flex:0 0 auto; padding:5px 10px; font-size:0.7188rem;">${p}</button>`
     ).join('');
@@ -157,7 +157,7 @@ const syncSubscriptionTypeAndStopUI = (forceReloadSelectors = false) => {
     const autoSub = document.getElementById('label-new-sub-autopay-sub');
 
     if (nameLbl) nameLbl.textContent = isInc ? 'Nombre / Fuente de Ingreso' : 'Nombre / Servicio o Gasto Fijo';
-    if (nameInp) nameInp.placeholder = isInc ? 'Ej. Arriendo apto, Honorarios cliente, Mesada' : 'Ej. Internet, Celular, iCloud, Administración';
+    if (nameInp) nameInp.placeholder = isInc ? 'Ej. Arriendo apto, Honorarios cliente, Mesada' : 'Ej. Internet, Celular, Nube, Administración';
     if (cycleLbl) cycleLbl.textContent = isInc ? 'Ciclo de Ingreso' : 'Ciclo de Cobro';
     if (nextLbl) nextLbl.textContent = isInc ? 'Próximo Ingreso' : 'Próximo Cobro';
     if (accLbl) accLbl.textContent = isInc ? 'Cuenta de Destino' : 'Cuenta / Tarjeta de Pago';

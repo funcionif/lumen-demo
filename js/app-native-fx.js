@@ -853,8 +853,8 @@ document.addEventListener('lumen:tx-modal-close', () => {
 (() => {
     const STORAGE_KEY = 'lumen_beta_survey_v1';
     const TARGET_DAY_NUMBER = 13; // Día 1 = primera apertura; Día 13 = 12 días calendario después
-    const EXPIRES_AT_MS = Date.parse('2026-12-30T23:59:59-05:00');
-    const SURVEY_URL = 'https://forms.gle/ayLTdhzimJNdZjZn7';
+    const EXPIRES_AT_MS = 0; // Ciclo de encuesta beta cerrada finalizado en release v2.3.2
+    const SURVEY_URL = '';
 
     const toLocalIsoDate = (d = new Date()) => {
         const yr = d.getFullYear();
@@ -2711,9 +2711,56 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
             });
         }
 
-        if (toSchedule.length > 0) {
-            await LocalNotifications.schedule({ notifications: toSchedule });
-        }
+        // E. Notificación Push Local para confirmar cambio de año tributario 2027 (Ley de Rescate Económico)
+                         try {
+                             const activeTaxYr = Number((typeof getTaxParams === 'function' ? getTaxParams()?.year : 2026) || 2026);
+                             const trSt = JSON.parse(localStorage.getItem('lumen_tax_transition_2027_v1') || 'null');
+                             if (activeTaxYr < 2027 && trSt?.status !== 'confirmed' && trSt?.status !== 'keep2026' && toSchedule.length < 60) {
+                                 let fireTrDate = null;
+                                 if (trSt?.status === 'snoozed' && /^\d{4}-\d{2}-\d{2}$/.test(String(trSt.snoozeUntilIso || ''))) {
+                                     const [sy, sm, sd] = trSt.snoozeUntilIso.split('-').map(Number);
+                                     const cand = new Date(sy, sm - 1, sd, fireHour, fireMin, 0);
+                                     if (cand > now) fireTrDate = cand;
+                                 } else {
+                                     const jan1 = new Date(2027, 0, 1, fireHour, fireMin, 0);
+                                     if (jan1 > now) fireTrDate = jan1;
+                                 }
+                                 if (fireTrDate) {
+                                     toSchedule.push({
+                                         id: 8927,
+                                         title: 'Cambio de año tributario 2027 · Lumen',
+                                         body: 'Confirma cuándo activar en Lumen la UVT, el SMMLV y las reglas de nómina 2027 (Ley de Rescate).',
+                                         channelId: LUMEN_NATIVE_CHANNEL_ID,
+                                         sound: 'lumen_notify.wav',
+                                         iconColor: '#00C49F',
+                                         isExactNotification: false,
+                                         schedule: { at: fireTrDate, allowWhileIdle: true },
+                                         smallIcon: 'ic_stat_lumen',
+                                         extra: { lumenAction: 'tax_transition_2027' }
+                                     });
+                                 }
+                             }
+                             if (!window._lumenTaxTrPushTapBound && typeof LocalNotifications.addListener === 'function') {
+                                 window._lumenTaxTrPushTapBound = true;
+                                 LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
+                                     const act = ev?.notification?.extra?.lumenAction;
+                                     if (act === 'tax_transition_2027') {
+                                         const tryOpen = () => {
+                                             if (!window.LumenSecurity?.isVaultLocked?.() && !document.body?.classList?.contains('app-locked')) {
+                                                 window.openTaxYearTransitionModal?.({ fromPush: true });
+                                             } else {
+                                                 setTimeout(tryOpen, 900);
+                                             }
+                                         };
+                                         setTimeout(tryOpen, 500);
+                                     }
+                                 });
+                             }
+                         } catch (_) {}
+
+                         if (toSchedule.length > 0) {
+                             await LocalNotifications.schedule({ notifications: toSchedule });
+                         }
     } catch (err) {
         console.warn('No se pudieron programar notificaciones locales:', err);
     }
@@ -3636,6 +3683,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
 
         sheetEl.classList.add('is-open');
         sheetEl.setAttribute('aria-hidden', 'false');
+        try { sheetEl.querySelector('#lcs-close-btn')?.focus({ preventScroll: true }); } catch (_) {}
 
         detachModalObserver();
         const ownerModal = inp.closest('.modal');

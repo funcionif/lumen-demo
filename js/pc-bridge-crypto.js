@@ -403,10 +403,43 @@
         return JSON.parse(dec.decode(ptBytes));
     };
 
+    // PBKDF2-HMAC-SHA256 (RFC 2898, dkLen=32) con precomputo de pads para resistir ataques de diccionario LAN en HTTP/HTTPS
+    const pbkdf2HmacSha256Sync = (passwordInput, saltInput, iterations = 25000) => {
+        let key = passwordInput instanceof Uint8Array ? passwordInput : enc.encode(String(passwordInput || ''));
+        const salt = saltInput instanceof Uint8Array ? saltInput : enc.encode(String(saltInput || ''));
+        if (key.length > 64) key = sha256(key);
+        const oKey = new Uint8Array(64);
+        const iKey = new Uint8Array(64);
+        for (let i = 0; i < 64; i++) {
+            const kb = i < key.length ? key[i] : 0;
+            oKey[i] = kb ^ 0x5c;
+            iKey[i] = kb ^ 0x36;
+        }
+        const inner1 = new Uint8Array(64 + salt.length + 4);
+        inner1.set(iKey, 0);
+        inner1.set(salt, 64);
+        inner1[64 + salt.length + 3] = 1;
+        const outerBuf = new Uint8Array(96);
+        outerBuf.set(oKey, 0);
+        outerBuf.set(sha256(inner1), 64);
+        let u = sha256(outerBuf);
+        const out = new Uint8Array(u);
+        const innerLoop = new Uint8Array(96);
+        innerLoop.set(iKey, 0);
+        const iters = Math.max(1, Number(iterations) || 25000);
+        for (let c = 1; c < iters; c++) {
+            innerLoop.set(u, 64);
+            outerBuf.set(sha256(innerLoop), 64);
+            u = sha256(outerBuf);
+            for (let j = 0; j < 32; j++) out[j] ^= u[j];
+        }
+        return out;
+    };
+
     const deriveHandshakeKeys = ({ sharedSecret, code6, challengeId, clientPubB64, hostPubB64, clientNonceB64, hostNonceB64 }) => {
         const cleanCode = String(code6 || '').replace(/\D/g, '');
         const transcript = `LUMEN-PC-V1|${challengeId}|${clientPubB64}|${hostPubB64}|${clientNonceB64}|${hostNonceB64}`;
-        const prk = hmacSha256(`LUMEN-PIN:${cleanCode}`, concatBytes(sharedSecret, enc.encode(transcript)));
+        const prk = pbkdf2HmacSha256Sync(`LUMEN-PIN:${cleanCode}`, concatBytes(sharedSecret, enc.encode(transcript)), 25000);
         const sessionKey = hmacSha256(prk, 'AEAD-KEY-CHACHA20-256');
         const clientProofB64 = toB64(hmacSha256(prk, 'CLIENT-MUTUAL-AUTH'));
         const hostProofB64 = toB64(hmacSha256(prk, 'HOST-MUTUAL-AUTH'));
@@ -669,6 +702,7 @@
         ctEqual,
         sha256,
         hmacSha256,
+        pbkdf2HmacSha256Sync,
         generateX25519KeyPair,
         computeX25519Shared,
         deriveHandshakeKeys,

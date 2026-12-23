@@ -2504,7 +2504,7 @@ const isLumiVaultBlocked = () => Boolean(
             btn.id = 'menu-lumi-btn';
             btn.innerHTML = `
                 <div class="profile-row-main">
-                    <span class="profile-menu-icon" style="background:var(--accent-soft); color:var(--accent);">
+                    <span class="profile-menu-icon" style="background:rgba(13,148,136,0.14); color:#0F766E;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                     </span>
                     <div class="profile-menu-text">
@@ -2527,76 +2527,89 @@ const isLumiVaultBlocked = () => Boolean(
         if (!document.getElementById('profile-lumi-view')) {
             const view = document.createElement('div');
             view.id = 'profile-lumi-view';
-            view.className = 'profile-body hidden';
-            view.innerHTML = `
-                <div class="card" style="padding:15px; margin-bottom:12px; border:1px solid var(--border-color); background:var(--surface-card);">
-                    <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:13px;">
-                        <span class="lumi-icon-container" style="width:38px; height:38px; border-radius:12px; flex-shrink:0; margin-top:1px;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        view.className = 'profile-body hidden';
+        view.innerHTML = `
+            <div class="pe-ab-hero-card" style="margin-bottom:16px;">
+                <div style="display:flex; align-items:flex-start; gap:12px;">
+                    <span class="lumi-icon-container" style="width:38px; height:38px; border-radius:12px; flex-shrink:0; margin-top:1px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                    </span>
+                    <div style="min-width:0; flex:1;">
+                        <strong style="display:block; font-size:0.9063rem; font-weight:800; color:var(--text-main); margin-bottom:2px; line-height:1.25;">Local y bajo tu control</strong>
+                        <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">Lumi analiza tus cifras en tu dispositivo, sin servidores externos. Elige qué ayudas automáticas quieres ver.</small>
+                    </div>
+                </div>
+                <button type="button" id="btn-open-lumi-from-profile" class="btn btn-primary" style="width:100%; min-height:40px; padding:9px 14px; border-radius:12px; font-size:0.8125rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                    <span>Abrir chat con Lumi</span>
+                </button>
+                <button type="button" id="btn-reset-lumi-prefs" class="hidden" aria-hidden="true" tabindex="-1">Restaurar</button>
+            </div>
+
+            <div class="pe-stack">
+                <section class="pe-section" aria-label="Acceso y conversación">
+                    <div class="pe-section-head">
+                        <span class="pe-section-label">
+                            <span class="pe-sec-icon" style="background:rgba(59,130,246,0.14); color:#3b82f6;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            </span>
+                            <span>Acceso y conversación</span>
                         </span>
-                        <div style="min-width:0; flex:1;">
-                            <strong style="display:block; font-size:0.9063rem; font-weight:800; color:var(--text-main); margin-bottom:3px; line-height:1.25;">Local y bajo tu control</strong>
-                            <small style="display:block; font-size:0.75rem; color:var(--text-muted); line-height:1.42;">Lumi analiza tus cifras en tu dispositivo, sin servidores externos. Elige qué ayudas automáticas quieres ver.</small>
+                    </div>
+                    <div class="pe-flat-list">
+                        <div class="switch-row pe-flat-row" data-lumi-pref-row="fab">
+                            <div>
+                                <strong>Botón flotante en pantalla</strong>
+                                <small>Muestra el acceso directo de Lumi en la esquina inferior</small>
+                            </div>
+                            <label class="switch"><input type="checkbox" id="pref-lumi-show-fab" data-lumi-pref-key="fab" checked><span class="slider"></span></label>
+                        </div>
+                        <div class="switch-row pe-flat-row" data-lumi-pref-row="suggestions">
+                            <div>
+                                <strong>Preguntas sugeridas en el chat</strong>
+                                <small>Muestra chips contextuales según el módulo abierto</small>
+                            </div>
+                            <label class="switch"><input type="checkbox" id="pref-lumi-show-suggestions" data-lumi-pref-key="suggestions" checked><span class="slider"></span></label>
                         </div>
                     </div>
-                    <button type="button" id="btn-open-lumi-from-profile" class="btn btn-primary" style="width:100%; min-height:42px; padding:10px 14px; border-radius:12px; font-size:0.8125rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-                        <span>Abrir chat con Lumi</span>
-                    </button>
-                    <button type="button" id="btn-reset-lumi-prefs" class="hidden" aria-hidden="true" tabindex="-1">Restaurar</button>
-                </div>
+                </section>
 
-                <div class="card" style="padding:14px; margin-bottom:12px;">
-                    <span style="display:block; font-size:0.6875rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:10px; padding-left:2px;">Acceso y conversación</span>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <div class="switch-row" data-lumi-pref-row="fab" style="margin:0;">
-                            <div style="padding-right:12px; min-width:0; flex:1;">
-                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Botón flotante en pantalla</strong>
-                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Muestra el acceso directo de Lumi en la esquina inferior</small>
+                <section class="pe-section pe-tax-sec-divider" aria-label="Sugerencias proactivas">
+                    <div class="pe-section-head">
+                        <span class="pe-section-label">
+                            <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                            </span>
+                            <span>Sugerencias proactivas</span>
+                        </span>
+                    </div>
+                    <div class="pe-flat-list">
+                        <div class="switch-row pe-flat-row" data-lumi-pref-row="liveTips">
+                            <div>
+                                <strong>Tips en vivo en formularios</strong>
+                                <small>Avisos de quincena, flujo y abonos al registrar o presupuestar</small>
                             </div>
-                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-show-fab" data-lumi-pref-key="fab" checked><span class="slider"></span></label>
+                            <label class="switch"><input type="checkbox" id="pref-lumi-live-tips" data-lumi-pref-key="liveTips" checked><span class="slider"></span></label>
                         </div>
-
-                        <div class="switch-row" data-lumi-pref-row="suggestions" style="margin:0;">
-                            <div style="padding-right:12px; min-width:0; flex:1;">
-                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Preguntas sugeridas en el chat</strong>
-                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Muestra chips contextuales según el módulo abierto</small>
+                        <div class="switch-row pe-flat-row" data-lumi-pref-row="dailyPulse" data-min-mode="intermediate">
+                            <div>
+                                <strong>Pulso del Día en Inicio</strong>
+                                <small>Alertas tempranas de liquidez, vencimientos y sobrante mensual</small>
                             </div>
-                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-show-suggestions" data-lumi-pref-key="suggestions" checked><span class="slider"></span></label>
+                            <label class="switch"><input type="checkbox" id="pref-lumi-daily-pulse" data-lumi-pref-key="dailyPulse" checked><span class="slider"></span></label>
+                        </div>
+                        <div class="switch-row pe-flat-row" data-lumi-pref-row="healthNba" data-min-mode="expert">
+                            <div>
+                                <strong>«Siguiente mejor acción» en Salud Financiera</strong>
+                                <small>Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
+                            </div>
+                            <label class="switch"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>
                         </div>
                     </div>
-                </div>
-
-                <div class="card" style="padding:14px; margin-bottom:6px;">
-                    <span style="display:block; font-size:0.6875rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:10px; padding-left:2px;">Sugerencias proactivas</span>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <div class="switch-row" data-lumi-pref-row="liveTips" style="margin:0;">
-                            <div style="padding-right:12px; min-width:0; flex:1;">
-                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Tips en vivo en formularios</strong>
-                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Avisos de quincena, flujo y abonos al registrar o presupuestar</small>
-                            </div>
-                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-live-tips" data-lumi-pref-key="liveTips" checked><span class="slider"></span></label>
-                        </div>
-
-                        <div class="switch-row" data-lumi-pref-row="dailyPulse" data-min-mode="intermediate" style="margin:0;">
-                            <div style="padding-right:12px; min-width:0; flex:1;">
-                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Pulso del Día en Inicio</strong>
-                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Alertas tempranas de liquidez, vencimientos y sobrante mensual</small>
-                            </div>
-                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-daily-pulse" data-lumi-pref-key="dailyPulse" checked><span class="slider"></span></label>
-                        </div>
-
-                        <div class="switch-row" data-lumi-pref-row="healthNba" data-min-mode="expert" style="margin:0;">
-                            <div style="padding-right:12px; min-width:0; flex:1;">
-                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">«Siguiente mejor acción» en Salud Financiera</strong>
-                                <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.38;">Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
-                            </div>
-                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>
-                        </div>
-                    </div>
-                </div>
-            `;
-            modalContent.appendChild(view);
+                </section>
+            </div>
+        `;
+        modalContent.appendChild(view);
 
             const syncLumiHeaderTitle = () => {
                 if (!view.classList.contains('hidden')) {

@@ -583,7 +583,7 @@ const getCxcBridgeQuotaSnapshot = (accountId, ledgerInput = null, refDate = curr
             const qInfo = getDebtMonthlyQuotaBreakdown(liabAcc, liabBal);
             const shareRatio = liabBal > 0 ? Math.min(1, tr.rem / liabBal) : 1;
             nextPrincipal = Math.min(tr.rem, round2((qInfo.basePrincipal || tr.rem) * shareRatio));
-            bankNextInterest = round2((qInfo.baseInterest || 0) * shareRatio);
+            bankNextInterest = round2(((qInfo.baseInterest || 0) + (qInfo.baseFixedFees || 0)) * shareRatio);
             const nextDue = getNextUnpaidLiabilityCycle(liabAcc, liabBal, refDate, 5);
             nextPayDateObj = nextDue?.dueDate || null;
         }
@@ -931,7 +931,7 @@ const buildCxcReminderText = (accountId, currBalance = null, refDate = currentDa
         .trim();
     const greetPrefix = contactName ? `Hola ${contactName}` : 'Hola';
 
-    // Caso 1: Crédito puente (Addi / Tarjeta / Préstamo prestado a un tercero)
+    // Caso 1: Crédito puente (BNPL / Tarjeta / Préstamo prestado a un tercero)
     if (info.bridgeInfo?.hasActiveBridge && round2(info.pendingSaleAmt || 0) <= 0.01) {
         const b = info.bridgeInfo;
         const primaryItem = b.items[0];

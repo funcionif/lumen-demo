@@ -106,7 +106,7 @@
         setMin(document.getElementById('tx-pending-toggle-row'), 'intermediate');
         setMin(document.getElementById('tx-advanced-disclosure'), 'intermediate');
         setMin(document.getElementById('lumi-quincena-tip-tx'), 'intermediate');
-        setMin(document.getElementById('transfer-debt-allocation-box'), 'intermediate');
+        document.getElementById('transfer-debt-allocation-box')?.removeAttribute('data-min-mode');
 
         // Cuotas TC: ocultas en Esencial para registros nuevos (1 cuota por defecto), visibles si edita compra diferida previa
         const ccBox = document.getElementById('cc-installments-box');

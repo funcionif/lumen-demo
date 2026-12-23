@@ -7,8 +7,16 @@
     'use strict';
 
     const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.funcionif.lumen';
-    const PLAY_STORE_CTA_TEXT = 'Obtener Lumen ($29.900)';
-    const DEMO_APP_VERSION = '2.3.1';
+    const IS_LAUNCH_PROMO_ACTIVE = Date.now() < Date.UTC(2027, 0, 6, 0, 0, 0);
+    const PLAY_STORE_CTA_TEXT = IS_LAUNCH_PROMO_ACTIVE
+        ? 'Obtener Lumen ($14.900 · 50% OFF)'
+        : 'Obtener Lumen ($29.900)';
+    const DEMO_BAR_TITLE_TEXT = IS_LAUNCH_PROMO_ACTIVE ? 'Modo Demo • 50% OFF' : 'Modo Demo • v2.3.1';
+    const DEMO_BAR_SUB_TEXT = IS_LAUNCH_PROMO_ACTIVE ? 'Antes $29.900 · Hasta 5 ene 2027' : 'Datos ficticios en memoria';
+    const DEMO_BAR_CTA_TEXT = IS_LAUNCH_PROMO_ACTIVE ? 'Obtener ($14.900)' : 'Obtener App';
+    const DEMO_CARD_SUB_TEXT = IS_LAUNCH_PROMO_ACTIVE ? '$14.900 hasta 5 ene (antes $29.900)' : 'Un solo pago de por vida';
+    const DEMO_CARD_CTA_TEXT = IS_LAUNCH_PROMO_ACTIVE ? '50% OFF' : 'Obtener App';
+    const DEMO_APP_VERSION = '2.3.1.1';
 
     if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
         return;
@@ -208,7 +216,10 @@
     // 4. INVITACIÓN A GOOGLE PLAY PARA FUNCIONES EXCLUSIVAS DE LA APP COMPLETA
     const openDemoPlayPrompt = (featureLabel) => {
         const title = 'Disponible en la App Lumen';
-        const message = `Estás explorando la demo interactiva con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y la bóveda cifrada local están incluidas en la <b>App Lumen</b> (<b>un solo pago de por vida</b>, sin suscripciones ni mensualidades).`;
+        const promoClause = IS_LAUNCH_PROMO_ACTIVE
+            ? 'Por lanzamiento llévala con <b>50% OFF por $14.900 COP</b> (antes $29.900 · único pago de por vida hasta el 5 de enero de 2027, sin suscripciones).'
+            : '(<b>un solo pago de por vida</b>, sin suscripciones ni mensualidades).';
+        const message = `Estás explorando la demo interactiva con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y la bóveda cifrada local están incluidas en la <b>App Lumen</b>. ${promoClause}`;
 
         if (typeof window.openBentoConfirmModal === 'function') {
             window.openBentoConfirmModal({
@@ -430,6 +441,19 @@
                 white-space: nowrap;
                 flex-shrink: 0;
             }
+
+            .lumen-demo-cookie-link {
+                appearance: none;
+                -webkit-appearance: none;
+                background: none;
+                border: 0;
+                padding: 0;
+                margin: 0;
+                font: inherit;
+                color: var(--accent);
+                text-decoration: underline;
+                cursor: pointer;
+            }
         `;
         document.head.appendChild(styleEl);
 
@@ -442,13 +466,13 @@
                 <div class="lumen-demo-left">
                     <span class="lumen-demo-dot"></span>
                     <div class="lumen-demo-copy">
-                        <span class="lumen-demo-title">Modo Demo • v2.3.1</span>
-                        <span class="lumen-demo-sub">Datos ficticios en memoria</span>
+                        <span class="lumen-demo-title">${DEMO_BAR_TITLE_TEXT}</span>
+                        <span class="lumen-demo-sub">${DEMO_BAR_SUB_TEXT}</span>
                     </div>
                 </div>
                 <div class="lumen-demo-actions">
                     <button type="button" id="btn-lumen-demo-reset" title="Restaurar datos de prueba">Reiniciar</button>
-                    <a id="btn-lumen-demo-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">Obtener App</a>
+                    <a id="btn-lumen-demo-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">${DEMO_BAR_CTA_TEXT}</a>
                 </div>
             </div>
         `;
@@ -492,10 +516,10 @@
                     <span class="lumen-demo-dot"></span>
                     <div style="min-width:0;">
                         <span class="lumen-demo-drawer-title">Modo Demo</span>
-                        <span class="lumen-demo-drawer-sub">Un solo pago de por vida</span>
+                        <span class="lumen-demo-drawer-sub">${DEMO_CARD_SUB_TEXT} · <button type="button" class="lumen-demo-cookie-link" data-lumen-cookie-prefs="1">Cookies</button></span>
                     </div>
                 </div>
-                <a id="btn-lumen-demo-drawer-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">Obtener App</a>
+                <a id="btn-lumen-demo-drawer-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">${DEMO_CARD_CTA_TEXT}</a>
             `;
             drawerScrollEl.prepend(drawerCard);
         }
@@ -509,10 +533,10 @@
                     <span class="lumen-demo-dot"></span>
                     <div style="min-width:0;">
                         <span class="lumen-demo-drawer-title">Perfil en Modo Demo</span>
-                        <span class="lumen-demo-drawer-sub">Un solo pago de por vida</span>
+                        <span class="lumen-demo-drawer-sub">${DEMO_CARD_SUB_TEXT} · <button type="button" class="lumen-demo-cookie-link" data-lumen-cookie-prefs="1">Cookies</button></span>
                     </div>
                 </div>
-                <a id="btn-lumen-demo-profile-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">Obtener App</a>
+                <a id="btn-lumen-demo-profile-cta" href="${PLAY_STORE_URL}" target="_blank" rel="noopener noreferrer">${DEMO_CARD_CTA_TEXT}</a>
             `;
             profileMainViewEl.prepend(profileCard);
         }
@@ -548,8 +572,11 @@
                     document.body.classList.remove('drawer-open');
                 }
 
-                const demoShareUrl = 'https://funcionif.github.io/lumen-demo/';
-                const shareText = `Conoce *Lumen*, una app colombiana para manejar tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada (sin conectar claves bancarias).\n\nPrueba la demo interactiva aquí (sin registro):\n${demoShareUrl}\n\nDescarga la App Lumen en Google Play (un solo pago de por vida, sin suscripciones):\n${PLAY_STORE_URL}`;
+                const demoShareUrl = 'https://www.funcionif.co/lumen-demo/';
+                const sharePromoLine = IS_LAUNCH_PROMO_ACTIVE
+                    ? 'Descarga la App Lumen en Google Play (50% OFF de lanzamiento por $14.900 COP hasta el 5 de enero de 2027 · único pago de por vida):'
+                    : 'Descarga la App Lumen en Google Play (un solo pago de por vida, sin suscripciones):';
+                const shareText = `Conoce *Lumen*, una app colombiana para manejar tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada (sin conectar claves bancarias).\n\nPrueba la demo interactiva aquí (sin registro):\n${demoShareUrl}\n\n${sharePromoLine}\n${PLAY_STORE_URL}`;
 
                 if (navigator.share) {
                     navigator.share({

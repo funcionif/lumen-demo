@@ -692,6 +692,44 @@ input[type="time"]::-webkit-date-and-time-value {
     flex-shrink: 0;
 }
 
+/* === FIX: Estado seleccionado visible en tarjetas .pe-choice-card === */
+.pe-choice-card.active,
+.pe-choice-card.is-active,
+.pe-choice-card.selected,
+.pe-choice-card.is-selected,
+.pe-choice-card[aria-pressed="true"],
+.pe-choice-card[aria-checked="true"] {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+}
+.pe-choice-card.active strong,
+.pe-choice-card.is-active strong,
+.pe-choice-card.selected strong,
+.pe-choice-card.is-selected strong,
+.pe-choice-card[aria-pressed="true"] strong,
+.pe-choice-card[aria-checked="true"] strong {
+    color: var(--accent-text, var(--accent));
+}
+.pe-choice-card.active .pe-choice-pill,
+.pe-choice-card.is-active .pe-choice-pill,
+.pe-choice-card.selected .pe-choice-pill,
+.pe-choice-card.is-selected .pe-choice-pill,
+.pe-choice-card[aria-pressed="true"] .pe-choice-pill,
+.pe-choice-card[aria-checked="true"] .pe-choice-pill {
+    background-color: var(--accent);
+    border-left-color: var(--accent);
+    color: var(--accent-ink, #FFFFFF);
+}
+.pe-choice-card[data-ab-card-mode]:not(.active):not(.is-active):not(.selected):not(.is-selected):not([aria-pressed="true"]):not([aria-checked="true"]) .pe-choice-pill,
+.pe-choice-card[aria-pressed="false"] .pe-choice-pill,
+.pe-choice-card[aria-checked="false"] .pe-choice-pill {
+    background-color: var(--surface-subtle);
+    border-left-color: color-mix(in srgb, var(--text-muted) 45%, transparent);
+    color: var(--text-muted);
+}
+body.no-animations .pe-choice-card { transition: none !important; }
+
+
 .pe-sim-strip {
     padding: 11px 12px;
     border-radius: 13px;
@@ -3061,3 +3099,222 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
     height: 38px;
 }
 /* === FIN PULIDO VISUAL R11 === */
+
+/* === MOTOR BIDIRECCIONAL DE LIQUIDACION (V2.3.1.1) === */
+.tx-settle-buckets {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.tx-settle-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.tx-settle-grid .form-group {
+    margin: 0 !important;
+    min-width: 0;
+}
+.tx-settle-grid .form-group > label {
+    display: block;
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 0 0 4px 0 !important;
+    line-height: 1.25;
+}
+.tx-settle-grid input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 6px 10px !important;
+    border-radius: 10px;
+    font-size: 0.8125rem !important;
+    font-weight: 700;
+    box-sizing: border-box;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+.tx-settle-diff-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--accent-border);
+    font-size: 0.6875rem;
+    color: var(--text-main);
+}
+.tx-settle-diff-bar.hidden {
+    display: none !important;
+}
+.tx-settle-diff-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.tx-settle-pill-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 1 1 auto;
+    min-height: 30px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.6562rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+}
+.tx-settle-pill-btn.is-primary {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text, var(--accent));
+}
+.tx-payroll-period-sel {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 3px 24px 3px 9px !important;
+    border-radius: 9px;
+    font-size: 0.6875rem !important;
+    font-weight: 800;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+.tx-payroll-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.tx-payroll-lib-card {
+    padding: 10px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.tx-payroll-lib-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.tx-surcharge-box {
+    margin: 0 0 10px 0;
+    padding: 9px 11px;
+    border-radius: 13px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+.tx-surcharge-box.hidden {
+    display: none !important;
+}
+.tx-surcharge-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.7188rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+.tx-surcharge-pill {
+    font-size: 0.625rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background-color: var(--sem-alert-soft);
+    color: var(--sem-alert);
+}
+.rev-drift-level-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 9px 11px;
+    margin: 0 0 10px 0;
+    border-radius: 12px;
+    background-color: var(--sem-alert-soft);
+    border: 1px solid color-mix(in srgb, var(--sem-alert) 35%, var(--border-color));
+    font-size: 0.7188rem;
+    color: var(--text-main);
+}
+/* === FIN MOTOR BIDIRECCIONAL DE LIQUIDACION === */
+#pay-installment-box { display: none !important; }
+#transfer-debt-allocation-box .form-row:has(#extraordinary-strategy-group.hidden) > .form-group:first-child { grid-column: 1 / -1; flex: 1 1 100%; max-width: 100%; }
+
+/* === PULIDO VISUAL TRANSFERENCIA Y DETALLE DEUDA (V2.3.1.1-r4) === */
+/* 1. Separacion limpia entre Modalidad (Cuota(s) del mes) y las tarjetas de compras en Aplicacion del abono */
+#transaction-modal #transfer-debt-allocation-box .form-row {
+    margin-bottom: 10px !important;
+    gap: 8px;
+}
+
+#transaction-modal #transfer-debt-allocation-box .form-row > .form-group {
+    margin-bottom: 0 !important;
+}
+
+#transaction-modal #transfer-debt-allocation-box #transfer-pending-items-list {
+    margin-top: 2px;
+    margin-bottom: 4px;
+}
+
+#transaction-modal #transfer-debt-allocation-box .bento-select-trigger,
+#transaction-modal #transfer-debt-allocation-box select#transfer-payment-mode,
+#transaction-modal #transfer-debt-allocation-box select#transfer-extra-strategy {
+    min-height: 42px !important;
+}
+
+.tx-settle-grid input[type="text"]::placeholder {
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+/* 2. Evitar recorte inferior en Opciones adicionales antes del pie fijo del OmniModal */
+#transaction-modal .tx-advanced-disclosure,
+#transaction-modal #tx-advanced-disclosure {
+    flex-shrink: 0 !important;
+    margin-bottom: 14px !important;
+}
+
+/* 3. Separacion de 10px entre Compras pendientes y Simular Abono Extra en detalle de credito/tarjeta */
+#account-detail-view details.detail-fold-accordion,
+#account-detail-view #revolving-purchases-section,
+#account-detail-view #card-deferred-section {
+    margin-bottom: 10px !important;
+}
+
+#account-detail-view .card-rev-extra-sim-accordion {
+    margin-top: 10px !important;
+    margin-bottom: 10px !important;
+}
+
+#account-detail-view summary.detail-fold-summary,
+#account-detail-view .card-rev-extra-sim-accordion > summary {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+}
+/* === FIN PULIDO VISUAL V2.3.1.1-r4 === */

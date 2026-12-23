@@ -290,7 +290,7 @@
         if (customInp) {
             customInp.placeholder = isCustomWallet
                 ? 'Nombre de la billetera (Ej. Billetera digital, Cuenta móvil)'
-                : 'Nombre de la entidad (Ej. Banco Popular)';
+                : 'Nombre de la entidad (Ej. Banco Principal)';
         }
         if (bankSubWrap) {
             bankSubWrap.classList.toggle('hidden', !isCustomBank);
@@ -1861,14 +1861,14 @@ window.startAppCoachmarks = (forceReplay = false) => {
             cta: 'Empezar en Modo Intermedio',
             includesTag: '+ Todo lo de Esencial',
             mark: '+',
-            metrics: ['14 widgets', '4 gráficas', '4 asesores'],
+            metrics: ['14 widgets', '4 gráficas', '7 asesores'],
             desc: 'Suma cuotas de tarjeta, pagos fijos, calendario y asesores prácticos.',
             details: [
                 { k: 'Recurrentes y Pulso del Día:', v: 'Fijos, suscripciones, Próximos 7 Días y recordatorios.' },
                 { k: 'Tarjetas y Préstamos pro:', v: 'Cortes, pago mínimo, compras a cuotas y Capital vs. Interés.' },
                 { k: 'Registro (+) y Movimientos:', v: 'Plantillas, Pendientes por lote, Split, reembolso y vuelto.' },
                 { k: 'Presupuesto y Super-Calendario:', v: 'Subcategorías, Rollover, sobregiros, rendimientos y Calor/Flujo.' },
-                { k: '4 Asesores, Viaje y Android:', v: 'Mejor tarjeta hoy, Compra Inteligente, Modo Viaje y 4 widgets.' }
+                { k: '7 Asesores, Viaje y Android:', v: 'Mejor tarjeta, Compra Inteligente, Refinanciación, Compra Cartera, Perfil Crediticio, Modo Viaje y 4 widgets.' }
             ]
         }),
         expert: Object.freeze({
@@ -1879,7 +1879,7 @@ window.startAppCoachmarks = (forceReplay = false) => {
             cta: 'Empezar en Modo Experto',
             includesTag: '+ Todo lo de Intermedio',
             mark: '+',
-            metrics: ['21 widgets', '7 gráficas', '8 asesores · 57+ Lumi'],
+            metrics: ['21 widgets', '7 gráficas', '10 asesores · 60+ Lumi'],
             desc: 'Todo el motor salarial, bancario, patrimonial y tributario en Colombia.',
             details: [
                 { k: 'Nómina CO y Radar DIAN:', v: 'Desprendible, Art. 383, Ley 1393, Integral, primas y UVT.' },

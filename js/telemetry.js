@@ -19,6 +19,7 @@
         'open-drawer-btn':         { event: 'lumen_nav_click',    feature: 'menu_lateral',            surface: 'topbar' },
         'profile-trigger-btn':     { event: 'lumen_nav_click',    feature: 'mi_perfil_modal',         surface: 'topbar' },
         'btn-toggle-privacy':      { event: 'lumen_feature_open', feature: 'modo_privacidad_ojo',     surface: 'topbar' },
+        'toggle-privacy-btn':      { event: 'lumen_feature_open', feature: 'modo_privacidad_ojo',     surface: 'topbar' },
 
         // Módulos del Menú Lateral
         'drawer-accounts':         { event: 'lumen_feature_open', feature: 'cuentas_liquidez',        surface: 'drawer' },
@@ -36,8 +37,10 @@
         'drawer-trip-mode':        { event: 'lumen_feature_open', feature: 'modo_viaje',              surface: 'drawer' },
         'drawer-mode-pill':        { event: 'lumen_feature_open', feature: 'selector_modo_uso',       surface: 'drawer_footer' },
 
-        // Los 8 Asesores Inteligentes
-        'drawer-card-advisor':     { event: 'lumen_feature_open', feature: 'asesor_mejor_tarjeta',    surface: 'advisors' },
+        // Los 10 Asesores Inteligentes
+        'drawer-debt-refinance':   { event: 'lumen_feature_open', feature: 'asesor_refinanciacion',    surface: 'advisors' },
+        'drawer-credit-score':     { event: 'lumen_feature_open', feature: 'asesor_perfil_crediticio', surface: 'advisors' },
+        'drawer-card-advisor':     { event: 'lumen_feature_open', feature: 'asesor_mejor_tarjeta',     surface: 'advisors' },
         'drawer-smart-purchase':   { event: 'lumen_feature_open', feature: 'asesor_compra_intelig',   surface: 'advisors' },
         'drawer-credit-sim':       { event: 'lumen_feature_open', feature: 'simulador_credito',       surface: 'advisors' },
         'drawer-credit-compare':   { event: 'lumen_feature_open', feature: 'comparador_bancos',       surface: 'advisors' },
@@ -122,7 +125,7 @@
         const cleanParams = {
             asset_env: ENV_LABEL,
             ui_mode: getCurrentModeSafe(),
-            app_version: typeof APP_VERSION === 'string' ? sanitizeToken(APP_VERSION) : '2_3_1'
+            app_version: typeof APP_VERSION === 'string' ? sanitizeToken(APP_VERSION) : '2_3_2'
         };
 
         Object.entries(rawParams || {}).forEach(([k, v]) => {

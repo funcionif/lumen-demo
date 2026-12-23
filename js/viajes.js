@@ -746,11 +746,13 @@ const computeActiveTripStats = (options = {}) => {
         globalMySpent = round2(globalMySpent + myRealPart);
         globalCount += 1;
 
-        if (payerId === 'me') {
-            mePaid = round2(mePaid + amt);
-            advancedByMe = round2(advancedByMe + round2(split.advancedByMeForOthers || 0));
-        } else {
-            companionPaid = round2(companionPaid + amt);
+        if (t.status !== 'pending') {
+            if (payerId === 'me') {
+                mePaid = round2(mePaid + amt);
+                advancedByMe = round2(advancedByMe + round2(split.advancedByMeForOthers || 0));
+            } else {
+                companionPaid = round2(companionPaid + amt);
+            }
         }
 
         if (legBuckets[legId]) {

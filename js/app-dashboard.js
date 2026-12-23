@@ -612,7 +612,7 @@ window.updateDashboard = () => {
             emptyDemoBanner.remove();
         }
 
-        renderAccountsBreakdown(currentBalances, positiveAssetTotal);
+        if (typeof renderAccountsBreakdown === 'function') renderAccountsBreakdown(currentBalances, positiveAssetTotal);
     });
 
     // 3. METAS DE AHORRO
@@ -4786,7 +4786,7 @@ const buildFallbackWidgetSampleHtml = (widgetId) => {
                 <div class="dash-liability-cell"><small>Causado Hoy</small><strong class="positive">+$ 142.500,00</strong></div>
                 <div class="dash-liability-cell"><small>Proy. Neta</small><strong class="positive">+$ 265.000,00</strong></div>
             </div>
-            <div class="widget-mini-footer-pill"><span>Próx.: <b>CDT Nu 10,8% E.A.</b></span><strong style="color:var(--accent);">Vence en 48d</strong></div>`,
+            <div class="widget-mini-footer-pill"><span>Próx.: <b>CDT 180d · 10,8% E.A.</b></span><strong style="color:var(--accent);">Vence en 48d</strong></div>`,
         'payroll-benefits': `
             <div class="widget-header" style="margin-bottom:10px;">
                 <h3 style="font-size:0.9375rem; font-weight:800; margin:0;">Nómina y Prestaciones</h3>
@@ -5395,7 +5395,7 @@ const renderDashboardWidgetsPickerPanel = (dashContainer) => {
     const panel = document.createElement('div');
     panel.id = 'dashboard-widgets-picker-panel';
     panel.className = 'card widget-picker-panel';
-    const eyeIconHtml = typeof renderIcon === 'function' ? renderIcon('eye', 14) : '👁';
+    const eyeIconHtml = typeof renderIcon === 'function' ? renderIcon('eye', 14) : '<svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 
     const availRowsHtml = availableItems.length > 0
         ? `<div class="widget-picker-list">

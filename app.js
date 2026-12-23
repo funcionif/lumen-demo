@@ -859,7 +859,7 @@ document.addEventListener('click', async (e) => {
             if (attemptCloseModals()) {
                 document.getElementById('profile-modal')?.classList.remove('hidden');
                 document.getElementById('profile-main-view')?.classList.add('hidden');
-                ['profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-lumi-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
+                ['profile-dian-radar-view', 'profile-tax-params-view', 'profile-theme-view', 'profile-widgets-view', 'profile-lumi-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden'));
                 document.getElementById('profile-salary-view')?.classList.remove('hidden');
                 if (typeof renderSalaryUI === 'function') renderSalaryUI(true);
             }
@@ -878,13 +878,28 @@ document.addEventListener('click', async (e) => {
         else if (id === 'drawer-analytics') { if (attemptCloseModals()) { document.getElementById('analytics-modal')?.classList.remove('hidden'); } }
         else if (id === 'drawer-annual') { if (attemptCloseModals()) { document.getElementById('annual-control-modal')?.classList.remove('hidden'); annualViewYear = viewDate.getFullYear(); renderAnnualControlTable(); } }
         else if (id === 'drawer-assets') { if (attemptCloseModals()) { document.getElementById('assets-modal')?.classList.remove('hidden'); renderAssetsBreakdown(); } }
+        else if (id === 'drawer-dian-radar') {
+            if (attemptCloseModals()) {
+                hasUnsavedChanges = false;
+                document.getElementById('profile-modal')?.classList.remove('hidden');
+                document.getElementById('profile-main-view')?.classList.add('hidden');
+                document.querySelectorAll('#profile-modal .profile-body').forEach(v => v.classList.add('hidden'));
+                document.getElementById('profile-dian-radar-view')?.classList.remove('hidden');
+                window.setDianEditorialPane?.('renta', true);
+                renderTaxParamsUI();
+                window.syncProfileDynamicHeader?.();
+            }
+        }
         else if (id === 'drawer-tax') {
             if (attemptCloseModals()) {
+                hasUnsavedChanges = false;
                 document.getElementById('profile-modal')?.classList.remove('hidden');
                 document.getElementById('profile-main-view')?.classList.add('hidden');
                 document.querySelectorAll('#profile-modal .profile-body').forEach(v => v.classList.add('hidden'));
                 document.getElementById('profile-tax-params-view')?.classList.remove('hidden');
+                window.setTaxParamsEditorialPane?.('base', true);
                 renderTaxParamsUI();
+                window.syncProfileDynamicHeader?.();
             }
         }
         else if (id === 'drawer-backup') {
@@ -970,7 +985,7 @@ document.addEventListener('click', async (e) => {
     // 4.5 Copiado de diagnóstico técnico (#btn-copy-bug-diag) gestionado exclusivamente por info.js
 
     // 5. Navegación Dock Inferior, Perfil y Footers de Versión
-    const navBtn = e.target.closest('.nav-item, #profile-trigger-btn, #profile-hero-edit-hint, #menu-rate-app-btn, .profile-menu-btn, #shortcut-to-tax-params-btn, #home-version-btn, #profile-version-btn, #back-from-salary-btn, #back-from-tax-params-btn, #back-from-calc-options-btn, #back-from-theme-btn, #back-from-currency-btn, #back-from-notifications-btn, #back-from-backup-btn, #back-from-security-btn');
+    const navBtn = e.target.closest('.nav-item, #profile-trigger-btn, #profile-hero-edit-hint, #menu-rate-app-btn, .profile-menu-btn, #shortcut-to-tax-params-btn, #shortcut-dian-to-tax-params-btn, #shortcut-tax-to-dian-radar-btn, #home-version-btn, #profile-version-btn, [id^="back-from-"]');
     if (navBtn) {
         const id = navBtn.id;
         if (id === 'nav-home') {
@@ -1004,10 +1019,27 @@ document.addEventListener('click', async (e) => {
             document.getElementById('profile-display-name-input')?.focus();
         });
     }
-    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-accounts-budget-view', 'profile-lumi-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.();
+    else if (id === 'profile-trigger-btn') { if (attemptCloseModals()) { document.getElementById('profile-modal')?.classList.remove('hidden'); document.getElementById('profile-main-view')?.classList.remove('hidden'); ['profile-account-view', 'profile-accounts-budget-view', 'profile-lumi-view', 'profile-salary-view', 'profile-dian-radar-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); window.LumenCalc?.syncProfileMenuSubtitle?.();
     window.LumenViewPerfil?.syncAccountsBudgetUI?.(); window.syncProfileMenuMeta?.(); } }
         else if (id === 'menu-salary-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-salary-view')?.classList.remove('hidden'); renderSalaryUI(true); }
-        else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn') { document.getElementById('profile-salary-view')?.classList.add('hidden'); document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); renderTaxParamsUI(); }
+        else if (id === 'menu-dian-radar-btn' || id === 'shortcut-tax-to-dian-radar-btn') {
+            hasUnsavedChanges = false;
+            document.getElementById('profile-main-view')?.classList.add('hidden');
+            document.querySelectorAll('#profile-modal .profile-body').forEach(v => v.classList.add('hidden'));
+            document.getElementById('profile-dian-radar-view')?.classList.remove('hidden');
+            window.setDianEditorialPane?.('renta', true);
+            renderTaxParamsUI();
+            window.syncProfileDynamicHeader?.();
+        }
+        else if (id === 'menu-tax-params-btn' || id === 'shortcut-to-tax-params-btn' || id === 'shortcut-dian-to-tax-params-btn') {
+            hasUnsavedChanges = false;
+            document.getElementById('profile-main-view')?.classList.add('hidden');
+            document.querySelectorAll('#profile-modal .profile-body').forEach(v => v.classList.add('hidden'));
+            document.getElementById('profile-tax-params-view')?.classList.remove('hidden');
+            window.setTaxParamsEditorialPane?.('base', true);
+            renderTaxParamsUI();
+            window.syncProfileDynamicHeader?.();
+        }
         else if (id === 'menu-accounts-budget-btn') { window.openProfileAccountsBudgetView?.(); }
         else if (id === 'menu-lumi-btn') { window.openProfileLumiView?.(); }
         else if (id === 'menu-calc-options-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-calc-options-view')?.classList.remove('hidden'); window.LumenCalc?.renderCalcOptionsUI?.(); }
@@ -1035,7 +1067,7 @@ document.addEventListener('click', async (e) => {
         else if (id === 'menu-backup-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-backup-view')?.classList.remove('hidden'); }
         else if (id === 'menu-security-btn') { document.getElementById('profile-main-view')?.classList.add('hidden'); document.getElementById('profile-security-view')?.classList.remove('hidden'); syncUserUI(); }
         else if (id === 'menu-rate-app-btn') { window.openRateLumenModal?.(); }
-        else if (id.startsWith('back-from-')) { ['profile-accounts-budget-view', 'profile-salary-view', 'profile-tax-params-view', 'profile-calc-options-view', 'profile-theme-view', 'profile-widgets-view', 'profile-currency-view', 'profile-notifications-view', 'profile-backup-view', 'profile-security-view'].forEach(x => document.getElementById(x)?.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); window.syncProfileMenuMeta?.(); }
+        else if (id.startsWith('back-from-')) { hasUnsavedChanges = false; document.querySelectorAll('#profile-modal .profile-body').forEach(v => v.classList.add('hidden')); document.getElementById('profile-main-view')?.classList.remove('hidden'); window.syncProfileDynamicHeader?.(); window.syncProfileMenuMeta?.(); }
         return;
     }
 
@@ -1068,7 +1100,20 @@ window.syncProfileMenuMeta = () => {
         const yr = taxParams.year || new Date().getFullYear();
         if (taxBadge) taxBadge.textContent = `UVT ${yr}`;
         if (taxSub && taxParams.uvt) {
-            taxSub.textContent = `SMMLV y topes · UVT $\u00A0${Math.round(taxParams.uvt).toLocaleString('es-CO')}`;
+            taxSub.textContent = `UVT $\u00A0${Math.round(taxParams.uvt).toLocaleString('es-CO')} · SMMLV y SFC`;
+        }
+        const dianBadge = document.getElementById('menu-dian-status-badge');
+        const dianSub = document.getElementById('menu-dian-radar-sub');
+        if (dianBadge && typeof checkRentaDeclaration === 'function') {
+            try {
+                const rentaSt = checkRentaDeclaration(yr);
+                dianBadge.textContent = rentaSt.mustDeclare ? `Topes ${yr}` : `Exento ${yr}`;
+                dianBadge.classList.toggle('is-good', !rentaSt.mustDeclare);
+                dianBadge.classList.toggle('is-accent', !!rentaSt.mustDeclare);
+                if (dianSub) {
+                    dianSub.textContent = `Renta ${yr}, Cédula General y Paquete Contador`;
+                }
+            } catch (_) {}
         }
     }
 
@@ -1170,6 +1215,11 @@ window.syncProfileMenuMeta = () => {
             actionLabel: 'Topes y UVT',
             actionSelector: '#shortcut-to-tax-params-btn'
         },
+        'profile-dian-radar-view': {
+            title: 'Radar DIAN y Contador',
+            actionLabel: 'UVT y SFC',
+            actionSelector: '#shortcut-dian-to-tax-params-btn'
+        },
         'profile-tax-params-view': {
             title: 'Parámetros Legales',
             actionLabel: 'Valores base',
@@ -1266,6 +1316,7 @@ window.syncProfileMenuMeta = () => {
         titleEl.textContent = meta.title;
         backBtn.classList.remove('hidden');
         profModal.setAttribute('data-active-subview', activeSub.id);
+    window.syncProfileEditorialHeroes?.(); /* r25 */
 
         const targetAct = meta.actionSelector ? activeSub.querySelector(meta.actionSelector) : null;
         if (meta.actionLabel && targetAct) {
@@ -1279,6 +1330,102 @@ window.syncProfileMenuMeta = () => {
     };
 
     window.syncProfileDynamicHeader = syncProfileDynamicHeader;
+
+    window.syncProfileEditorialHeroes = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return;
+
+        // 1. Hero Moneda y Divisas
+        const usdEl = document.getElementById('curr-hero-usd');
+        const eurEl = document.getElementById('curr-hero-eur');
+        const baseEl = document.getElementById('curr-hero-base');
+        if (usdEl || eurEl || baseEl) {
+            const usdInputVal = parseFloat(String(document.getElementById('rate-usd-input')?.value || '').replace(/\./g, '').replace(',', '.'));
+            const eurInputVal = parseFloat(String(document.getElementById('rate-eur-input')?.value || '').replace(/\./g, '').replace(',', '.'));
+            const usdVal = Number.isFinite(usdInputVal) && usdInputVal > 0 ? usdInputVal : (Number(financeData.exchangeRates?.USD) || 0);
+            const eurVal = Number.isFinite(eurInputVal) && eurInputVal > 0 ? eurInputVal : (Number(financeData.exchangeRates?.EUR) || 0);
+            if (baseEl) baseEl.textContent = 'COP';
+            if (usdEl) usdEl.textContent = usdVal > 0 ? `$ ${Math.round(usdVal).toLocaleString('es-CO')}` : 'Sin fijar';
+            if (eurEl) eurEl.textContent = eurVal > 0 ? `$ ${Math.round(eurVal).toLocaleString('es-CO')}` : 'Sin fijar';
+        }
+
+        // 2. Hero Alertas y Calendario
+        const cycEl = document.getElementById('notif-hero-cycle');
+        const stEl  = document.getElementById('notif-hero-status');
+        const budEl = document.getElementById('notif-hero-budget');
+        if (cycEl || stEl || budEl) {
+            const startDay = typeof getMonthStartDay === 'function' ? getMonthStartDay() : (financeData.preferences?.monthStartDay || 1);
+            const nPrefs = typeof getNotificationPrefs === 'function' ? getNotificationPrefs() : { pushEnabled: true, budgetPct: 85 };
+            if (cycEl) cycEl.textContent = `Día ${startDay}`;
+            if (stEl)  stEl.textContent  = nPrefs.pushEnabled !== false ? 'Activas' : 'Silencio';
+            if (budEl) budEl.textContent = `${Number(nPrefs.budgetPct) || 85}%`;
+        }
+
+        // 3. Hero Copia de Seguridad
+        const lastEl = document.getElementById('backup-hero-last');
+        const cntEl  = document.getElementById('backup-hero-count');
+        if (lastEl || cntEl) {
+            const lastTs = Number(financeData.lastBackupDate) || 0;
+            let whenTxt = 'Sin copia';
+            if (lastTs > 0) {
+                const d = Math.floor((Date.now() - lastTs) / 86400000);
+                whenTxt = d <= 0 ? 'Hoy' : (d === 1 ? 'Ayer' : `Hace ${d}d`);
+            }
+            const activeCount = Array.isArray(financeData.transactions)
+                ? financeData.transactions.filter(t => t && !t.isDeleted).length
+                : 0;
+            if (lastEl) lastEl.textContent = whenTxt;
+            if (cntEl)  cntEl.textContent  = `${activeCount} mov.`;
+        }
+
+        // 4. Reubicar "Estadísticas de uso anónimas" (cualquier clase/wrapper) en fila plana arriba de Zona de Peligro
+        const secView = document.getElementById('profile-security-view');
+        const privSec = document.getElementById('security-privacy-section');
+        const privSlot = document.getElementById('security-privacy-slot');
+        if (secView && privSec && privSlot) {
+            const checks = Array.from(secView.querySelectorAll('input[type="checkbox"]'));
+            let foundRow = null;
+            for (const chk of checks) {
+                let node = chk.parentElement;
+                while (node && node !== secView) {
+                    const txt = node.textContent || '';
+                    if (/estad[ií]sticas\s+de\s+uso\s+an[oó]nimas/i.test(txt) && txt.length < 280) {
+                        foundRow = node;
+                        break;
+                    }
+                    node = node.parentElement;
+                }
+                if (foundRow) break;
+            }
+            if (foundRow) {
+                if (foundRow.parentElement !== privSlot) {
+                    foundRow.classList.add('pe-flat-row');
+                    foundRow.removeAttribute('style');
+                    privSlot.appendChild(foundRow);
+                }
+                privSec.classList.remove('hidden');
+            }
+            if (!secView.dataset.telRelocObs) {
+                secView.dataset.telRelocObs = '1';
+                new MutationObserver(() => {
+                    if (privSlot.children.length === 0) {
+                        setTimeout(() => window.syncProfileEditorialHeroes?.(), 30);
+                    }
+                }).observe(secView, { childList: true, subtree: true });
+            }
+        }
+    };
+
+    // Ejecutar sincronizacion al abrir subvistas y al modificar tasas/notificaciones
+    document.addEventListener('click', (ev) => {
+        if (ev.target?.closest?.('#menu-currency-btn, #menu-notifications-btn, #menu-backup-btn, #menu-security-btn, #drawer-backup')) {
+            setTimeout(() => window.syncProfileEditorialHeroes?.(), 40);
+        }
+    });
+    ['rate-usd-input', 'rate-eur-input', 'pref-month-start-day', 'notif-push-enabled', 'notif-budget-pct'].forEach((id) => {
+        const el = document.getElementById(id);
+        el?.addEventListener('input', () => window.syncProfileEditorialHeroes?.());
+        el?.addEventListener('change', () => window.syncProfileEditorialHeroes?.());
+    });
 
     document.getElementById('profile-header-back-btn')?.addEventListener('click', (ev) => {
         ev.preventDefault();
@@ -1339,6 +1486,51 @@ window.syncProfileMenuMeta = () => {
     syncProfileDynamicHeader();
 
     // Selector editorial de 2 pestañas en Nómina y Prestaciones (Mi Desprendible · Configurar)
+    const dianViewEl = document.getElementById('profile-dian-radar-view');
+    const dianSwEl = document.getElementById('dian-editorial-switcher');
+    if (dianViewEl && dianSwEl && !dianSwEl.dataset.bound) {
+        dianSwEl.dataset.bound = '1';
+        const setDianPane = (paneName, scrollTop = false) => {
+            const target = (paneName === 'compare' || paneName === 'accountant') ? paneName : 'renta';
+            dianViewEl.setAttribute('data-dian-pane', target);
+            dianSwEl.querySelectorAll('[data-dian-pane]').forEach((btn) => {
+                const isAct = btn.getAttribute('data-dian-pane') === target;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+            if (target === 'accountant') window.injectAccountantPackageCard?.();
+            if (scrollTop) dianViewEl.scrollTop = 0;
+        };
+        window.setDianEditorialPane = setDianPane;
+        dianSwEl.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-dian-pane]');
+            if (!btn) return;
+            setDianPane(btn.getAttribute('data-dian-pane'), true);
+        });
+    }
+
+    const taxViewEl = document.getElementById('profile-tax-params-view');
+    const taxSwEl = document.getElementById('tax-params-editorial-switcher');
+    if (taxViewEl && taxSwEl && !taxSwEl.dataset.bound) {
+        taxSwEl.dataset.bound = '1';
+        const setTaxPane = (paneName, scrollTop = false) => {
+            const target = (paneName === 'sfc' || paneName === 'caps') ? paneName : 'base';
+            taxViewEl.setAttribute('data-tax-pane', target);
+            taxSwEl.querySelectorAll('[data-tax-pane]').forEach((btn) => {
+                const isAct = btn.getAttribute('data-tax-pane') === target;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+            if (scrollTop) taxViewEl.scrollTop = 0;
+        };
+        window.setTaxParamsEditorialPane = setTaxPane;
+        taxSwEl.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-tax-pane]');
+            if (!btn) return;
+            setTaxPane(btn.getAttribute('data-tax-pane'), true);
+        });
+    }
+
     const salaryView = document.getElementById('profile-salary-view');
     const salaryForm = document.getElementById('salary-config-form');
     if (salaryView && salaryForm && !document.getElementById('salary-editorial-switcher')) {
@@ -2329,29 +2521,13 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
     }
 
     if (toAccountSelect) {
-        toAccountSelect.innerHTML = buildOptionsHtml(true, true, false);
+        toAccountSelect.innerHTML = '<option value="">Seleccionar destino...</option>' + buildOptionsHtml(true, true, false);
         const fromIdStr = String(accountSelect.value || '');
-        const hasValidPrevTo = prevTo && Array.from(toAccountSelect.options).some(o => o.value === String(prevTo));
+        const hasValidPrevTo = Boolean(prevTo) && Array.from(toAccountSelect.options).some(o => o.value === String(prevTo));
         if (hasValidPrevTo && (editTxId || !isTransfer || String(prevTo) !== fromIdStr)) {
             toAccountSelect.value = String(prevTo);
-        } else if (isTransfer) {
-            const pickDistinctTarget = () => {
-                const opts = Array.from(toAccountSelect.options).map(o => o.value).filter(v => v && String(v) !== fromIdStr);
-                if (opts.length === 0) return '';
-                const fromIsAsset = standardAssets.some(a => String(a.id) === fromIdStr);
-                if (fromIsAsset) {
-                    const debtOrCardWithBal = [...cards, ...revolvingDebts, ...activeFixedDebts]
-                        .find(a => opts.includes(String(a.id)) && round2(currentBalances[a.id] || 0) > 0);
-                    if (debtOrCardWithBal) return String(debtOrCardWithBal.id);
-                }
-                const otherAsset = standardAssets.find(a => opts.includes(String(a.id)));
-                if (otherAsset) return String(otherAsset.id);
-                const firstPocket = pockets.find(p => opts.includes(String(p.id)));
-                if (firstPocket) return String(firstPocket.id);
-                return opts[0];
-            };
-            const bestTo = pickDistinctTarget();
-            if (bestTo) toAccountSelect.value = bestTo;
+        } else {
+            toAccountSelect.value = '';
         }
     }
 };
@@ -2500,10 +2676,13 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
         'drawer-assets': 'expert',
         'drawer-credit-sim': 'expert',
         'drawer-credit-compare': 'expert',
-        'drawer-portfolio-buyout': 'expert',
+        'drawer-portfolio-buyout': 'intermediate',
+        'drawer-debt-refinance': 'intermediate',
+        'drawer-credit-score': 'intermediate',
         'drawer-gmf-calc': 'expert',
-        'open-portfolio-buyout-from-debts': 'expert',
+        'open-portfolio-buyout-from-debts': 'intermediate',
         'drawer-salary': 'expert',
+        'drawer-dian-radar': 'expert',
         'drawer-tax': 'expert',
         'drawer-annual': 'expert',
         'drawer-annual-control': 'expert',
@@ -2513,6 +2692,7 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
 
         // Mi Perfil (#profile-modal)
         'menu-salary-btn': 'intermediate',
+        'menu-dian-radar-btn': 'expert',
         'menu-tax-params-btn': 'expert',
         'menu-calc-options-btn': 'expert',
         'currency-rates-form': 'expert',
@@ -2570,7 +2750,7 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
             shortLabel: 'Intermedio',
             label: 'Modo Intermedio',
             drawerCta: 'Ampliar',
-            cardNote: 'Modo Intermedio activo. Suma cuotas, recurrentes, calendario, modo viaje y 4 asesores.'
+            cardNote: 'Modo Intermedio activo. Suma cuotas, recurrentes, calendario, modo viaje y 7 asesores.'
         }),
         expert: Object.freeze({
             shortLabel: 'Experto',
@@ -2893,10 +3073,10 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
             exp: 'Las 7 tarjetas (+ Patrimonio Neto, Hoja de Balance y #Tags), PDF Ejecutivo, Paquete Contador DIAN e Importar CSV.'
         },
         {
-            title: '14. Asesores y Simuladores (8)',
+            title: '14. Asesores y Simuladores (10)',
             ess: 'Resumen de Cierre del Mes.',
-            int: '4 asesores: ¿Con qué tarjeta pago?, Compra Inteligente, Calculadora de Ahorro y Resumen del Mes.',
-            exp: 'Los 8 completos (+ Simulador de Crédito, Banco A vs. Banco B, Compra de Cartera y Calculadora del 4x1000).'
+            int: '7 asesores: ¿Con qué tarjeta pago?, Compra Inteligente, Refinanciación, Compra de Cartera, Perfil Crediticio, Calculadora de Ahorro y Resumen del Mes.',
+            exp: 'Los 10 completos (+ Simulador de Crédito, Banco A vs. Banco B y Simulador/Ruteador del 4x1000).'
         },
         {
             title: '15. Nómina CO, DIAN y Activos Fijos',
@@ -3198,3 +3378,132 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
         runBootModeSync();
     }
 })();
+
+/* === LUMEN R26: UNIVERSAL SCROLL RESET + SURCHARGE IN DRAWER === */
+(() => {
+    // 0. Limpiar registro tecnico de errores de compilaciones anteriores (evita mostrar logs viejos ya corregidos)
+    try {
+        const CUR_BUILD_TAG = '2.3.2';
+        if (localStorage.getItem('lumen_diag_build_ver') !== CUR_BUILD_TAG) {
+            window.LumenSecurity?.clearTechErrorLog?.();
+            try { localStorage.removeItem('lumen_tech_diag_v1'); } catch (_) {}
+            Object.keys(localStorage).forEach((k) => {
+                if (/^lumen.*(diag|err|error)/i.test(k) && k !== 'lumen_diag_build_ver') {
+                    try { localStorage.removeItem(k); } catch (_) {}
+                }
+            });
+            localStorage.setItem('lumen_diag_build_ver', CUR_BUILD_TAG);
+        }
+    } catch (_) {}
+
+    // 1. Reset silencioso de scroll: se ejecuta SOLO cuando la ventana YA quedo oculta (cero auto-scroll visible al cerrar)
+    //    y al reabrir #profile-modal reinicia #profile-main-view antes del primer pintado.
+    const SCROLL_CHILD_SEL = '.modal-content, .sim-sheet-body, .tx-form-scroll, .profile-body, .profile-menu-list, .bento-picker-scroll, .full-cal-scroll, .qs-wizard-body, .qs-body-scroll, #account-detail-view, #accounts-list-view';
+    const resetElScrollQuiet = (rootEl) => {
+        if (!rootEl || rootEl.id === 'lumen-assistant-modal') return;
+        if (typeof rootEl.scrollTop === 'number' && rootEl.scrollTop !== 0) rootEl.scrollTop = 0;
+        rootEl.querySelectorAll(SCROLL_CHILD_SEL).forEach((sc) => {
+            if (sc.closest('#lumen-assistant-modal')) return;
+            if (sc.scrollTop !== 0) sc.scrollTop = 0;
+        });
+    };
+
+    const trackedScrollNodes = new WeakMap();
+    const scrollClassObs = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+            const el = m.target;
+            if (!el || el.nodeType !== 1 || el.id === 'lumen-assistant-modal') continue;
+            const wasHidden = trackedScrollNodes.get(el);
+            const isHidden = el.classList.contains('hidden');
+            if (wasHidden !== isHidden) {
+                trackedScrollNodes.set(el, isHidden);
+                if (isHidden) {
+                    // Al ocultarse ya no se ve: dejar todo en 0 para la proxima apertura
+                    resetElScrollQuiet(el);
+                } else {
+                    // Al abrirse, corregir sincronamente en el mismo tick (sin rAF visible)
+                    resetElScrollQuiet(el);
+                }
+            }
+        }
+    });
+
+    const observeScrollLayer = (el) => {
+        if (!el || el.nodeType !== 1 || el.id === 'lumen-assistant-modal' || trackedScrollNodes.has(el)) return;
+        trackedScrollNodes.set(el, el.classList.contains('hidden'));
+        scrollClassObs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    };
+
+    const bindAllScrollLayers = () => {
+        document.querySelectorAll('.modal, #profile-modal .profile-body, #profile-main-view, #account-detail-view, #accounts-list-view').forEach(observeScrollLayer);
+    };
+    bindAllScrollLayers();
+
+    if (document.body) {
+        new MutationObserver((muts) => {
+            for (const m of muts) {
+                m.addedNodes.forEach((n) => {
+                    if (n && n.nodeType === 1 && n.classList?.contains('modal')) {
+                        observeScrollLayer(n);
+                    }
+                });
+            }
+        }).observe(document.body, { childList: true });
+    }
+    const profContentForScroll = document.querySelector('#profile-modal .modal-content');
+    if (profContentForScroll) {
+        new MutationObserver((muts) => {
+            for (const m of muts) {
+                m.addedNodes.forEach((n) => {
+                    if (n && n.nodeType === 1 && n.classList?.contains('profile-body')) {
+                        observeScrollLayer(n);
+                    }
+                });
+            }
+        }).observe(profContentForScroll, { childList: true });
+    }
+
+    // 2. Reubicar "#tx-expense-surcharge-box" dentro de "Opciones adicionales" para despejar el registro rapido
+    const relocateExpenseSurchargeIntoDrawer = () => {
+        const surBox = document.getElementById('tx-expense-surcharge-box');
+        const advBody = document.querySelector('#transaction-modal .tx-advanced-drawer-body');
+        if (surBox && advBody && !advBody.contains(surBox)) {
+            let grp = document.getElementById('tx-adv-surcharge-group');
+            if (!grp) {
+                grp = document.createElement('div');
+                grp.id = 'tx-adv-surcharge-group';
+                grp.className = 'tx-adv-group';
+                advBody.appendChild(grp);
+            }
+            grp.appendChild(surBox);
+        }
+        const grpEl = document.getElementById('tx-adv-surcharge-group');
+        if (grpEl && surBox) {
+            const isExp = (document.getElementById('type')?.value || 'expense') === 'expense';
+            grpEl.classList.toggle('hidden', !isExp);
+        }
+    };
+
+    const scheduleRelocate = () => setTimeout(relocateExpenseSurchargeIntoDrawer, 40);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleRelocate, { once: true });
+    } else {
+        scheduleRelocate();
+    }
+    document.addEventListener('lumen:tx-modal-open', scheduleRelocate);
+    document.getElementById('type')?.addEventListener('change', scheduleRelocate);
+
+    // 3. Refrescar Hero Card de Moneda tras Guardar Valores o Consultar USD/EUR
+    document.getElementById('btn-save-rates')?.addEventListener('click', () => setTimeout(() => window.syncProfileEditorialHeroes?.(), 60));
+    document.getElementById('btn-sync-rates')?.addEventListener('click', () => {
+        setTimeout(() => window.syncProfileEditorialHeroes?.(), 900);
+        setTimeout(() => window.syncProfileEditorialHeroes?.(), 2600);
+    });
+})();
+
+window.addEventListener('lumen:autocomplete-cleared', () => {
+    ['tx-freq-desc-chips', 'tx-recent-merchants-chips'].forEach((cid) => {
+        const el = document.getElementById(cid);
+        if (el) { el.innerHTML = ''; el.classList.add('hidden'); }
+    });
+});

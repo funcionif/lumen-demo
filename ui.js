@@ -1715,24 +1715,45 @@
     };
 
     // --- 7. EVENTOS GLOBALES DE SINCRONIZACION Y PURGA DE BOVEDA ---
+    let _r31ThemeUiDirty = false;
+    let _r31ThemeProfileObsBound = false;
+    const _r31FlushThemeHeavyViews = () => {
+        if (!_r31ThemeUiDirty) return;
+        _r31ThemeUiDirty = false;
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+        if (typeof globalThis.updateDashboard === 'function') {
+            try { globalThis.updateDashboard(); } catch (_) {}
+        }
+        const cardsModal = document.getElementById('cards-modal');
+        if (cardsModal && !cardsModal.classList.contains('hidden') && typeof globalThis.renderCardsBreakdown === 'function') {
+            const liveBals = (typeof currentBalances === 'object' && currentBalances) ? currentBalances : (globalThis.currentBalances || {});
+            try { globalThis.renderCardsBreakdown(liveBals); } catch (_) {}
+        }
+        if (typeof globalThis.renderBudgetView === 'function' && document.body?.classList.contains('budget-view-active')) {
+            try { globalThis.renderBudgetView(); } catch (_) {}
+        }
+    };
+
     globalThis.addEventListener?.('lumen:theme-updated', () => {
         const entityModal = document.getElementById('lumen-entity-color-modal');
         if (entityModal && !entityModal.classList.contains('hidden')) {
             entityModal.classList.add('hidden');
         }
-        if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
-            if (typeof globalThis.updateDashboard === 'function') {
-                try { globalThis.updateDashboard(); } catch (_) {}
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+        _r31ThemeUiDirty = true;
+        const profModal = document.getElementById('profile-modal');
+        if (profModal && !profModal.classList.contains('hidden')) {
+            if (!_r31ThemeProfileObsBound && typeof MutationObserver === 'function') {
+                _r31ThemeProfileObsBound = true;
+                new MutationObserver(() => {
+                    if (profModal.classList.contains('hidden') && _r31ThemeUiDirty) {
+                        requestAnimationFrame(_r31FlushThemeHeavyViews);
+                    }
+                }).observe(profModal, { attributes: true, attributeFilter: ['class'] });
             }
-            const cardsModal = document.getElementById('cards-modal');
-            if (cardsModal && !cardsModal.classList.contains('hidden') && typeof globalThis.renderCardsBreakdown === 'function') {
-                const liveBals = (typeof currentBalances === 'object' && currentBalances) ? currentBalances : (globalThis.currentBalances || {});
-                try { globalThis.renderCardsBreakdown(liveBals); } catch (_) {}
-            }
-            if (typeof globalThis.renderBudgetView === 'function' && document.body?.classList.contains('budget-view-active')) {
-                try { globalThis.renderBudgetView(); } catch (_) {}
-            }
+            return;
         }
+        _r31FlushThemeHeavyViews();
     });
 
     globalThis.addEventListener?.('lumen:vault-locked', () => {

@@ -382,12 +382,9 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const fromVal = String(accSel.value || '');
         const toVal = String(toAccSel.value || '');
 
-        if (!editId && fromVal && fromVal === toVal) {
-            const altOpt = Array.from(toAccSel.options).find(o => o.value && String(o.value) !== fromVal);
-            if (altOpt) {
-                toAccSel.value = altOpt.value;
-                toAccSel.dispatchEvent(new Event('change', { bubbles: true }));
-            }
+        if (!editId && fromVal && toVal && fromVal === toVal) {
+            toAccSel.value = '';
+            toAccSel.dispatchEvent(new Event('change', { bubbles: true }));
         }
     };
 
@@ -474,6 +471,8 @@ document.addEventListener('lumen:tx-modal-open', () => {
         autoSuggestedPending = false;
         setTimeout(syncPendingUIFromStatus, 20);
     });
+
+    document.addEventListener('lumen:tx-modal-close', () => { if (toAccSel) toAccSel.value = ''; });
 
     document.addEventListener('lumen:tx-modal-open', () => {
         userTouchedPending = false;

@@ -7,11 +7,13 @@
     'use strict';
 
     const DEFAULT_CALC_OPTIONS = Object.freeze({
-        cardAmortMethod: 'german',          // 'german' (Abono fijo a capital CO) | 'french' (Cuota fija)
-        oneInstallmentZeroInterest: true,   // true: 1 cuota al 0% al corte | false: causa interés
-        cardUnassignedPaymentRule: 'fifo',  // 'fifo' (Más antigua primero) | 'single_first' (1 cuota primero)
-        cdtYearBase: 360,                   // 360 (Año comercial) | 365 (Año calendario)
-        gmfRoundToPeso: true                // true: redondea 4x1000 al peso entero | false: 2 decimales
+        cardAmortMethod: 'german',             // 'german' (Abono fijo a capital CO) | 'french' (Cuota fija)
+        oneInstallmentZeroInterest: true,      // true: 1 cuota al 0% al corte | false: causa interés
+        cardUnassignedPaymentRule: 'fifo',     // 'fifo' (Más antigua primero) | 'single_first' (1 cuota primero)
+        creditInterestDayCount: '30_360',      // '30_360' (Mes comercial) | 'act_365' (Días exactos compra/corte)
+        revolvingFianzaMode: 'per_installment',// 'per_installment' (Fianza/N sin interés · BNPL) | 'capitalize' (Al capital)
+        cdtYearBase: 360,                      // 360 (Año comercial) | 365 (Año calendario)
+        gmfRoundToPeso: true                   // true: redondea 4x1000 al peso entero | false: 2 decimales
     });
 
     const round2 = (n) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
@@ -34,6 +36,8 @@
             cardAmortMethod: src.cardAmortMethod === 'french' ? 'french' : 'german',
             oneInstallmentZeroInterest: src.oneInstallmentZeroInterest !== false,
             cardUnassignedPaymentRule: src.cardUnassignedPaymentRule === 'single_first' ? 'single_first' : 'fifo',
+            creditInterestDayCount: src.creditInterestDayCount === 'act_365' ? 'act_365' : '30_360',
+            revolvingFianzaMode: src.revolvingFianzaMode === 'capitalize' ? 'capitalize' : 'per_installment',
             cdtYearBase: Number(src.cdtYearBase) === 365 ? 365 : 360,
             gmfRoundToPeso: src.gmfRoundToPeso !== false
         };
@@ -68,6 +72,18 @@
         const override = card && card.unassignedPaymentRule;
         if (override === 'fifo' || override === 'single_first') return override;
         return getCalcOptions().cardUnassignedPaymentRule;
+    };
+
+    const resolveCreditInterestDayCount = (acc) => {
+        const override = acc && acc.interestDayCount;
+        if (override === '30_360' || override === 'act_365') return override;
+        return getCalcOptions().creditInterestDayCount;
+    };
+
+    const resolveRevolvingFianzaMode = (acc) => {
+        const override = acc && acc.revolvingFianzaMode;
+        if (override === 'per_installment' || override === 'capitalize') return override;
+        return getCalcOptions().revolvingFianzaMode;
     };
 
     const isOneInstallmentZeroInterest = (card) => {
@@ -269,7 +285,8 @@
         if (taxableAccs.length > 1 && pesoCount > 0 && pesoCount < taxableAccs.length) {
             gmfTxt = `4×1000 mixto (${pesoCount}/${taxableAccs.length})`;
         }
-        subEl.textContent = `${methodTxt} · CDT ${opts.cdtYearBase}d · ${gmfTxt}`;
+        const dayTxt = opts.creditInterestDayCount === 'act_365' ? ' \u00B7 Act/365' : '';
+        subEl.textContent = `${methodTxt}${dayTxt} \u00B7 CDT ${opts.cdtYearBase}d \u00B7 ${gmfTxt}`;
     };
 
     const saveCalcOptions = (nextPartial, accountRoundBoolMap = null) => {
@@ -391,6 +408,10 @@
         paintChoiceCard(view.querySelector('[data-amort-choice="french"]'), draftOptions.cardAmortMethod === 'french');
         paintChoiceCard(view.querySelector('[data-unassigned-choice="fifo"]'), draftOptions.cardUnassignedPaymentRule === 'fifo');
         paintChoiceCard(view.querySelector('[data-unassigned-choice="single_first"]'), draftOptions.cardUnassignedPaymentRule === 'single_first');
+        paintChoiceCard(view.querySelector('[data-daycount-choice="30_360"]'), draftOptions.creditInterestDayCount !== 'act_365');
+        paintChoiceCard(view.querySelector('[data-daycount-choice="act_365"]'), draftOptions.creditInterestDayCount === 'act_365');
+        paintChoiceCard(view.querySelector('[data-fianza-mode-choice="per_installment"]'), draftOptions.revolvingFianzaMode !== 'capitalize');
+        paintChoiceCard(view.querySelector('[data-fianza-mode-choice="capitalize"]'), draftOptions.revolvingFianzaMode === 'capitalize');
         paintChoiceCard(view.querySelector('[data-cdt-choice="360"]'), draftOptions.cdtYearBase === 360);
         paintChoiceCard(view.querySelector('[data-cdt-choice="365"]'), draftOptions.cdtYearBase === 365);
         paintChoiceCard(view.querySelector('[data-gmf-round="true"]'), draftOptions.gmfRoundToPeso === true);
@@ -436,6 +457,22 @@
                 draftOptions.cardUnassignedPaymentRule = btn.getAttribute('data-unassigned-choice') === 'single_first' ? 'single_first' : 'fifo';
                 refreshCalcOptionsViewUI();
             });
+
+        view.querySelectorAll('[data-daycount-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!draftOptions) draftOptions = getCalcOptions();
+                draftOptions.creditInterestDayCount = btn.getAttribute('data-daycount-choice') === 'act_365' ? 'act_365' : '30_360';
+                refreshCalcOptionsViewUI();
+            });
+        });
+
+        view.querySelectorAll('[data-fianza-mode-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!draftOptions) draftOptions = getCalcOptions();
+                draftOptions.revolvingFianzaMode = btn.getAttribute('data-fianza-mode-choice') === 'capitalize' ? 'capitalize' : 'per_installment';
+                refreshCalcOptionsViewUI();
+            });
+        });
         });
 
         view.querySelectorAll('[data-cdt-choice]').forEach((btn) => {
@@ -591,6 +628,8 @@
 
     const openGmfCalculatorModal = () => {
         if (document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) return;
+        window.LumenAppCdtLumi?.cancelPendingLumiReply?.(false);
+        document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
         const openedFromDrawer = !!(document.getElementById('side-drawer') && !document.getElementById('side-drawer').classList.contains('closed'));
         if (typeof window.closeSideDrawer === 'function') {
             try { window.closeSideDrawer(); } catch (_) {}
@@ -932,6 +971,78 @@
                 closeGmfCalculatorModal();
                 window.openOmniModal({ type: 'transfer', amount: formatInputMoney(amtToUse) });
             });
+
+            // Ruteador real contra tus cuentas líquidas y topes exentos del mes (350 / 65 UVT)
+            try {
+                if (rawAmt > 0 && typeof financeData !== 'undefined' && Array.isArray(financeData.customAccounts) && typeof window.getGmfAccountInfo === 'function') {
+                    const isPriv = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+                    const escR = window.escapeHtml || ((s) => String(s ?? ''));
+                    const refDt = (typeof currentDate !== 'undefined' && currentDate) ? currentDate : new Date();
+                    const calMId = `${refDt.getFullYear()}-${String(refDt.getMonth() + 1).padStart(2, '0')}`;
+                    const liveBals = (typeof currentBalances !== 'undefined' && currentBalances) ? currentBalances : {};
+                    const amtEff = st.mode === 'included' ? res.base : rawAmt;
+
+                    const evaluatedAccs = financeData.customAccounts
+                        .filter(a => a && a.category === 'asset' && !a.isArchived && !String(a.id || '').startsWith('CxC_'))
+                        .map(acc => {
+                            const info = window.getGmfAccountInfo(acc);
+                            const bal = round2(liveBals[acc.id] || 0);
+                            const hasFunds = bal >= amtEff - 0.01;
+                            const cleanName = typeof window.stripLeadingEmoji === 'function' ? window.stripLeadingEmoji(acc.name || acc.id) : String(acc.name || acc.id);
+                            let taxToday = 0;
+                            let ruleTag = 'Sin 4×1000';
+                            if (info && info.applies) {
+                                if (info.isExempt && info.monthlyCapCop > 0 && typeof window.getMonthlyGmfUsedOutflows === 'function') {
+                                    const used = window.getMonthlyGmfUsedOutflows(acc.id, calMId);
+                                    const remExempt = Math.max(0, round2(info.monthlyCapCop - used));
+                                    const taxablePart = Math.max(0, round2(amtEff - remExempt));
+                                    taxToday = taxablePart > 0 ? calculateGMF(taxablePart, 'add', { roundToPeso: st.roundToPeso, perThousand: 4 }).tax : 0;
+                                    ruleTag = taxablePart <= 0
+                                        ? `Exenta (${Number(info.capUvt) || 0} UVT · libre ${isPriv ? '$ ****' : formatCop(remExempt, 0)})`
+                                        : `Excede tope libre por ${isPriv ? '$ ****' : formatCop(taxablePart, 0)}`;
+                                } else {
+                                    taxToday = calculateGMF(amtEff, 'add', { roundToPeso: st.roundToPeso, perThousand: 4 }).tax;
+                                    ruleTag = 'Gravada 4×1000';
+                                }
+                            }
+                            return { id: acc.id, name: cleanName, bal, hasFunds, taxToday: round2(taxToday), ruleTag };
+                        })
+                        .sort((a, b) => (a.hasFunds !== b.hasFunds ? (a.hasFunds ? -1 : 1) : (a.taxToday - b.taxToday || b.bal - a.bal)));
+
+                    if (evaluatedAccs.length > 0) {
+                        const topList = evaluatedAccs.slice(0, 4);
+                        const bestAcc = topList[0];
+                        const routerHtml = `
+                            <div class="glass-sub-box" style="margin-top:9px; padding:11px; border-radius:14px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px;">
+                                    <span style="font-size:0.625rem; font-weight:800; text-transform:uppercase; letter-spacing:0.35px; color:var(--text-muted);">Ruteador con tus cuentas hoy</span>
+                                    <small style="font-size:0.625rem; color:var(--text-muted);">GMF estimado al 4×1000</small>
+                                </div>
+                                <div style="display:flex; flex-direction:column; gap:6px;">
+                                    ${topList.map((it, idx) => {
+                                        const isBest = idx === 0 && it.hasFunds;
+                                        const taxColor = it.taxToday <= 0 ? 'var(--sem-income, var(--positive))' : 'var(--sem-danger, var(--negative))';
+                                        return `
+                                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 9px; border-radius:10px; background:var(--surface-card, var(--bg-card)); border:1px solid ${isBest ? 'var(--accent)' : 'var(--border-color)'};">
+                                                <div style="min-width:0; flex:1;">
+                                                    <strong style="display:block; font-size:0.7344rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escR(it.name)}${isBest ? ' · Mejor ruta' : ''}</strong>
+                                                    <small style="display:block; font-size:0.625rem; color:var(--text-muted);">${escR(it.ruleTag)}${!it.hasFunds ? ' · Saldo insuficiente' : ''}</small>
+                                                </div>
+                                                <strong class="privacy-sensitive" style="font-size:0.75rem; color:${taxColor}; white-space:nowrap;">${it.taxToday <= 0 ? '$ 0' : formatCop(it.taxToday, dec)}</strong>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                                <div class="lumen-notice is-compact" role="note" style="margin-top:8px;">
+                                    <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                                    <div><b>Aviso referencial:</b> Calculado con los saldos y marcaciones de exención ingresados manualmente en Lumen. Verifica tu tope oficial con tu entidad.</div>
+                                </div>
+                            </div>
+                        `;
+                        compareBox.insertAdjacentHTML('beforeend', routerHtml);
+                    }
+                }
+            } catch (_) {}
         };
 
         modalEl.classList.remove('hidden');
@@ -946,7 +1057,7 @@
         }
     }, true);
 
-    window.addEventListener('lumen:vault-locked', () => {
+    if (typeof window.addEventListener === 'function') window.addEventListener('lumen:vault-locked', () => {
         const modalEl = document.getElementById('gmf-calculator-modal');
         if (modalEl) {
             modalEl._lastCopySummary = '';
@@ -968,6 +1079,8 @@
         resolveAccountGmfRoundToPeso,
         resolveCardAmortMethod,
         resolveCardUnassignedPaymentRule,
+        resolveCreditInterestDayCount,
+        resolveRevolvingFianzaMode,
         isOneInstallmentZeroInterest,
         getCardAmortLabel,
         toMonthlyRate,
@@ -980,6 +1093,7 @@
         openGmfCalculatorModal,
         closeGmfCalculatorModal
     });
+    window.openGmfCalculatorFlow = () => openGmfCalculatorModal();
 
     const init = () => {
         bindCalcOptionsViewOnce();
@@ -991,4 +1105,160 @@
     } else {
         init();
     }
+})();
+
+// === EXTENSION V2.3.1.1-r6: AMORTIZACION EXACTA AL CENTAVO Y SETTLEMENT COMPLETO ===
+(() => {
+    'use strict';
+    const r2 = (n) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+    const toMR = (rate, rateType = 'monthly') => {
+        const r = Number(rate) || 0;
+        if (r <= 0) return 0;
+        return rateType === 'annual' ? (Math.pow(1 + (r / 100), 1 / 12) - 1) : (r / 100);
+    };
+
+    const calculateAmortizationExact = (principal, periods, rate, rateType = 'monthly', method = 'french') => {
+        const p = r2(Math.max(0, Number(principal) || 0));
+        const n = Math.max(0, parseInt(periods, 10) || 0);
+        const monthlyRate = toMR(rate, rateType);
+        const resolvedMethod = method === 'german' ? 'german' : 'french';
+
+        if (p <= 0 || n <= 0) {
+            return { payment: 0, schedule: [], monthlyRate, totalInterest: 0, totalWithInterest: p };
+        }
+
+        const schedule = [];
+        let balance = p;
+        let totalInterest = 0;
+
+        if (resolvedMethod === 'german') {
+            const fixedPrincipal = r2(p / n);
+            for (let i = 1; i <= n; i++) {
+                const interest = r2(balance * monthlyRate);
+                const principalPayment = i === n ? r2(balance) : Math.min(r2(balance), fixedPrincipal);
+                const periodPayment = r2(principalPayment + interest);
+                balance = Math.max(0, r2(balance - principalPayment));
+                totalInterest = r2(totalInterest + interest);
+                schedule.push({
+                    period: i,
+                    payment: periodPayment,
+                    principal: principalPayment,
+                    interest,
+                    balance
+                });
+            }
+            return {
+                payment: schedule[0] ? schedule[0].payment : 0,
+                schedule,
+                monthlyRate,
+                totalInterest,
+                totalWithInterest: r2(p + totalInterest)
+            };
+        }
+
+        const rawPay = monthlyRate > 0
+            ? (p * (monthlyRate * Math.pow(1 + monthlyRate, n)) / (Math.pow(1 + monthlyRate, n) - 1))
+            : (p / n);
+        const basePayment = r2(rawPay);
+
+        for (let i = 1; i <= n; i++) {
+            const interest = r2(balance * monthlyRate);
+            const principalPayment = i === n
+                ? r2(balance)
+                : Math.min(r2(balance), Math.max(0, r2(basePayment - interest)));
+            const periodPayment = r2(principalPayment + interest);
+            balance = Math.max(0, r2(balance - principalPayment));
+            totalInterest = r2(totalInterest + interest);
+            schedule.push({
+                period: i,
+                payment: periodPayment,
+                principal: principalPayment,
+                interest,
+                balance
+            });
+        }
+
+        return {
+            payment: basePayment,
+            schedule,
+            monthlyRate,
+            totalInterest,
+            totalWithInterest: r2(p + totalInterest)
+        };
+    };
+
+    const reconcileTotalToBuckets = ({
+        typedTotal = 0,
+        principal = 0,
+        interest = 0,
+        extraFees = 0,
+        routeDiffTo = 'interest'
+    } = {}) => {
+        const target = Math.max(0, r2(typedTotal));
+        const buckets = {
+            principal: Math.max(0, r2(principal)),
+            interest: Math.max(0, r2(interest)),
+            extraFees: Math.max(0, r2(extraFees))
+        };
+        const orderMap = {
+            interest: ['interest', 'extraFees', 'principal'],
+            extraFees: ['extraFees', 'interest', 'principal'],
+            principal: ['principal', 'interest', 'extraFees']
+        };
+        const order = orderMap[routeDiffTo] || orderMap.interest;
+        const currentSum = r2(buckets.principal + buckets.interest + buckets.extraFees);
+        const diff = r2(target - currentSum);
+
+        if (diff >= 0) {
+            buckets[order[0]] = r2(buckets[order[0]] + diff);
+        } else {
+            let remNeg = r2(-diff);
+            for (let idx = 0; idx < order.length && remNeg > 0; idx++) {
+                const key = order[idx];
+                const take = Math.min(buckets[key], remNeg);
+                buckets[key] = r2(buckets[key] - take);
+                remNeg = r2(remNeg - take);
+            }
+        }
+
+        return {
+            principal: buckets.principal,
+            interest: buckets.interest,
+            extraFees: buckets.extraFees,
+            total: r2(buckets.principal + buckets.interest + buckets.extraFees),
+            diffApplied: diff
+        };
+    };
+
+    const computePerInstallmentFianza = (totalFee, installments, paidInstallments = 0) => {
+        const tot = Math.max(0, r2(totalFee));
+        const inst = Math.max(1, parseInt(installments, 10) || 1);
+        const paid = Math.max(0, Math.min(inst, Math.floor(Number(paidInstallments) || 0)));
+        if (tot <= 0) {
+            return { perInstallmentFee: 0, currentFee: 0, paidFeeSoFar: 0, remainingFeeTotal: 0 };
+        }
+        const unit = r2(tot / inst);
+        const paidSoFar = paid >= inst ? tot : Math.min(tot, r2(unit * paid));
+        const remTotal = Math.max(0, r2(tot - paidSoFar));
+        const curFee = paid >= inst ? 0 : (paid === (inst - 1) ? remTotal : Math.min(remTotal, unit));
+        return {
+            perInstallmentFee: unit,
+            currentFee: r2(curFee),
+            paidFeeSoFar: r2(paidSoFar),
+            remainingFeeTotal: r2(remTotal)
+        };
+    };
+
+    if (window.LumenCalc) {
+        window.LumenCalc = Object.freeze({
+            ...window.LumenCalc,
+            calculateAmortization: calculateAmortizationExact
+        });
+    }
+
+    window.LumenSettlement = Object.freeze({
+        ...(window.LumenSettlement || {}),
+        reconcileTotalToBuckets,
+        computePerInstallmentFianza
+    });
 })();

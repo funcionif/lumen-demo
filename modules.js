@@ -157,7 +157,7 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
 
         // 1. Instantánea previa para rollback transaccional si ocurre cualquier error
         const rollbackKeys = [
-            'myFinances', 'lumen_cdts_v1', 'myFinancesSalary', 'myFinancesTaxParams',
+            'myFinances', 'lumen_cdts_v1', 'myFinancesSalary', 'myFinancesTaxParams', 'myFinancesTaxParamsByYear',
             'myFinancesAuth', 'myFinancesTheme', 'myFinancesHarmonyV1', 'myFinancesColorMode',
             'myFinancesNavConfig', 'myFinancesWidgetOrder', 'myFinancesAnalyticsOrder'
         ];
@@ -171,7 +171,21 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             if (impFin.hideZeroAccounts !== undefined) rawMergedFin.hideZeroAccounts = impFin.hideZeroAccounts;
         }
         if (selectedIds.includes('transactions')) {
-            if (Array.isArray(impFin.transactions)) rawMergedFin.transactions = impFin.transactions;
+            if (Array.isArray(impFin.transactions)) {
+                rawMergedFin.transactions = impFin.transactions;
+                if (!selectedIds.includes('accounts') && Array.isArray(impFin.customAccounts)) {
+                    const existingAccIds = new Set((rawMergedFin.customAccounts || []).map(a => String(a?.id)));
+                    const refIds = new Set();
+                    impFin.transactions.forEach(t => { if (t?.account) refIds.add(String(t.account)); if (t?.toAccount) refIds.add(String(t.toAccount)); });
+                    impFin.customAccounts.forEach(a => {
+                        if (a && a.id && refIds.has(String(a.id)) && !existingAccIds.has(String(a.id))) {
+                            if (!Array.isArray(rawMergedFin.customAccounts)) rawMergedFin.customAccounts = [];
+                            rawMergedFin.customAccounts.push(a);
+                            existingAccIds.add(String(a.id));
+                        }
+                    });
+                }
+            }
             if (Array.isArray(impFin.templates)) rawMergedFin.templates = impFin.templates;
             if (Array.isArray(impFin.dismissedAlerts)) rawMergedFin.dismissedAlerts = impFin.dismissedAlerts;
         }
@@ -943,8 +957,8 @@ const openExcelExportPeriodModal = async () => {
     const resolveZipPasswordOrAbort = () => {
         if (!state.zipOn) return { ok: true, pwd: '' };
         const cleanPwd = String(state.zipPwd || '').trim();
-        if (cleanPwd.length < 4) {
-            state.pwdErr = 'Escribe una contraseña de al menos 4 caracteres para proteger el .ZIP.';
+        if (cleanPwd.length < 8) {
+            state.pwdErr = 'Escribe una contraseña de al menos 8 caracteres para proteger el .ZIP.';
             renderSheet();
             bodyEl?.querySelector('#excel-zip-inline-pwd')?.focus();
             return { ok: false, pwd: '' };
@@ -1054,7 +1068,7 @@ const openExcelExportPeriodModal = async () => {
             <div class="glass-sub-box" style="margin:0; padding:11px 13px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
                     <div style="min-width:0;">
-                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main);">Comprimir en .ZIP con contraseña</strong>
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main);">Comprimir en .ZIP con contraseña</strong><small style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px; line-height:1.35;">Protección estándar compatible con Windows y Mac (ZipCrypto). Para cifrado bancario AES-256 usa Respaldo <b>.lumen</b> o Paquete <b>.lumen-csv</b>.</small>
                         <small style="display:block; font-size:0.6875rem; color:var(--text-muted); line-height:1.35;">Compatible con WinRAR, Windows, Mac y celular</small>
                     </div>
                     <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="excel-modal-zip-toggle" ${state.zipOn ? 'checked' : ''}><span class="slider"></span></label>
@@ -1062,7 +1076,7 @@ const openExcelExportPeriodModal = async () => {
                 ${state.zipOn ? `
                 <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-color);">
                     <div style="display:flex; gap:6px; align-items:center;">
-                        <input type="${state.showPwd ? 'text' : 'password'}" id="excel-zip-inline-pwd" value="${esc(state.zipPwd)}" placeholder="Contraseña para el .ZIP (mín. 4 caracteres)" autocomplete="new-password" style="flex:1; min-width:0; padding:9px 11px; border-radius:11px; border:1.5px solid ${state.pwdErr ? 'var(--sem-danger)' : 'var(--border-color)'}; background:var(--surface-card); color:var(--text-main); font-size:0.8125rem;">
+                        <input type="${state.showPwd ? 'text' : 'password'}" id="excel-zip-inline-pwd" value="${esc(state.zipPwd)}" placeholder="Contraseña para el .ZIP (mín. 8 caracteres)" autocomplete="new-password" style="flex:1; min-width:0; padding:9px 11px; border-radius:11px; border:1.5px solid ${state.pwdErr ? 'var(--sem-danger)' : 'var(--border-color)'}; background:var(--surface-card); color:var(--text-main); font-size:0.8125rem;">
                         <button type="button" id="btn-toggle-zip-pwd-vis" class="mini-action-btn" style="padding:8px 11px; font-size:0.7188rem; flex-shrink:0;">${state.showPwd ? 'Ocultar' : 'Ver'}</button>
                     </div>
                     ${state.pwdErr ? `<small style="display:block; color:var(--sem-danger); font-size:0.7188rem; font-weight:700; margin-top:5px;">${esc(state.pwdErr)}</small>` : ''}

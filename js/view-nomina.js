@@ -8,10 +8,13 @@
 // ==========================================
 // MÓDULO 9: NÓMINA, PRESTACIONES Y TRIBUTACIÓN COLOMBIA
 // ==========================================
-const getBaseTaxReference = () => {
-    const ref = (typeof DEFAULT_TAX_PARAMS_2026 !== 'undefined') ? DEFAULT_TAX_PARAMS_2026 : getTaxParams();
-    return { ...ref, year: currentDate.getFullYear() };
-};
+const getBaseTaxReference = (explicitYear = null) => {
+                 const domYr = parseInt(document.getElementById('param-tax-year')?.value, 10);
+                 const targetYr = parseInt(explicitYear, 10) || (domYr >= 2020 && domYr <= 2100 ? domYr : (getTaxParams()?.year || currentDate.getFullYear()));
+                 if (typeof getBaseTaxDefaultsForYear === 'function') return getBaseTaxDefaultsForYear(targetYr);
+                 const ref = (typeof DEFAULT_TAX_PARAMS_2026 !== 'undefined') ? DEFAULT_TAX_PARAMS_2026 : getTaxParams();
+                 return { ...ref, year: targetYr };
+             };
 
 const updateTaxParamsHints = () => {
     const ref = getBaseTaxReference();
@@ -39,11 +42,37 @@ const updateTaxParamsHints = () => {
 
     const ruleHint = document.getElementById('salary-transport-rule-hint');
     if (ruleHint) ruleHint.innerHTML = `<span style="white-space:nowrap;">Tope 2 SMMLV: <b style="color:var(--text-main);">${formatMoney(smmlv * 2)}</b></span> • <span style="white-space:nowrap;">Auxilio: <b style="color:var(--text-main);">${formatMoney(aux)}</b></span>`;
+    const taxRuleHint = document.getElementById('tax-transport-rule-hint');
+    if (taxRuleHint) taxRuleHint.innerHTML = ruleHint.innerHTML;
+    const fspMult = parseMoneyInput(document.getElementById('param-fsp-smmlv')?.value) || ref.fspSmmlvThreshold || 4;
+    const kpi1400 = document.getElementById('tax-kpi-renta-1400');
+    const kpi2Sm  = document.getElementById('tax-kpi-smmlv-2');
+    const kpi4Fsp = document.getElementById('tax-kpi-fsp-4');
+    const fmtShortKpi = (v) => {
+        const n = Math.abs(Number(v) || 0);
+        if (n >= 1000000) return `$ ${(n / 1000000).toFixed(1).replace('.', ',')}M`;
+        if (n >= 1000) return `$ ${Math.round(n / 1000)}k`;
+        return `$ ${Math.round(n)}`;
+    };
+    const formYrNow = parseInt(document.getElementById('param-tax-year')?.value, 10) || ref.year || 2026;
+                 const isRef27Now = typeof isRescateFiscalRegime === 'function' ? isRescateFiscalRegime(formYrNow) : (formYrNow >= 2027);
+                 const declIngUvtNow = isRef27Now ? 1040 : 1400;
+                 if (kpi1400) {
+                     kpi1400.textContent = fmtShortKpi(uvt * declIngUvtNow);
+                     const kpiLbl = kpi1400.previousElementSibling;
+                     if (kpiLbl && kpiLbl.tagName === 'SMALL') {
+                         kpiLbl.textContent = isRef27Now ? '1.040 UVT (Ing.)' : '1.400 UVT';
+                     }
+                 }
+                 if (kpi2Sm)  kpi2Sm.textContent  = fmtShortKpi(smmlv * 2);
+                 if (kpi4Fsp) kpi4Fsp.textContent = fmtShortKpi(smmlv * fspMult);
+                 const menuBadge = document.getElementById('menu-tax-uvt-badge');
+                 if (menuBadge) menuBadge.textContent = `UVT ${getTaxParams()?.year || 2026}`;
 
     if (typeof renderRentaProjection === 'function') renderRentaProjection();
 };
 
-const renderRentaProjection = () => {
+let renderRentaProjection = () => {
     const year = parseInt(document.getElementById('param-tax-year')?.value, 10) || currentDate.getFullYear();
     const res = checkRentaDeclaration(year);
     const details = document.getElementById('renta-proj-details');
@@ -119,9 +148,9 @@ const renderRentaProjection = () => {
     `;
 
     const avisoHtml = `
-        <div style="margin-top:8px; background:rgba(245, 158, 11, 0.08); border-left:3px solid #f59e0b; padding:8px 10px; border-radius:8px; font-size:0.625rem; color:var(--text-muted); line-height:1.4; display:flex; gap:6px; align-items:flex-start;">
-            <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <div><b>AVISO:</b> Estos son datos informativos proyectados según la información registrada en Lumen. <b>NO</b> reemplazan la realidad económica ni la información exógena oficial con la que la DIAN u otras entidades validan tu obligación de declarar.</div>
+        <div class="lumen-notice" role="note" style="margin-top:8px;">
+            <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div><b>Aviso referencial:</b> Estos son datos informativos proyectados únicamente según la información registrada manual y voluntariamente en Lumen. <b>NO</b> reemplazan la realidad económica ni la información exógena oficial con la que la DIAN u otras entidades validan tu obligación de declarar.</div>
         </div>
     `;
 
@@ -147,6 +176,7 @@ const renderRentaProjection = () => {
     if (typeof renderInterannualTaxComparator === 'function') {
         renderInterannualTaxComparator(year);
     }
+    window.injectAccountantPackageCard?.();
 };
 
 const renderInterannualTaxComparator = (baseYearInput) => {
@@ -169,38 +199,39 @@ const renderInterannualTaxComparator = (baseYearInput) => {
     const curBasic = round2(salCfg?.basicSalary || 0);
 
     let compBox = document.getElementById('interannual-tax-comp-box');
-if (!compBox) {
-    compBox = document.createElement('details');
-    compBox.id = 'interannual-tax-comp-box';
-    compBox.className = 'pe-accordion';
-    compBox.style.cssText = 'margin-top:12px;';
-    const parentContainer = detailsAnchor.closest('details') || detailsAnchor;
-    parentContainer.insertAdjacentElement('afterend', compBox);
-}
+    const tabRentaLbl = document.getElementById('dian-tab-lbl-renta');
+    const tabCompLbl  = document.getElementById('dian-tab-lbl-compare');
+    if (tabRentaLbl) tabRentaLbl.textContent = `Renta ${baseYear}`;
+    if (tabCompLbl)  tabCompLbl.textContent  = `${baseYear} vs. ${simYear}`;
 
-const wasOpen = compBox.open;
-const wasGuideOpen = !!compBox.querySelector('#ia-how-it-works-details')?.open;
-const defaultNextUvt = storedNext?.uvt || Math.round(baseParams.uvt * 1.058);
-const defaultNextSmmlv = storedNext?.smmlv || Math.round(baseParams.smmlv * 1.08);
-const defaultNextAux = storedNext?.transportAid || Math.round(baseParams.transportAid * 1.08);
-const defaultNextBasic = curBasic > 0 ? curBasic : 0;
+    if (!compBox) {
+        compBox = document.createElement('div');
+        compBox.id = 'interannual-tax-comp-box';
+        compBox.className = 'pe-section';
+        const parentContainer = detailsAnchor.closest('section') || detailsAnchor;
+        parentContainer.insertAdjacentElement('afterend', compBox);
+    }
 
-compBox.innerHTML = `
-    <summary class="pe-accordion-sum">
-        <span class="pe-section-label">
-            <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
-                ${renderIcon('scale', 14)}
-            </span>
-            <span>Comparador Interanual (${baseYear} vs. ${simYear})</span>
-        </span>
-        <span class="pe-accordion-chev" aria-hidden="true">▾</span>
-    </summary>
-    <div class="pe-accordion-body">
-        <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">
-            Simula cómo cambian tu neto mensual, Retefuente y topes DIAN cuando suben la UVT, el SMMLV o tu salario en <b>${simYear}</b>.
-        </small>
+    const wasGuideOpen = !!compBox.querySelector('#ia-how-it-works-details')?.open;
+    const simDefaults = typeof getBaseTaxDefaultsForYear === 'function' ? getBaseTaxDefaultsForYear(simYear) : null;
+                 const defaultNextUvt = storedNext?.uvt || simDefaults?.uvt || Math.round(baseParams.uvt * 1.063);
+                 const defaultNextSmmlv = storedNext?.smmlv || simDefaults?.smmlv || Math.round(baseParams.smmlv * 1.101);
+                 const defaultNextAux = storedNext?.transportAid || simDefaults?.transportAid || Math.round(baseParams.transportAid * 1.101);
+    const defaultNextBasic = curBasic > 0 ? curBasic : 0;
 
-        <details id="ia-how-it-works-details" class="pe-ia-guide" ${wasGuideOpen ? 'open' : ''}>
+    compBox.innerHTML = `
+        <div class="pe-stack" style="gap:12px;">
+            <div class="pe-section-head">
+                <span class="pe-section-label">
+                    <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                        ${renderIcon('scale', 14)}
+                    </span>
+                    <span>Comparador ${baseYear} vs. ${simYear}</span>
+                </span>
+                <span class="pe-section-meta">Simulación</span>
+            </div>
+            <p class="pe-section-desc">Simula cómo cambian tu neto mensual, Retefuente y topes DIAN cuando suben la UVT, el SMMLV o tu salario en <b>${simYear}</b>.</p>
+            <details id="ia-how-it-works-details" class="pe-ia-guide" ${wasGuideOpen ? 'open' : ''}>
             <summary>
                 <span style="display:inline-flex; align-items:center; gap:6px;">
                     ${renderIcon('help', 14)}
@@ -209,17 +240,17 @@ compBox.innerHTML = `
                 <span style="color:var(--text-muted);">▾</span>
             </summary>
             <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                <span>• <b>Efecto de la UVT:</b> Al subir la UVT se amplían en pesos los tramos exentos de Retefuente (95, 790 y 1.340 UVT) y suben los topes para declarar renta (1.400 y 4.500 UVT). Si tu sueldo no sube, tu retención mensual puede bajar.</span>
-                <span>• <b>Efecto del SMMLV:</b> Redefine el tope de <b>2 SMMLV</b> para recibir auxilio de transporte y el umbral de <b>4 SMMLV</b> que activa o libera el aporte al Fondo de Solidaridad Pensional (FSP).</span>
+                <span>• <b>Efecto de la UVT y Ley de Rescate (2027+):</b> En 2027 entra el tramo del <b>9% desde 65 UVT</b>, bajan los topes exentos (<b>630 y 1.180 UVT</b>) y el tope de ingresos para declarar pasa a <b>1.040 UVT</b> (manteniendo 1.400 UVT en TC/consignaciones y 4.500 UVT en patrimonio).</span>
+            <span>• <b>Efecto del SMMLV:</b> Redefine el tope de <b>2 SMMLV</b> (auxilio de transporte), los escalones de <b>Salud Progresiva (3, 4, 10 y 20 SMMLV)</b> y el umbral de <b>4 SMMLV</b> del Fondo de Solidaridad Pensional (FSP).</span>
                 <span>• <b>Modo seguro de prueba:</b> Los escenarios rápidos y valores que escribas aquí <b>no alteran</b> tus finanzas actuales a menos que pulses el botón inferior y luego guardes arriba.</span>
             </div>
         </details>
 
         <div class="ia-presets-row">
-            <button type="button" class="pill-btn ia-preset-btn active" data-ia-preset="same_sal">Mismo sueldo (+5,8% UVT)</button>
-            <button type="button" class="pill-btn ia-preset-btn" data-ia-preset="ipc_raise">Aumento IPC (+6%)</button>
-            <button type="button" class="pill-btn ia-preset-btn" data-ia-preset="smmlv_raise">Ajuste SMMLV (+9%)</button>
-        </div>
+                         <button type="button" class="pill-btn ia-preset-btn active" data-ia-preset="same_sal">Ley de Rescate 2027</button>
+                         <button type="button" class="pill-btn ia-preset-btn" data-ia-preset="ipc_raise">+ Aumento IPC (+6%)</button>
+                         <button type="button" class="pill-btn ia-preset-btn" data-ia-preset="smmlv_raise">+ Ajuste SMMLV (+10%)</button>
+                     </div>
 
             <div class="form-row" style="margin-bottom:4px;">
                 <div class="form-group" style="margin-bottom:8px;">
@@ -246,16 +277,15 @@ compBox.innerHTML = `
             <div id="ia-comp-results-slot"></div>
 
             <button type="button" id="btn-ia-adopt-params" class="btn btn-secondary" style="width:100%; margin-top:10px; padding:9px 12px; font-size:0.7188rem; font-weight:700;">
-                Cargar estos valores de ${simYear} arriba para guardar
+                Cargar estos valores de ${simYear} en Parámetros Legales
             </button>
 
-            <div style="margin-top:10px; background:var(--sem-alert-soft); border-left:3.5px solid var(--sem-alert); padding:8px 10px; border-radius:10px; font-size:0.625rem; color:var(--text-muted); line-height:1.4; display:flex; gap:6px; align-items:flex-start;">
-                <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--sem-alert)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <div><b>AVISO:</b> Los porcentajes y cifras de <b>${simYear}</b> son escenarios estimados para planeación personal. <b>NO</b> representan valores oficiales decretados por el Gobierno Nacional o la DIAN, ni constituyen asesoría laboral, contable o tributaria.</div>
+            <div class="lumen-notice" role="note" style="margin-top:10px;">
+                <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <div><b>Aviso referencial:</b> Los porcentajes y cifras de <b>${simYear}</b> son escenarios estimados para planeación personal. <b>NO</b> representan valores oficiales decretados por el Gobierno Nacional o la DIAN, ni constituyen asesoría laboral, contable o tributaria.</div>
             </div>
         </div>
     `;
-    compBox.open = wasOpen;
 
     const uvtInp = compBox.querySelector('#ia-sim-uvt');
     const smmlvInp = compBox.querySelector('#ia-sim-smmlv');
@@ -280,53 +310,85 @@ compBox.innerHTML = `
         });
 
         let payrollHtml = `
-            <div style="padding:9px 10px; border-radius:10px; background:var(--surface-card); border:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); margin-bottom:8px;">
-                Configura tu salario en <b>Mi Salario y Proyecciones</b> para comparar también el efecto en tu Neto Mensual y Retefuente.
+        <div class="pe-callout" style="margin-bottom:10px;">
+            <div>Configura tu salario en <b>Mi Salario y Proyecciones</b> para comparar también el efecto en tu Neto Mensual y Retefuente.</div>
+        </div>
+    `;
+
+    if (cmp.hasSalary && cmp.payroll) {
+        const p = cmp.payroll;
+        const netDeltaTone = p.netDiff > 0 ? 'positive' : (p.netDiff < 0 ? 'negative' : '');
+        const pensFspBase = round2((p.basePension || 0) + (p.baseFsp || 0) + (p.baseArl || 0));
+        const pensFspSim  = round2((p.simPension || 0) + (p.simFsp || 0) + (p.simArl || 0));
+        const hLbl = p.baseHealthRatePct !== p.simHealthRatePct
+            ? `Salud (${String(p.baseHealthRatePct).replace('.', ',')}% → ${String(p.simHealthRatePct).replace('.', ',')}%)`
+            : `Salud (${String(p.simHealthRatePct || 4).replace('.', ',')}%)`;
+        const pfTag = p.isPublicForce ? ' · FF. MM.' : '';
+        let alertsLine = '';
+        if (p.lostTransportAid) alertsLine += `<small style="display:block; color:var(--sem-alert); font-size:0.6562rem; margin-top:4px;">Superas 2 SMMLV en ${simYear}: deja de aplicar el auxilio de transporte legal.</small>`;
+        if (p.gainedTransportAid) alertsLine += `<small style="display:block; color:var(--sem-income); font-size:0.6562rem; margin-top:4px;">Con el nuevo tope de 2 SMMLV en ${simYear}, pasas a recibir auxilio de transporte.</small>`;
+        if (p.crossedFsp) alertsLine += `<small style="display:block; color:var(--sem-alert); font-size:0.6562rem; margin-top:4px;">Cruzas 4 SMMLV en ${simYear}: se activa el Fondo de Solidaridad Pensional (1%).</small>`;
+        if (p.freedFsp) alertsLine += `<small style="display:block; color:var(--sem-income); font-size:0.6562rem; margin-top:4px;">Con el nuevo SMMLV quedas bajo 4 SMMLV y te ahorras el aporte a FSP.</small>`;
+        if (p.simRet <= 0) {
+            const entryHint = p.simRetEntryGrossEst > 0 ? ` Con tu perfil actual aplicaría desde <b>${formatMoney(p.simRetEntryGrossEst)}</b> brutos/mes.` : '';
+            alertsLine += `<small style="display:block; color:var(--text-muted); font-size:0.6562rem; margin-top:5px; line-height:1.4;"><b>Sin Retefuente en ${simYear}:</b> tu base depurada es <b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b> (mínimo gravado: <b>${p.simMinRetUVT} UVT</b>${pfTag}).${entryHint}</small>`;
+        } else if (p.baseRet <= 0 && p.simRet > 0) {
+            alertsLine += `<small style="display:block; color:var(--sem-alert); font-size:0.6562rem; margin-top:5px; line-height:1.4;"><b>Entras a Retefuente en ${simYear}:</b> tu base depurada (<b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b>) supera el nuevo piso de <b>${p.simMinRetUVT} UVT</b>.</small>`;
+        }
+
+        payrollHtml = `
+        <div class="pe-ia-card">
+            <div class="interannual-comp-grid pe-ia-head">
+                <span>Desglose Nómina${pfTag}</span>
+                <span style="text-align:right;">${baseYear}</span>
+                <span style="text-align:right; color:var(--accent-text, var(--accent));">${simYear}</span>
             </div>
-        `;
-
-        if (cmp.hasSalary && cmp.payroll) {
-            const p = cmp.payroll;
-            const netDeltaTone = p.netDiff >= 0 ? 'positive' : 'negative';
-            const retDeltaTone = p.retDiff <= 0 ? 'positive' : 'negative';
-            let alertsLine = '';
-            if (p.lostTransportAid) alertsLine += `<small style="display:block; color:var(--sem-alert); font-size:0.6562rem; margin-top:4px;">Superas 2 SMMLV en ${simYear}: deja de aplicar el auxilio de transporte legal.</small>`;
-            if (p.gainedTransportAid) alertsLine += `<small style="display:block; color:var(--sem-income); font-size:0.6562rem; margin-top:4px;">Con el nuevo tope de 2 SMMLV en ${simYear}, pasas a recibir auxilio de transporte.</small>`;
-            if (p.crossedFsp) alertsLine += `<small style="display:block; color:var(--sem-alert); font-size:0.6562rem; margin-top:4px;">Cruzas 4 SMMLV en ${simYear}: se activa el Fondo de Solidaridad Pensional (1%).</small>`;
-            if (p.freedFsp) alertsLine += `<small style="display:block; color:var(--sem-income); font-size:0.6562rem; margin-top:4px;">Con el nuevo SMMLV quedas bajo 4 SMMLV y te ahorras el aporte a FSP.</small>`;
-
-            payrollHtml = `
-            <div class="pe-ia-card">
-                <div class="interannual-comp-grid pe-ia-head">
-                    <span>Nómina Mensual</span>
-                    <span style="text-align:right;">${baseYear}</span>
-                    <span style="text-align:right; color:var(--accent-text, var(--accent));">${simYear}</span>
-                </div>
-                <div class="interannual-comp-grid pe-ia-row">
-                    <span style="color:var(--text-muted);">Salud + Pensión + FSP</span>
-                    <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(p.baseSS)}</span>
-                    <span class="privacy-sensitive" style="text-align:right; color:var(--text-main);">-${formatCompact(p.simSS)}</span>
-                </div>
-                <div class="interannual-comp-grid pe-ia-row">
-                    <span style="color:var(--text-muted);">Retefuente / mes</span>
-                    <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(p.baseRet)}</span>
-                    <strong class="privacy-sensitive" style="text-align:right; color:${p.retDiff > 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">-${formatCompact(p.simRet)}</strong>
-                </div>
-                <div class="interannual-comp-grid pe-ia-row is-total">
-                    <strong style="color:var(--text-main);">Neto Mensual</strong>
-                    <span class="privacy-sensitive" style="text-align:right; font-weight:700; color:var(--text-main);">${formatCompact(p.baseNet)}</span>
-                    <strong class="${netDeltaTone} privacy-sensitive" style="text-align:right;">${formatCompact(p.simNet)}</strong>
-                </div>
-                <div class="pe-ia-effect">
-                    <span style="color:var(--text-muted);">Efecto neto en tu bolsillo</span>
-                    <strong class="${netDeltaTone} privacy-sensitive">${p.netDiff >= 0 ? '+' : ''}${formatMoney(p.netDiff)}/mes <small style="font-weight:700; opacity:0.85;">(${p.netDiffAnnual >= 0 ? '+' : ''}${formatCompact(p.netDiffAnnual)}/año)</small></strong>
-                </div>
-                ${alertsLine}
+            <div class="interannual-comp-grid pe-ia-row">
+                <span style="color:var(--text-muted);">Devengado bruto${(p.baseTransport > 0 || p.simTransport > 0) ? ' + Aux.' : ''}</span>
+                <span class="privacy-sensitive" style="text-align:right;">${formatCompact(p.baseDevengado)}</span>
+                <span class="privacy-sensitive" style="text-align:right; color:var(--text-main);">${formatCompact(p.simDevengado)}</span>
             </div>
-        `;
-    }
+            <div class="interannual-comp-grid pe-ia-row">
+                <span style="color:var(--text-muted);">${hLbl}</span>
+                <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(p.baseHealth)}</span>
+                <span class="privacy-sensitive" style="text-align:right; color:${p.healthDiff > 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">-${formatCompact(p.simHealth)}</span>
+            </div>
+            <div class="interannual-comp-grid pe-ia-row">
+                <span style="color:var(--text-muted);">Pensión${(p.baseFsp > 0 || p.simFsp > 0) ? ' + FSP' : ''}${p.simArl > 0 ? ' + ARL' : ''}</span>
+                <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(pensFspBase)}</span>
+                <span class="privacy-sensitive" style="text-align:right; color:var(--text-main);">-${formatCompact(pensFspSim)}</span>
+            </div>
+            <div class="interannual-comp-grid pe-ia-row">
+                <span style="color:var(--text-muted);">Retefuente (${String(p.simNumeroUVT).replace('.', ',')} UVT)</span>
+                <span class="privacy-sensitive" style="text-align:right;">${p.baseRet > 0 ? '-' + formatCompact(p.baseRet) : '$ 0'}</span>
+                <strong class="privacy-sensitive" style="text-align:right; color:${p.retDiff > 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">${p.simRet > 0 ? '-' + formatCompact(p.simRet) : '$ 0'}</strong>
+            </div>
+            <div class="interannual-comp-grid pe-ia-row is-total">
+                <strong style="color:var(--text-main);">Neto de Ley</strong>
+                <span class="privacy-sensitive" style="text-align:right; font-weight:700; color:var(--text-main);">${formatCompact(p.baseGrossNet)}</span>
+                <strong class="${netDeltaTone} privacy-sensitive" style="text-align:right;">${formatCompact(p.simGrossNet)}</strong>
+            </div>
+            ${p.payrollDeductions > 0 ? `
+            <div class="interannual-comp-grid pe-ia-row">
+                <span style="color:var(--text-muted);">(-) Libranzas / ahorro (igual)</span>
+                <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(p.payrollDeductions)}</span>
+                <span class="privacy-sensitive" style="text-align:right;">-${formatCompact(p.payrollDeductions)}</span>
+            </div>
+            <div class="interannual-comp-grid pe-ia-row">
+                <strong style="color:var(--text-main);">Neto en cuenta</strong>
+                <span class="privacy-sensitive" style="text-align:right; font-weight:700;">${formatCompact(p.baseNet)}</span>
+                <strong class="privacy-sensitive" style="text-align:right; color:var(--text-main);">${formatCompact(p.simNet)}</strong>
+            </div>` : ''}
+            <div class="pe-ia-effect">
+                <span style="color:var(--text-muted);">Impacto neto por cambio legal</span>
+                <strong class="${netDeltaTone} privacy-sensitive">${p.netDiff > 0 ? '+' : ''}${formatMoney(p.netDiff)}/mes <small style="font-weight:700; opacity:0.85;">(${p.netDiffAnnual > 0 ? '+' : ''}${formatCompact(p.netDiffAnnual)}/año)</small></strong>
+            </div>
+            ${alertsLine}
+        </div>
+    `;
+}
 
-    const r = cmp.renta;
+const r = cmp.renta;
     resSlot.innerHTML = `
         ${payrollHtml}
         <div class="pe-ia-card" style="margin-bottom:0;">
@@ -336,10 +398,15 @@ compBox.innerHTML = `
                 <span style="text-align:right; color:var(--accent-text, var(--accent));">${simYear}</span>
             </div>
             <div class="interannual-comp-grid pe-ia-row">
-                <span style="color:var(--text-muted);">Ingresos / TC (1.400 UVT)</span>
-                <span class="privacy-sensitive" style="text-align:right;">${formatCompact(r.flowLimitBase)}</span>
-                <strong class="privacy-sensitive" style="text-align:right; color:var(--text-main);">${formatCompact(r.flowLimitSim)}</strong>
-            </div>
+                             <span style="color:var(--text-muted);">Ingresos (${r.ingresosUvtBase || 1400} → ${r.ingresosUvtSim || 1040} UVT)</span>
+                             <span class="privacy-sensitive" style="text-align:right;">${formatCompact(r.flowLimitBase)}</span>
+                             <strong class="privacy-sensitive" style="text-align:right; color:var(--text-main);">${formatCompact(r.flowLimitSim)}</strong>
+                         </div>
+                         <div class="interannual-comp-grid pe-ia-row">
+                             <span style="color:var(--text-muted);">TC y Consig. (1.400 UVT)</span>
+                             <span class="privacy-sensitive" style="text-align:right;">${formatCompact(r.tcFlowLimitBase || r.flowLimitBase)}</span>
+                             <strong class="privacy-sensitive" style="text-align:right; color:var(--text-main);">${formatCompact(r.tcFlowLimitSim || r.flowLimitSim)}</strong>
+                         </div>
             <div class="interannual-comp-grid pe-ia-row">
                 <span style="color:var(--text-muted);">Patrimonio (4.500 UVT)</span>
                 <span class="privacy-sensitive" style="text-align:right;">${formatCompact(r.patrimonioLimitBase)}</span>
@@ -363,21 +430,21 @@ compBox.innerHTML = `
             btn.classList.add('active');
             const mode = btn.getAttribute('data-ia-preset');
             if (mode === 'same_sal') {
-                if (uvtInp) uvtInp.value = formatNumberInput(Math.round(baseParams.uvt * 1.058));
-                if (smmlvInp) smmlvInp.value = formatNumberInput(Math.round(baseParams.smmlv * 1.08));
-                if (auxInp) auxInp.value = formatNumberInput(Math.round(baseParams.transportAid * 1.08));
-                if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(curBasic);
-            } else if (mode === 'ipc_raise') {
-                if (uvtInp) uvtInp.value = formatNumberInput(Math.round(baseParams.uvt * 1.06));
-                if (smmlvInp) smmlvInp.value = formatNumberInput(Math.round(baseParams.smmlv * 1.075));
-                if (auxInp) auxInp.value = formatNumberInput(Math.round(baseParams.transportAid * 1.075));
-                if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(Math.round(curBasic * 1.06));
-            } else if (mode === 'smmlv_raise') {
-                if (uvtInp) uvtInp.value = formatNumberInput(Math.round(baseParams.uvt * 1.06));
-                if (smmlvInp) smmlvInp.value = formatNumberInput(Math.round(baseParams.smmlv * 1.09));
-                if (auxInp) auxInp.value = formatNumberInput(Math.round(baseParams.transportAid * 1.09));
-                if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(Math.round(curBasic * 1.09));
-            }
+                             if (uvtInp) uvtInp.value = formatNumberInput(defaultNextUvt);
+                             if (smmlvInp) smmlvInp.value = formatNumberInput(defaultNextSmmlv);
+                             if (auxInp) auxInp.value = formatNumberInput(defaultNextAux);
+                             if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(curBasic);
+                         } else if (mode === 'ipc_raise') {
+                             if (uvtInp) uvtInp.value = formatNumberInput(defaultNextUvt);
+                             if (smmlvInp) smmlvInp.value = formatNumberInput(defaultNextSmmlv);
+                             if (auxInp) auxInp.value = formatNumberInput(defaultNextAux);
+                             if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(Math.round(curBasic * 1.06));
+                         } else if (mode === 'smmlv_raise') {
+                             if (uvtInp) uvtInp.value = formatNumberInput(defaultNextUvt);
+                             if (smmlvInp) smmlvInp.value = formatNumberInput(defaultNextSmmlv);
+                             if (auxInp) auxInp.value = formatNumberInput(defaultNextAux);
+                             if (basicInp && curBasic > 0) basicInp.value = formatNumberInput(Math.round(curBasic * 1.101));
+                         }
             updateCompView();
         });
     });
@@ -388,13 +455,13 @@ compBox.innerHTML = `
         if (document.getElementById('profile-smmlv') && smmlvInp) document.getElementById('profile-smmlv').value = smmlvInp.value;
         if (document.getElementById('profile-transport-aid') && auxInp) document.getElementById('profile-transport-aid').value = auxInp.value;
         updateTaxParamsHints();
-        document.getElementById('profile-tax-params-view')?.scrollTo({ top: 0, behavior: 'smooth' });
+        hasUnsavedChanges = false; document.getElementById('profile-dian-radar-view')?.classList.add('hidden'); document.getElementById('profile-tax-params-view')?.classList.remove('hidden'); window.setTaxParamsEditorialPane?.('base', true); window.syncProfileDynamicHeader?.();
     });
 
     updateCompView();
 };
 
-const renderTaxParamsUI = () => {
+let renderTaxParamsUI = () => {
     const p = getTaxParams();
     if (document.getElementById('param-tax-year')) document.getElementById('param-tax-year').value = p.year || currentDate.getFullYear();
     if (document.getElementById('param-uvt')) document.getElementById('param-uvt').value = formatNumberInput(p.uvt);
@@ -411,23 +478,26 @@ const renderTaxParamsUI = () => {
     updateTaxParamsHints();
 };
 
-['param-tax-year', 'param-uvt', 'profile-smmlv', 'profile-transport-aid', 'param-exempt25-annual-uvt', 'param-global40-annual-uvt', 'param-prepaid-monthly-uvt', 'param-dependents-monthly-uvt', 'param-housing-monthly-uvt', 'param-voluntary-annual-uvt'].forEach(id => {
+['param-tax-year', 'param-uvt', 'profile-smmlv', 'profile-transport-aid', 'param-exempt25-annual-uvt', 'param-global40-annual-uvt', 'param-prepaid-monthly-uvt', 'param-dependents-monthly-uvt', 'param-housing-monthly-uvt', 'param-voluntary-annual-uvt', 'param-fsp-smmlv'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', updateTaxParamsHints);
     document.getElementById(id)?.addEventListener('change', updateTaxParamsHints);
 });
 
 document.getElementById('param-tax-year')?.addEventListener('change', (e) => {
-    const yr = parseInt(e.target.value, 10);
-    if (yr >= 2020 && yr <= 2100 && typeof getTaxParamsByYearMap === 'function') {
-        const storedYr = getTaxParamsByYearMap()[yr];
-        if (storedYr) {
-            if (document.getElementById('param-uvt')) document.getElementById('param-uvt').value = formatNumberInput(storedYr.uvt);
-            if (document.getElementById('profile-smmlv')) document.getElementById('profile-smmlv').value = formatNumberInput(storedYr.smmlv);
-            if (document.getElementById('profile-transport-aid')) document.getElementById('profile-transport-aid').value = formatNumberInput(storedYr.transportAid);
-            updateTaxParamsHints();
-        }
-    }
-});
+                 const yr = parseInt(e.target.value, 10);
+                 if (yr >= 2020 && yr <= 2100) {
+                     const storedYr = typeof getTaxParamsByYearMap === 'function' ? getTaxParamsByYearMap()[yr] : null;
+                     const nextP = storedYr || getBaseTaxReference(yr);
+                     if (nextP) {
+                         if (document.getElementById('param-uvt')) document.getElementById('param-uvt').value = formatNumberInput(nextP.uvt);
+                         if (document.getElementById('profile-smmlv')) document.getElementById('profile-smmlv').value = formatNumberInput(nextP.smmlv);
+                         if (document.getElementById('profile-transport-aid')) document.getElementById('profile-transport-aid').value = formatNumberInput(nextP.transportAid);
+                         if (document.getElementById('param-exempt25-annual-uvt') && nextP.exempt25AnnualUvt) document.getElementById('param-exempt25-annual-uvt').value = formatNumberInput(nextP.exempt25AnnualUvt);
+                         if (document.getElementById('param-global40-annual-uvt') && nextP.global40AnnualUvt) document.getElementById('param-global40-annual-uvt').value = formatNumberInput(nextP.global40AnnualUvt);
+                         updateTaxParamsHints();
+                     }
+                 }
+             });
 
 document.getElementById('tax-params-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -797,6 +867,47 @@ const openQuickIncomeModal = ({
     isBiweeklyPayroll = false, metrics = null, defaultMonth = '', defaultPeriod = '', defaultCesantiasMode = 'fund',
     linkedSubscriptionId = null, causationYear = null
 }) => {
+        if (!benefitType && typeof window.openOmniModal === 'function') {
+        const salCfgNow = (typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), {}) : {}) || {};
+        const targetM = defaultMonth || getMonthId(currentDate);
+        const isBiNow = Boolean(isBiweeklyPayroll || salCfgNow.frequency === 'biweekly');
+        let pCode = defaultPeriod || '';
+        if (!pCode) {
+            const [ny, nm] = String(targetM).split('-').map(Number);
+            const biDays = typeof window.getResolvedSalaryPayDays === 'function'
+                ? window.getResolvedSalaryPayDays({ ...salCfgNow, frequency: 'biweekly' }, ny || currentDate.getFullYear(), (nm || (currentDate.getMonth() + 1)) - 1)
+                : [15, 30];
+            const bound = Math.floor(((biDays[0] || 15) + (biDays[1] || 30)) / 2);
+            pCode = isBiNow ? (currentDate.getDate() <= bound ? '1Q' : '2Q') : 'M';
+        }
+        const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(targetM, salCfgNow, metrics) : null;
+        let chosenAmt = amount;
+        if (pSt && pSt.hasSalary) {
+            chosenAmt = pCode === '1Q' ? pSt.effNet1Q : (pCode === '2Q' ? pSt.effNet2Q : pSt.netAfterAdvances);
+        } else if (isBiNow && metrics) {
+            chosenAmt = pCode === '1Q' ? metrics.net1Q : metrics.net2Q;
+        }
+        const salCatObj = (financeData.categories?.income || []).find(c => stripLeadingEmoji(c.name) === 'Salario / N\u00F3mina');
+        const catStr = `${salCatObj ? salCatObj.name : (category || 'Salario / N\u00F3mina')}::General`;
+        const isFutureM = String(targetM) > String(getMonthId(currentDate));
+        const finalDesc = isBiNow
+            ? (String(description || '').includes(`(${pCode})`) ? description : `Pago N\u00F3mina (${pCode})`)
+            : (description || 'Pago N\u00F3mina Mensual');
+        document.getElementById('profile-modal')?.classList.add('hidden');
+        document.getElementById('subscriptions-modal')?.classList.add('hidden');
+        window.openOmniModal({
+            type: 'income',
+            title: title || 'Registrar Pago de N\u00F3mina',
+            account: typeof getDefaultAccountId === 'function' ? getDefaultAccountId(true) : '',
+            amount: chosenAmt > 0 ? chosenAmt : '',
+            category: catStr,
+            description: finalDesc,
+            status: isFutureM ? 'pending' : 'closed',
+            subscriptionId: linkedSubscriptionId || null,
+            payrollPeriod: pCode
+        });
+        return;
+    }
     const qModal = document.getElementById('quick-income-modal');
     if (!qModal) return;
     qModal.style.zIndex = '2650';
@@ -1175,7 +1286,13 @@ const getLiveSalaryConfigForNegotiation = () => {
         dedPrepaid: parseCleanCOP(document.getElementById('profile-ded-prepaid')?.value) || round2(baseObj.dedPrepaid || 0),
         dedHousing: parseCleanCOP(document.getElementById('profile-ded-housing')?.value) || round2(baseObj.dedHousing || 0),
         dedVoluntary: parseCleanCOP(document.getElementById('profile-ded-voluntary')?.value) || round2(baseObj.dedVoluntary || 0),
-        dedDependents: document.getElementById('profile-ded-dependents') ? !!document.getElementById('profile-ded-dependents').checked : !!baseObj.dedDependents
+        dedDependents: document.getElementById('profile-ded-dependents') ? !!document.getElementById('profile-ded-dependents').checked : !!baseObj.dedDependents,
+                     dependentsCount: document.getElementById('profile-dependents-count') ? Math.max(1, Math.min(4, parseInt(document.getElementById('profile-dependents-count').value, 10) || 1)) : (baseObj.dependentsCount || 1),
+                     workerType: document.getElementById('profile-worker-type') ? (document.getElementById('profile-worker-type').value === 'independent' ? 'independent' : 'employee') : (baseObj.workerType || 'employee'),
+                     arlClass: document.getElementById('profile-arl-class') ? (parseInt(document.getElementById('profile-arl-class').value, 10) || 0) : (baseObj.arlClass || 0),
+                     isPublicForce: document.getElementById('profile-is-public-force') ? !!document.getElementById('profile-is-public-force').checked : !!baseObj.isPublicForce,
+                     dedElectronicInvoice: document.getElementById('profile-ded-electronic-inv') ? !!document.getElementById('profile-ded-electronic-inv').checked : !!baseObj.dedElectronicInvoice,
+                     gmfEconomicCausality: document.getElementById('profile-gmf-causality') ? !!document.getElementById('profile-gmf-causality').checked : !!baseObj.gmfEconomicCausality
     };
 };
 
@@ -1344,7 +1461,7 @@ const renderNegotiationSimulator = () => {
                         ${capBadge}
                     </div>
                     <div style="font-size:0.6562rem; color:var(--text-muted); line-height:1.4;">
-                        Un auxilio mensual de <b style="color:var(--positive);">${formatMoney(ns.requiredGross)}</b> te deja los mismos <b>+${formatMoney(ns.targetNetGain)}/mes</b> en cuenta${ns.grossSavedVsBasicRaise > 5000 ? ` (la empresa desembolsa <b>${formatMoney(ns.grossSavedVsBasicRaise)} menos</b> de bruto + ahorra prestaciones)` : ''}.
+                        Un auxilio mensual de <b style="color:var(--positive);">${formatMoney(ns.requiredGross)}</b> te deja los mismos <b>+${formatMoney(ns.targetNetGain)}/mes</b> en cuenta${ns.grossSavedVsBasicRaise > 5000 ? ` (la empresa desembolsa <b>${formatMoney(ns.grossSavedVsBasicRaise)} menos</b> de bruto + ahorra prestaciones${(sim.offerMetrics.isReform2027 && !sim.offerMetrics.isIndependent && (sim.offerMetrics.employerExtraParafiscal23 || 0) > (sim.curMetrics.employerExtraParafiscal23 || 0)) ? ' y el 23% de aportes patronales sobre el exceso de 3 SMMLV' : ''})` : ''}.
                         ${ns.forfeitedAnnualBenefits > 0 ? `<span style="display:block; margin-top:2px; font-size:0.625rem; opacity:0.9;">Costo oculto para ti: no suma base para Primas, Cesantías ni Vacaciones (<b>-${formatMoney(ns.forfeitedAnnualBenefits)}/año</b>).</span>` : ''}
                     </div>
                 </div>
@@ -1419,24 +1536,48 @@ const renderNegotiationSimulator = () => {
                 }
 
                 const curRet = round2(sim.curMetrics.ret || 0);
-                const newRet = round2(sim.offerMetrics.ret || 0);
-                const uvtStr = String(sim.offerMetrics.numeroUVT || 0).replace('.', ',');
-                let retSub = '';
-                let retRight = '';
-                if (curRet === 0 && newRet === 0) {
-                    retSub = String(sim.offerMetrics.retProc) === '1'
-                        ? `Base ${uvtStr} UVT (inicia > 95 UVT)`
-                        : 'Exento de retención';
-                    retRight = `<span style="color:var(--text-muted); font-weight:700; white-space:nowrap;">No pagas ($ 0)</span>`;
-                } else if (curRet === 0 && newRet > 0) {
-                    const art383Al = (sim.legalAlerts || []).find(a => a.code === 'art383_jump');
-                    const brMatch = art383Al?.detail?.match(/a\s+(\d+%)/);
-                    retSub = `<span style="color:#d97706;">Superas 95 UVT (${uvtStr} UVT${brMatch ? ` · tramo ${brMatch[1]}` : ''})</span>`;
-                    retRight = `<strong class="negative" style="white-space:nowrap;">Sí, -${formatMoney(newRet)}</strong>`;
-                } else {
-                    retSub = `${formatCompact(curRet)} → ${formatCompact(newRet)}`;
-                    retRight = fmtDedDelta(sim.deltaRet);
-                }
+            const newRet = round2(sim.offerMetrics.ret || 0);
+            const uvtStr = String(sim.offerMetrics.numeroUVT || 0).replace('.', ',');
+            const minRetUvt = sim.offerMetrics.isPublicForce ? 95 : (sim.offerMetrics.isReform2027 ? 65 : 95);
+            const pfSuffix = sim.offerMetrics.isPublicForce ? ' · FF. MM.' : '';
+            const curHRate = Number(sim.curMetrics.healthRatePct ?? (sim.curMetrics.isIndependent ? 12.5 : 4));
+            const newHRate = Number(sim.offerMetrics.healthRatePct ?? (sim.offerMetrics.isIndependent ? 12.5 : 4));
+            const fmtRate = (r) => String(r).replace('.', ',');
+            const healthTitle = sim.offerMetrics.isIndependent
+                ? (curHRate !== newHRate ? `Salud Indep. (${fmtRate(curHRate)}% → ${fmtRate(newHRate)}%)` : `Salud Indep. (${fmtRate(newHRate)}%)`)
+                : (curHRate !== newHRate ? `Salud (${fmtRate(curHRate)}% → ${fmtRate(newHRate)}%)` : `Salud (${fmtRate(newHRate)}%)`);
+            const pensionTitle = sim.offerMetrics.isIndependent ? 'Pensión Indep. (16%)' : 'Pensión (4%)';
+            const deltaArl = round2((sim.offerMetrics.arl || 0) - (sim.curMetrics.arl || 0));
+            const arlRowHtml = (sim.offerMetrics.isIndependent && ((sim.curMetrics.arl || 0) > 0 || (sim.offerMetrics.arl || 0) > 0))
+                ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:5px; border-top:1px dashed var(--border-color);">
+                    <div style="min-width:0;">
+                        <span style="color:var(--text-main); font-weight:600;">ARL Riesgo ${sim.offerMetrics.arlClass} (${fmtRate(sim.offerMetrics.arlRatePct)}%)</span>
+                        <small style="display:block; font-size:0.5938rem; color:var(--text-muted);">${formatCompact(sim.curMetrics.arl || 0)} → ${formatCompact(sim.offerMetrics.arl || 0)}</small>
+                    </div>
+                    ${fmtDedDelta(deltaArl)}
+                </div>`
+                : '';
+
+            let retSub = '';
+            let retRight = '';
+            if (curRet === 0 && newRet === 0) {
+                retSub = String(sim.offerMetrics.retProc) === '1'
+                    ? `Base ${uvtStr} UVT (inicia > ${minRetUvt} UVT${pfSuffix})`
+                    : 'Exento de retención';
+                retRight = `<span style="color:var(--text-muted); font-weight:700; white-space:nowrap;">No pagas ($ 0)</span>`;
+            } else if (curRet === 0 && newRet > 0) {
+                const newBrPct = typeof getArt383MarginalRatePct === 'function'
+                    ? getArt383MarginalRatePct(sim.offerMetrics.numeroUVT || 0, { isReform2027: sim.offerMetrics.isReform2027, isPublicForce: sim.offerMetrics.isPublicForce })
+                    : 0;
+                retSub = `<span style="color:#d97706;">Superas ${minRetUvt} UVT (${uvtStr} UVT${newBrPct > 0 ? ` · tramo ${newBrPct}%` : ''})</span>`;
+                retRight = `<strong class="negative" style="white-space:nowrap;">Sí, -${formatMoney(newRet)}</strong>`;
+            } else {
+                const newBrPct = typeof getArt383MarginalRatePct === 'function'
+                    ? getArt383MarginalRatePct(sim.offerMetrics.numeroUVT || 0, { isReform2027: sim.offerMetrics.isReform2027, isPublicForce: sim.offerMetrics.isPublicForce })
+                    : 0;
+                retSub = `${formatCompact(curRet)} → ${formatCompact(newRet)} (${uvtStr} UVT${newBrPct > 0 ? ` · ${newBrPct}%` : ''})`;
+                retRight = fmtDedDelta(sim.deltaRet);
+            }
 
                 const fixedPayrollDed = round2((sim.offerMetrics.payrollDebtDeductions || 0) + (sim.offerMetrics.payrollSavingsDeductions || 0));
                 const payrollDedRow = fixedPayrollDed > 0
@@ -1464,19 +1605,20 @@ const renderNegotiationSimulator = () => {
 
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                                 <div style="min-width:0;">
-                                    <span style="color:var(--text-main); font-weight:600;">Salud (4%)</span>
-                                    <small style="display:block; font-size:0.5938rem; color:var(--text-muted);">${formatCompact(sim.curMetrics.health)} → ${formatCompact(sim.offerMetrics.health)}</small>
-                                </div>
-                                ${fmtDedDelta(sim.deltaHealth)}
+                                    <span style="color:var(--text-main); font-weight:600;">${healthTitle}</span>
+                                <small style="display:block; font-size:0.5938rem; color:var(--text-muted);">${formatCompact(sim.curMetrics.health)} → ${formatCompact(sim.offerMetrics.health)}</small>
                             </div>
+                            ${fmtDedDelta(sim.deltaHealth)}
+                        </div>
 
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:5px; border-top:1px dashed var(--border-color);">
-                                <div style="min-width:0;">
-                                    <span style="color:var(--text-main); font-weight:600;">Pensión (4%)</span>
-                                    <small style="display:block; font-size:0.5938rem; color:var(--text-muted);">${formatCompact(sim.curMetrics.pension)} → ${formatCompact(sim.offerMetrics.pension)}</small>
-                                </div>
-                                ${fmtDedDelta(sim.deltaPension)}
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:5px; border-top:1px dashed var(--border-color);">
+                            <div style="min-width:0;">
+                                <span style="color:var(--text-main); font-weight:600;">${pensionTitle}</span>
+                                <small style="display:block; font-size:0.5938rem; color:var(--text-muted);">${formatCompact(sim.curMetrics.pension)} → ${formatCompact(sim.offerMetrics.pension)}</small>
                             </div>
+                            ${fmtDedDelta(sim.deltaPension)}
+                        </div>
+                        ${arlRowHtml}
 
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:5px; border-top:1px dashed var(--border-color);">
                                 <div style="min-width:0;">
@@ -1729,7 +1871,7 @@ if (salSectionObsEl) {
     }).observe(salSectionObsEl, { attributes: true, attributeFilter: ['class'] });
 }
 
-const renderSalaryUI = (shouldSyncBudget = false) => {
+let renderSalaryUI = (shouldSyncBudget = false) => {
     const salaryStr = localStorage.getItem('myFinancesSalary'); if (!salaryStr) { syncProfileIntegralSalaryUI(false); return; }
     const config = typeof safeJsonParse === 'function'
         ? safeJsonParse(salaryStr, null)
@@ -1995,8 +2137,9 @@ const renderSalaryUI = (shouldSyncBudget = false) => {
     const primaDecNeta = metrics.halfPrimaDecNeta ?? metrics.halfPrimaNeta;
     const primaJunRem = Math.max(0, round2(primaJunNeta - (metrics.paidPrimaJun?.total || 0)));
     const primaDecRem = Math.max(0, round2(primaDecNeta - (metrics.paidPrimaDec?.total || 0)));
-    const cesantiasRem = Math.max(0, round2(metrics.projCesantiasBase - (metrics.paidCesantias?.total || 0)));
-    const annualIntereses = round2(metrics.projCesantiasBase * 0.12);
+    const cesantiasAnnualProj = metrics.projCesantiasAnnual !== undefined ? metrics.projCesantiasAnnual : metrics.projCesantiasBase;
+    const cesantiasRem = Math.max(0, round2(cesantiasAnnualProj - (metrics.paidCesantias?.total || 0)));
+    const annualIntereses = metrics.projAnnualIntereses !== undefined ? metrics.projAnnualIntereses : round2(cesantiasAnnualProj * 0.12);
     const interesesRem = Math.max(0, round2(annualIntereses - (metrics.paidIntereses?.total || 0)));
     const vacAnualBruta = round2(metrics.basic / 2);
     const vacUsedYear = round2(metrics.totalVacUsedAmount || 0);
@@ -2091,22 +2234,28 @@ const renderSalaryUI = (shouldSyncBudget = false) => {
     const liqPrimaSub = document.getElementById('liq-prima-sub');
     if (liqPrimaSub) {
         liqPrimaSub.innerHTML = metrics.usedPrimaAverage ? `Base promedio semestral: <span style="white-space:nowrap; font-weight:700;">${formatMoney(metrics.primaBase)}</span>` : 'Del semestre en curso';
-        renderPartialPill(liqPrimaSub, 'liq-prima-paid-pill', metrics.paidPrimaActiveSem, 'Parcial semestre');
+        renderPartialPill(liqPrimaSub, 'liq-prima-paid-pill', metrics.paidPrimaActiveSem, metrics.liqPrima === 0 ? 'Pagada' : 'Parcial semestre');
     }
+    const btnLiqPrima = document.getElementById('btn-reg-liq-prima');
+    if (btnLiqPrima) btnLiqPrima.innerText = (metrics.liqPrima === 0 && (metrics.paidPrimaActiveSem?.total || 0) > 0) ? '✓ Pagada' : '+ Registrar';
 
     if (document.getElementById('liq-cesantias')) document.getElementById('liq-cesantias').innerText = formatMoney(metrics.liqCesantias);
     const liqCesSub = document.getElementById('liq-cesantias-sub');
     if (liqCesSub) {
         liqCesSub.innerHTML = metrics.usedCesantiasAverage ? `Base promedio anual (Art. 253): <span style="white-space:nowrap; font-weight:700;">${formatMoney(metrics.cesantiasBase)}</span>` : 'Acumuladas este año';
-        renderPartialPill(liqCesSub, 'liq-cesantias-paid-pill', metrics.paidCesantias, 'Parcial');
+        renderPartialPill(liqCesSub, 'liq-cesantias-paid-pill', metrics.paidCesantias, metrics.liqCesantias === 0 ? 'Pagada' : 'Parcial');
     }
+    const btnLiqCes = document.getElementById('btn-reg-liq-cesantias');
+    if (btnLiqCes) btnLiqCes.innerText = (metrics.liqCesantias === 0 && (metrics.paidCesantias?.total || 0) > 0) ? '✓ Pagada' : '+ Registrar';
 
     const liqIntEl = document.getElementById('liq-intereses');
     if (liqIntEl) {
         liqIntEl.innerText = formatMoney(metrics.liqIntereses);
         const liqIntSub = liqIntEl.closest('.liq-item-card')?.querySelector('small');
-        renderPartialPill(liqIntSub, 'liq-intereses-paid-pill', metrics.paidIntereses, 'Parcial');
+        renderPartialPill(liqIntSub, 'liq-intereses-paid-pill', metrics.paidIntereses, metrics.liqIntereses === 0 ? 'Pagado' : 'Parcial');
     }
+    const btnLiqInt = document.getElementById('btn-reg-liq-intereses');
+    if (btnLiqInt) btnLiqInt.innerText = (metrics.liqIntereses === 0 && (metrics.paidIntereses?.total || 0) > 0) ? '✓ Pagado' : '+ Registrar';
 
     if (document.getElementById('liq-vacaciones')) document.getElementById('liq-vacaciones').innerText = formatMoney(metrics.liqVacaciones);
     const liqVacHint = document.getElementById('liq-vac-summary-hint');
@@ -2594,9 +2743,11 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
     const intTargetYear = (workedPriorYear && currMonthIdx <= 1 && !paidPriorInt) ? currYear : (currYear + 1);
     const intCausationYear = intTargetYear - 1;
     const intRefMetrics = intCausationYear === currYear ? m : calculateLaborMetrics(effCfg, new Date(intCausationYear, 11, 30));
-    const intBaseCes = intCausationYear === currYear ? round2(intRefMetrics.projCesantiasBase || 0) : round2(intRefMetrics.liqCesantias || intRefMetrics.projCesantiasBase || 0);
+    const intRemCurrYear = intCausationYear === currYear
+        ? Math.max(0, round2((intRefMetrics.projAnnualIntereses ?? round2((intRefMetrics.projCesantiasBase || 0) * 0.12)) - (intRefMetrics.paidIntereses?.total || 0)))
+        : round2((intRefMetrics.liqCesantias || intRefMetrics.projCesantiasBase || 0) * 0.12);
     upsertAutoSub('AutoPay_Intereses_Ces', {
-        type: 'income', name: 'Intereses de Cesantías (12%)', amount: round2(intBaseCes * 0.12),
+        type: 'income', name: 'Intereses de Cesantías (12%)', amount: intRemCurrYear,
         cycle: 'annual', nextBillingDate: `${intTargetYear}-01-31`, lastPaidMonthId: paidPriorInt && intTargetYear > currYear ? `${currYear}-01` : '',
         category: cesCat, reminderDays: 5, isPayrollAuto: true, payrollKind: 'intereses_ces', causationYear: intCausationYear, defaultPeriod: isBiweekly ? '2Q' : 'M', isPatrimonialOnly: false
     });
@@ -2610,7 +2761,9 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
     const cesTargetYear = (workedPriorYear && currMonthIdx <= 2 && !consignedPriorCes) ? currYear : (currYear + 1);
     const cesCausationYear = cesTargetYear - 1;
     const cesRefMetrics = cesCausationYear === currYear ? m : calculateLaborMetrics(effCfg, new Date(cesCausationYear, 11, 30));
-    const cesAmt = cesCausationYear === currYear ? round2(cesRefMetrics.projCesantiasBase || 0) : round2(cesRefMetrics.liqCesantias || cesRefMetrics.projCesantiasBase || 0);
+    const cesAmt = cesCausationYear === currYear
+        ? Math.max(0, round2((cesRefMetrics.projCesantiasAnnual ?? cesRefMetrics.projCesantiasBase ?? 0) - (cesRefMetrics.paidCesantias?.total || 0)))
+        : round2(cesRefMetrics.liqCesantias || cesRefMetrics.projCesantiasBase || 0);
     upsertAutoSub('AutoPay_Cesantias_Fund', {
         type: 'income', name: 'Consignación Cesantías (Fondo)', amount: cesAmt,
         cycle: 'annual', nextBillingDate: `${cesTargetYear}-02-14`, lastPaidMonthId: consignedPriorCes && cesTargetYear > currYear ? `${currYear}-02` : '',
@@ -3470,7 +3623,7 @@ document.getElementById('btn-apply-salary-raise')?.addEventListener('click', () 
     const syncCheck = document.getElementById('profile-sync-budget');
     if (syncCheck) syncCheck.checked = true;
 
-    const config = buildSalaryConfigFromForm({ ...prevConfig, basicSalary: sim.currentBasic }, raiseSchedule);
+    const config = typeof window._enrichSalaryConfigWithReformFields === 'function' ? window._enrichSalaryConfigWithReformFields(buildSalaryConfigFromForm({ ...prevConfig, basicSalary: sim.currentBasic }, raiseSchedule), prevConfig) : buildSalaryConfigFromForm({ ...prevConfig, basicSalary: sim.currentBasic }, raiseSchedule);
     localStorage.setItem('myFinancesSalary', JSON.stringify(config));
 
     const createRetroTx = !!document.getElementById('raise-retro-create-tx')?.checked;
@@ -3531,7 +3684,7 @@ document.getElementById('btn-apply-salary-raise')?.addEventListener('click', () 
 document.getElementById('salary-config-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const prevConfig = (typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), {}) : {}) || {};
-    const config = buildSalaryConfigFromForm(prevConfig);
+    const config = typeof window._enrichSalaryConfigWithReformFields === 'function' ? window._enrichSalaryConfigWithReformFields(buildSalaryConfigFromForm(prevConfig), prevConfig) : buildSalaryConfigFromForm(prevConfig);
     localStorage.setItem('myFinancesSalary', JSON.stringify(config));
     if (config.isIntegral && config.syncBudget && Array.isArray(financeData?.categories?.income)) {
         const primaCat = financeData.categories.income.find(c => normalizeCategoryName(stripLeadingEmoji(c.name || '')) === normalizeCategoryName('Prima de Servicios'));
@@ -3695,3 +3848,1007 @@ if (document.readyState === 'loading') {
 }
 
 globalThis.LumenViewNomina = Object.freeze({ renderTaxParamsUI, renderRentaProjection, renderSalaryUI: wrappedRenderSalaryUI, syncSalaryViewByMode, openQuickIncomeModal, applyPayrollLibranzas, parseCleanCOP, renderBonusSimulator, getResolvedSalaryPayDays: window.getResolvedSalaryPayDays, ensureSalaryRecurringSyncSwitch: window.ensureSalaryRecurringSyncSwitch, syncPayrollToRecurring: window.syncPayrollToRecurring, syncPayrollAdvancesToRecurringAndPending: window.syncPayrollAdvancesToRecurringAndPending });
+window.addEventListener('lumen:vault-locked', () => {
+    ["payroll-deductions-list","non-salary-items-list"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    ["salary-raise-modal","extra-bonus-modal"].forEach((id) => { document.getElementById(id)?.classList.add('hidden'); });
+});
+
+
+// ============================================================
+// REFORMA TRIBUTARIA (LEY DE RESCATE ECONOMICO 2027):
+// VINCULO LABORAL, FUERZA PUBLICA, DIVIDENDOS, DESGLOSE Y FLUJO PUSH
+// ============================================================
+(() => {
+    const TRANSITION_KEY = 'lumen_tax_transition_2027_v1';
+    const esc = (s) => (typeof window.escapeHtml === 'function' ? window.escapeHtml(s) : String(s ?? ''));
+
+    const isActiveTaxYear2027 = () => {
+        const p = typeof getTaxParams === 'function' ? getTaxParams() : { year: 2026 };
+        return typeof isRescateFiscalRegime === 'function' ? isRescateFiscalRegime(p) : (Number(p?.year) >= 2027);
+    };
+
+    const REFORM_DISCLAIMER_HTML = `
+        <div class="lumen-notice" role="note" style="margin:0;">
+            <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div><b>Aviso referencial:</b> Se recomienda verificar y confirmar los valores oficiales definitivos (resolución UVT de la DIAN, decretos de salario mínimo y auxilio de transporte, y sanción presidencial) antes de liquidar pagos o declaraciones. Estos cálculos son estimaciones informativas basadas en tus registros en Lumen y <b>NO</b> constituyen asesoría laboral, contable ni tributaria.</div>
+        </div>
+    `;
+
+    window._enrichSalaryConfigWithReformFields = (baseCfg, prevCfg = {}) => {
+        const on2027 = isActiveTaxYear2027();
+        if (!on2027) {
+            return {
+                ...baseCfg,
+                dependentsCount: baseCfg.dependentsCount || prevCfg.dependentsCount || 1,
+                workerType: prevCfg.workerType || baseCfg.workerType || 'employee',
+                arlClass: prevCfg.arlClass ?? baseCfg.arlClass ?? 0,
+                isPublicForce: Boolean(prevCfg.isPublicForce ?? baseCfg.isPublicForce),
+                dedElectronicInvoice: Boolean(prevCfg.dedElectronicInvoice ?? baseCfg.dedElectronicInvoice),
+                gmfEconomicCausality: Boolean(prevCfg.gmfEconomicCausality ?? baseCfg.gmfEconomicCausality)
+            };
+        }
+        return {
+            ...baseCfg,
+            dependentsCount: document.getElementById('profile-dependents-count')
+                ? Math.max(1, Math.min(4, parseInt(document.getElementById('profile-dependents-count').value, 10) || 1))
+                : (baseCfg.dependentsCount || prevCfg.dependentsCount || 1),
+            workerType: document.getElementById('profile-worker-type')
+                ? (document.getElementById('profile-worker-type').value === 'independent' ? 'independent' : 'employee')
+                : (baseCfg.workerType || prevCfg.workerType || 'employee'),
+            arlClass: document.getElementById('profile-arl-class')
+                ? (parseInt(document.getElementById('profile-arl-class').value, 10) || 0)
+                : (baseCfg.arlClass ?? prevCfg.arlClass ?? 0),
+            isPublicForce: document.getElementById('profile-is-public-force')
+                ? !!document.getElementById('profile-is-public-force').checked
+                : Boolean(baseCfg.isPublicForce ?? prevCfg.isPublicForce),
+            dedElectronicInvoice: document.getElementById('profile-ded-electronic-inv')
+                ? !!document.getElementById('profile-ded-electronic-inv').checked
+                : Boolean(baseCfg.dedElectronicInvoice ?? prevCfg.dedElectronicInvoice),
+            gmfEconomicCausality: document.getElementById('profile-gmf-causality')
+                ? !!document.getElementById('profile-gmf-causality').checked
+                : Boolean(baseCfg.gmfEconomicCausality ?? prevCfg.gmfEconomicCausality)
+        };
+    };
+
+    const readTransitionState = () => {
+        try { return JSON.parse(localStorage.getItem(TRANSITION_KEY) || 'null'); } catch (_) { return null; }
+    };
+    const writeTransitionState = (obj) => {
+        try { localStorage.setItem(TRANSITION_KEY, JSON.stringify(obj)); } catch (_) {}
+    };
+
+    const ensureReformSalaryFieldsDOM = () => {
+        const basicInp = document.getElementById('profile-basic-salary');
+        const formEl = document.getElementById('salary-config-form');
+        if (!basicInp || !formEl) return;
+
+        if (!document.getElementById('lumen-worker-regime-box')) {
+            const basicGroup = basicInp.closest('.form-group') || basicInp.parentElement;
+            const box = document.createElement('div');
+            box.id = 'lumen-worker-regime-box';
+            box.className = 'hidden';
+            box.style.cssText = 'margin-bottom:10px; display:flex; flex-direction:column; gap:10px;';
+            box.innerHTML = `
+                <input type="hidden" id="profile-worker-type" value="employee">
+                <div class="lumen-worker-seg" id="profile-worker-type-segmented" role="tablist" aria-label="Tipo de vínculo">
+                    <button type="button" class="lumen-worker-seg-btn active" data-worker-type="employee">Asalariado (Contrato)</button>
+                    <button type="button" class="lumen-worker-seg-btn" data-worker-type="independent">Contratista / Indep.</button>
+                </div>
+                <div id="profile-public-force-row" class="lumen-salary-flat-switch">
+                    <div style="min-width:0; flex:1;">
+                        <strong style="display:block; font-size:0.7812rem; color:var(--text-main);">Régimen Fuerza Pública (FF. MM. / Policía)</strong>
+                        <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.35; margin-top:1px;">Exento del nuevo tramo del 9% en Retefuente (65 a 95 UVT) y Renta (720 a 1.090 UVT)</small>
+                    </div>
+                    <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="profile-is-public-force"><span class="slider"></span></label>
+                </div>
+                <div id="profile-indep-arl-wrap" class="lumen-reform-indep-box hidden">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <label for="profile-arl-class" style="font-size:0.6875rem; font-weight:700; color:var(--text-main); margin:0;">Riesgo ARL a tu cargo</label>
+                        <select id="profile-arl-class" class="tx-payroll-period-sel" style="min-width:148px;">
+                            <option value="0">0% (Sin ARL / Empresa)</option>
+                            <option value="1">Riesgo I (0,522%)</option>
+                            <option value="2">Riesgo II (1,044%)</option>
+                            <option value="3">Riesgo III (2,436%)</option>
+                            <option value="4">Riesgo IV (4,350%)</option>
+                            <option value="5">Riesgo V (6,960%)</option>
+                        </select>
+                    </div>
+                    <small style="font-size:0.6406rem; color:var(--text-muted); line-height:1.38;">
+                        IBC sobre el <b>40%</b> (mín. 1 SMMLV) · Salud 12,5% a 14% · Pensión 16% · Sin costos ni gastos (Art. 383 E.T.). Desde <b>abril de 2027</b> el contratante retiene y gira tu PILA.
+                    </small>
+                </div>
+            `;
+            basicGroup?.insertAdjacentElement('beforebegin', box);
+
+            box.querySelector('#profile-worker-type-segmented')?.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-worker-type]');
+                if (!btn) return;
+                const mode = btn.getAttribute('data-worker-type') === 'independent' ? 'independent' : 'employee';
+                syncReformSalaryControlsState({ workerType: mode });
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+                if (typeof renderNegotiationSimulator === 'function') renderNegotiationSimulator();
+                if (typeof renderBonusSimulator === 'function') renderBonusSimulator();
+            });
+            box.querySelector('#profile-is-public-force')?.addEventListener('change', () => {
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+                if (typeof renderNegotiationSimulator === 'function') renderNegotiationSimulator();
+                if (typeof renderBonusSimulator === 'function') renderBonusSimulator();
+            });
+            box.querySelector('#profile-arl-class')?.addEventListener('change', () => {
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+                if (typeof renderNegotiationSimulator === 'function') renderNegotiationSimulator();
+                if (typeof renderBonusSimulator === 'function') renderBonusSimulator();
+            });
+        }
+
+        if (!document.getElementById('lumen-reform-special-tax-box')) {
+            const depChk = document.getElementById('profile-ded-dependents');
+            const depRow = depChk?.closest('.switch')?.parentElement
+                || depChk?.closest('.switch-row, .form-group')
+                || depChk?.parentElement
+                || formEl.querySelector('button[type="submit"]');
+
+            if (depRow) {
+                const spBox = document.createElement('div');
+                spBox.id = 'lumen-reform-special-tax-box';
+                spBox.className = 'hidden';
+                spBox.style.cssText = 'display:flex; flex-direction:column; gap:0; margin-top:6px;';
+                spBox.innerHTML = `
+                    <div id="profile-dependents-count-row" class="lumen-reform-tax-row hidden">
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.75rem; color:var(--text-main);">Número de dependientes (Renta Anual)</strong>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.35;">Deducción adicional Art. 336 E.T. (hasta 4 · 40 UVT por dependiente en 2027+)</small>
+                        </div>
+                        <select id="profile-dependents-count" class="tx-payroll-period-sel" style="width:74px; flex-shrink:0;">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                        </select>
+                    </div>
+                    <div class="lumen-reform-tax-row">
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.75rem; color:var(--text-main);">Deducción 1% Factura Electrónica (Renta)</strong>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.35;">Descuenta en Radar DIAN el 1% de tus compras con medios electrónicos (máx. 240 UVT/año)</small>
+                        </div>
+                        <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="profile-ded-electronic-inv"><span class="slider"></span></label>
+                    </div>
+                    <div class="lumen-reform-tax-row">
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.75rem; color:var(--text-main);">4×1000 con causalidad económica (2027+)</strong>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.35;">Aplica el 50% del GMF como descuento directo del impuesto si tiene relación de causalidad</small>
+                        </div>
+                        <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="profile-gmf-causality"><span class="slider"></span></label>
+                    </div>
+                `;
+                if (depRow.tagName === 'BUTTON') depRow.insertAdjacentElement('beforebegin', spBox);
+                else depRow.insertAdjacentElement('afterend', spBox);
+
+                depChk?.addEventListener('change', () => {
+                    document.getElementById('profile-dependents-count-row')?.classList.toggle('hidden', !depChk.checked);
+                });
+            }
+        }
+    };
+
+    const syncReformSalaryControlsState = (cfgOverride = null) => {
+        ensureReformSalaryFieldsDOM();
+        const on2027 = isActiveTaxYear2027();
+        const topBox = document.getElementById('lumen-worker-regime-box');
+        const taxBox = document.getElementById('lumen-reform-special-tax-box');
+        const basicLbl = document.getElementById('profile-basic-salary')?.closest('.form-group')?.querySelector('label');
+
+        // Mientras siga activo 2026, ocultar por completo las divisiones y checks de 2027 (vista 2026 intacta)
+        topBox?.classList.toggle('hidden', !on2027);
+        taxBox?.classList.toggle('hidden', !on2027);
+        if (!on2027) {
+            if (basicLbl) basicLbl.textContent = 'Sueldo Básico ($)';
+            return;
+        }
+
+        const stored = (() => { try { return JSON.parse(localStorage.getItem('myFinancesSalary') || '{}') || {}; } catch (_) { return {}; } })();
+        const src = { ...stored, ...(cfgOverride || {}) };
+        const wType = src.workerType === 'independent' ? 'independent' : 'employee';
+
+        const wInp = document.getElementById('profile-worker-type');
+        if (wInp) wInp.value = wType;
+        document.querySelectorAll('#profile-worker-type-segmented [data-worker-type]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-worker-type') === wType);
+        });
+
+        if (basicLbl) basicLbl.textContent = wType === 'independent' ? 'Honorarios Mensuales Brutos ($)' : 'Sueldo Básico ($)';
+
+        document.getElementById('profile-indep-arl-wrap')?.classList.toggle('hidden', wType !== 'independent');
+        document.getElementById('profile-public-force-row')?.classList.toggle('hidden', wType === 'independent');
+        if (wType === 'independent') {
+            document.getElementById('profile-integral-salary-card')?.classList.add('hidden');
+            const pfChk = document.getElementById('profile-is-public-force');
+            if (pfChk) pfChk.checked = false;
+        }
+
+        if (cfgOverride === null || cfgOverride.arlClass !== undefined) {
+            const arlSel = document.getElementById('profile-arl-class');
+            if (arlSel) arlSel.value = String(src.arlClass ?? 0);
+        }
+        if (cfgOverride === null || cfgOverride.isPublicForce !== undefined) {
+            const pfEl = document.getElementById('profile-is-public-force');
+            if (pfEl) pfEl.checked = Boolean(src.isPublicForce && wType !== 'independent');
+        }
+        if (cfgOverride === null || cfgOverride.dedElectronicInvoice !== undefined) {
+            const feEl = document.getElementById('profile-ded-electronic-inv');
+            if (feEl) feEl.checked = Boolean(src.dedElectronicInvoice);
+        }
+        if (cfgOverride === null || cfgOverride.gmfEconomicCausality !== undefined) {
+            const gmfEl = document.getElementById('profile-gmf-causality');
+            if (gmfEl) gmfEl.checked = Boolean(src.gmfEconomicCausality);
+        }
+        const depChk = document.getElementById('profile-ded-dependents');
+        const depCntSel = document.getElementById('profile-dependents-count');
+        if (depCntSel && (cfgOverride === null || cfgOverride.dependentsCount !== undefined)) {
+            depCntSel.value = String(Math.max(1, Math.min(4, parseInt(src.dependentsCount, 10) || 1)));
+        }
+        document.getElementById('profile-dependents-count-row')?.classList.toggle('hidden', !depChk?.checked);
+    };
+
+    const decoratePayslipWithReformMeta = () => {
+        const salCfg = (() => { try { return JSON.parse(localStorage.getItem('myFinancesSalary') || 'null'); } catch (_) { return null; } })();
+        if (!salCfg || !(Number(salCfg.basicSalary) > 0) || typeof calculateLaborMetrics !== 'function') return;
+        const m = calculateLaborMetrics(salCfg, currentDate);
+        const hEl = document.getElementById('colilla-health');
+        const hLbl = hEl?.previousElementSibling;
+        if (hLbl) {
+            const rStr = String(m.healthRatePct ?? 4).replace('.', ',');
+            hLbl.textContent = m.isIndependent ? `Salud Indep. (${rStr}%)` : `Salud (${rStr}%)`;
+        }
+        const pEl = document.getElementById('colilla-pension');
+        const pLbl = pEl?.previousElementSibling;
+        if (pLbl) {
+            const pStr = String(m.pensionRatePct ?? 4).replace('.', ',');
+            pLbl.textContent = m.isIndependent ? `Pensión Indep. (${pStr}%)` : `Pensión (${pStr}%)`;
+        }
+
+        let arlRow = document.getElementById('colilla-arl-dynamic-row');
+        if (m.isIndependent && m.arl > 0 && pEl?.parentElement) {
+            if (!arlRow) {
+                arlRow = document.createElement('div');
+                arlRow.id = 'colilla-arl-dynamic-row';
+                arlRow.style.cssText = pEl.parentElement.style.cssText || 'display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; padding:4px 0;';
+                pEl.parentElement.insertAdjacentElement('afterend', arlRow);
+            }
+            arlRow.classList.remove('hidden');
+            arlRow.innerHTML = `<span style="color:var(--text-muted);">ARL Riesgo ${m.arlClass} (${String(m.arlRatePct).replace('.', ',')}%)</span><strong class="negative privacy-sensitive">-${formatMoney(m.arl)}</strong>`;
+        } else if (arlRow) {
+            arlRow.classList.add('hidden');
+        }
+
+        const alertsBox = document.getElementById('salary-dynamic-alerts');
+        if (alertsBox) {
+            let banner = document.getElementById('lumen-reform-colilla-note');
+            const notes = [];
+            if (m.isReform2027) {
+                if (m.isPublicForce) {
+                    notes.push('Régimen Fuerza Pública activo: exento del tramo del 9% (65 a 95 UVT mensual y 720 a 1.090 UVT anual).');
+                } else if (!m.isIndependent && m.healthRatePct > 4) {
+                    notes.push(`Ley de Rescate 2027: cotización progresiva a salud del ${String(m.healthRatePct).replace('.', ',')}% sobre tu IBC.`);
+                }
+                if (m.isIndependent) {
+                    notes.push(m.isPilaWithheldByClient
+                        ? 'Desde abril 2027: tu contratante retiene de los honorarios y gira vía PILA Salud, Pensión, FSP y ARL.'
+                        : 'Ene–Mar 2027: pagas tu PILA directamente; desde el 1 de abril de 2027 la retendrá tu contratante.');
+                }
+            }
+            if (notes.length > 0) {
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'lumen-reform-colilla-note';
+                    banner.style.cssText = 'margin-top:8px; padding:8px 11px; border-radius:11px; background:var(--surface-subtle); border:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); line-height:1.4;';
+                    alertsBox.appendChild(banner);
+                }
+                banner.innerHTML = notes.map((n) => `<div>• ${esc(n)}</div>`).join('');
+            } else if (banner) {
+                banner.remove();
+            }
+        }
+    };
+
+    const decorateRentaProjectionReformCard = () => {
+        const host = document.getElementById('renta-proj-details');
+        if (!host || typeof checkRentaDeclaration !== 'function') return;
+        const year = parseInt(document.getElementById('param-tax-year')?.value, 10) || getTaxParams()?.year || currentDate.getFullYear();
+        const res = checkRentaDeclaration(year);
+        const sim = res.taxSimulation || {};
+
+        if (res.isReform2027) {
+            host.querySelectorAll('.pe-renta-row').forEach((row) => {
+                const titleSpan = row.querySelector('span');
+                const subSmall = row.querySelector('small');
+                if (titleSpan && /ingresoss+brutos/i.test(titleSpan.textContent || '') && subSmall) {
+                    subSmall.innerHTML = `Tope 1.040 UVT: <span style="white-space:nowrap;">${formatMoney(res.limits.ingresos)}</span>`;
+                }
+            });
+        }
+
+        let extraCard = document.getElementById('renta-reform-breakdown-card');
+        if (!extraCard) {
+            extraCard = document.createElement('div');
+            extraCard.id = 'renta-reform-breakdown-card';
+            extraCard.style.cssText = 'margin-top:10px; padding:11px 13px; border-radius:14px; background:var(--surface-subtle); border:1px solid var(--border-color); font-size:0.7188rem; display:flex; flex-direction:column; gap:6px;';
+            host.appendChild(extraCard);
+        }
+
+        const regBadge = res.isReform2027
+            ? `<span class="widget-badge" style="font-size:0.6094rem;">Ley de Rescate · ${year}</span>`
+            : `<span class="widget-badge neutral" style="font-size:0.6094rem;">Ley 2277 · ${year}</span>`;
+
+        const rows = [];
+        if (res.isReform2027) {
+            rows.push(`<div style="display:flex; justify-content:space-between; gap:8px;"><span style="color:var(--text-muted);">Umbral Renta Líquida Gravable (720 UVT):</span><strong class="${res.exceeds.rentaGravable ? 'negative' : ''} privacy-sensitive">${formatMoney(sim.baseGravableAnual || 0)} / ${formatCompact(res.limits.rentaGravable)}</strong></div>`);
+        }
+        rows.push(`<div style="display:flex; justify-content:space-between; gap:8px;"><span style="color:var(--text-muted);">Dividendos registrados (<i>Rendimientos › Dividendos</i>):</span><strong class="privacy-sensitive">${formatMoney(sim.dividendosBrutos || 0)}</strong></div>`);
+        if ((sim.dividendosBrutos || 0) > 0 || res.isReform2027) {
+            const divRuleLbl = res.isReform2027 ? 'Cédula Dividendos (0% ≤ 300 UVT · 10% exceso)' : 'Impuesto Dividendos est.';
+            rows.push(`<div style="display:flex; justify-content:space-between; gap:8px;"><span style="color:var(--text-muted);">${divRuleLbl}:</span><strong class="privacy-sensitive">${formatMoney(sim.impuestoDividendos || 0)}</strong></div>`);
+        }
+        if ((sim.dedFacturaElectronicaAnual || 0) > 0) {
+            rows.push(`<div style="display:flex; justify-content:space-between; gap:8px;"><span style="color:var(--text-muted);">Alivio 1% Factura Electrónica (máx. 240 UVT):</span><strong class="positive privacy-sensitive">-${formatMoney(sim.dedFacturaElectronicaAnual)}</strong></div>`);
+        }
+
+        extraCard.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-bottom:5px; border-bottom:1px solid var(--border-color);">
+                <strong style="color:var(--text-main); font-size:0.7344rem;">Régimen y Cédulas Aplicadas</strong>
+                ${regBadge}
+            </div>
+            ${rows.join('')}
+        `;
+    };
+
+    const renderTaxTransitionBannerInParams = () => {
+        const yearInp = document.getElementById('param-tax-year');
+        const section = yearInp?.closest('section');
+        if (!section) return;
+
+        let strip = document.getElementById('lumen-tax-transition-strip');
+        if (!strip) {
+            strip = document.createElement('div');
+            strip.id = 'lumen-tax-transition-strip';
+            strip.style.cssText = 'margin-bottom:12px; padding:10px 12px; border-radius:13px; background:var(--accent-soft); border:1px solid var(--accent-border); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;';
+            section.insertBefore(strip, section.firstElementChild?.nextSibling || section.firstChild);
+        }
+
+        const activeP = typeof getTaxParams === 'function' ? getTaxParams() : { year: 2026 };
+        const on2027 = isActiveTaxYear2027();
+
+        if (on2027) {
+            strip.innerHTML = `
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; font-size:0.75rem; color:var(--text-main);">Vigencia ${activeP.year} activa · Ley de Rescate Económico</strong>
+                    <small style="display:block; font-size:0.6562rem; color:var(--text-muted);">Tus parámetros 2026 siguen guardados para consultar Renta 2026 y Contador.</small>
+                </div>
+                <button type="button" id="btn-open-tax-transition-inline" class="mini-action-btn" style="font-size:0.6875rem; font-weight:800; padding:6px 10px; flex-shrink:0;">Revisar 2027</button>
+            `;
+        } else {
+            strip.innerHTML = `
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; font-size:0.75rem; color:var(--text-main);">Cambio de año 2027 · Ley de Rescate Económico</strong>
+                    <small style="display:block; font-size:0.6562rem; color:var(--text-muted);">Hoy operas con 2026 (Ley 2277). Confirma aquí cuándo activar UVT, SMMLV y nómina 2027.</small>
+                </div>
+                <button type="button" id="btn-open-tax-transition-inline" class="btn btn-primary" style="min-height:32px; padding:6px 11px; font-size:0.6875rem; font-weight:800; border-radius:10px; flex-shrink:0;">Revisar y activar</button>
+            `;
+        }
+        strip.querySelector('#btn-open-tax-transition-inline')?.addEventListener('click', () => window.openTaxYearTransitionModal({ manual: true }));
+
+        if (!document.getElementById('lumen-tax-params-official-disclaimer')) {
+            const discWrap = document.createElement('div');
+            discWrap.id = 'lumen-tax-params-official-disclaimer';
+            discWrap.style.cssText = 'margin-top:10px;';
+            discWrap.innerHTML = REFORM_DISCLAIMER_HTML;
+            section.appendChild(discWrap);
+        }
+    };
+
+    // 2. EXPERIENCIA STORY DE 4 SLIDES: BIENVENIDA Y TRANSICION 2027 (ESTILO RESUMEN DEL MES + MODO VIAJE)
+    window.openTaxYearTransitionModal = (opts = {}) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        document.getElementById('lumen-tax-transition-modal')?.remove();
+        document.getElementById('lumen-push-sim-2027')?.remove();
+
+        const curP = typeof getTaxParams === 'function' ? getTaxParams() : { year: 2026, uvt: 52374, smmlv: 1750905, transportAid: 249095 };
+        const p27 = typeof getTaxParamsForYear === 'function' ? getTaxParamsForYear(2027) : { year: 2027, uvt: 55673, smmlv: 1927746, transportAid: 294254 };
+        const salCfg = (() => { try { return JSON.parse(localStorage.getItem('myFinancesSalary') || 'null'); } catch (_) { return null; } })();
+        const hasSal = Boolean(salCfg && Number(salCfg.basicSalary) > 0);
+        const isIndepUser = salCfg?.workerType === 'independent';
+
+        const totalSlides = 4;
+        let activeSlide = Math.max(0, Math.min(totalSlides - 1, Number(opts?.initialSlide) || 0));
+        const stepLabels = [
+            'Paso 1 de 4 · Bienvenida 2027',
+            'Paso 2 de 4 · Qué cambia en 2027',
+            'Paso 3 de 4 · Tu bolsillo',
+            'Paso 4 de 4 · Confirmar valores'
+        ];
+
+        const modal = document.createElement('div');
+        modal.id = 'lumen-tax-transition-modal';
+        modal.className = 'modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'lumen-tr27-slide1-title');
+        modal.style.cssText = 'z-index: 3150; align-items: center; justify-content: center; padding: 14px;';
+
+        modal.innerHTML = `
+            <div class="modal-content lumen-tr27-story-shell">
+                <div class="lumen-tr27-story-top">
+                    <div class="lumen-tr27-bars" role="tablist" aria-label="Progreso transición 2027">
+                        <button type="button" class="lumen-tr27-bar is-active" data-tr27-go="0" aria-label="Slide 1"></button>
+                        <button type="button" class="lumen-tr27-bar" data-tr27-go="1" aria-label="Slide 2"></button>
+                        <button type="button" class="lumen-tr27-bar" data-tr27-go="2" aria-label="Slide 3"></button>
+                        <button type="button" class="lumen-tr27-bar" data-tr27-go="3" aria-label="Slide 4"></button>
+                    </div>
+                    <div class="lumen-tr27-top-row">
+                        <span id="lumen-tr27-step-pill" class="lumen-tr27-step-pill">${stepLabels[0]}</span>
+                        <button type="button" id="btn-close-tax-tr-x" class="sim-close-x" aria-label="Cerrar">✕</button>
+                    </div>
+                </div>
+
+                <div class="lumen-tr27-story-body" id="lumen-tr27-story-scroll">
+                    <!-- SLIDE 1: PORTADA ESTILO MODO VIAJE ACOMPAÑADO -->
+                    <div class="lumen-tr27-slide" data-tr27-slide="0">
+                        <div class="lumen-tr27-hero-center">
+                            <span class="lumen-tr27-hero-emblem" aria-hidden="true">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+                            </span>
+                            <span class="widget-badge" style="margin-top:2px;">Ley de Rescate Económico · 2027</span>
+                            <h3 id="lumen-tr27-slide1-title">¡Bienvenido a 2027 en Lumen!</h3>
+                            <p>El nuevo año fiscal trae cambios en <b>nómina, salud, Retefuente y Renta DIAN</b>. Antes de mover un solo peso en tus cálculos, te explicamos qué cambia y <b>tú decides cuándo activarlo</b>.</p>
+                        </div>
+
+                        <div class="lumen-tr27-safe-card">
+                            <span class="lumen-tr27-safe-ico" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            </span>
+                            <div style="min-width:0; flex:1; font-size:0.7344rem; color:var(--text-main); line-height:1.42;">
+                                <strong style="display:block; margin-bottom:2px;">Tu cierre de 2026 queda 100% blindado</strong>
+                                <span style="color:var(--text-muted);">Tus parámetros 2026 (Ley 2277) se conservan guardados para tu Declaración de Renta 2026 y el Paquete del Contador.</span>
+                            </div>
+                        </div>
+
+                        <div class="lumen-tr27-safe-card">
+                            <span class="lumen-tr27-safe-ico" style="background:var(--accent-soft); color:var(--accent);" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            </span>
+                            <div style="min-width:0; flex:1; font-size:0.7344rem; color:var(--text-main); line-height:1.42;">
+                                <strong style="display:block; margin-bottom:2px;">A tu ritmo, sin cambios forzados</strong>
+                                <span style="color:var(--text-muted);">Si prefieres esperar tu primera colilla o los decretos oficiales, puedes posponer este aviso o mantener 2026 por ahora.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SLIDE 2: QUÉ CAMBIA EN LA REFORMA (ESTILO ONBOARDING MODO VIAJE) -->
+                    <div class="lumen-tr27-slide hidden" data-tr27-slide="1">
+                        <div style="text-align:center; padding:0 4px;">
+                            <h3 style="margin:0 0 5px 0; font-size:1.125rem; font-weight:800; color:var(--text-main); letter-spacing:-0.25px;">4 cambios clave que trae 2027</h3>
+                            <p style="margin:0; font-size:0.75rem; color:var(--text-muted); line-height:1.42;">Resumen claro de lo que se habilita en Lumen cuando confirmes la vigencia 2027:</p>
+                        </div>
+
+                        <div class="privacy-points-list" style="margin:0;">
+                            <div class="privacy-point-item" style="align-items:flex-start;">
+                                <span class="privacy-point-icon" style="background:var(--sem-income-soft); color:var(--sem-income); margin-top:2px;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                </span>
+                                <div class="privacy-point-text">
+                                    <strong>Salud progresiva (4% a 6,5%)</strong>
+                                    <small>Hasta <b>3 SMMLV</b> ($ 5,78 M) sigues pagando <b>4%</b>. Por encima sube gradualmente por escalones hasta <b>6,5%</b> (y 12,5% a 14% en independientes).</small>
+                                </div>
+                            </div>
+                            <div class="privacy-point-item" style="align-items:flex-start;">
+                                <span class="privacy-point-icon" style="background:var(--sem-alert-soft); color:var(--sem-alert); margin-top:2px;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                </span>
+                                <div class="privacy-point-text">
+                                    <strong>Retefuente desde 65 UVT (tramo 9%)</strong>
+                                    <small>Inicia un nuevo tramo del <b>9%</b> entre 65 y 95 UVT (<b>exento para Fuerza Pública</b>) y bajan los topes anuales de exención a <b>630 y 1.180 UVT</b>.</small>
+                                </div>
+                            </div>
+                            <div class="privacy-point-item" style="align-items:flex-start;">
+                                <span class="privacy-point-icon" style="background:var(--accent-soft); color:var(--accent); margin-top:2px;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                                </span>
+                                <div class="privacy-point-text">
+                                    <strong>Renta DIAN 2027 y Dividendos (10%)</strong>
+                                    <small>El tope de ingresos brutos para declarar baja a <b>1.040 UVT</b>, dependientes pasa a <b>40 UVT</b> y tus dividendos (<i>Rendimientos › Dividendos</i>) tributan aparte al <b>10%</b> sobre 300 UVT.</small>
+                                </div>
+                            </div>
+                            <div class="privacy-point-item" style="align-items:flex-start;">
+                                <span class="privacy-point-icon" style="background:var(--surface-subtle); color:var(--text-main); border:1px solid var(--border-color); margin-top:2px;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                </span>
+                                <div class="privacy-point-text">
+                                    <strong>Modo Contratista y PILA (abril 2027)</strong>
+                                    <small>Al activar 2027 se habilita en <i>Configurar Nómina</i> la opción de <b>Contratista / Independiente</b> (IBC 40%, ARL y retención de PILA desde abril) y el check de <b>Fuerza Pública</b>.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SLIDE 3: TU IMPACTO PERSONAL EN VIVO -->
+                    <div class="lumen-tr27-slide hidden" data-tr27-slide="2">
+                        <div style="text-align:center; padding:0 4px;">
+                            <h3 style="margin:0 0 4px 0; font-size:1.125rem; font-weight:800; color:var(--text-main); letter-spacing:-0.25px;">Así impacta TU bolsillo en 2027</h3>
+                            <p style="margin:0; font-size:0.7344rem; color:var(--text-muted); line-height:1.4;">Comparativa en vivo manteniendo tu mismo sueldo y libranzas actuales:</p>
+                        </div>
+
+                        <div id="tr27-slide3-impact-slot"></div>
+
+                        <div id="tr27-pf-toggle-row" class="lumen-reform-regime-card ${(!hasSal || isIndepUser) ? 'hidden' : ''}" style="background:var(--surface-subtle); padding:9px 11px;">
+                            <div style="min-width:0; flex:1;">
+                                <strong style="display:block; font-size:0.7344rem; color:var(--text-main);">Régimen Fuerza Pública (FF. MM. / Policía)</strong>
+                                <small style="display:block; font-size:0.6406rem; color:var(--text-muted); line-height:1.32;">Actívalo aquí para simular la exención del tramo del 9%</small>
+                            </div>
+                            <label class="switch" style="flex-shrink:0;"><input type="checkbox" id="tr27-pf-chk" ${salCfg?.isPublicForce ? 'checked' : ''}><span class="slider"></span></label>
+                        </div>
+
+                        <div id="tr27-live-salary-preview" class="lumen-tr27-card ${hasSal ? '' : 'hidden'}"></div>
+                        <div id="tr27-live-ret-explain" class="lumen-tr27-ret-note ${hasSal ? '' : 'hidden'}"></div>
+                    </div>
+
+                    <!-- SLIDE 4: REVISAR VALORES BASE, DISCLAIMER Y CONFIRMAR -->
+                    <div class="lumen-tr27-slide hidden" data-tr27-slide="3">
+                        <div style="text-align:center; padding:0 4px;">
+                            <h3 style="margin:0 0 4px 0; font-size:1.125rem; font-weight:800; color:var(--text-main); letter-spacing:-0.25px;">Confirma los indicadores de 2027</h3>
+                            <p style="margin:0; font-size:0.7344rem; color:var(--text-muted); line-height:1.4;">Puedes editar cualquiera de estos valores si el decreto o la resolución DIAN cambian:</p>
+                        </div>
+
+                        <div style="padding:11px 12px; border-radius:14px; background:var(--surface-subtle); border:1px solid var(--border-color); display:flex; flex-direction:column; gap:8px;">
+                            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                                <strong style="font-size:0.75rem; color:var(--text-main);">Indicadores base 2027</strong>
+                                <small id="tr27-min-pack-hint" style="font-size:0.6406rem; font-weight:700; color:var(--text-muted);"></small>
+                            </div>
+                            <div class="form-row" style="gap:8px; margin:0;">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="tr27-uvt-inp" style="font-size:0.6562rem;">UVT 2027 ($)</label>
+                                    <input type="text" id="tr27-uvt-inp" class="money-input" inputmode="decimal" value="${formatNumberInput(p27.uvt)}">
+                                </div>
+                                <div class="form-group" style="margin:0;">
+                                    <label for="tr27-smmlv-inp" style="font-size:0.6562rem;">SMMLV 2027 ($)</label>
+                                    <input type="text" id="tr27-smmlv-inp" class="money-input" inputmode="decimal" value="${formatNumberInput(p27.smmlv)}">
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label for="tr27-aux-inp" style="font-size:0.6562rem;">Auxilio de transporte 2027 ($)</label>
+                                <input type="text" id="tr27-aux-inp" class="money-input" inputmode="decimal" value="${formatNumberInput(p27.transportAid)}">
+                            </div>
+                        </div>
+
+                        <div id="tr27-slide4-live-badge" class="${hasSal ? '' : 'hidden'}" style="padding:9px 11px; border-radius:12px; background:var(--surface-card); border:1px solid var(--border-color); font-size:0.7188rem;"></div>
+
+                        ${REFORM_DISCLAIMER_HTML}
+                    </div>
+                </div>
+
+                <div class="lumen-tr27-story-foot" id="lumen-tr27-story-foot">
+                    <div id="tr27-foot-step-nav" class="lumen-tr27-nav-row">
+                        <button type="button" id="btn-tr27-prev" class="btn btn-secondary hidden" style="flex:0 0 auto; padding:10px 14px; font-size:0.7812rem;">← Anterior</button>
+                        <button type="button" id="btn-tr27-next" class="btn btn-primary" style="flex:1; font-weight:800; font-size:0.8125rem;">Ver qué cambia →</button>
+                    </div>
+                    <div id="tr27-foot-final-actions" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" id="btn-confirm-tr27-now" class="btn btn-primary" style="width:100%; font-weight:800;">
+                            Confirmar y activar vigencia 2027
+                        </button>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <button type="button" id="btn-snooze-tr27" class="btn btn-secondary" style="font-size:0.7344rem; padding:9px 8px;">
+                                Recordar en 3 días
+                            </button>
+                            <button type="button" id="btn-keep-2026-tr27" class="btn btn-secondary" style="font-size:0.7344rem; padding:9px 8px;">
+                                Mantener 2026
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-tr27-skip-subtle" style="background:none; border:none; color:var(--text-muted); font-size:0.7031rem; font-weight:700; padding:2px 4px; cursor:pointer; align-self:center;">
+                        Decidir más tarde (mantener 2026)
+                    </button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        const uvtEl = modal.querySelector('#tr27-uvt-inp');
+        const smEl  = modal.querySelector('#tr27-smmlv-inp');
+        const auxEl = modal.querySelector('#tr27-aux-inp');
+        const pfEl  = modal.querySelector('#tr27-pf-chk');
+        const minPackEl = modal.querySelector('#tr27-min-pack-hint');
+        const impactSlot = modal.querySelector('#tr27-slide3-impact-slot');
+        const prevBox = modal.querySelector('#tr27-live-salary-preview');
+        const retExplainBox = modal.querySelector('#tr27-live-ret-explain');
+        const slide4Badge = modal.querySelector('#tr27-slide4-live-badge');
+        const scrollBody = modal.querySelector('#lumen-tr27-story-scroll');
+
+        const nextBtnLabels = [
+            'Ver qué cambia →',
+            'Ver impacto en mi bolsillo →',
+            'Revisar valores y confirmar →'
+        ];
+
+        const goToSlide = (idx) => {
+            activeSlide = Math.max(0, Math.min(totalSlides - 1, idx));
+            modal.querySelectorAll('.lumen-tr27-slide').forEach((sl) => {
+                const sNum = Number(sl.getAttribute('data-tr27-slide'));
+                sl.classList.toggle('hidden', sNum !== activeSlide);
+            });
+            modal.querySelectorAll('.lumen-tr27-bar').forEach((bar) => {
+                const bNum = Number(bar.getAttribute('data-tr27-go'));
+                bar.classList.toggle('is-active', bNum === activeSlide);
+                bar.classList.toggle('is-done', bNum < activeSlide);
+            });
+            const pill = modal.querySelector('#lumen-tr27-step-pill');
+            if (pill) pill.textContent = stepLabels[activeSlide] || '';
+
+            const isLast = activeSlide === totalSlides - 1;
+            const navRow = modal.querySelector('#tr27-foot-step-nav');
+            const finalBox = modal.querySelector('#tr27-foot-final-actions');
+            const skipBtn = modal.querySelector('#btn-tr27-skip-subtle');
+            const prevBtn = modal.querySelector('#btn-tr27-prev');
+            const nextBtn = modal.querySelector('#btn-tr27-next');
+
+            if (navRow) navRow.classList.toggle('hidden', isLast);
+            if (finalBox) {
+                finalBox.classList.toggle('hidden', !isLast);
+                finalBox.style.display = isLast ? 'flex' : 'none';
+            }
+            if (skipBtn) skipBtn.classList.toggle('hidden', isLast);
+            if (prevBtn) prevBtn.classList.toggle('hidden', activeSlide === 0);
+            if (nextBtn && !isLast) nextBtn.textContent = nextBtnLabels[activeSlide] || 'Siguiente →';
+            if (scrollBody) scrollBody.scrollTop = 0;
+        };
+
+        const refreshLivePreview = () => {
+            const u27 = parseMoneyInput(uvtEl?.value) || p27.uvt;
+            const s27 = parseMoneyInput(smEl?.value) || p27.smmlv;
+            const a27Raw = parseMoneyInput(auxEl?.value);
+            const a27 = (auxEl && String(auxEl.value || '').trim() !== '') ? a27Raw : p27.transportAid;
+            if (minPackEl) minPackEl.textContent = `SMMLV + Aux.: ${formatMoney(s27 + a27)}`;
+
+            if (!hasSal) {
+                if (impactSlot) {
+                    impactSlot.innerHTML = `
+                        <div class="lumen-tr27-safe-card">
+                            <span class="lumen-tr27-safe-ico" style="background:var(--accent-soft); color:var(--accent);">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            </span>
+                            <div style="min-width:0; flex:1; font-size:0.7344rem; color:var(--text-muted); line-height:1.45;">
+                                <strong style="display:block; color:var(--text-main); margin-bottom:2px;">Aún no tienes salario configurado</strong>
+                                Cuando actives 2027, Lumen actualizará automáticamente tu <b>Radar DIAN</b> (tope ingresos 1.040 UVT = ${formatMoney(u27 * 1040)}), <b>4×1000 exento</b> (350 UVT = ${formatMoney(u27 * 350)}) y <b>Dividendos al 10%</b>.
+                            </div>
+                        </div>
+                    `;
+                }
+                return;
+            }
+            if (!prevBox || typeof compareInterannualPayrollAndTax !== 'function') return;
+
+            const effSalCfg = { ...salCfg, isPublicForce: Boolean(!isIndepUser && pfEl?.checked) };
+            const cmp = compareInterannualPayrollAndTax({
+                baseYear: 2026,
+                simYear: 2027,
+                baseParams: typeof getTaxParamsForYear === 'function' ? getTaxParamsForYear(2026) : curP,
+                simParams: { ...p27, year: 2027, taxRegime: 'rescate2027', uvt: u27, smmlv: s27, transportAid: a27 },
+                salaryConfig: effSalCfg,
+                simBasicSalary: effSalCfg.basicSalary
+            });
+            const p = cmp?.payroll;
+            if (!p) return;
+
+            const d = p.netDiff;
+            const heroToneCls = d < 0 ? 'is-neg' : 'is-good';
+            const deltaTone = d < 0 ? 'negative' : 'positive';
+            const pensFsp26 = round2((p.basePension || 0) + (p.baseFsp || 0) + (p.baseArl || 0));
+            const pensFsp27 = round2((p.simPension || 0) + (p.simFsp || 0) + (p.simArl || 0));
+            const healthLabel = p.baseHealthRatePct !== p.simHealthRatePct
+                ? `Salud (${String(p.baseHealthRatePct).replace('.', ',')}% → ${String(p.simHealthRatePct).replace('.', ',')}%)`
+                : `Salud (${String(p.simHealthRatePct || 4).replace('.', ',')}%)`;
+            const pensLabel = `Pensión${(p.baseFsp > 0 || p.simFsp > 0) ? ' + FSP' : (p.isIndependent ? ' (16%)' : ' (4%)')}${p.simArl > 0 ? ' + ARL' : ''}`;
+            const minRetCop = round2(p.simMinRetUVT * u27);
+
+            if (impactSlot) {
+                impactSlot.innerHTML = `
+                    <div class="lumen-tr27-impact-hero ${heroToneCls}">
+                        <div style="min-width:0;">
+                            <small style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted);">Impacto real del cambio a 2027</small>
+                            <strong class="${deltaTone} privacy-sensitive" style="display:block; font-size:1.1875rem; font-weight:800; letter-spacing:-0.3px; margin-top:2px;">${d > 0 ? '+' : ''}${formatMoney(d)}/mes</strong>
+                        </div>
+                        <div style="text-align:right; flex-shrink:0;">
+                            <small style="display:block; font-size:0.625rem; color:var(--text-muted);">Retefuente 2027</small>
+                            <strong class="${p.simRet > 0 ? 'negative' : 'positive'} privacy-sensitive" style="font-size:0.8125rem; font-weight:800;">${p.simRet > 0 ? '-' + formatMoney(p.simRet) : 'No aplica ($ 0)'}</strong>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const causeParts = [];
+            if (p.transportDiff !== 0) causeParts.push(`Aux. transporte ${p.transportDiff > 0 ? '+' : ''}${formatMoney(p.transportDiff)}`);
+            if (p.healthDiff !== 0) causeParts.push(`Salud progresiva ${p.healthDiff > 0 ? '-' : '+'}${formatMoney(Math.abs(p.healthDiff))}`);
+            if (p.fspDiff !== 0) causeParts.push(`FSP ${p.fspDiff > 0 ? '-' : '+'}${formatMoney(Math.abs(p.fspDiff))}`);
+            if (p.retDiff !== 0) causeParts.push(`Retefuente ${p.retDiff > 0 ? '-' : '+'}${formatMoney(Math.abs(p.retDiff))}`);
+            const causeSummaryHtml = causeParts.length > 0
+                ? `<div><b>¿Por qué cambia tu neto?</b> ${causeParts.join(' · ')}.</div>`
+                : `<div><b>¿Por qué tu neto queda igual?</b> Tu ingreso está bajo 3 SMMLV (${formatMoney(s27 * 3)}, salud sigue en 4%) y tu base gravable no supera el piso de Retefuente.</div>`;
+
+            let retExplainHtml = '';
+            if (p.simRet <= 0) {
+                const entryTxt = p.simRetEntryGrossEst > 0
+                    ? ` Con tu perfil actual empezaría desde <b>${formatMoney(p.simRetEntryGrossEst)}</b> brutos/mes.`
+                    : '';
+                retExplainHtml = `<div><b>¿Te aplica Retefuente en 2027? No ($ 0):</b> tu base gravable depurada es <b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b> (${formatMoney(p.simTaxableCOP)}), por debajo del piso de <b>${p.simMinRetUVT} UVT</b> (${formatMoney(minRetCop)})${p.isPublicForce ? ' de Fuerza Pública' : ''}.${entryTxt}</div>`;
+            } else if (p.baseRet <= 0 && p.simRet > 0) {
+                retExplainHtml = `<div><b>¿Te aplica Retefuente en 2027? Sí (-${formatMoney(p.simRet)}/mes):</b> tu base gravable depurada (<b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b>) supera el nuevo piso de <b>${p.simMinRetUVT} UVT</b> (${formatMoney(minRetCop)}).</div>`;
+            } else {
+                retExplainHtml = `<div><b>Retefuente 2027:</b> base depurada de <b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b> → <b>-${formatMoney(p.simRet)}/mes</b> (${p.retDiff >= 0 ? '+' : ''}${formatMoney(p.retDiff)} vs. 2026).</div>`;
+            }
+
+            const fmtCell = (val) => (typeof formatMoneyHtml === 'function' ? formatMoneyHtml(val) : formatMoney(val));
+            const fmtNegCell = (val) => (val > 0 ? fmtCell(-Math.abs(val)) : fmtCell(0));
+
+            prevBox.innerHTML = `
+                <table class="lumen-tr27-table" aria-label="Desglose mensual 2026 vs 2027">
+                    <thead>
+                        <tr>
+                            <th>Desglose mensual</th>
+                            <th>2026</th>
+                            <th>2027</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Devengado bruto${(p.baseTransport > 0 || p.simTransport > 0) ? ' + Aux.' : ''}</td>
+                            <td class="privacy-sensitive">${fmtCell(p.baseDevengado)}</td>
+                            <td class="privacy-sensitive">${fmtCell(p.simDevengado)}</td>
+                        </tr>
+                        <tr>
+                            <td>${healthLabel}</td>
+                            <td class="privacy-sensitive">${fmtNegCell(p.baseHealth)}</td>
+                            <td class="privacy-sensitive" style="color:${p.healthDiff > 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">${fmtNegCell(p.simHealth)}</td>
+                        </tr>
+                        <tr>
+                            <td>${pensLabel}</td>
+                            <td class="privacy-sensitive">${fmtNegCell(pensFsp26)}</td>
+                            <td class="privacy-sensitive">${fmtNegCell(pensFsp27)}</td>
+                        </tr>
+                        <tr>
+                            <td>Retefuente (${String(p.simNumeroUVT).replace('.', ',')} UVT)</td>
+                            <td class="privacy-sensitive">${fmtNegCell(p.baseRet)}</td>
+                            <td class="privacy-sensitive" style="font-weight:700; color:${p.retDiff > 0 ? 'var(--sem-danger)' : 'var(--text-main)'};">${fmtNegCell(p.simRet)}</td>
+                        </tr>
+                        <tr class="is-subtotal">
+                            <td>Neto de Ley</td>
+                            <td class="privacy-sensitive">${fmtCell(p.baseGrossNet)}</td>
+                            <td class="privacy-sensitive">${fmtCell(p.simGrossNet)}</td>
+                        </tr>
+                        ${p.payrollDeductions > 0 ? `
+                        <tr>
+                            <td>Libranzas / ahorro</td>
+                            <td class="privacy-sensitive">${fmtNegCell(p.payrollDeductions)}</td>
+                            <td class="privacy-sensitive">${fmtNegCell(p.payrollDeductions)}</td>
+                        </tr>
+                        <tr class="is-total">
+                            <td>Neto en cuenta</td>
+                            <td class="privacy-sensitive">${fmtCell(p.baseNet)}</td>
+                            <td class="privacy-sensitive">${fmtCell(p.simNet)}</td>
+                        </tr>` : ''}
+                    </tbody>
+                </table>
+            `;
+
+            if (retExplainBox) retExplainBox.innerHTML = `${causeSummaryHtml}${retExplainHtml}`;
+            if (slide4Badge) {
+                slide4Badge.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span style="color:var(--text-muted); font-weight:700;">Con estos valores, tu impacto 2027:</span>
+                        <strong class="${deltaTone} privacy-sensitive" style="white-space:nowrap;">${d > 0 ? '+' : ''}${formatMoney(d)}/mes</strong>
+                    </div>
+                    <small style="display:block; color:var(--text-muted); font-size:0.6406rem; margin-top:2px;">
+                        Base depurada: <b>${String(p.simNumeroUVT).replace('.', ',')} UVT</b> (piso ${p.simMinRetUVT} UVT = ${formatMoney(minRetCop)}) · Salud: <b>${String(p.simHealthRatePct).replace('.', ',')}%</b>
+                    </small>
+                `;
+            }
+        };
+
+        // Navegación por botones, barras superiores y gesto táctil (swipe)
+        modal.querySelectorAll('[data-tr27-go]').forEach((b) => {
+            b.addEventListener('click', () => goToSlide(Number(b.getAttribute('data-tr27-go')) || 0));
+        });
+        modal.querySelector('#btn-tr27-prev')?.addEventListener('click', () => goToSlide(activeSlide - 1));
+        modal.querySelector('#btn-tr27-next')?.addEventListener('click', () => goToSlide(activeSlide + 1));
+
+        let touchStartX = 0, touchStartY = 0;
+        scrollBody?.addEventListener('touchstart', (ev) => {
+            const t = ev.changedTouches?.[0];
+            if (!t) return;
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+        }, { passive: true });
+        scrollBody?.addEventListener('touchend', (ev) => {
+            const t = ev.changedTouches?.[0];
+            if (!t) return;
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+            if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                if (dx < 0 && activeSlide < totalSlides - 1) goToSlide(activeSlide + 1);
+                else if (dx > 0 && activeSlide > 0) goToSlide(activeSlide - 1);
+            }
+        }, { passive: true });
+
+        [uvtEl, smEl, auxEl].forEach((inp) => inp?.addEventListener('input', refreshLivePreview));
+        pfEl?.addEventListener('change', refreshLivePreview);
+        refreshLivePreview();
+        goToSlide(activeSlide);
+
+        const closeTrModal = () => modal.remove();
+
+        modal.querySelector('#btn-confirm-tr27-now')?.addEventListener('click', () => {
+            if (hasSal && !isIndepUser && pfEl) {
+                try {
+                    const curSal = JSON.parse(localStorage.getItem('myFinancesSalary') || '{}') || {};
+                    curSal.isPublicForce = Boolean(pfEl.checked);
+                    localStorage.setItem('myFinancesSalary', JSON.stringify(curSal));
+                } catch (_) {}
+            }
+            const a27Raw = parseMoneyInput(auxEl?.value);
+            const a27Val = (auxEl && String(auxEl.value || '').trim() !== '') ? a27Raw : p27.transportAid;
+            if (typeof confirmTaxYearTransitionTo2027 === 'function') {
+                confirmTaxYearTransitionTo2027({
+                    uvt: parseMoneyInput(uvtEl?.value) || p27.uvt,
+                    smmlv: parseMoneyInput(smEl?.value) || p27.smmlv,
+                    transportAid: a27Val,
+                    targetYear: 2027
+                });
+            }
+            closeTrModal();
+            syncReformSalaryControlsState();
+            if (typeof renderTaxParamsUI === 'function') renderTaxParamsUI();
+            if (typeof renderSalaryUI === 'function') renderSalaryUI(true);
+            if (typeof updateDashboard === 'function') updateDashboard();
+            window.syncNativeLocalNotifications?.();
+            window.showLumenToast?.('Vigencia 2027 (Ley de Rescate) activada · 2026 guardado en historial', 'success');
+        });
+
+        modal.querySelector('#btn-snooze-tr27')?.addEventListener('click', () => {
+            const snz = new Date();
+            snz.setDate(snz.getDate() + 3);
+            const iso = `${snz.getFullYear()}-${String(snz.getMonth() + 1).padStart(2, '0')}-${String(snz.getDate()).padStart(2, '0')}`;
+            writeTransitionState({ status: 'snoozed', snoozeUntilIso: iso, updatedAt: new Date().toISOString() });
+            closeTrModal();
+            window.syncNativeLocalNotifications?.();
+            window.showLumenToast?.('Te volveremos a avisar en 3 días', 'info');
+        });
+
+        const keep2026Action = () => {
+            writeTransitionState({ status: 'keep2026', updatedAt: new Date().toISOString() });
+            closeTrModal();
+            window.syncNativeLocalNotifications?.();
+            window.showLumenToast?.('Se mantiene 2026 activo. Puedes cambiarlo cuando quieras en Parámetros Legales.', 'info');
+        };
+        modal.querySelector('#btn-keep-2026-tr27')?.addEventListener('click', keep2026Action);
+        modal.querySelector('#btn-tr27-skip-subtle')?.addEventListener('click', closeTrModal);
+        modal.querySelector('#btn-close-tax-tr-x')?.addEventListener('click', closeTrModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeTrModal(); });
+    };
+
+    // 3. VISTA PREVIA EN VIVO DE LA EXPERIENCIA PUSH 2027 (ABRE DIRECTO EL STORY DE 4 SLIDES)
+    window.previewTax2027PushFlow = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        window.playLumenTxSound?.('income', true);
+        window.openTaxYearTransitionModal({ fromPush: true, initialSlide: 0 });
+    };
+
+    const maybeAutoPrompt2027Transition = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        if (typeof financeData !== 'undefined' && financeData?.isDemoMode) return;
+        if (!localStorage.getItem('myFinancesAuth')) return;
+
+        const now = new Date();
+        if (now.getFullYear() < 2027) return;
+        if (isActiveTaxYear2027()) return;
+
+        const st = readTransitionState();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (st?.status === 'confirmed' || st?.status === 'keep2026') return;
+        if (st?.status === 'snoozed' && st.snoozeUntilIso && todayIso < st.snoozeUntilIso) return;
+        if (document.getElementById('lumen-tax-transition-modal')) return;
+        if (typeof isAnyModalOpen === 'function' && isAnyModalOpen()) return;
+
+        window.openTaxYearTransitionModal({ auto: true });
+    };
+
+    const origRenderSalaryUI = typeof wrappedRenderSalaryUI === 'function'
+        ? wrappedRenderSalaryUI
+        : (typeof renderSalaryUI === 'function' ? renderSalaryUI : null);
+    if (origRenderSalaryUI && !origRenderSalaryUI._reform2027Wrapped) {
+        const wrappedSal = function (...args) {
+            const salCfg = (() => { try { return JSON.parse(localStorage.getItem('myFinancesSalary') || '{}') || {}; } catch (_) { return {}; } })();
+            syncReformSalaryControlsState(salCfg);
+            const out = origRenderSalaryUI.apply(this, args);
+            decoratePayslipWithReformMeta();
+            return out;
+        };
+        wrappedSal._reform2027Wrapped = true;
+        renderSalaryUI = wrappedSal;
+        window.renderSalaryUI = wrappedSal;
+    }
+
+    const origRenderRenta = typeof renderRentaProjection === 'function' ? renderRentaProjection : null;
+    if (origRenderRenta && !origRenderRenta._reform2027Wrapped) {
+        const wrappedRenta = function (...args) {
+            const out = origRenderRenta.apply(this, args);
+            decorateRentaProjectionReformCard();
+            return out;
+        };
+        wrappedRenta._reform2027Wrapped = true;
+        renderRentaProjection = wrappedRenta;
+        window.renderRentaProjection = wrappedRenta;
+    }
+
+    const origRenderTaxParams = typeof renderTaxParamsUI === 'function' ? renderTaxParamsUI : null;
+    if (origRenderTaxParams && !origRenderTaxParams._reform2027Wrapped) {
+        const wrappedTaxP = function (...args) {
+            const out = origRenderTaxParams.apply(this, args);
+            renderTaxTransitionBannerInParams();
+            syncReformSalaryControlsState();
+            return out;
+        };
+        wrappedTaxP._reform2027Wrapped = true;
+        renderTaxParamsUI = wrappedTaxP;
+        window.renderTaxParamsUI = wrappedTaxP;
+    }
+
+    if (globalThis.LumenViewNomina && typeof globalThis.LumenViewNomina === 'object') {
+        const lvDesc = Object.getOwnPropertyDescriptor(globalThis, 'LumenViewNomina');
+        if (!lvDesc || lvDesc.writable) {
+            globalThis.LumenViewNomina = Object.freeze({
+                ...globalThis.LumenViewNomina,
+                renderTaxParamsUI,
+                renderRentaProjection,
+                renderSalaryUI
+            });
+        }
+    }
+
+    const bootReformUi = () => {
+        if (typeof ensureDividendsIncomeSubcategory === 'function' && typeof financeData === 'object' && financeData && !window.LumenSecurity?.isVaultLocked?.()) {
+            ensureDividendsIncomeSubcategory(financeData);
+        }
+        syncReformSalaryControlsState();
+        renderTaxTransitionBannerInParams();
+        decoratePayslipWithReformMeta();
+        setTimeout(maybeAutoPrompt2027Transition, 1100);
+    };
+
+    document.getElementById('tax-params-form')?.addEventListener('submit', () => {
+        setTimeout(() => {
+            renderTaxTransitionBannerInParams();
+            syncReformSalaryControlsState();
+        }, 10);
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootReformUi, { once: true });
+    } else {
+        setTimeout(bootReformUi, 120);
+    }
+
+    if (document.body) {
+        new MutationObserver(() => {
+            if (!document.body.classList.contains('app-locked') && !window.LumenSecurity?.isVaultLocked?.()) {
+                if (typeof ensureDividendsIncomeSubcategory === 'function' && typeof financeData === 'object' && financeData) {
+                    ensureDividendsIncomeSubcategory(financeData);
+                }
+                syncReformSalaryControlsState();
+                setTimeout(maybeAutoPrompt2027Transition, 950);
+            }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    window.addEventListener('lumen:vault-locked', () => {
+        document.getElementById('lumen-tax-transition-modal')?.remove();
+        document.getElementById('lumen-push-sim-2027')?.remove();
+    });
+})();

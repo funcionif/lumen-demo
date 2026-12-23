@@ -228,14 +228,17 @@ function calculateCDTReturns({
     capital,
     tasaEA,
     plazoDias,
-    baseDias = 360,
+    baseDias = null,
     retefuentePct = 4,
     periodicidad = 'vencimiento'
 }) {
     const cap = Math.max(0, Number(capital) || 0);
     const ea = Math.max(0, Number(tasaEA) || 0) / 100;
     const dias = Math.max(1, Math.round(Number(plazoDias) || 0));
-    const base = Number(baseDias) === 365 ? 365 : 360;
+    const resolvedBasePref = baseDias !== null && baseDias !== undefined
+        ? Number(baseDias)
+        : (globalThis.LumenCalc?.getCalcOptions?.()?.cdtYearBase ?? financeData?.preferences?.calcOptions?.cdtYearBase ?? 360);
+    const base = Number(resolvedBasePref) === 365 ? 365 : 360;
     const retRate = Math.max(0, Number(retefuentePct) || 0) / 100;
 
     if (cap === 0 || ea === 0) {
@@ -919,7 +922,12 @@ const areAccountsSameBankGroup = (fromAccId, toAccId) => {
     if (toAcc.category === 'pocket') {
         const pk = (financeData?.pockets || []).find((p) => String(p.id) === String(toAccId));
         const gPk = _instKey(pk?.entity || '');
-        if (gPk && (gPk === gFrom || gPk.includes(gFrom) || gFrom.includes(gPk))) return true;
+        if (gPk) {
+            if (gPk === gFrom) return true;
+            const bFrom = resolveInstitutionBrandMeta(gFrom);
+            const bPk = resolveInstitutionBrandMeta(gPk);
+            if (bFrom && bPk && bFrom.key === bPk.key) return true;
+        }
     }
     return false;
 };

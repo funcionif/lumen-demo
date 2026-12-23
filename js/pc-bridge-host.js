@@ -65,7 +65,7 @@
 
     const generateSixDigitCode = () => {
         const cryptoApi = window.LumenPcCrypto;
-        if (!cryptoApi) return '482915';
+        if (!cryptoApi) throw new Error('Motor criptográfico local no disponible.');
         let num = 0;
         do {
             const b = cryptoApi.randomBytes(4);
@@ -217,11 +217,17 @@
             if (k === 'myFinances') {
                 const parsedFin = JSON.parse(rawVal);
                 const cleanFin = window.LumenSecurity?.sanitizeFinancePayload
-                    ? window.LumenSecurity.sanitizeFinancePayload(parsedFin, true)
+                    ? window.LumenSecurity.sanitizeFinancePayload(parsedFin, false)
                     : parsedFin;
                 validatedPairs.push([k, JSON.stringify(cleanFin)]);
+            } else if (['myFinancesSalary', 'myFinancesTaxParams', 'myFinancesTaxParamsByYear', 'lumen_cdts_v1', 'myFinancesHarmonyV1', 'myFinancesNavConfig', 'myFinancesWidgetOrder', 'myFinancesAnalyticsOrder'].includes(k)) {
+                const parsedAux = JSON.parse(rawVal);
+                const cleanAux = window.LumenSecurity?.deepCleanObject
+                    ? window.LumenSecurity.deepCleanObject(parsedAux)
+                    : parsedAux;
+                validatedPairs.push([k, JSON.stringify(cleanAux)]);
             } else {
-                validatedPairs.push([k, rawVal]);
+                validatedPairs.push([k, String(rawVal).slice(0, 120)]);
             }
         });
 
@@ -268,10 +274,20 @@
         }
         if (action === 'push') {
             const keys = msg?.keys || {};
-            const nextRev = await new Promise((resolve, reject) => {
-                hostWriteQueue = hostWriteQueue.then(() => applyRemotePushFromPc(keys)).then(resolve, reject);
+            const baseRev = Number(msg?.baseRevision) || 0;
+            const pushOutcome = await new Promise((resolve, reject) => {
+                hostWriteQueue = hostWriteQueue.then(async () => {
+                    if (baseRev > 0 && baseRev < hostRevision) {
+                        return { conflict: true, ...buildSafeSnapshotForPc() };
+                    }
+                    const rev = await applyRemotePushFromPc(keys);
+                    return { conflict: false, revision: rev };
+                }).then(resolve, reject);
             });
-            return { ok: true, revision: nextRev };
+            if (pushOutcome.conflict) {
+                return { ok: false, conflict: true, revision: pushOutcome.revision, entries: pushOutcome.entries };
+            }
+            return { ok: true, revision: pushOutcome.revision };
         }
         if (action === 'att_list') {
             const items = (await window.LumenDB?.listAttachments?.()) || [];

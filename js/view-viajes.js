@@ -1637,9 +1637,10 @@ document.addEventListener('submit', (e) => {
                 const companionsRaw = validatedTravelers.filter((t) => !t.isMe);
                 const companionsNames = companionsRaw.map((t) => escWel(t.name));
                 const isGroup = companionsRaw.length > 1;
-                const namesJoined = companionsNames.length <= 2
-                    ? companionsNames.join(' y ')
-                    : `${companionsNames.slice(0, -1).join(', ')} y ${companionsNames[companionsNames.length - 1]}`;
+                const safeCompNames = companionsNames.map((cn) => escWel(cn));
+                const namesJoined = safeCompNames.length <= 2
+                    ? safeCompNames.join(' y ')
+                    : `${safeCompNames.slice(0, -1).join(', ')} y ${safeCompNames[safeCompNames.length - 1]}`;
 
                 if (badgeEl) {
                     if (!isGroup) {
@@ -1662,7 +1663,7 @@ document.addEventListener('submit', (e) => {
                 if (tipEl) {
                     tipEl.innerHTML = isGroup
                         ? 'En cada gasto podrás elegir con un toque quién pagó y quiénes participaron.'
-                        : `En cada gasto podrás marcar con un toque si pagaste tú o <b>${companionsNames[0] || 'tu acompañante'}</b>.`;
+                        : `En cada gasto podrás marcar con un toque si pagaste tú o <b>${safeCompNames[0] || 'tu acompañante'}</b>.`;
                 }
 
                 const closeWelBtn = document.getElementById('btn-close-trip-shared-welcome');

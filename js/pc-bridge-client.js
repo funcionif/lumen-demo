@@ -128,10 +128,11 @@
         if (!snap || typeof snap.entries !== 'object') return;
         globalThis.__lumenPcRamStore?.hydrate({
             ...snap.entries,
-            myFinancesTermsAcceptedVersion: '2.3.1',
-            myFinancesLastSeenVersion: '2.3.1',
+            myFinancesTermsAcceptedVersion: '2.3.2',
+            myFinancesLastSeenVersion: '2.3.2',
             myFinancesCoachmarksDone: 'true',
-            lumen_lumi_release_v1: '1'
+            lumen_lumi_release_v1: '1',
+            lumen_release_lumi_v1: '1'
         });
         knownRevision = Number(snap.revision) || knownRevision;
         refreshAllClientViews();
@@ -147,7 +148,13 @@
         try {
             setTopPillStatus('Guardando en teléfono...');
             const res = await sendEncryptedAction({ action: 'push', baseRevision: knownRevision, keys: keysPayload });
-            if (res?.ok && Number(res.revision) > 0) knownRevision = Number(res.revision);
+            if (res?.conflict && res.entries) {
+                if (isUserEditingModalNow()) pendingRemoteSnapshot = res;
+                else applyIncomingSnapshot(res);
+                window.showLumenToast?.('Se sincronizaron cambios recientes de tu teléfono', 'info');
+            } else if (res?.ok && Number(res.revision) > 0) {
+                knownRevision = Number(res.revision);
+            }
             setTopPillStatus('Sincronizado en vivo');
         } catch (_) {
             if (!sessionTerminated) setTopPillStatus('Reconectando...');

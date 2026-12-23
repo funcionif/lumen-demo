@@ -130,10 +130,11 @@ const inferCategoryFromName = (text, type = 'expense') => {
     
     // Reglas Regex para Ingresos
     if (type === 'income') {
-        if (/nomina|salario|quincena|pago|sueldo/i.test(clean)) return 'Salario / Nómina';
-        if (/rendimiento|interes|inversion/i.test(clean)) return 'Rendimientos';
-        if (/prima/i.test(clean)) return 'Prima de Servicios';
-    }
+                    if (/nomina|salario|quincena|pago|sueldo/i.test(clean)) return 'Salario / Nómina';
+                    if (/dividendo|accion|bvc|etf/i.test(clean)) return 'Rendimientos';
+                    if (/rendimiento|interes|inversion/i.test(clean)) return 'Rendimientos';
+                    if (/prima/i.test(clean)) return 'Prima de Servicios';
+                }
     
     return null;
 };
@@ -681,7 +682,7 @@ const LUMEN_UI_MODES = Object.freeze({
         label: 'Modo Intermedio',
         shortLabel: 'Intermedio',
         tagline: 'Cuotas, pagos fijos, calendario y asesores',
-        description: 'Suma pagos recurrentes, cuotas y tasas, calendario financiero, modo viaje simple y 4 asesores.',
+        description: 'Suma pagos recurrentes, cuotas y tasas, calendario financiero, modo viaje simple y 7 asesores.',
         defaultWidgets: Object.freeze(['cash-flow', 'upcoming-7d', 'budget-preview', 'balance-sheet', 'recent-movements']),
         allowedWidgets: LUMEN_INTERMEDIATE_WIDGETS,
         allowedAnalytics: LUMEN_INTERMEDIATE_ANALYTICS
@@ -692,7 +693,7 @@ const LUMEN_UI_MODES = Object.freeze({
         label: 'Modo Experto',
         shortLabel: 'Experto',
         tagline: 'Motor financiero, patrimonial y tributario completo',
-        description: 'Todas las funciones de Lumen: Nómina CO, 4x1000, CDTs, activos fijos, CxC, Radar DIAN y 7 asesores.',
+        description: 'Todas las funciones de Lumen: Nómina CO, 4x1000, CDTs, activos fijos, CxC, Radar DIAN y 10 asesores.',
         defaultWidgets: Object.freeze(['cash-flow', 'financial-health', 'budget-preview', 'balance-sheet']),
         allowedWidgets: LUMEN_EXPERT_WIDGETS,
         allowedAnalytics: LUMEN_EXPERT_ANALYTICS
@@ -732,6 +733,8 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     budget_rollover: 'intermediate',
     budget_rebalance: 'intermediate',
     advisors_basic: 'intermediate',
+    debt_restructure: 'intermediate',
+    credit_score_estimator: 'intermediate',
     health_pillars: 'intermediate',
     analytics_intermediate: 'intermediate',
     trip_basic: 'intermediate',
@@ -1074,9 +1077,12 @@ window.reloadFinanceDataFromStorage = () => {
         financeData.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
     }
     if (!financeData.exchangeRates || typeof financeData.exchangeRates !== 'object') {
-        financeData.exchangeRates = { USD: 4150, EUR: 4420 };
-    }
-    ensureLumenUiModePreference({ persist: true });
+                        financeData.exchangeRates = { USD: 4150, EUR: 4420 };
+                    }
+                    if (typeof ensureDividendsIncomeSubcategory === 'function') {
+                        ensureDividendsIncomeSubcategory(financeData);
+                    }
+                    ensureLumenUiModePreference({ persist: true });
     if (typeof globalThis.applyLumenMode === 'function') {
         try { globalThis.applyLumenMode(getLumenMode(), { source: 'vault_reload', silent: !globalThis.LUMEN_IS_PC_CLIENT }); } catch (_) {}
     }
@@ -1134,7 +1140,7 @@ if (
             { name: 'Prima de Servicios', icon: 'award', archived: false, isFixed: false, rollover: 'none', subcategories: [] },
             { name: 'Cesantías e Intereses', icon: 'piggy', archived: false, isFixed: false, rollover: 'none', subcategories: [] },
             { name: 'Honorarios / Ventas', icon: 'laptop', archived: false, isFixed: false, rollover: 'none', subcategories: [] },
-            { name: 'Rendimientos', icon: 'trending-up', archived: false, isFixed: false, rollover: 'none', subcategories: [] },
+            { name: 'Rendimientos', icon: 'trending-up', archived: false, isFixed: false, rollover: 'none', subcategories: [{ name: 'Dividendos', icon: 'trending-up', limit: 0, isArchived: false, isFixed: false, frequency: 'monthly', startMonth: 0, rollover: 'none', isMonthly: false, months: [] }] },
             { name: 'Otros Ingresos', icon: 'layers', archived: false, isFixed: false, rollover: 'none', subcategories: [] }
         ]
     };
@@ -1199,10 +1205,56 @@ financeData.subscriptions.forEach(sub => {
     if (sub.endDate === undefined) sub.endDate = '';
 });
 
+const isDividendIncomeTx = (t) => {
+    if (!t || t.isDeleted || t.isAdjustment || t.type !== 'income') return false;
+    if (String(t.account || '').startsWith('CxC_')) return false;
+    if (typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return false;
+    const catN = normalizeCategoryName(stripLeadingEmoji(t.category || ''));
+    const subN = normalizeCategoryName(stripLeadingEmoji(t.subcategory || ''));
+    const descN = normalizeCategoryName(stripLeadingEmoji(t.description || ''));
+    const hasTag = Array.isArray(t.tags) && t.tags.some((tg) => /dividendo/i.test(String(tg || '')));
+    return catN.includes('dividendo') || subN.includes('dividendo') || /\bdividendos?\b/.test(descN) || hasTag;
+};
+globalThis.isDividendIncomeTx = isDividendIncomeTx;
+
+const ensureDividendsIncomeSubcategory = (dataObj = financeData) => {
+    if (!dataObj || !Array.isArray(dataObj.categories?.income)) return false;
+    if (!dataObj.preferences || typeof dataObj.preferences !== 'object') dataObj.preferences = {};
+    const alreadyHasDiv = dataObj.categories.income.some((c) =>
+        normalizeCategoryName(stripLeadingEmoji(c?.name || '')).includes('dividendo') ||
+        (Array.isArray(c?.subcategories) && c.subcategories.some((s) => normalizeCategoryName(stripLeadingEmoji(s?.name || '')).includes('dividendo')))
+    );
+    if (alreadyHasDiv) {
+        dataObj.preferences._seededDividendsSubV1 = true;
+        return false;
+    }
+    if (dataObj.preferences._seededDividendsSubV1) return false;
+    const rendCat = dataObj.categories.income.find((c) => normalizeCategoryName(stripLeadingEmoji(c?.name || '')).includes('rendimiento'));
+    if (!rendCat) return false;
+    if (!Array.isArray(rendCat.subcategories)) rendCat.subcategories = [];
+    rendCat.subcategories.push({
+        name: 'Dividendos',
+        icon: 'trending-up',
+        limit: 0,
+        isArchived: false,
+        isFixed: false,
+        frequency: 'monthly',
+        startMonth: 0,
+        rollover: 'none',
+        isMonthly: false,
+        months: []
+    });
+    dataObj.preferences._seededDividendsSubV1 = true;
+    return true;
+};
+globalThis.ensureDividendsIncomeSubcategory = ensureDividendsIncomeSubcategory;
+if (!globalThis.LumenSecurity?.isVaultLocked?.() && typeof financeData === 'object' && financeData) {
+    ensureDividendsIncomeSubcategory(financeData);
+}
+
 if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
     localStorage.setItem('myFinances', JSON.stringify(financeData));
 }
-
 // --- 4. MOTOR MATEMÁTICO, DECIMALES COLOMBIANOS Y CALCULADORA ---
 const round2 = (num) => {
     const n = Number(num);
@@ -1260,7 +1312,12 @@ const parseMoneyInput = (val) => {
         if (commaCount > 1) {
             s = s.replace(/,/g, '');
         } else {
-            s = s.replace(',', '.');
+            const cParts = s.split(',');
+            if (cParts[1] && cParts[1].length === 3 && /^-?[1-9]\d{0,2}$/.test(cParts[0] || '')) {
+                s = s.replace(/,/g, '');
+            } else {
+                s = s.replace(',', '.');
+            }
         }
     } else if (s.includes('.')) {
         const dotCount = (s.match(/\./g) || []).length;
@@ -1381,6 +1438,7 @@ const evaluateCalculatorExpression = (rawExpr) => {
         .replace(/\s+/g, '')
         .replace(/×/g, '*')
         .replace(/÷/g, '/')
+        .replace(/\b\d{1,3}(?:\.\d{3})+(?=(?:,\d+)?(?:[+\-*/%]|$))/g, (m) => m.replace(/\./g, ''))
         .replace(/,/g, '.');
 
     clean = clean.replace(/[+\-*/.]+$/, '');
@@ -2083,6 +2141,21 @@ const adjustPocketBalance = (pocketId, delta) => {
     }
 };
 
+const _computeActiveCdtCapitalUpToDate = (cutoffIsoStr) => {
+    let total = 0;
+    try {
+        const rawCdts = safeJsonParse(localStorage.getItem('lumen_cdts_v1'), []);
+        if (Array.isArray(rawCdts)) {
+            rawCdts.forEach((c) => {
+                if (!c || c.estado === 'liquidado') return;
+                if (cutoffIsoStr && c.fechaApertura && /^\d{4}-\d{2}-\d{2}$/.test(String(c.fechaApertura)) && String(c.fechaApertura) > cutoffIsoStr) return;
+                total = round2(total + Math.max(0, round2(c.capital || 0)));
+            });
+        }
+    } catch (_) {}
+    return total;
+};
+
 const computeBalancesUpTo = (targetMonthId) => {
     const bals = {};
     financeData.customAccounts.forEach(acc => {
@@ -2172,6 +2245,13 @@ const computeBalancesUpTo = (targetMonthId) => {
 let assetsTotal = 0, cxcTotal = 0, cardsTotal = 0, debtsTotal = 0, fixedAssetsTotal = 0, visibleFixedAssetsTotal = 0, pocketsTotal = 0;
 
     financeData.customAccounts.forEach(acc => {
+        const accCurr = String(acc?.currency || 'COP').trim().toUpperCase();
+        if ((accCurr === 'USD' || accCurr === 'EUR') && typeof computeNativeAccountBalance === 'function') {
+            bals[acc.id] = computeNativeAccountBalance(acc, targetMonthId, null).copEquivalent;
+        }
+    });
+
+    financeData.customAccounts.forEach(acc => {
         const b = round2(bals[acc.id] || 0);
         if (acc.category === 'credit_card') {
             cardsTotal = round2(cardsTotal + b);
@@ -2210,8 +2290,9 @@ let assetsTotal = 0, cxcTotal = 0, cardsTotal = 0, debtsTotal = 0, fixedAssetsTo
         });
     }
 
+    const cdtTotal = _computeActiveCdtCapitalUpToDate(cutoffDateStr);
     const liabilitiesTotal = round2(cardsTotal + debtsTotal);
-const netWorth = round2(assetsTotal + cxcTotal + visibleFixedAssetsTotal + pocketsTotal - liabilitiesTotal);
+    const netWorth = round2(assetsTotal + cxcTotal + visibleFixedAssetsTotal + pocketsTotal + cdtTotal - liabilitiesTotal);
 
     return {
         bals,
@@ -2224,6 +2305,7 @@ const netWorth = round2(assetsTotal + cxcTotal + visibleFixedAssetsTotal + pocke
         visibleFixedAssetsTotal,
         pocketsTotal,
         allPocketsTotal,
+        cdtTotal,
         netWorth
     };
 };
@@ -2317,6 +2399,13 @@ const computeBalancesUpToDate = (targetDateStr) => {
     let fixedAssetsTotal = 0, visibleFixedAssetsTotal = 0, pocketsTotal = 0, allPocketsTotal = 0;
 
     financeData.customAccounts.forEach(acc => {
+        const accCurr = String(acc?.currency || 'COP').trim().toUpperCase();
+        if ((accCurr === 'USD' || accCurr === 'EUR') && typeof computeNativeAccountBalance === 'function') {
+            bals[acc.id] = computeNativeAccountBalance(acc, null, cleanDateStr).copEquivalent;
+        }
+    });
+
+    financeData.customAccounts.forEach(acc => {
         const b = round2(bals[acc.id] || 0);
         if (acc.category === 'credit_card') cardsTotal = round2(cardsTotal + b);
         else if (acc.category === 'debt') debtsTotal = round2(debtsTotal + b);
@@ -2343,8 +2432,9 @@ const computeBalancesUpToDate = (targetDateStr) => {
         });
     }
 
+    const cdtTotal = _computeActiveCdtCapitalUpToDate(cleanDateStr);
     const liabilitiesTotal = round2(cardsTotal + debtsTotal);
-    const netWorth = round2(assetsTotal + cxcTotal + visibleFixedAssetsTotal + pocketsTotal - liabilitiesTotal);
+    const netWorth = round2(assetsTotal + cxcTotal + visibleFixedAssetsTotal + pocketsTotal + cdtTotal - liabilitiesTotal);
 
     return {
         dateStr: cleanDateStr,
@@ -2358,6 +2448,7 @@ const computeBalancesUpToDate = (targetDateStr) => {
         visibleFixedAssetsTotal,
         pocketsTotal,
         allPocketsTotal,
+        cdtTotal,
         netWorth
     };
 };
@@ -2654,7 +2745,7 @@ const formatForeignCurrency = (amount, currCode = 'USD') => {
     return `${val < 0 ? '-' : ''}${sym}${absFmt}`;
 };
 
-const computeNativeAccountBalance = (acc, targetMonthId = null) => {
+const computeNativeAccountBalance = (acc, targetMonthId = null, targetDateStr = null) => {
     const code = String(acc?.currency || 'COP').trim().toUpperCase();
     if (!acc || code === 'COP') {
         const copBal = round2((typeof currentBalances !== 'undefined' ? currentBalances[acc?.id] : 0) || 0);
@@ -2669,6 +2760,7 @@ const computeNativeAccountBalance = (acc, targetMonthId = null) => {
         if (!t || t.isDeleted || !isTxClosed(t)) return;
         if (t.isSharedTrip && t.paidBy === 'companion') return;
         if (targetMonthId && getTxMonthId(t) > targetMonthId) return;
+        if (targetDateStr && toLocalIsoDateStr(getTxEffectiveDateObj(t, currentDate)) > targetDateStr) return;
         const fromMatch = String(t.account) === accIdStr;
         const toMatch = Boolean(t.toAccount && String(t.toAccount) === accIdStr);
         if (!fromMatch && !toMatch) return;
@@ -2828,17 +2920,16 @@ const revertTransferAllocation = (tx) => {
         if (fromObj.category === 'pocket') adjustPocketBalance(fromObj.id, amt);
         if (toObj.category === 'pocket') adjustPocketBalance(toObj.id, -amt);
     }
-    
-    // Ya no eliminamos físicamente los hijos (intereses) aquí.
-    // El sistema de borrado en cascada en app.js se encarga de enviarlos a la papelera.
 
+    // El sistema de borrado en cascada envía los hijos vinculados a la Papelera.
     if (!Array.isArray(tx.allocatedItems)) return;
     tx.allocatedItems.forEach(item => {
         if (item.kind === 'cc_tx') {
             const targetTx = financeData.transactions.find(t => String(t.id) === String(item.txId));
             if (targetTx) {
                 if (item.mode === 'extraordinary') {
-                    targetTx.extraPrincipalPaid = Math.max(0, round2((targetTx.extraPrincipalPaid || 0) - (item.amountApplied || 0)));
+                    const nextExtra = round2((targetTx.extraPrincipalPaid || 0) - round2(item.amountApplied || 0));
+                    targetTx.extraPrincipalPaid = Math.abs(nextExtra) < 0.005 ? 0 : nextExtra;
                     if (item.prevMonthlyQuota !== undefined) {
                         targetTx.monthlyQuota = item.prevMonthlyQuota;
                     }
@@ -2849,7 +2940,22 @@ const revertTransferAllocation = (tx) => {
                         delete targetTx.wasClosedByExtra;
                     }
                 } else {
-                    targetTx.paidInstallments = Math.max(0, (targetTx.paidInstallments || 0) - 1);
+                    const qStep = (Number.isFinite(Number(item.quoteStep)) && Number(item.quoteStep) >= 0)
+                        ? Number(item.quoteStep)
+                        : 1;
+                    if (targetTx.wasClosedByDelta && item.prevPaidInstallments !== undefined) {
+                        targetTx.paidInstallments = item.prevPaidInstallments;
+                        delete targetTx.wasClosedByDelta;
+                    } else {
+                        targetTx.paidInstallments = Math.max(0, round2((targetTx.paidInstallments || 0) - qStep));
+                    }
+                    if (Number.isFinite(Number(item.principalDelta)) && Number(item.principalDelta) !== 0) {
+                        const nextExtra = round2((targetTx.extraPrincipalPaid || 0) - round2(item.principalDelta));
+                        targetTx.extraPrincipalPaid = Math.abs(nextExtra) < 0.005 ? 0 : nextExtra;
+                    }
+                    if (item.prevMonthlyQuota !== undefined) {
+                        targetTx.monthlyQuota = item.prevMonthlyQuota;
+                    }
                 }
             }
         } else if (item.kind === 'debt_quota') {
@@ -2859,12 +2965,263 @@ const revertTransferAllocation = (tx) => {
                     debtAcc.debtTotalQuotes = item.prevDebtState.debtTotalQuotes;
                     debtAcc.debtMonthlyPayment = item.prevDebtState.debtMonthlyPayment;
                 } else {
-                    debtAcc.debtPaidQuotes = Math.max(0, (debtAcc.debtPaidQuotes || 0) - 1);
+                    const qStep = (Number.isFinite(Number(item.quoteStep)) && Number(item.quoteStep) >= 0)
+                        ? Number(item.quoteStep)
+                        : 1;
+                    debtAcc.debtPaidQuotes = Math.max(0, round2((debtAcc.debtPaidQuotes || 0) - qStep));
+                    if (item.prevDebtState) {
+                        debtAcc.debtTotalQuotes = item.prevDebtState.debtTotalQuotes;
+                        debtAcc.debtMonthlyPayment = item.prevDebtState.debtMonthlyPayment;
+                    }
                 }
             }
         }
     });
 };
+
+// --- MOTOR UNIVERSAL BIDIRECCIONAL DE LIQUIDACIÓN (CAPITAL + INTERESES + CARGOS + NÓMINA) ---
+const LumenSettlement = (() => {
+    const PAYROLL_ORIGIN_ID = '__PAYROLL_DEDUCTION__';
+
+    const isPayrollOrigin = (accId) => String(accId || '') === PAYROLL_ORIGIN_ID;
+
+    const toAnnualEffectiveDecimal = (rate, rateType = 'monthly') => {
+        const r = (parseFloat(rate) || 0) / 100;
+        if (r <= 0) return 0;
+        return rateType === 'annual' ? r : (Math.pow(1 + r, 12) - 1);
+    };
+
+    const computeAct365PeriodicRate = (rate, rateType = 'monthly', daysElapsed = 30) => {
+        const ea = toAnnualEffectiveDecimal(rate, rateType);
+        const safeDays = Math.max(0, Math.min(92, Number(daysElapsed) || 0));
+        if (ea <= 0 || safeDays <= 0) return 0;
+        return Math.pow(1 + ea, safeDays / 365) - 1;
+    };
+
+    const getScheduleRowPrincipalForTx = (targetTx, paidCountOverride = null, quoteStep = 1) => {
+        if (!targetTx) return 0;
+        const accObj = getAccountObj(targetTx.account);
+        const method = (accObj?.category === 'credit_card' && globalThis.LumenCalc?.resolveCardAmortMethod)
+            ? globalThis.LumenCalc.resolveCardAmortMethod(accObj)
+            : 'french';
+        const oneZero = (accObj?.category === 'credit_card' && globalThis.LumenCalc?.isOneInstallmentZeroInterest)
+            ? globalThis.LumenCalc.isOneInstallmentZeroInterest(accObj)
+            : (accObj?.category === 'credit_card');
+        const inst = Math.max(1, parseInt(targetTx.installments, 10) || 1);
+        const rawPaid = paidCountOverride !== null ? Number(paidCountOverride) : (parseFloat(targetTx.paidInstallments) || 0);
+        const paidIdx = Math.max(0, Math.floor(rawPaid));
+        const isZero = targetTx.zeroInterest !== undefined ? Boolean(targetTx.zeroInterest) : (inst === 1 && oneZero);
+        const rate = isZero ? 0 : (parseFloat(targetTx.rate) || 0);
+        const rateType = targetTx.rateType || 'monthly';
+        const amort = calculateAmortization(round2(targetTx.amount), inst, rate, rateType, method);
+        if (quoteStep <= 0 || paidIdx >= amort.schedule.length) return 0;
+
+        // Cuantificar exactamente cuánto caerá rawRemCapital cuando paidInstallments suba en quoteStep
+        const nextPaid = Math.min(inst, round2(rawPaid + quoteStep));
+        const beforeSlice = amort.schedule.slice(Math.floor(rawPaid));
+        const afterSlice = amort.schedule.slice(Math.floor(nextPaid));
+        const rawBefore = round2(beforeSlice.reduce((s, r) => s + r.principal, 0));
+        const rawAfter = round2(afterSlice.reduce((s, r) => s + r.principal, 0));
+        return Math.max(0, round2(rawBefore - rawAfter));
+    };
+
+    const buildAllocatedItemsWithPrincipalDelta = ({
+        pendingItems = [],
+        actualPrincipal = 0,
+        mode = 'installments',
+        strategy = 'reduce_term',
+        quoteStep = 1,
+        skipInterestExpense = true
+    } = {}) => {
+        const cleanPrin = Math.max(0, round2(actualPrincipal));
+        if (!Array.isArray(pendingItems) || pendingItems.length === 0) return [];
+
+        if (mode === 'extraordinary') {
+            let pool = cleanPrin;
+            const out = [];
+            pendingItems.forEach((p) => {
+                if (pool <= 0.005 || !p?.tx) return;
+                const cap = Math.max(0, round2(p.remCapital || 0));
+                const applied = Math.min(cap, pool);
+                if (applied > 0) {
+                    out.push({
+                        kind: 'cc_tx',
+                        txId: p.tx.id,
+                        mode: 'extraordinary',
+                        strategy,
+                        amountApplied: applied
+                    });
+                    pool = round2(pool - applied);
+                }
+            });
+            return out;
+        }
+
+        // Modo cuotas ordinarias: repartir actualPrincipal proporcionalmente y calcular principalDelta con signo
+        const weights = pendingItems.map((p) => Math.max(0.01, round2(p.nextPrincipal > 0 ? p.nextPrincipal : (p.remCapital || 0))));
+        const weightSum = round2(weights.reduce((s, w) => s + w, 0));
+        const shares = new Array(pendingItems.length).fill(0);
+        let remaining = cleanPrin;
+
+        pendingItems.forEach((p, idx) => {
+            const maxCap = Math.max(0, round2(p.remCapital || 0));
+            const rawShare = idx === pendingItems.length - 1
+                ? remaining
+                : round2(cleanPrin * (weights[idx] / (weightSum || 1)));
+            const capped = Math.min(maxCap, Math.max(0, rawShare));
+            shares[idx] = capped;
+            remaining = round2(remaining - capped);
+        });
+
+        // Si alguna compra llegó a su tope remCapital y sobró capital, redistribuirlo en las compras con saldo restante
+        if (remaining > 0.005) {
+            for (let i = 0; i < pendingItems.length && remaining > 0.005; i++) {
+                const room = Math.max(0, round2(round2(pendingItems[i].remCapital || 0) - shares[i]));
+                if (room > 0) {
+                    const add = Math.min(room, remaining);
+                    shares[i] = round2(shares[i] + add);
+                    remaining = round2(remaining - add);
+                }
+            }
+        }
+
+        return pendingItems.map((p, idx) => {
+            const applied = round2(shares[idx] || 0);
+            const schedDrop = getScheduleRowPrincipalForTx(p.tx, p.paidInstallments, quoteStep);
+            const principalDelta = round2(applied - schedDrop);
+            const closesPurchase = round2((p.remCapital || 0) - applied) <= 0.01 && applied > 0;
+            return {
+                kind: 'cc_tx',
+                txId: p.tx.id,
+                mode: 'installments',
+                quoteStep,
+                amountApplied: applied,
+                schedPrincipal: schedDrop,
+                principalDelta,
+                closesPurchase,
+                skipInterestExpense: Boolean(skipInterestExpense)
+            };
+        });
+    };
+
+    const reconcileTotalToBuckets = ({
+        typedTotal = 0,
+        principal = 0,
+        interest = 0,
+        extraFees = 0,
+        routeDiffTo = 'interest',
+        maxPrincipal = Infinity
+    } = {}) => {
+        let p = Math.max(0, round2(principal));
+        let i = Math.max(0, round2(interest));
+        let f = Math.max(0, round2(extraFees));
+        const target = Math.max(0, round2(typedTotal));
+        const currentSum = round2(p + i + f);
+        const diff = round2(target - currentSum);
+        if (Math.abs(diff) < 0.005) {
+            return { principal: p, interest: i, extraFees: f, total: currentSum, diff: 0 };
+        }
+
+        if (routeDiffTo === 'extraFees') {
+            const nextF = round2(f + diff);
+            if (nextF >= 0) {
+                f = nextF;
+            } else {
+                f = 0;
+                const rem = nextF;
+                i = Math.max(0, round2(i + rem));
+            }
+        } else if (routeDiffTo === 'principal') {
+            p = Math.min(maxPrincipal, Math.max(0, round2(p + diff)));
+        } else {
+            // Prelación bancaria por defecto: ajusta intereses primero; si baja de 0, ajusta capital
+            const nextI = round2(i + diff);
+            if (nextI >= 0) {
+                i = nextI;
+            } else {
+                i = 0;
+                p = Math.min(maxPrincipal, Math.max(0, round2(p + nextI)));
+            }
+        }
+
+        return {
+            principal: round2(p),
+            interest: round2(i),
+            extraFees: round2(f),
+            total: round2(p + i + f),
+            diff
+        };
+    };
+
+    const getPendingVsLedgerDrift = (accountId, refDate = null) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') {
+            return { hasDrift: false, ledgerBalance: 0, pendingSum: 0, drift: 0, count: 0 };
+        }
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+        if (!acc || (acc.category !== 'credit_card' && acc.debtType !== 'revolving')) {
+            return { hasDrift: false, ledgerBalance: 0, pendingSum: 0, drift: 0, count: 0 };
+        }
+        const effDate = refDate || currentDate;
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(getMonthId(effDate)) : { bals: currentBalances || {} };
+        const ledgerBalance = Math.max(0, round2((currentBalances && currentBalances[acc.id] !== undefined) ? currentBalances[acc.id] : (snap.bals[acc.id] || 0)));
+        const items = acc.category === 'credit_card'
+            ? (typeof getPendingCardPurchases === 'function' ? getPendingCardPurchases(acc.id, effDate) : [])
+            : (typeof getPendingRevolvingPurchases === 'function' ? getPendingRevolvingPurchases(acc.id, null, effDate) : []);
+        if (!items.length) {
+            return { hasDrift: false, ledgerBalance, pendingSum: 0, drift: 0, count: 0 };
+        }
+        const pendingSum = round2(items.reduce((s, it) => s + round2(it.remCapital || 0), 0));
+        const drift = round2(pendingSum - ledgerBalance);
+        // En tarjetas puede existir consumo a 1 cuota fuera de diferidos si se registró ajuste inicial; en rotativos o cuando pendingSum > ledgerBalance siempre es desfase
+        const hasDrift = acc.debtType === 'revolving'
+            ? Math.abs(drift) > 0.5
+            : drift > 0.5;
+        return { hasDrift, ledgerBalance, pendingSum, drift, count: items.length };
+    };
+
+    const levelPendingPurchasesToLedger = (accountId, refDate = null) => {
+        const info = getPendingVsLedgerDrift(accountId, refDate);
+        if (!info.hasDrift || info.count === 0) return { ok: false, drift: info.drift, adjustedCount: 0 };
+
+        const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(accountId));
+        const effDate = refDate || currentDate;
+        const items = acc.category === 'credit_card'
+            ? getPendingCardPurchases(acc.id, effDate)
+            : getPendingRevolvingPurchases(acc.id, null, effDate);
+
+        // drift = pendingSum - ledgerBalance -> debemos sumar `drift` a extraPrincipalPaid repartido proporcionalmente
+        let remDrift = info.drift;
+        const totalPending = info.pendingSum || 1;
+        let adjustedCount = 0;
+
+        items.forEach((it, idx) => {
+            if (!it?.tx) return;
+            const share = idx === items.length - 1
+                ? remDrift
+                : round2(info.drift * (round2(it.remCapital || 0) / totalPending));
+            remDrift = round2(remDrift - share);
+            const nextExtra = round2((it.tx.extraPrincipalPaid || 0) + share);
+            it.tx.extraPrincipalPaid = Math.abs(nextExtra) < 0.005 ? 0 : nextExtra;
+            adjustedCount++;
+        });
+
+        localStorage.setItem('myFinances', JSON.stringify(financeData));
+        return { ok: true, previousDrift: info.drift, adjustedCount };
+    };
+
+    return Object.freeze({
+        PAYROLL_ORIGIN_ID,
+        isPayrollOrigin,
+        toAnnualEffectiveDecimal,
+        computeAct365PeriodicRate,
+        getScheduleRowPrincipalForTx,
+        buildAllocatedItemsWithPrincipalDelta,
+        reconcileTotalToBuckets,
+        getPendingVsLedgerDrift,
+        levelPendingPurchasesToLedger
+    });
+})();
+globalThis.LumenSettlement = LumenSettlement;
 
 const getAccountMonthlyInflows = (accountId, monthId, includePending = false) => {
     if (!accountId || !monthId) return 0;
@@ -3464,6 +3821,9 @@ const DB_VERSION = 1;
 const STORE_NAME = 'archived_transactions';
 
 const initArchiveDB = () => {
+    if (globalThis.LUMEN_IS_WEB_DEMO === true || globalThis.LUMEN_IS_PC_CLIENT === true || typeof indexedDB === 'undefined') {
+        return Promise.resolve(null);
+    }
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = (e) => {
@@ -3494,6 +3854,7 @@ const saveToArchiveDB = async (transactions) => {
         : transactions;
 
     const db = await initArchiveDB();
+    if (!db) return false;
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
@@ -3508,6 +3869,7 @@ const getArchivedTransactions = async (targetYear = null) => {
         throw new Error('Debes desbloquear la boveda para consultar el archivo historico.');
     }
     const db = await initArchiveDB();
+    if (!db) return [];
     const rawRecords = await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readonly');
         const req = tx.objectStore(STORE_NAME).getAll();
@@ -3553,7 +3915,7 @@ const restoreArchivedYearToActive = async (targetYear) => {
     localStorage.setItem('myFinances', JSON.stringify(financeData));
 
     const db = await initArchiveDB();
-    await new Promise((resolve, reject) => {
+    if (db) await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
         idsToRemove.forEach((id) => store.delete(id));
@@ -3604,7 +3966,7 @@ globalThis.archiveYearData = async (targetYear) => {
             }
             const accObj = getAccountObj(t.account);
             const isChargeType = t.type === 'expense' || (t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_'));
-            const isCreditPurchase = isChargeType && !t.isAdjustment && !t.isInterestCharge &&
+            const isCreditPurchase = isChargeType && (!t.isAdjustment || t.isDebtRestructure) && !t.isInternalNovation && !t.isInterestCharge &&
                 (accObj.category === 'credit_card' || accObj.debtType === 'revolving') &&
                 (t.installments !== undefined || accObj.category === 'credit_card');
             const totalInst = Math.max(1, parseInt(t.installments, 10) || 1);
@@ -3627,25 +3989,46 @@ globalThis.archiveYearData = async (targetYear) => {
 
     const txsToDelete = txsToArchiveInDB;
     const netImpact = {};
+    const nativeNetImpact = {};
+    const resolveArchiveNativeAmt = (txObj, accObj) => {
+        const code = String(accObj?.currency || 'COP').trim().toUpperCase();
+        if (code !== 'USD' && code !== 'EUR') return 0;
+        if (String(txObj.originalCurrency || '').toUpperCase() === code && Number(txObj.originalAmount) > 0) {
+            return round2(txObj.originalAmount);
+        }
+        const fb = Number(financeData?.exchangeRates?.[code]) || (code === 'EUR' ? 4420 : 4150);
+        const eff = Number(txObj.exchangeRateApplied) > 0 ? Number(txObj.exchangeRateApplied) : fb;
+        return eff > 0 ? round2(round2(txObj.amount) / eff) : 0;
+    };
     [...priorYearConsols, ...txsToArchiveInDB].forEach(t => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion')) return;
         const amt = round2(t.amount);
-        const fromCat = getAccountObj(t.account).category;
-        
-        if (fromCat !== 'pocket') { 
+        const fromAcc = getAccountObj(t.account);
+        const fromCat = fromAcc.category;
+
+        if (fromCat !== 'pocket') {
             if (!netImpact[t.account]) netImpact[t.account] = 0;
             const isLiab = isLiabilityCategory(fromCat);
-            if (t.type === 'income') netImpact[t.account] = round2(netImpact[t.account] + (isLiab ? -amt : amt));
-            else if (t.type === 'expense') netImpact[t.account] = round2(netImpact[t.account] + (isLiab ? amt : -amt));
-            else if (t.type === 'transfer') netImpact[t.account] = round2(netImpact[t.account] + (isLiab ? amt : -amt));
+            const sign = t.type === 'income' ? (isLiab ? -1 : 1) : (isLiab ? 1 : -1);
+            netImpact[t.account] = round2(netImpact[t.account] + (sign * amt));
+            const fCode = String(fromAcc?.currency || 'COP').trim().toUpperCase();
+            if (fCode === 'USD' || fCode === 'EUR') {
+                nativeNetImpact[t.account] = round2((nativeNetImpact[t.account] || 0) + (sign * resolveArchiveNativeAmt(t, fromAcc)));
+            }
         }
 
         if (t.type === 'transfer' && t.toAccount) {
-            const toCat = getAccountObj(t.toAccount).category;
+            const toAcc = getAccountObj(t.toAccount);
+            const toCat = toAcc.category;
             if (toCat !== 'pocket') {
                 if (!netImpact[t.toAccount]) netImpact[t.toAccount] = 0;
                 const isToLiab = isLiabilityCategory(toCat);
-                netImpact[t.toAccount] = round2(netImpact[t.toAccount] + (isToLiab ? -amt : amt));
+                const toSign = isToLiab ? -1 : 1;
+                netImpact[t.toAccount] = round2(netImpact[t.toAccount] + (toSign * amt));
+                const tCode = String(toAcc?.currency || 'COP').trim().toUpperCase();
+                if (tCode === 'USD' || tCode === 'EUR') {
+                    nativeNetImpact[t.toAccount] = round2((nativeNetImpact[t.toAccount] || 0) + (toSign * resolveArchiveNativeAmt(t, toAcc)));
+                }
             }
         }
     });
@@ -3656,13 +4039,18 @@ globalThis.archiveYearData = async (targetYear) => {
     const existingKeepIds = new Set(txsToKeep.map(t => t.id));
     let addedCount = 0;
 
-    Object.keys(netImpact).forEach((accId, i) => {
-        const impact = round2(netImpact[accId]);
-        if (impact !== 0) {
-            const isLiab = isLiabilityCategory(getAccountObj(accId).category);
-            let tType = 'income';
-            if (isLiab) tType = impact > 0 ? 'expense' : 'income'; 
-            else tType = impact > 0 ? 'income' : 'expense'; 
+    const allImpactedIds = Array.from(new Set([...Object.keys(netImpact), ...Object.keys(nativeNetImpact)]));
+    allImpactedIds.forEach((accId, i) => {
+        const accObj = getAccountObj(accId);
+        const accCode = String(accObj?.currency || 'COP').trim().toUpperCase();
+        const isFx = accCode === 'USD' || accCode === 'EUR';
+        const fxRateNow = isFx ? (Number(financeData?.exchangeRates?.[accCode]) || (accCode === 'EUR' ? 4420 : 4150)) : 1;
+        const natImp = isFx ? round2(nativeNetImpact[accId] || 0) : 0;
+        const impact = isFx ? round2(natImp * fxRateNow) : round2(netImpact[accId] || 0);
+        if ((isFx && Math.abs(natImp) >= 0.005) || (!isFx && impact !== 0)) {
+            const isLiab = isLiabilityCategory(accObj.category);
+            const dirVal = isFx ? natImp : impact;
+            const tType = isLiab ? (dirVal > 0 ? 'expense' : 'income') : (dirVal > 0 ? 'income' : 'expense');
 
             let consolId = consolidationDate.getTime() + i;
             while (existingKeepIds.has(consolId)) consolId += 1;
@@ -3676,6 +4064,11 @@ globalThis.archiveYearData = async (targetYear) => {
                 account: accId,
                 description: `Saldo Consolidado Cierre ${targetYear}`,
                 amount: Math.abs(impact),
+                ...(isFx ? {
+                    originalCurrency: accCode,
+                    originalAmount: Math.abs(natImp),
+                    exchangeRateApplied: fxRateNow
+                } : {}),
                 date: `${safeConsolDay} dic, 12:00`,
                 isAdjustment: true
             });
@@ -4317,14 +4710,8 @@ const clearLumenAutocompleteMemory = () => {
     try { localStorage.removeItem('lumen_tx_last_acc_by_type_v1'); } catch (_) {}
     localStorage.setItem('myFinances', JSON.stringify(financeData));
 
-    if (typeof document !== 'undefined') {
-        ['tx-freq-desc-chips', 'tx-recent-merchants-chips'].forEach((cid) => {
-            const el = document.getElementById(cid);
-            if (el) {
-                el.innerHTML = '';
-                el.classList.add('hidden');
-            }
-        });
+    if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        try { globalThis.dispatchEvent(new CustomEvent('lumen:autocomplete-cleared')); } catch (_) {}
     }
     globalThis.LumenViewPerfil?.syncAccountsBudgetUI?.();
     return true;

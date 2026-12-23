@@ -2381,6 +2381,161 @@
                 };
             }
         },
+        // H-64: Evaluador conversacional de Refinanciación, Rediferido y Compra de Cartera
+        {
+            id: 'H-64',
+            label: 'Evaluar refinanciación o compra de cartera',
+            family: 'deudas',
+            phrases: [
+                'refinanciar', 'rediferir', 'rediferido', 'renegociar deuda', 'reestructurar deuda',
+                'compra de cartera', 'comprar cartera', 'unificar compras', 'unificar deudas',
+                'me conviene refinanciar', 'me conviene rediferir', 'me conviene compra de cartera'
+            ],
+            keywords: ['refinanciar', 'rediferir', 'rediferido', 'cartera', 'renegociar', 'reestructurar'],
+            minThreshold: 38,
+            execute: (ctx) => {
+                const debts = typeof getRefinanceEligibleDebts === 'function' ? getRefinanceEligibleDebts() : [];
+                if (debts.length === 0) {
+                    return {
+                        title: 'Sin deudas activas para refinanciar',
+                        answer: `<span style="color:var(--positive);">${SVG.ok}</span> ${ctx.nameTag}no tienes tarjetas ni préstamos con saldo pendiente en este momento.`,
+                        actions: []
+                    };
+                }
+
+                const qNorm = String(ctx.q || '');
+                const isBuyout = /compra\s+de\s+cartera|comprar\s+cartera|otro\s+banco|otra\s+tarjeta|trasladar\s+deuda/i.test(qNorm);
+                const destIsCard = isBuyout && /\btarjeta\b/i.test(qNorm);
+
+                // Extraer plazo (meses/cuotas) y tasa (% E.A. o % M.V.) explícitos de la pregunta del usuario
+                const mMatch = qNorm.match(/\b(\d{1,3})\s*(?:mes(?:es)?|cuota(?:s)?)\b/i);
+                const parsedMonths = mMatch ? Math.max(1, Math.min(240, parseInt(mMatch[1], 10))) : null;
+                const rMatch = qNorm.match(/(?:al|a\s+una\s+tasa(?:\s+de)?|tasa(?:\s+de)?|interes(?:\s+de)?)\s*(\d+(?:[.,]\d+)?)\s*%?|\b(\d+(?:[.,]\d+)?)\s*%/i);
+                const rawRateStr = rMatch ? (rMatch[1] || rMatch[2] || '') : '';
+                const parsedRate = rawRateStr ? parseFloat(rawRateStr.replace(',', '.')) : null;
+                const parsedRateType = /\bm\.?v\.?|mensual/i.test(qNorm) ? 'monthly' : 'annual';
+
+                // Detectar si mencionó una tarjeta o crédito específico por nombre
+                const matchedDebt = debts.find(d => {
+                    const cleanN = normalizeText(d.name || '');
+                    return cleanN.length >= 2 && qNorm.includes(cleanN);
+                }) || debts[0];
+
+                if (parsedMonths && parsedRate !== null && Number.isFinite(parsedRate) && typeof simulateDebtRestructure === 'function') {
+                    const sim = isBuyout
+                        ? simulatePortfolioBuyout({
+                            selectedIds: debts.map(d => d.id),
+                            newRate: parsedRate,
+                            newRateType: parsedRateType,
+                            newMonths: parsedMonths,
+                            destinationType: destIsCard ? 'credit_card' : 'loan'
+                        })
+                        : simulateDebtRestructure({
+                            mode: 'refinance',
+                            selectedIds: [matchedDebt.id],
+                            destinationType: 'same',
+                            newRate: parsedRate,
+                            newRateType: parsedRateType,
+                            newMonths: parsedMonths
+                        });
+
+                    if (sim && sim.valid) {
+                        const targetLbl = isBuyout ? `tus ${sim.selectedCount} deuda(s) (${fmt(sim.totalBalance)})` : `<b>${esc(matchedDebt.name)}</b> (${fmt(sim.totalBalance)})`;
+                        const rateLbl = `${String(parsedRate).replace('.', ',')}% ${parsedRateType === 'annual' ? 'E.A.' : 'M.V.'}`;
+                        const verdictTxt = sim.verdict === 'ideal'
+                            ? 'Conviene en flujo y en costo total.'
+                            : (sim.verdict === 'cheaper_higher_quota'
+                                ? 'Ahorras en costo total, pero tu cuota mensual sube.'
+                                : (sim.verdict === 'cashflow_only'
+                                    ? 'Alivia tu caja mensual, pero cuesta más en intereses totales.'
+                                    : 'Sube tanto tu cuota mensual como el costo total.'));
+                        const cashDiffLine = sim.monthlyCashflowSavings >= 0
+                            ? `Liberarías <b>${fmt(sim.monthlyCashflowSavings)}/mes</b> en flujo de caja.`
+                            : `Tu cuota subiría <b>${fmt(Math.abs(sim.monthlyCashflowSavings))}/mes</b>.`;
+                        const costDiffLine = sim.totalCostSavings >= 0
+                            ? `Ahorro total estimado: <b>${fmt(sim.totalCostSavings)}</b>.`
+                            : `Sobrecosto total estimado: <b>${fmt(Math.abs(sim.totalCostSavings))}</b>.`;
+
+                        const openAction = isBuyout
+                            ? { cmd: 'openPortfolioBuyoutFlow', args: [parsedMonths, String(parsedRate).replace('.', ','), destIsCard ? 'credit_card' : 'loan'], label: 'Abrir con estos datos', icon: 'repeat', variant: 'primary' }
+                            : { cmd: 'openDebtRefinanceFlow', args: [String(matchedDebt.id), parsedMonths, String(parsedRate).replace('.', ',')], label: 'Abrir con estos datos', icon: 'sliders', variant: 'primary' };
+
+                        return {
+                            title: isBuyout ? 'Evaluación Compra de Cartera' : `Evaluación Refinanciación · ${esc(matchedDebt.name)}`,
+                            answer: `<span style="color:var(--accent);">${SVG.info}</span> Evaluando ${targetLbl} a <b>${parsedMonths} cuotas</b> al <b>${rateLbl}</b>:<br><br>• <b>Veredicto:</b> ${verdictTxt}<br>• <b>Cuota solo capital:</b> ${fmt(sim.purePrincipalQuota)}/mes (sin intereses).<br>• <b>Cuota real estimada:</b> <b>${fmt(sim.newMonthlyQuota)}/mes</b> frente a ${fmt(sim.currentMonthlyQuota)}/mes actuales. ${cashDiffLine}<br>• <b>Costo total:</b> ${costDiffLine}<br><br><small style="color:var(--text-muted);">Proyección referencial con los saldos registrados manualmente en Lumen. Abre el asesor para ajustar amortización, seguros o aplicar el acuerdo sin cuentas puente.</small>`,
+                            actions: [
+                                openAction,
+                                isBuyout
+                                    ? { cmd: 'openDebtRefinanceFlow', args: [], label: 'Refinanciar 1 deuda', icon: 'sliders', variant: 'secondary' }
+                                    : { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Compra de cartera', icon: 'repeat', variant: 'secondary' }
+                            ]
+                        };
+                    }
+                }
+
+                // Sin tasa o plazo completos en el mensaje: resumen real y acceso directo al asesor adecuado
+                const topDebt = matchedDebt;
+                return {
+                    title: isBuyout ? 'Asesor de Compra de Cartera' : 'Asesor de Refinanciación y Rediferido',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> ${ctx.nameTag}tienes <b>${debts.length} obligación(es)</b> con saldo activo (la de mayor tasa es <b>${esc(topDebt.name)}</b> con <b>${fmt(topDebt.balance)}</b> al <b>${String(topDebt.eaRate).replace('.', ',')}% E.A.</b>).<br><br>• Si vas a renegociar plazo o rediferir compras dentro de <b>una sola obligación</b>, usa <b>Refinanciación y Rediferido</b>.<br>• Si <b>otro banco u otra tarjeta</b> recoge una o varias deudas, usa <b>Compra de Cartera</b> (soporta destino Préstamo o Tarjeta de Crédito).<br><br>También puedes escribirme directo: <i>"Refinanciar ${esc(topDebt.name)} a 18 meses al 24%"</i> y lo calculo aquí mismo.`,
+                    actions: isBuyout
+                        ? [
+                            { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Abrir Compra de Cartera', icon: 'repeat', variant: 'primary' },
+                            { cmd: 'openDebtRefinanceFlow', args: [String(topDebt.id)], label: 'Refinanciar deuda', icon: 'sliders', variant: 'secondary' }
+                        ]
+                        : [
+                            { cmd: 'openDebtRefinanceFlow', args: [String(topDebt.id)], label: 'Refinanciar deuda', icon: 'sliders', variant: 'primary' },
+                            { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Compra de cartera', icon: 'repeat', variant: 'secondary' }
+                        ]
+                };
+            }
+        },
+        // H-65: Perfil Crediticio Estimado (150–950)
+        {
+            id: 'H-65',
+            label: 'Perfil crediticio estimado (150–950)',
+            family: 'deudas',
+            phrases: [
+                'puntaje crediticio', 'perfil crediticio', 'mi puntaje', 'mi score', 'score crediticio',
+                'como subo mi puntaje', 'subir mi puntaje', 'mejorar mi puntaje', 'bajar el puntaje',
+                'que me baja el puntaje', 'datacredito', 'central de riesgo', 'centrales de riesgo'
+            ],
+            keywords: ['puntaje', 'score', 'crediticio', 'datacredito'],
+            penalties: ['salud financiera', 'puntaje de salud'],
+            minThreshold: 38,
+            execute: (ctx) => {
+                if (typeof evaluateEstimatedCreditScore !== 'function') {
+                    return {
+                        title: 'Perfil Crediticio Estimado',
+                        answer: `<span style="color:var(--accent);">${SVG.info}</span> Abre el módulo de <b>Perfil Crediticio Estimado</b> en Asesores Inteligentes para revisar tu diagnóstico y simulador.`,
+                        actions: [{ cmd: 'openCreditScoreFlow', args: ['score'], label: 'Ver perfil (150–950)', icon: 'shield', variant: 'primary' }]
+                    };
+                }
+                const ev = evaluateEstimatedCreditScore(typeof currentDate !== 'undefined' ? currentDate : new Date());
+                if (!ev.hasData) {
+                    return {
+                        title: 'Perfil Crediticio Estimado',
+                        answer: `<span style="color:var(--accent);">${SVG.info}</span> Aún no tienes tarjetas de crédito, cupos rotativos ni préstamos registrados en Lumen para calcular tu estimación local (escala 150–950).`,
+                        actions: [{ cmd: 'openCreditScoreFlow', args: ['score'], label: 'Abrir módulo', icon: 'shield', variant: 'primary' }]
+                    };
+                }
+
+                const scoreTxt = ev.showRangePrimary
+                    ? `<b>${ev.minScore} – ${ev.maxScore}</b> (central ${ev.centerScore} / 950)`
+                    : `<b>${ev.centerScore} / 950</b> (rango ${ev.minScore}–${ev.maxScore})`;
+                const weakest = [...ev.factors].sort((a, b) => a.score100 - b.score100)[0];
+                const topAction = Array.isArray(ev.plan) && ev.plan.length > 0 ? ev.plan[0] : null;
+
+                return {
+                    title: `Perfil Crediticio Estimado · ${esc(ev.band.label)}`,
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> ${ctx.nameTag}tu estimación local está en ${scoreTxt} · Categoría <b>${esc(ev.band.label)}</b> (precisión <b>${esc(ev.precisionLevel)} · ${ev.completenessPct}%</b>).<br><br>• <b>Factor con mayor oportunidad:</b> ${esc(weakest.title)} (${weakest.score100}/100) — ${esc(weakest.summary)}<br>${topAction ? `• <b>Siguiente paso sugerido:</b> ${esc(topAction.title)}.<br>` : ''}<br><small style="color:var(--text-muted);">Estimación matemática local basada exclusivamente en los datos ingresados manual y voluntariamente en Lumen; no consulta centrales de riesgo ni reemplaza reportes oficiales.</small>`,
+                    actions: [
+                        { cmd: 'openCreditScoreFlow', args: ['score'], label: 'Ver perfil (150–950)', icon: 'shield', variant: 'primary' },
+                        { cmd: 'openCreditScoreFlow', args: ['simulator'], label: 'Simular cómo subir', icon: 'trending-up', variant: 'secondary' }
+                    ]
+                };
+            }
+        },
         // H-36: Cuentas por cobrar (CxC_) y condonación
         {
             id: 'H-36',
@@ -4735,6 +4890,13 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
         'openPortfolioBuyoutFlow',
+        'openDebtRefinanceFlow',
+        'openCreditScoreFlow',
+        'openCreditCompareFlow',
+        'openCreditCompareModal',
+        'openQuickGmfTxFlow',
+        'openGmfCalculatorFlow',
+        'openSavingsCalcFlow',
         'openCardAdvisorModal',
         'openSmartPurchaseModal',
         'openCreditSimulatorModal',
@@ -4774,14 +4936,26 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         if (cmd === 'openQuickTxFlow') {
             return rawArgs[0] === 'payroll' ? 2 : 1;
         }
-        if (cmd === 'openCardAdvisorModal' || cmd === 'openSmartPurchaseModal' || cmd === 'openSubscriptionsFlow' || cmd === 'openMonthlyRecapModal') {
+        if (
+            cmd === 'openCardAdvisorModal' ||
+            cmd === 'openSmartPurchaseModal' ||
+            cmd === 'openSubscriptionsFlow' ||
+            cmd === 'openMonthlyRecapModal' ||
+            cmd === 'openPortfolioBuyoutFlow' ||
+            cmd === 'openDebtRefinanceFlow' ||
+            cmd === 'openCreditScoreFlow' ||
+            cmd === 'openSavingsCalcFlow'
+        ) {
             return 2;
         }
         if (
             cmd === 'openCashProjectionFlow' ||
             cmd === 'openDebtPlannerFlow' ||
-            cmd === 'openPortfolioBuyoutFlow' ||
             cmd === 'openCreditSimulatorModal' ||
+            cmd === 'openCreditCompareFlow' ||
+            cmd === 'openCreditCompareModal' ||
+            cmd === 'openGmfCalculatorFlow' ||
+            cmd === 'openQuickGmfTxFlow' ||
             cmd === 'openCdtPortfolioFlow' ||
             cmd === 'openAssetsFlow' ||
             cmd === 'openReceivablesModal'
@@ -4887,8 +5061,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             { cmd: 'openSmartPurchaseModal', args: [], label: 'Simular compra', icon: 'calculator', variant: 'secondary' }
         ],
         'H-35': [
-            { cmd: 'openDebtPlannerFlow', args: [], label: 'Plan de deudas', icon: 'scale', variant: 'primary' },
-            { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Compra de cartera', icon: 'trending-up', variant: 'secondary' }
+            { cmd: 'openDebtRefinanceFlow', args: [], label: 'Refinanciar deuda', icon: 'sliders', variant: 'primary' },
+            { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Compra de cartera', icon: 'repeat', variant: 'secondary' },
+            { cmd: 'openDebtPlannerFlow', args: [], label: 'Plan Avalancha', icon: 'scale', variant: 'secondary' }
         ],
         'H-36': [
             { cmd: 'openReceivablesModal', args: [], label: 'Abrir por cobrar', icon: 'users', variant: 'primary' }
@@ -4947,6 +5122,21 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         'H-59': [
             { cmd: 'openBudgetFlow', args: ['calibrate'], label: 'Calibrar topes', icon: 'sliders', variant: 'primary' },
             { cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'chart', variant: 'secondary' }
+        ],
+        'H-24': [
+            { cmd: 'openGmfCalculatorFlow', args: [], label: 'Simulador 4×1000', icon: 'coins', variant: 'primary' }
+        ],
+        'H-28': [
+            { cmd: 'openSavingsCalcFlow', args: [], label: 'Calculadora Ahorro', icon: 'trending-up', variant: 'primary' },
+            { cmd: 'openPocketsFlow', args: [], label: 'Ver bolsillos', icon: 'piggy', variant: 'secondary' }
+        ],
+        'H-64': [
+            { cmd: 'openDebtRefinanceFlow', args: [], label: 'Refinanciar deuda', icon: 'sliders', variant: 'primary' },
+            { cmd: 'openPortfolioBuyoutFlow', args: [], label: 'Compra de cartera', icon: 'repeat', variant: 'secondary' }
+        ],
+        'H-65': [
+            { cmd: 'openCreditScoreFlow', args: ['score'], label: 'Ver perfil (150–950)', icon: 'shield', variant: 'primary' },
+            { cmd: 'openCreditScoreFlow', args: ['simulator'], label: 'Simular mejoras', icon: 'trending-up', variant: 'secondary' }
         ]
     });
 
@@ -5019,6 +5209,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         'H-57': 'expert',
         'H-58': 'expert',
         'H-59': 'expert',
+        'H-64': 'intermediate',
+        'H-65': 'intermediate',
         'H-RENTA-DIAN': 'expert'
     });
 
@@ -5812,6 +6004,105 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
 
     if (typeof rawAskLumi === 'function') {
         window.askLumi = runSafeAskLumi;
+
+    // Habilidades oficiales Reforma Tributaria 2027 (Ley de Rescate Económico) y Dividendos
+    registerLumiSkills([
+        {
+            id: 'H-REFORMA-2027',
+            family: 'impuestos',
+            label: 'Reforma Tributaria 2027 (Ley de Rescate Económico)',
+            priority: 95,
+            minThreshold: 40,
+            phrases: [
+                'reforma tributaria', 'reforma tributaria 2027', 'ley de rescate',
+                'ley de rescate economico', 'cambio de ano 2027', 'vigencia 2027',
+                'salud progresiva', 'tramo del 9', '65 uvt', 'fuerza publica',
+                'pila contratistas', 'contratista 2027'
+            ],
+            keywords: ['reforma', 'rescate', '2027', 'progresiva', 'contratista', 'pila'],
+            customScore: (ctx) => {
+                const q = ctx?.q || '';
+                if (/reforma\s*tributaria|ley\s*de\s*rescate|cambio\s*(de\s*)?ano\s*2027|vigencia\s*2027|salud\s*progresiva|65\s*uvt|tramo\s*(del\s*)?9\s*%|fuerza\s*publica|ff\s*mm|pila\s*contratista|contratista\s*2027/.test(q)) {
+                    return 135;
+                }
+                return 0;
+            },
+            execute: () => {
+                const pAct = typeof getTaxParams === 'function' ? getTaxParams() : { year: 2026, uvt: 52374, smmlv: 1750905 };
+                const p27 = typeof getTaxParamsForYear === 'function' ? getTaxParamsForYear(2027) : { year: 2027, uvt: 55673, smmlv: 1927746, transportAid: 294254 };
+                const salCfg = safeParseLocal('myFinancesSalary', null);
+                const fmtVal = (v) => (typeof fmt === 'function' ? fmt(v) : (typeof formatMoney === 'function' ? formatMoney(v) : ('$ ' + v)));
+
+                let personalLine = '';
+                if (salCfg && Number(salCfg.basicSalary) > 0 && typeof compareInterannualPayrollAndTax === 'function') {
+                    const cmp = compareInterannualPayrollAndTax({
+                        baseYear: 2026,
+                        simYear: 2027,
+                        salaryConfig: salCfg,
+                        simBasicSalary: salCfg.basicSalary
+                    });
+                    const pr = cmp?.payroll;
+                    if (pr) {
+                        const sign = pr.netDiff > 0 ? '+' : '';
+                        const retTxt = pr.simRet > 0
+                            ? ('Retefuente 2027 estimada: <b>-' + fmtVal(pr.simRet) + '/mes</b> (' + String(pr.simNumeroUVT).replace('.', ',') + ' UVT)')
+                            : ('Sin Retefuente en 2027 (<b>' + String(pr.simNumeroUVT).replace('.', ',') + ' UVT</b>, por debajo de ' + pr.simMinRetUVT + ' UVT)');
+                        personalLine = '<br><br><b>Impacto estimado en tu salario (' + fmtVal(salCfg.basicSalary) + '):</b><br>' +
+                            '• Variación neta mensual: <b>' + sign + fmtVal(pr.netDiff) + '/mes</b> (Salud 2027: <b>' + String(pr.simHealthRatePct).replace('.', ',') + '%</b>).<br>' +
+                            '• ' + retTxt + '.';
+                    }
+                }
+
+                return {
+                    title: 'Reforma 2027 (Ley de Rescate Económico)',
+                    answer:
+                        'Tu vigencia activa hoy en Lumen es <b>' + (pAct.year || 2026) + '</b>. Tú decides cuándo activar <b>2027</b> en <b>Perfil › Parámetros Legales › Revisar y activar</b> (tu cierre 2026 queda guardado intacto).<br><br>' +
+                        '• <b>Indicadores base editables 2027:</b> UVT <b>' + fmtVal(p27.uvt) + '</b> · SMMLV <b>' + fmtVal(p27.smmlv) + '</b> · Aux. transporte <b>' + fmtVal(p27.transportAid) + '</b>.<br>' +
+                        '• <b>Salud progresiva:</b> 4% hasta 3 SMMLV y del 4,5% al 6,5% en salarios altos (12,5% a 14% en independientes).<br>' +
+                        '• <b>Retefuente Art. 383:</b> nuevo tramo del <b>9% desde 65 UVT</b> (exento para <b>Fuerza Pública</b>) y topes anuales de 630 / 1.180 UVT.<br>' +
+                        '• <b>Contratistas y Renta 2027:</b> retención directa de PILA desde abril 2027, tope de ingresos en <b>1.040 UVT</b> y Dividendos al <b>10%</b> sobre 300 UVT.' +
+                        personalLine +
+                        '<br><br><i>Cifras referenciales sujetas a decretos oficiales y sanción presidencial.</i>'
+                };
+            }
+        },
+        {
+            id: 'H-DIVIDENDOS',
+            family: 'impuestos',
+            label: 'Dividendos y Cédula Propia (Renta 2027)',
+            priority: 95,
+            minThreshold: 40,
+            phrases: [
+                'como registro dividendos', 'registrar dividendos', 'impuesto dividendos',
+                'cedula de dividendos', 'dividendos 2027', 'mis dividendos'
+            ],
+            keywords: ['dividendo', 'dividendos'],
+            customScore: (ctx) => {
+                const q = ctx?.q || '';
+                if (/\bdividendo(s)?\b/.test(q) && !/\b(gasto|cuanto\s+gaste)\b/.test(q)) {
+                    return 140;
+                }
+                return 0;
+            },
+            execute: () => {
+                const pAct = typeof getTaxParams === 'function' ? getTaxParams() : { year: 2026, uvt: 52374 };
+                const p27 = typeof getTaxParamsForYear === 'function' ? getTaxParamsForYear(2027) : { year: 2027, uvt: 55673 };
+                const rAct = typeof checkRentaDeclaration === 'function' ? checkRentaDeclaration(pAct.year || 2026) : null;
+                const divNow = rAct?.current?.dividendos || 0;
+                const exento300 = Math.round((p27.uvt || 55673) * 300);
+                const fmtVal = (v) => (typeof fmt === 'function' ? fmt(v) : (typeof formatMoney === 'function' ? formatMoney(v) : ('$ ' + v)));
+
+                return {
+                    title: 'Dividendos en Lumen y Renta 2027',
+                    answer:
+                        'Para registrar tus dividendos (acciones, ETFs o utilidades), entra a <b>(+) › Ingreso</b> y elige <b>Rendimientos › Dividendos</b> (o escribe <i>Dividendo</i> en la descripción).<br><br>' +
+                        '• <b>Cómo tributan desde 2027 (Ley de Rescate):</b> pasan a una <b>cédula propia</b> aparte de tu salario: <b>0% hasta 300 UVT</b> (~' + fmtVal(exento300) + ' con UVT 2027) y <b>10% sobre el exceso</b>.<br>' +
+                        '• <b>En tu año activo (' + (pAct.year || 2026) + '):</b> llevas registrados <b>' + fmtVal(divNow) + '</b> en dividendos.<br><br>' +
+                        '<i>Dato referencial: confirma los valores definitivos con tu certificado anual y contador.</i>'
+                };
+            }
+        }
+    ]);
     }
 
     const runSafeExtractEntities = (rawText) => {

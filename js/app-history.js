@@ -1424,7 +1424,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             metaChips.push(`<span class="history-meta-chip">${renderIcon('archive', 12)}<span>Saldo condonado</span></span>`);
         }
 
-        if (t.budgetedAmount && t.budgetedAmount > 0 && t.type !== 'transfer') {
+        if (!t.isAdjustment && t.budgetedAmount && t.budgetedAmount > 0 && t.type !== 'transfer') {
             const variance = calculateBudgetVariance(t.type, t.amount, t.budgetedAmount);
             if (variance.hasBudget) {
                 const signDiff = variance.diff > 0 ? '+' : '';
@@ -1519,7 +1519,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                     <strong>${rawTitle}</strong>
                     <span class="history-amount ${amountClass} privacy-sensitive">${sign}${formatMoneyHtml(baseAmt)}</span>
                 </div>
-                <small>${categoryRoute ? `${categoryRoute} · ` : ''}${accInfo}</small>
+                <small>${(t.isAdjustment && !t.isCesantiasFundDeposit && !t.isDebtRestructure && !t.isInternalNovation && !t.isCxcWriteOff) ? 'Ajuste de saldo · ' : (categoryRoute ? `${categoryRoute} · ` : '')}${accInfo}</small>
                 ${metaStripHtml}
                 ${footerHtml}
             </div>
@@ -2661,6 +2661,7 @@ window.moveTxToTrash = (txId) => {
             if (tid === rootIdStr || seenChildIds.has(tid)) return;
             const isLinked =
                 linkedLibIds.has(tid) ||
+                (tx.restructureGroupId && String(t.restructureGroupId || '') === String(tx.restructureGroupId)) ||
                 (t.linkedToTransfer && cascadeIds.has(String(t.linkedToTransfer))) ||
                 (t.parentId && cascadeIds.has(String(t.parentId))) ||
                 (t.linkedLibranza && cascadeIds.has(String(t.linkedLibranza)));
@@ -2705,6 +2706,13 @@ window.moveTxToTrash = (txId) => {
 
     const deleteTimestamp = Date.now();
     allToTrash.forEach(targetTx => {
+        if (targetTx.isDebtRestructure && typeof revertDebtRestructureMutations === 'function') {
+            try {
+                revertDebtRestructureMutations(targetTx);
+            } catch (err) {
+                console.warn('No se pudo revertir novación de deuda:', err);
+            }
+        }
         if (typeof revertTransferAllocation === 'function' && targetTx.type === 'transfer') {
             try {
                 revertTransferAllocation(targetTx);
@@ -2778,12 +2786,21 @@ window.restoreTxFromTrash = (txId) => {
         });
     }
 
-    // Restaurar también los hijos que fueron borrados junto a este padre
-    const toRestore = financeData.transactions.filter(t => 
-        String(t.id) === String(txId) || String(t.deletedWithParent) === String(txId)
+    // Restaurar también los hijos o grupo atómico de novación borrados junto a este movimiento
+    const toRestore = financeData.transactions.filter(t =>
+        String(t.id) === String(txId) ||
+        String(t.deletedWithParent) === String(txId) ||
+        (tx.restructureGroupId && t.isDeleted && String(t.restructureGroupId || '') === String(tx.restructureGroupId))
     );
 
     toRestore.forEach(targetTx => {
+        if (targetTx.isDebtRestructure && typeof reapplyDebtRestructureMutations === 'function') {
+            try {
+                reapplyDebtRestructureMutations(targetTx);
+            } catch (err) {
+                console.warn('No se pudo reaplicar novación de deuda:', err);
+            }
+        }
         if (isTxClosed(targetTx)) {
             const amt = round2(targetTx.amount);
             if (targetTx.type === 'transfer') {
@@ -2876,16 +2893,26 @@ window.permanentlyDeleteTx = (txId) => {
             cancelText: 'Cancelar',
             danger: true,
             onConfirm: () => {
+                const rootPurgeTx = financeData.transactions.find(t => String(t.id) === String(txId));
+                const purgeGrp = rootPurgeTx?.restructureGroupId ? String(rootPurgeTx.restructureGroupId) : '';
                 const toPurge = financeData.transactions.filter(t =>
-                    String(t.id) === String(txId) || String(t.deletedWithParent) === String(txId)
+                    String(t.id) === String(txId) ||
+                    String(t.deletedWithParent) === String(txId) ||
+                    (purgeGrp && String(t.restructureGroupId || '') === purgeGrp)
                 );
+                const purgeIds = new Set(toPurge.map(t => String(t.id)));
+                const createdAccIdsToCheck = toPurge.filter(t => t.createdAccountId).map(t => String(t.createdAccountId));
                 toPurge.forEach(t => {
                     if (t.attachmentId) window.LumenDB?.deleteAttachment?.(t.attachmentId)?.catch?.(() => {});
                     window.LumenDB?.deleteAttachmentsByTxId?.(t.id)?.catch?.(() => {});
                 });
-                financeData.transactions = financeData.transactions.filter(t => 
-                    String(t.id) !== String(txId) && String(t.deletedWithParent) !== String(txId)
-                );
+                financeData.transactions = financeData.transactions.filter(t => !purgeIds.has(String(t.id)));
+                createdAccIdsToCheck.forEach(cAccId => {
+                    const stillUsed = financeData.transactions.some(t => String(t.account) === cAccId || String(t.toAccount) === cAccId);
+                    if (!stillUsed) {
+                        financeData.customAccounts = (financeData.customAccounts || []).filter(a => String(a.id) !== cAccId || a.createdByRestructureTxId === undefined);
+                    }
+                });
 
                 localStorage.setItem('myFinances', JSON.stringify(financeData));
                 if (typeof renderTrashModal === 'function') renderTrashModal();

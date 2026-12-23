@@ -1710,3 +1710,7 @@ globalThis.LumenViewAnalitica = Object.freeze({
     showHealthTip: window.showHealthTip,
     renderHealthNextBestAction: window.renderHealthNextBestAction
 });
+window.addEventListener('lumen:vault-locked', () => {
+    ["analytics-charts-container","expenses-category-list"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    ["analytics-modal","expenses-modal"].forEach((id) => { document.getElementById(id)?.classList.add('hidden'); });
+});

@@ -63,12 +63,14 @@ const evaluateBestCreditCardForPurchase = (purchaseAmount = 0, installments = 1,
         }
 
         const zeroIntMax = parseInt(card.zeroInterestMax, 10) || 0;
-        const isZeroInterest = inst <= 1 || (zeroIntMax > 0 && inst <= zeroIntMax) || (card.rate || 0) <= 0;
+        const oneQuotaZero = window.LumenCalc?.isOneInstallmentZeroInterest ? window.LumenCalc.isOneInstallmentZeroInterest(card) : true;
+        const cardAmortMethod = window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(card) : 'german';
+        const isZeroInterest = (inst === 1 && oneQuotaZero) || (zeroIntMax > 0 && inst <= zeroIntMax) || (card.rate || 0) <= 0;
         let interestCost = 0;
         let monthlyQuota = amt > 0 ? round2(amt / inst) : 0;
 
         if (!isZeroInterest && amt > 0) {
-            const amort = calculateAmortization(amt, inst, card.rate || 0, card.rateType || 'monthly');
+            const amort = calculateAmortization(amt, inst, card.rate || 0, card.rateType || 'monthly', cardAmortMethod);
             interestCost = amort.totalInterest;
             monthlyQuota = amort.payment;
         }
@@ -166,7 +168,10 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
     const cardAmortMethod = window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(card) : 'french';
     const projectInstallmentStep = (p, targetIdx) => {
         if (targetIdx < p.paidInstallments || targetIdx >= p.installments) return null;
-        const amort = calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, cardAmortMethod);
+        const effAmortMethod = (p.tx?.amortMethodOverride === 'german' || p.tx?.amortMethodOverride === 'french')
+            ? p.tx.amortMethodOverride
+            : cardAmortMethod;
+        const amort = calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, effAmortMethod);
         const remCountStart = Math.max(1, p.installments - p.paidInstallments);
         const fixedGermanPrin = round2(round2(p.remCapital) / remCountStart);
         const stepQuota = (p.tx.monthlyQuota && p.tx.monthlyQuota > 0) ? round2(p.tx.monthlyQuota) : amort.payment;
@@ -176,7 +181,7 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
             const stepInt = round2(simCap * amort.monthlyRate);
             const isLast = idx === p.installments - 1;
             let stepPrin, stepPay;
-            if (cardAmortMethod === 'german') {
+            if (effAmortMethod === 'german') {
                 stepPrin = isLast ? simCap : Math.min(simCap, fixedGermanPrin);
                 stepPay = round2(stepPrin + stepInt);
             } else {
@@ -487,7 +492,10 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
                 .filter(p => calcInstallmentIdxForPayDate(p, payDateObj) === p.paidInstallments);
             const billedAmortMethod = window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(card) : 'french';
             pending.forEach(p => {
-                const amort = calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, billedAmortMethod);
+                const effBilledMethod = (p.tx?.amortMethodOverride === 'german' || p.tx?.amortMethodOverride === 'french')
+                    ? p.tx.amortMethodOverride
+                    : billedAmortMethod;
+                const amort = calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, effBilledMethod);
                 const row = amort.schedule[p.paidInstallments] || { principal: p.nextQuota, interest: 0 };
                 billedItems.push({
                     kind: 'deferred',
@@ -732,7 +740,8 @@ const calculateCardMinPaymentEstimate = (card, currentDebt, refDate = currentDat
     const cycleInfo = getCardCycleActivity(card, activityRefDate);
 
     // Saldo de deuda inicial (no asociado a compras diferidas registradas en la app)
-    const unallocatedDebt = Math.max(0, round2(debt - deferredCapital));
+    const rawUnallocatedDebt = Math.max(0, round2(debt - deferredCapital));
+    const unallocatedDebt = (rawUnallocatedDebt <= 1 && pending.length > 0) ? 0 : rawUnallocatedDebt;
     const initialTerm = Math.max(1, parseInt(card.initialDebtTerm, 10) || 12);
     let initialQuotaApplied = 0;
     let initialPrincipalApplied = 0;
@@ -875,11 +884,21 @@ const getRollbackForTxFromTransfer = (targetTx, ignoreTransferTx) => {
                     rollbackExtra = round2(rollbackExtra + (al.amountApplied || 0));
                     if (al.prevMonthlyQuota !== undefined) restoredQuota = al.prevMonthlyQuota;
                     if (targetTx.wasClosedByExtra) {
-                        const currP = Math.max(0, parseInt(targetTx.paidInstallments, 10) || 0);
+                        const currP = Math.max(0, parseFloat(targetTx.paidInstallments) || 0);
                         rollbackPaid += al.prevPaidInstallments !== undefined ? Math.max(0, currP - al.prevPaidInstallments) : 1;
                     }
                 } else {
-                    rollbackPaid += 1;
+                    const qStep = (Number.isFinite(Number(al.quoteStep)) && Number(al.quoteStep) >= 0) ? Number(al.quoteStep) : 1;
+                    if (targetTx.wasClosedByDelta && al.prevPaidInstallments !== undefined) {
+                        const currP = Math.max(0, parseFloat(targetTx.paidInstallments) || 0);
+                        rollbackPaid += Math.max(0, currP - al.prevPaidInstallments);
+                    } else {
+                        rollbackPaid += qStep;
+                    }
+                    if (Number.isFinite(Number(al.principalDelta)) && Number(al.principalDelta) !== 0) {
+                        rollbackExtra = round2(rollbackExtra + round2(al.principalDelta));
+                    }
+                    if (al.prevMonthlyQuota !== undefined) restoredQuota = al.prevMonthlyQuota;
                 }
             }
         });
@@ -905,25 +924,52 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
     const oneQuotaZero = window.LumenCalc?.isOneInstallmentZeroInterest ? window.LumenCalc.isOneInstallmentZeroInterest(cardObj) : true;
 
     const rawItems = financeData.transactions
-        .filter(t => !t.isDeleted && t.account === cardId && isCardChargeTx(t) && !t.isAdjustment && isTxClosed(t))
+        .filter(t => !t.isDeleted && t.account === cardId && isCardChargeTx(t) && (!t.isAdjustment || t.isDebtRestructure) && !t.isInternalNovation && isTxClosed(t))
         .map(t => {
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
             const inst = Math.max(1, parseInt(t.installments, 10) || 1);
             const paid = Math.max(0, (parseInt(t.paidInstallments, 10) || 0) - rollbackPaid);
             if (paid >= inst) return null;
-            const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (inst === 1 && oneQuotaZero);
+            const txAmortMethod = (t.amortMethodOverride === 'german' || t.amortMethodOverride === 'french')
+                ? t.amortMethodOverride
+                : cardAmortMethod;
+            const graceOff = Math.max(0, parseInt(t.graceCycles, 10) || 0);
+            const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (inst === 1 && oneQuotaZero && !t.isDebtRestructure);
             const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
             const rateType = t.rateType || 'monthly';
-            const amort = calculateAmortization(round2(t.amount), inst, rate, rateType, cardAmortMethod);
+            const amort = calculateAmortization(round2(t.amount), inst, rate, rateType, txAmortMethod);
             const remSchedule = amort.schedule.slice(paid);
             const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
-            const effExtra = Math.max(0, round2((t.extraPrincipalPaid || 0) - rollbackExtra));
+            const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
             const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
-            const nextInterest = remSchedule.length > 0 ? round2(remCapital * amort.monthlyRate) : 0;
+            const cardDayMode = window.LumenCalc?.resolveCreditInterestDayCount
+                ? window.LumenCalc.resolveCreditInterestDayCount(cardObj)
+                : '30_360';
+            let effCardPeriodicRate = amort.monthlyRate;
+            if (cardDayMode === 'act_365' && rate > 0 && remSchedule.length > 0 && window.LumenSettlement?.computeAct365PeriodicRate) {
+                const txDt0 = getTxEffectiveDateObj(t, refDate);
+                const dInM0 = new Date(txDt0.getFullYear(), txDt0.getMonth() + 1, 0).getDate();
+                const fOff0 = (txDt0.getDate() <= Math.min(cDay, dInM0) ? 0 : 1) + graceOff;
+                const cutP0 = new Date(txDt0.getFullYear(), txDt0.getMonth() + fOff0 + Math.floor(paid), 1);
+                const cutD0 = new Date(cutP0.getFullYear(), cutP0.getMonth() + 1, 0).getDate();
+                const endDt0 = new Date(cutP0.getFullYear(), cutP0.getMonth(), Math.min(cDay, cutD0), 12, 0, 0);
+                let startDt0;
+                if (paid < 1) {
+                    startDt0 = new Date(txDt0.getFullYear(), txDt0.getMonth(), txDt0.getDate(), 12, 0, 0);
+                } else {
+                    const prevP0 = new Date(cutP0.getFullYear(), cutP0.getMonth() - 1, 1);
+                    const prevD0 = new Date(prevP0.getFullYear(), prevP0.getMonth() + 1, 0).getDate();
+                    startDt0 = new Date(prevP0.getFullYear(), prevP0.getMonth(), Math.min(cDay, prevD0), 12, 0, 0);
+                }
+                const daysCard = Math.max(1, Math.min(62, Math.round((endDt0.getTime() - startDt0.getTime()) / 86400000)));
+                effCardPeriodicRate = window.LumenSettlement.computeAct365PeriodicRate(rate, rateType, daysCard);
+            }
+            const nextInterest = remSchedule.length > 0 ? round2(remCapital * effCardPeriodicRate) : 0;
+            const nextFianza = remSchedule.length > 0 ? round2(t.fianzaPerQuota || 0) : 0;
             const germanNextPrin = remSchedule.length > 0 ? round2(remCapital / remSchedule.length) : 0;
             const customQ = restoredQuota !== null ? restoredQuota : (t.monthlyQuota > 0 ? round2(t.monthlyQuota) : 0);
             const baseSchedQ = remSchedule.length > 0
-                ? (cardAmortMethod === 'german'
+                ? (txAmortMethod === 'german'
                     ? round2(germanNextPrin + nextInterest)
                     : (customQ > 0 ? customQ : remSchedule[0].payment))
                 : 0;
@@ -932,7 +978,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
             const txDate = getTxEffectiveDateObj(t, refDate);
             const txY = txDate.getFullYear(), txM = txDate.getMonth();
             const daysInTxM = new Date(txY, txM + 1, 0).getDate();
-            const firstCutOffset = txDate.getDate() <= Math.min(cDay, daysInTxM) ? 0 : 1;
+            const firstCutOffset = (txDate.getDate() <= Math.min(cDay, daysInTxM) ? 0 : 1) + graceOff;
 
             const firstCutProbe = new Date(txY, txM + firstCutOffset, 1);
             const fCutDays = new Date(firstCutProbe.getFullYear(), firstCutProbe.getMonth() + 1, 0).getDate();
@@ -978,6 +1024,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
                 nextQuota: round2(nextQuota),
                 nextPrincipal: round2(nextPrincipal),
                 nextInterest: round2(nextInterest),
+                nextFianza: round2(nextFianza),
                 remCapital,
                 firstCutEndMs, nextCutDate: nextCutFinal, nextPayDate: nextPayFinal, isDueInActiveCycle,
                 isBridgeCredit: Boolean(t.isBridgeCredit || isCxcTarget),
@@ -1082,7 +1129,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
         delete it._baseSchedQ;
     });
 
-    return rawItems.filter(item => item.remainingInstallments > 0 && item.remCapital > 0.01);
+    return rawItems.filter(item => item && item.remainingInstallments > 0 && item.remCapital > 0.01);
 };
 
 const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate = currentDate) => {
@@ -1101,6 +1148,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
     return financeData.transactions
         .filter(t => {
             if (t.isDeleted || t.account !== debtId || !isRevChargeTx(t) || t.isInterestCharge || !isTxClosed(t)) return false;
+            if (t.isInternalNovation || (t.isAdjustment && !t.isDebtRestructure)) return false;
             if (t.linkedToTransfer && /^Intereses\s*\(/i.test(stripLeadingEmoji(t.description || ''))) return false;
             const isCxcBridge = t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_');
             return t.installments !== undefined || isCxcBridge;
@@ -1109,15 +1157,47 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
             const inst = Math.max(1, parseInt(t.installments, 10) || 1);
             const paid = Math.max(0, (parseInt(t.paidInstallments, 10) || 0) - rollbackPaid);
+            const revAmortMethod = (t.amortMethodOverride === 'german' || t.amortMethodOverride === 'french')
+                ? t.amortMethodOverride
+                : 'french';
+            const graceOff = Math.max(0, parseInt(t.graceCycles, 10) || 0);
             const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (inst === 1 && !(parseFloat(t.rate) > 0));
             const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
             const rateType = t.rateType || 'monthly';
-            const amort = calculateAmortization(round2(t.amount), inst, rate, rateType);
+            const amort = calculateAmortization(round2(t.amount), inst, rate, rateType, revAmortMethod);
             const remSchedule = amort.schedule.slice(paid);
             const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
-            const effExtra = Math.max(0, round2((t.extraPrincipalPaid || 0) - rollbackExtra));
+            const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
             const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
-            const nextInterest = remSchedule.length > 0 ? round2(remCapital * amort.monthlyRate) : 0;
+            const revDayMode = window.LumenCalc?.resolveCreditInterestDayCount
+                ? window.LumenCalc.resolveCreditInterestDayCount(debtObj)
+                : '30_360';
+            let effRevPeriodicRate = amort.monthlyRate;
+            if (revDayMode === 'act_365' && rate > 0 && remSchedule.length > 0 && window.LumenSettlement?.computeAct365PeriodicRate) {
+                const txDtR = getTxEffectiveDateObj(t, refDate);
+                const anchorDay = cDay > 0 ? cDay : (pDay > 0 ? pDay : txDtR.getDate());
+                const dInMR = new Date(txDtR.getFullYear(), txDtR.getMonth() + 1, 0).getDate();
+                const firstOffR = ((cDay > 0 && txDtR.getDate() <= Math.min(cDay, dInMR)) ? 0 : 1) + graceOff;
+                const endProbeR = new Date(txDtR.getFullYear(), txDtR.getMonth() + firstOffR + Math.floor(paid), 1);
+                const endMaxDR = new Date(endProbeR.getFullYear(), endProbeR.getMonth() + 1, 0).getDate();
+                let endDtR = new Date(endProbeR.getFullYear(), endProbeR.getMonth(), Math.min(anchorDay, endMaxDR), 12, 0, 0);
+                let startDtR;
+                if (paid < 1) {
+                    startDtR = new Date(txDtR.getFullYear(), txDtR.getMonth(), txDtR.getDate(), 12, 0, 0);
+                } else {
+                    const prevProbeR = new Date(endProbeR.getFullYear(), endProbeR.getMonth() - 1, 1);
+                    const prevMaxDR = new Date(prevProbeR.getFullYear(), prevProbeR.getMonth() + 1, 0).getDate();
+                    startDtR = new Date(prevProbeR.getFullYear(), prevProbeR.getMonth(), Math.min(anchorDay, prevMaxDR), 12, 0, 0);
+                }
+                const refNoon = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), 12, 0, 0);
+                if (refNoon.getTime() > endDtR.getTime() && (refNoon.getTime() - endDtR.getTime()) <= 25 * 86400000) {
+                    endDtR = refNoon;
+                }
+                const daysRev = Math.max(1, Math.min(62, Math.round((endDtR.getTime() - startDtR.getTime()) / 86400000)));
+                effRevPeriodicRate = window.LumenSettlement.computeAct365PeriodicRate(rate, rateType, daysRev);
+            }
+            const nextInterest = remSchedule.length > 0 ? round2(remCapital * effRevPeriodicRate) : 0;
+            const nextFianza = remSchedule.length > 0 ? round2(t.fianzaPerQuota || 0) : 0;
             const customQ = restoredQuota !== null ? restoredQuota : ((t.monthlyQuota && t.monthlyQuota > 0) ? round2(t.monthlyQuota) : 0);
             const rawQuota = customQ > 0 ? customQ : (remSchedule.length > 0 ? remSchedule[0].payment : 0);
             const nextQuota = remSchedule.length > 0 ? Math.min(rawQuota, round2(remCapital + nextInterest)) : 0;
@@ -1128,7 +1208,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
             if (hasCutoff && cycleWin) {
                 const txY = txDate.getFullYear(), txM = txDate.getMonth();
                 const daysInTxM = new Date(txY, txM + 1, 0).getDate();
-                const firstCutOffset = txDate.getDate() <= Math.min(cDay, daysInTxM) ? 0 : 1;
+                const firstCutOffset = (txDate.getDate() <= Math.min(cDay, daysInTxM) ? 0 : 1) + graceOff;
 
                 const nextCutProbe = new Date(txY, txM + firstCutOffset + paid, 1);
                 const nCutY = nextCutProbe.getFullYear(), nCutM = nextCutProbe.getMonth();
@@ -1142,7 +1222,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
                 nextPayDate = new Date(nPayY, nPayM, Math.min(safePayDay, nPayDays), 23, 59, 59, 999);
                 isDueInActiveCycle = nextPayDate.getTime() <= cycleWin.activePayDate.getTime();
             } else if (pDay > 0) {
-                const dueProbe = new Date(txDate.getFullYear(), txDate.getMonth() + paid + 1, 1);
+                const dueProbe = new Date(txDate.getFullYear(), txDate.getMonth() + paid + 1 + graceOff, 1);
                 const dDays = new Date(dueProbe.getFullYear(), dueProbe.getMonth() + 1, 0).getDate();
                 nextPayDate = new Date(dueProbe.getFullYear(), dueProbe.getMonth(), Math.min(pDay, dDays), 23, 59, 59, 999);
             }
@@ -1174,6 +1254,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
                 nextQuota: round2(nextQuota),
                 nextPrincipal: round2(nextPrincipal),
                 nextInterest: round2(nextInterest),
+                nextFianza: round2(nextFianza),
                 remCapital,
                 nextCutDate, nextPayDate, isDueInActiveCycle,
                 isBridgeCredit: Boolean(t.isBridgeCredit || isCxcTarget),
@@ -1370,10 +1451,10 @@ const getLiabilityDueCycleState = (acc, currentBal, targetPayDate, refDate = cur
             }
         }
     }
-    if (Number.isFinite(earliestMs) && earliestMs > targetPayEndMs) {
+    if (Number.isFinite(earliestMs)) {
         const firstDay = new Date(earliestMs);
         const firstDayStartMs = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate(), 0, 0, 0, 0).getTime();
-        if (targetPayEndMs < firstDayStartMs) {
+        if (targetPayEndMs < firstDayStartMs || (hasCutoff && cutDateObj && cutDateObj.getTime() < firstDayStartMs)) {
             return { isPaid: true, isBeforeCreation: true, remainingQuota: 0, baseQuota: 0, paidAmount: 0, cutDateObj, payWinStartMs, payWinEndMs };
         }
     }
@@ -1383,6 +1464,10 @@ const getLiabilityDueCycleState = (acc, currentBal, targetPayDate, refDate = cur
     }
 
     const payInfo = getPaymentsInWindowForLiability(acc, payWinStartMs, payWinEndMs);
+
+    const refStartMs = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), 0, 0, 0, 0).getTime();
+    const refEndMsForCure = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), 23, 59, 59, 999).getTime();
+    const isPastDueCycle = targetPayEndMs < refStartMs;
 
     if (acc.category === 'credit_card') {
         const est = calculateCardMinPaymentEstimate(acc, bal, cutDateObj || refDate);
@@ -1396,6 +1481,18 @@ const getLiabilityDueCycleState = (acc, currentBal, targetPayDate, refDate = cur
                 .filter(p => p.nextPayDate && p.nextPayDate.getFullYear() === targetPayDate.getFullYear() && p.nextPayDate.getMonth() === targetPayDate.getMonth());
             if (unpaidBilledDeferred.length === 0 || payInfo.ordinaryPaidTotal >= baseQuota * 0.85) {
                 return { isPaid: true, remainingQuota: 0, baseQuota, paidAmount: payInfo.ordinaryPaidTotal, cutDateObj, payWinStartMs, payWinEndMs };
+            }
+        }
+        // Si es un ciclo pasado y hubo un pago ordinario posterior que ya puso la tarjeta al día sin diferidos vencidos, no reportar mora falsa
+        if (isPastDueCycle && payWinEndMs < refEndMsForCure) {
+            const laterPay = getPaymentsInWindowForLiability(acc, payWinEndMs + 1, refEndMsForCure);
+            if (laterPay.ordinaryPaidTotal > 0) {
+                const overdueDeferred = getPendingCardPurchases(acc.id, refDate)
+                    .filter(p => p.nextPayDate && p.nextPayDate.getTime() <= targetPayEndMs);
+                const totalCovered = round2(payInfo.ordinaryPaidTotal + laterPay.ordinaryPaidTotal);
+                if (overdueDeferred.length === 0 && (totalCovered >= baseQuota * 0.85 || laterPay.hasOrdinaryInstallmentTx)) {
+                    return { isPaid: true, curedByLaterPayment: true, remainingQuota: 0, baseQuota, paidAmount: totalCovered, cutDateObj, payWinStartMs, payWinEndMs };
+                }
             }
         }
         const rem = Math.max(0, round2(baseQuota - payInfo.ordinaryPaidTotal));
@@ -1414,6 +1511,18 @@ const getLiabilityDueCycleState = (acc, currentBal, targetPayDate, refDate = cur
             }
         } else {
             return { isPaid: true, remainingQuota: 0, baseQuota, paidAmount: payInfo.ordinaryPaidTotal, cutDateObj, payWinStartMs, payWinEndMs };
+        }
+    }
+
+    if (isPastDueCycle && acc.debtType === 'revolving' && hasCutoff && payWinEndMs < refEndMsForCure) {
+        const laterPay = getPaymentsInWindowForLiability(acc, payWinEndMs + 1, refEndMsForCure);
+        if (laterPay.ordinaryPaidTotal > 0) {
+            const overdueRev = getPendingRevolvingPurchases(acc.id, null, refDate)
+                .filter(p => p.nextPayDate && p.nextPayDate.getTime() <= targetPayEndMs);
+            const totalCovered = round2(payInfo.ordinaryPaidTotal + laterPay.ordinaryPaidTotal);
+            if (overdueRev.length === 0 && (totalCovered >= baseQuota * 0.85 || laterPay.hasOrdinaryInstallmentTx)) {
+                return { isPaid: true, curedByLaterPayment: true, remainingQuota: 0, baseQuota, paidAmount: totalCovered, cutDateObj, payWinStartMs, payWinEndMs };
+            }
         }
     }
 
@@ -1502,6 +1611,9 @@ const simulateExtraPaymentCardOrRevolving = (accountId, extraAmount, refDate = c
         });
     }
 
+    const simAmortMethod = (acc.category === 'credit_card' && window.LumenCalc?.resolveCardAmortMethod)
+        ? window.LumenCalc.resolveCardAmortMethod(acc)
+        : 'french';
     const simulatePortfolio = (itemsList, mode = 'current') => {
         let maxMonths = 0;
         let totalInterest = 0;
@@ -1511,7 +1623,7 @@ const simulateExtraPaymentCardOrRevolving = (accountId, extraAmount, refDate = c
             if (tr.principal <= 0.01) return;
 
             if (mode === 'reduce_quota') {
-                const amort = calculateAmortization(tr.principal, tr.remInstallments, tr.rate, tr.rateType);
+                const amort = calculateAmortization(tr.principal, tr.remInstallments, tr.rate, tr.rateType, simAmortMethod);
                 maxMonths = Math.max(maxMonths, tr.remInstallments);
                 totalInterest = round2(totalInterest + amort.totalInterest);
                 firstMonthQuota = round2(firstMonthQuota + amort.payment);

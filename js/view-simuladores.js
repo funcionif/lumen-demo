@@ -116,23 +116,30 @@ window.decryptAccountantLumenCsvFile = async (file) => {
 };
 
 const injectAccountantPackageCard = () => {
+    const dedicatedHost = document.getElementById('dian-accountant-host');
     const anchor = document.getElementById('interannual-tax-comp-box') || document.getElementById('renta-proj-details');
-    if (!anchor) return;
+    if (!dedicatedHost && !anchor) return;
 
     let card = document.getElementById('accountant-export-card');
     if (!card) {
         card = document.createElement('div');
         card.id = 'accountant-export-card';
         card.className = 'pe-section';
+    }
+    if (dedicatedHost && card.parentElement !== dedicatedHost) {
+        card.style.cssText = 'margin-top:0;';
+        dedicatedHost.appendChild(card);
+    } else if (!dedicatedHost && anchor && !card.parentElement) {
         card.style.cssText = 'margin-top:14px;';
         anchor.insertAdjacentElement('afterend', card);
     }
 
-    const activeYear = parseInt(document.getElementById('param-tax-year')?.value, 10) || currentDate.getFullYear();
+    const _safeCurrYear = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate.getFullYear() : new Date().getFullYear();
+    const activeYear = parseInt(document.getElementById('param-tax-year')?.value, 10) || _safeCurrYear;
     card.innerHTML = `
         <div class="pe-section-head">
             <span class="pe-section-label">
-                <span class="pe-sec-icon" style="background:var(--accent-soft); color:var(--accent);">
+                <span class="pe-sec-icon" style="background:rgba(13,148,136,0.14); color:#0F766E;">
                     ${renderIcon('lock', 14)}
                 </span>
                 <span>Paquete para el Contador (${activeYear})</span>
@@ -162,8 +169,9 @@ const injectAccountantPackageCard = () => {
         <small style="display:block; font-size:0.6562rem; color:var(--text-muted); line-height:1.38;">
             Incluye automáticamente todos los movimientos cerrados de ${activeYear}, incluso si ya cerraste ese año.
         </small>
-        <div class="pe-callout is-warn">
-            <div><b>Aviso:</b> Datos construidos según tus registros en Lumen. No reemplazan la información exógena oficial con la que la DIAN valida tu obligación de declarar.</div>
+        <div class="lumen-notice" role="note">
+            <svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div><b>Aviso referencial:</b> Datos construidos según tus registros manuales en Lumen. No reemplazan la información exógena oficial con la que la DIAN valida tu obligación de declarar.</div>
         </div>
     `;
 
@@ -182,14 +190,345 @@ const injectAccountantPackageCard = () => {
     });
 };
 
+window.injectAccountantPackageCard = injectAccountantPackageCard;
 const rentaAnchorObsTarget = document.getElementById('renta-proj-details');
 if (rentaAnchorObsTarget) {
     new MutationObserver(() => setTimeout(injectAccountantPackageCard, 30)).observe(rentaAnchorObsTarget, { childList: true });
     setTimeout(injectAccountantPackageCard, 120);
 }
 
-// 1. SIMULADOR DE COMPRA DE CARTERA CON TUS DEUDAS REALES
-window.openPortfolioBuyoutModal = () => {
+// 1. ASESORES HERMANOS: COMPRA DE CARTERA (PRÉSTAMO O TARJETA) Y REFINANCIACIÓN / REDIFERIDO
+const _buildSfcModalityOptionsHtml = (selectedKey = 'consumo_ordinario') => {
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const mods = Array.isArray(window.SFC_USURY_MODALITIES) ? window.SFC_USURY_MODALITIES : [];
+    return mods.map(m => `<option value="${escA(m.key)}" ${m.key === selectedKey ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+};
+
+const _formatIsoDateShortCO = (isoStr) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || ''))) return '';
+    const [y, m, d] = isoStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d, 12, 0, 0);
+    return dt.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const renderRateUsuryLiveHint = (containerEl, rawRateStr, rateType = 'annual', modalityKey = 'consumo_ordinario', onUpdatedCb = null) => {
+    if (!containerEl || typeof convertInterestRatePair !== 'function') return;
+    const cleaned = String(rawRateStr || '').trim().replace(',', '.');
+    if (cleaned === '') {
+        containerEl.innerHTML = '';
+        containerEl.classList.add('hidden');
+        return;
+    }
+    const numVal = parseFloat(cleaned);
+    if (!Number.isFinite(numVal) || numVal < 0) {
+        containerEl.innerHTML = '';
+        containerEl.classList.add('hidden');
+        return;
+    }
+
+    const ev = typeof evaluateRateAgainstSfcUsury === 'function'
+        ? evaluateRateAgainstSfcUsury(numVal, rateType, modalityKey)
+        : { ...convertInterestRatePair(numVal, rateType), status: 'unconfigured' };
+
+    if (!ev.valid) {
+        containerEl.innerHTML = '';
+        containerEl.classList.add('hidden');
+        return;
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const equivLine = rateType === 'monthly'
+        ? `Equivale a <b>${ev.eaStr}% E.A.</b>`
+        : `Equivale a <b>${ev.mvStr}% M.V.</b>`;
+
+    let statusHtml = '';
+    if (numVal === 0) {
+        statusHtml = `<span class="sfc-rate-tag is-ok">Sin intereses (0%)</span>`;
+    } else if (ev.status === 'not_applicable') {
+        statusHtml = `<span class="sfc-rate-tag is-muted">Vivienda / Hipotecario: no usa tabla TIBC de la SFC (topes Banco de la República).</span>`;
+    } else if (ev.status === 'unconfigured') {
+        statusHtml = `<button type="button" class="sfc-inline-sync-btn" data-sfc-inline-sync="1">Consultar ref. SFC (opcional)</button>`;
+    } else if (ev.status === 'expired') {
+        const expDateTxt = _formatIsoDateShortCO(ev.validTo);
+        statusHtml = `<span class="sfc-rate-tag is-muted">Ref. SFC vencida (${esc(expDateTxt)}) · Alerta pausada · <button type="button" class="sfc-inline-sync-btn" data-sfc-inline-sync="1">Actualizar</button></span>`;
+    } else if (ev.status === 'exceeds') {
+        const vigTxt = ev.validTo ? ` · vig. ${esc(_formatIsoDateShortCO(ev.validTo))}` : '';
+        statusHtml = `<div class="sfc-usury-callout is-warn"><strong>Supera la referencia de usura SFC (${String(ev.usuryPct).replace('.', ',')}% E.A.)</strong><span>Modalidad: <b>${esc(ev.modalityLabel)}</b>${vigTxt}. Referencia informativa; si tu crédito pertenece a otra modalidad (ej. bajo monto o productivo), cámbiala en ajustes.</span></div>`;
+    } else if (ev.status === 'near') {
+        statusHtml = `<span class="sfc-rate-tag is-near">Cerca del tope ref. SFC (${String(ev.usuryPct).replace('.', ',')}% E.A. · ${esc(ev.modalityLabel)})</span>`;
+    } else if (ev.status === 'within') {
+        statusHtml = `<span class="sfc-rate-tag is-ok">Dentro de ref. SFC (tope ${String(ev.usuryPct).replace('.', ',')}% E.A. · ${esc(ev.modalityLabel)})</span>`;
+    }
+
+    containerEl.classList.remove('hidden');
+    containerEl.innerHTML = `
+        <div class="sfc-rate-live-row">
+            <span class="sfc-equiv-pill">${equivLine}</span>
+            ${ev.status !== 'exceeds' ? statusHtml : ''}
+        </div>
+        ${ev.status === 'exceeds' ? statusHtml : ''}
+    `;
+
+    const syncBtn = containerEl.querySelector('[data-sfc-inline-sync]');
+    if (syncBtn && typeof fetchSfcTibcFromDatosGov === 'function') {
+        syncBtn.onclick = async (e) => {
+            e.preventDefault();
+            const prevTxt = syncBtn.textContent;
+            syncBtn.textContent = 'Consultando SFC...';
+            syncBtn.disabled = true;
+            const res = await fetchSfcTibcFromDatosGov();
+            if (res.ok) {
+                if (typeof window.renderSfcTibcParamsUI === 'function') window.renderSfcTibcParamsUI();
+                _showRestructureToast(`Referencia SFC actualizada (${res.modalityCount} modalidades)`);
+                if (typeof onUpdatedCb === 'function') onUpdatedCb();
+            } else {
+                syncBtn.textContent = prevTxt;
+                syncBtn.disabled = false;
+                _showRestructureToast(esc(res.reason || 'No se pudo consultar la referencia SFC.'), 'info');
+            }
+        };
+    }
+};
+
+window.renderSfcTibcParamsUI = () => {
+    const statusStrip = document.getElementById('sfc-tibc-status-strip');
+    const inpCons = document.getElementById('sfc-ibc-consumo');
+    const inpBajo = document.getElementById('sfc-ibc-bajo-monto');
+    const inpProd = document.getElementById('sfc-ibc-prod-mayor');
+    const inpValidTo = document.getElementById('sfc-valid-to');
+    const extraBox = document.getElementById('sfc-extra-modalities-box');
+    if (!statusStrip) return;
+
+    const stored = typeof getStoredSfcTibcReference === 'function' ? getStoredSfcTibcReference() : null;
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
+    const paintUsuraHint = (hintId, rawIbc) => {
+        const hEl = document.getElementById(hintId);
+        if (!hEl) return;
+        const v = parseFloat(String(rawIbc || '').replace(',', '.'));
+        if (Number.isFinite(v) && v > 0) {
+            hEl.textContent = `Usura ref. (1,5×): ${String(round2(v * 1.5)).replace('.', ',')}% E.A.`;
+        } else {
+            hEl.textContent = '';
+        }
+    };
+
+    if (!stored) {
+        statusStrip.className = 'sfc-status-strip';
+        statusStrip.innerHTML = 'Sin consultar · Los simuladores muestran equivalencia <b>% E.A. ↔ % M.V.</b> sin alerta de usura hasta que consultes o ingreses la referencia vigente.';
+        if (inpCons) inpCons.value = '';
+        if (inpBajo) inpBajo.value = '';
+        if (inpProd) inpProd.value = '';
+        if (inpValidTo) inpValidTo.value = '';
+        paintUsuraHint('sfc-usura-consumo-hint', '');
+        paintUsuraHint('sfc-usura-bajo-monto-hint', '');
+        paintUsuraHint('sfc-usura-prod-mayor-hint', '');
+        if (extraBox) { extraBox.innerHTML = ''; extraBox.classList.add('hidden'); }
+        return;
+    }
+
+    const m = stored.modalities || {};
+    if (inpCons) inpCons.value = m.consumo_ordinario?.ibcPct ? String(m.consumo_ordinario.ibcPct).replace('.', ',') : '';
+    if (inpBajo) inpBajo.value = m.consumo_bajo_monto?.ibcPct ? String(m.consumo_bajo_monto.ibcPct).replace('.', ',') : '';
+    if (inpProd) inpProd.value = m.productivo_mayor_monto?.ibcPct ? String(m.productivo_mayor_monto.ibcPct).replace('.', ',') : '';
+    const vTo = stored.validTo || m.consumo_ordinario?.validTo || '';
+    if (inpValidTo) inpValidTo.value = vTo;
+
+    paintUsuraHint('sfc-usura-consumo-hint', m.consumo_ordinario?.ibcPct);
+    paintUsuraHint('sfc-usura-bajo-monto-hint', m.consumo_bajo_monto?.ibcPct);
+    paintUsuraHint('sfc-usura-prod-mayor-hint', m.productivo_mayor_monto?.ibcPct);
+
+    const todayDt = new Date();
+    const todayIso = `${todayDt.getFullYear()}-${String(todayDt.getMonth() + 1).padStart(2, '0')}-${String(todayDt.getDate()).padStart(2, '0')}`;
+    const isExpired = Boolean(vTo && todayIso > vTo);
+    const vToLbl = _formatIsoDateShortCO(vTo);
+    const resTxt = stored.resolution ? ` · Res. ${esc(stored.resolution)}` : '';
+    const srcLbl = stored.mode === 'sfc_official' ? 'Datos Abiertos (SFC)' : 'Ingreso manual';
+
+    if (isExpired) {
+        statusStrip.className = 'sfc-status-strip is-expired';
+        statusStrip.innerHTML = `<strong>Referencia vencida (${esc(vToLbl)})</strong> · Alertas de usura pausadas automáticamente hasta actualizar (${srcLbl}${resTxt}).`;
+    } else {
+        statusStrip.className = 'sfc-status-strip is-active';
+        statusStrip.innerHTML = `<strong>Referencia activa (${srcLbl})</strong>${vToLbl ? ` · Vigente hasta <b>${esc(vToLbl)}</b>` : ''}${resTxt}.`;
+    }
+
+    if (extraBox) {
+        const extraKeys = ['productivo_urbano', 'productivo_rural', 'popular_urbano', 'popular_rural'];
+        const rows = extraKeys
+            .filter(k => m[k]?.ibcPct > 0)
+            .map(k => {
+                const meta = (window.SFC_USURY_MODALITIES || []).find(x => x.key === k);
+                return `<div class="sfc-extra-row"><span>${esc(meta?.shortLabel || k)}</span><strong>IBC ${String(m[k].ibcPct).replace('.', ',')}% · Usura ${String(m[k].usuryPct).replace('.', ',')}% E.A.</strong></div>`;
+            });
+        if (rows.length > 0) {
+            extraBox.classList.remove('hidden');
+            extraBox.innerHTML = rows.join('');
+        } else {
+            extraBox.classList.add('hidden');
+            extraBox.innerHTML = '';
+        }
+    }
+};
+
+const _bindSfcTibcParamsEvents = () => {
+    const syncBtn = document.getElementById('btn-sync-sfc-tibc');
+    if (syncBtn && !syncBtn.dataset.sfcBound) {
+        syncBtn.dataset.sfcBound = '1';
+        syncBtn.addEventListener('click', async () => {
+            if (typeof fetchSfcTibcFromDatosGov !== 'function') return;
+            const prevTxt = syncBtn.textContent;
+            syncBtn.textContent = 'Consultando Datos Abiertos...';
+            syncBtn.disabled = true;
+            try {
+                const res = await fetchSfcTibcFromDatosGov();
+                if (res.ok) {
+                    window.renderSfcTibcParamsUI?.();
+                    _showRestructureToast(`TIBC SFC actualizada (${res.modalityCount} modalidades)`);
+                } else {
+                    _showRestructureToast((window.escapeHtml || String)(res.reason || 'No se pudo consultar.'), 'info');
+                }
+            } finally {
+                syncBtn.textContent = prevTxt;
+                syncBtn.disabled = false;
+            }
+        });
+    }
+
+    const clearBtn = document.getElementById('btn-clear-sfc-tibc');
+    if (clearBtn && !clearBtn.dataset.sfcBound) {
+        clearBtn.dataset.sfcBound = '1';
+        clearBtn.addEventListener('click', () => {
+            if (typeof clearSfcTibcReference === 'function') clearSfcTibcReference();
+            window.renderSfcTibcParamsUI?.();
+            _showRestructureToast('Referencia SFC eliminada · Alertas de usura desactivadas', 'info');
+        });
+    }
+
+    const saveBtn = document.getElementById('btn-save-sfc-tibc-manual');
+    if (saveBtn && !saveBtn.dataset.sfcBound) {
+        saveBtn.dataset.sfcBound = '1';
+        saveBtn.addEventListener('click', () => {
+            if (typeof saveSfcTibcReference !== 'function') return;
+            const prevStored = typeof getStoredSfcTibcReference === 'function' ? getStoredSfcTibcReference() : null;
+            const nextMods = prevStored?.modalities ? JSON.parse(JSON.stringify(prevStored.modalities)) : {};
+            const validTo = String(document.getElementById('sfc-valid-to')?.value || '').trim();
+
+            const putOrRemove = (key, inputId) => {
+                const raw = String(document.getElementById(inputId)?.value || '').trim().replace(',', '.');
+                const val = parseFloat(raw);
+                if (Number.isFinite(val) && val > 0 && val <= 150) {
+                    nextMods[key] = { ibcPct: round2(val), usuryPct: round2(val * 1.5), validTo, resolution: prevStored?.resolution || '' };
+                } else {
+                    delete nextMods[key];
+                }
+            };
+            putOrRemove('consumo_ordinario', 'sfc-ibc-consumo');
+            putOrRemove('consumo_bajo_monto', 'sfc-ibc-bajo-monto');
+            putOrRemove('productivo_mayor_monto', 'sfc-ibc-prod-mayor');
+
+            if (Object.keys(nextMods).length === 0) {
+                clearSfcTibcReference();
+                window.renderSfcTibcParamsUI?.();
+                _showRestructureToast('Referencia SFC limpiada', 'info');
+                return;
+            }
+            saveSfcTibcReference({
+                source: 'manual',
+                mode: 'manual',
+                validTo,
+                resolution: prevStored?.resolution || '',
+                modalities: nextMods
+            });
+            window.renderSfcTibcParamsUI?.();
+            _showRestructureToast('Referencia SFC guardada localmente');
+        });
+    }
+
+    const accEl = document.getElementById('sfc-tibc-accordion');
+    if (accEl && !accEl.dataset.sfcBound) {
+        accEl.dataset.sfcBound = '1';
+        accEl.addEventListener('toggle', () => {
+            if (accEl.open) window.renderSfcTibcParamsUI?.();
+        });
+    }
+};
+
+const _renderRescueInsightsCardHtml = (sim) => {
+    if (!sim || !sim.valid || typeof computeRestructureRescueInsights !== 'function') return '';
+    const ins = computeRestructureRescueInsights(sim);
+    if (!ins) return '';
+
+    const lines = [];
+    if (Math.abs(ins.dailySafeRelief) >= 100) {
+        const sign = ins.dailySafeRelief > 0 ? '+' : '-';
+        const tone = ins.dailySafeRelief > 0 ? 'var(--sem-income, var(--positive))' : 'var(--sem-danger, var(--negative))';
+        lines.push(`<div>• <b>Impacto en tu Libre Seguro Diario:</b> <b class="privacy-sensitive" style="color:${tone};">${sign}${formatMoney(Math.abs(ins.dailySafeRelief))}/día</b> en tu flujo proyectado.</div>`);
+    }
+
+    if (ins.extraCostTotal > 100) {
+        if (ins.breakEvenEA !== null) {
+            lines.push(`<div>• <b>Tasa de empate para negociar:</b> a ${sim.newMonths} meses necesitarías una tasa máxima de <b>${String(ins.breakEvenEA).replace('.', ',')}% E.A.</b> para no pagar intereses adicionales frente a tu situación actual.</div>`);
+        }
+        if (ins.extraMonthlyToBreakEven > 0) {
+            const lumpTxt = ins.lumpSumToBreakEven > 0
+                ? ` o un abono único de <b class="privacy-sensitive">${formatCompact(ins.lumpSumToBreakEven)}</b> (ej. con prima)`
+                : '';
+            const lawScope = ins.eligibleUnder880 === false
+                ? 'Nota: este capital supera 880 SMMLV; valida en tu contrato si existen condiciones de prepago.'
+                : 'Referencia Ley 1555 de 2012 (créditos de consumo en pesos ≤ 880 SMMLV en entidades vigiladas SFC permiten abonos extraordinarios sin penalidad; verifica tu contrato).';
+            lines.push(`<div>• <b>Ruta de prepago para anular sobrecosto:</b> abonando <b class="privacy-sensitive">${formatMoney(ins.extraMonthlyToBreakEven)}/mes</b> extra a capital${lumpTxt} neutralizas los ${formatCompact(ins.extraCostTotal)} adicionales${ins.monthsSavedWithExtra > 0 ? ` y acortas ${ins.monthsSavedWithExtra} mes(es)` : ''}.<br><span style="font-size:0.625rem; color:var(--text-muted);">${lawScope}</span></div>`);
+        }
+    }
+
+    if (lines.length === 0) return '';
+    return `
+        <div class="rst-strategy-card">
+            <strong class="rst-strategy-title">Estrategia y negociación (referencial)</strong>
+            <div class="rst-strategy-list">${lines.join('')}</div>
+        </div>
+    `;
+};
+
+const _showRestructureToast = (msgHtml, iconName = 'check') => {
+    const toast = document.createElement('div');
+    toast.className = 'sw-toast';
+    toast.style.gap = '7px';
+    toast.innerHTML = `${typeof renderIcon === 'function' ? renderIcon(iconName, 15) : ''}<span>${msgHtml}</span>`;
+    document.body.appendChild(toast);
+    setTimeout(() => { try { toast.remove(); } catch (_) {} }, 3400);
+};
+
+const _buildLiquidAssetOptionsHtml = (selectedId = '') => {
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    const rawList = (financeData.customAccounts || []).filter(a => a && a.category === 'asset' && !a.isArchived && !String(a.id || '').startsWith('CxC_'));
+    const list = typeof sortAlphabeticallyWithDefault === 'function' ? sortAlphabeticallyWithDefault(rawList) : rawList;
+    if (list.length === 0) {
+        return `<option value="">Sin cuentas líquidas disponibles</option>`;
+    }
+    return list.map(a => {
+        const bal = round2(currentBalances?.[a.id] || 0);
+        const sel = (selectedId && String(a.id) === String(selectedId)) || (!selectedId && a.isDefault) ? 'selected' : '';
+        return `<option value="${escA(a.id)}" ${sel}>${esc(stripLeadingEmoji(a.name))} (${formatCompact(bal)})</option>`;
+    }).join('');
+};
+
+const _navigateAfterRestructureExecution = (modalEl, res) => {
+    if (modalEl) modalEl.classList.add('hidden');
+    if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    _showRestructureToast(`Acuerdo aplicado en <b>${esc(res.targetAccountName)}</b> · Historial intacto`);
+    if (res.targetAccountId && typeof openAccountDetail === 'function') {
+        const targetObj = (financeData.customAccounts || []).find(a => String(a.id) === String(res.targetAccountId));
+        const originType = targetObj?.category === 'credit_card' ? 'card' : 'debt';
+        openAccountDetail(res.targetAccountId, originType);
+    }
+};
+
+// 1A. COMPRA DE CARTERA EVOLUCIONADA (DESTINO PRÉSTAMO O TARJETA DE CRÉDITO)
+window.openPortfolioBuyoutModal = (presetConfig = null) => {
     if (typeof closeSideDrawer === 'function') closeSideDrawer();
     let modalEl = document.getElementById('portfolio-buyout-modal');
     if (!modalEl) {
@@ -205,7 +544,7 @@ window.openPortfolioBuyoutModal = () => {
                     ${SIM_BACK_BTN_HTML}
                     <div class="sim-sheet-head-copy">
                         <h3>Compra de Cartera</h3>
-                        <small>Unifica tus tarjetas y créditos reales y valida si ahorras</small>
+                        <small>Traslada deudas a otro préstamo o tarjeta de crédito y salda el origen</small>
                     </div>
                     <button type="button" id="close-portfolio-buyout-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
                 </div>
@@ -215,13 +554,13 @@ window.openPortfolioBuyoutModal = () => {
                         <summary>
                             <span style="display:inline-flex; align-items:center; gap:6px;">
                                 ${renderIcon('help', 14)}
-                                <span>¿Cuándo conviene una compra de cartera?</span>
+                                <span>¿Compra de cartera vs. Refinanciación?</span>
                             </span>
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                            <span>• Un banco puede ofrecerte una <b style="color:var(--text-main);">tasa más baja</b>, pero alargar el plazo a 36 o 48 meses puede hacerte pagar más intereses en total.</span>
-                            <span>• Selecciona tus deudas reales y compara tanto el <b style="color:var(--text-main);">alivio mensual</b> como el <b style="color:var(--text-main);">ahorro total</b> sumando seguros y comisiones.</span>
+                            <span>• Usa <b style="color:var(--text-main);">Compra de Cartera</b> cuando <b style="color:var(--text-main);">otro banco u otra tarjeta</b> recoge una o varias deudas tuyas con tasa preferencial.</span>
+                            <span>• Si vas a rediferir compras o renegociar plazo <b style="color:var(--text-main);">dentro de la misma tarjeta o crédito</b>, toca <button type="button" id="btn-pbo-switch-to-refi" class="rst-inline-link">Refinanciación y Rediferido ›</button></span>
                         </div>
                     </details>
 
@@ -234,14 +573,77 @@ window.openPortfolioBuyoutModal = () => {
                         <div id="pbo-selection-summary" class="sim-summary-strip"></div>
                     </section>
 
-                    <section class="pe-section" aria-label="Condiciones de la oferta">
+                    <section class="pe-section" aria-label="Medio y oferta del banco">
                         <div class="pe-section-head">
-                            <span class="pe-section-label">2. Oferta del banco</span>
+                            <span class="pe-section-label">2. Medio y oferta del banco</span>
                         </div>
-                        <div class="form-row" style="gap:10px;">
+
+                        <div class="form-group">
+                            <label>¿Sobre qué medio te hacen la compra de cartera?</label>
+                            <div id="pbo-dest-type-seg" class="segmented-control rst-seg-2col" role="radiogroup">
+                                <button type="button" class="segmented-btn active" data-pbo-dest="loan">${renderIcon('scale', 13)}<span>Préstamo / Crédito</span></button>
+                                <button type="button" class="segmented-btn" data-pbo-dest="credit_card">${renderIcon('card', 13)}<span>Tarjeta de Crédito</span></button>
+                            </div>
+                            <input type="hidden" id="pbo-dest-type" value="loan">
+                        </div>
+
+                        <div id="pbo-dest-loan-box" class="rst-subpanel">
+                            <div class="form-group" style="margin-bottom:8px;">
+                                <label for="pbo-dest-loan-select">Obligación destino</label>
+                                <select id="pbo-dest-loan-select" class="rst-native-select"></select>
+                            </div>
+                            <div id="pbo-new-loan-fields">
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group" style="flex:1.4;">
+                                        <label for="pbo-new-loan-name">Nombre del nuevo crédito</label>
+                                        <input type="text" id="pbo-new-loan-name" placeholder="Ej. Compra de Cartera">
+                                    </div>
+                                    <div class="form-group" style="flex:0.8;">
+                                        <label for="pbo-new-loan-payday">Día pago (opc.)</label>
+                                        <input type="number" id="pbo-new-loan-payday" min="1" max="31" placeholder="Ej. 15">
+                                    </div>
+                                </div>
+                                <label class="rst-inline-check">
+                                    <input type="checkbox" id="pbo-new-loan-payroll">
+                                    <span>Se descuenta por libranza (Nómina)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="pbo-dest-card-box" class="rst-subpanel hidden">
+                            <div class="form-group" style="margin-bottom:8px;">
+                                <label for="pbo-dest-card-select">Tarjeta de crédito que compra la deuda</label>
+                                <select id="pbo-dest-card-select" class="rst-native-select"></select>
+                            </div>
+                            <div id="pbo-new-card-fields" class="hidden">
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group">
+                                        <label for="pbo-new-card-name">Nombre de la tarjeta</label>
+                                        <input type="text" id="pbo-new-card-name" placeholder="Ej. TC Compra Cartera">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pbo-new-card-limit">Cupo Total ($)</label>
+                                        <input type="text" id="pbo-new-card-limit" class="money-input" inputmode="decimal" placeholder="Ej. 10.000.000">
+                                    </div>
+                                </div>
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group">
+                                        <label for="pbo-new-card-cutoff">Día de Corte</label>
+                                        <input type="number" id="pbo-new-card-cutoff" min="1" max="31" placeholder="Ej. 15">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pbo-new-card-payment">Día de Pago</label>
+                                        <input type="number" id="pbo-new-card-payment" min="1" max="31" placeholder="Ej. 30">
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="pbo-card-limit-feedback"></div>
+                        </div>
+
+                        <div class="form-row" style="gap:10px; margin-top:8px;">
                             <div class="form-group">
                                 <label for="pbo-months">Plazo (meses)</label>
-                                <input type="number" id="pbo-months" min="1" max="180" value="24">
+                                <input type="number" id="pbo-months" min="1" max="180" placeholder="Ej. 24">
                             </div>
                             <div class="form-group">
                                 <label>Modalidad tasa</label>
@@ -255,20 +657,73 @@ window.openPortfolioBuyoutModal = () => {
                                 </select>
                             </div>
                         </div>
+
                         <div class="form-row" style="gap:10px;">
                             <div class="form-group">
                                 <label for="pbo-rate">Tasa ofrecida (%)</label>
-                                <input type="text" id="pbo-rate" inputmode="decimal" placeholder="Ej. 16,5">
+                                <input type="text" id="pbo-rate" inputmode="decimal" placeholder="Ej. 15,9">
                             </div>
                             <div class="form-group">
-                                <label for="pbo-insurance">Seguro mensual ($)</label>
+                                <label for="pbo-insurance">Seguro / Cargo fijo mes ($)</label>
                                 <input type="text" id="pbo-insurance" class="money-input" inputmode="decimal" placeholder="0,00">
                             </div>
                         </div>
-                        <div class="form-group">
-                            <label for="pbo-fee">Comisión / Estudio inicial ($, opcional)</label>
-                            <input type="text" id="pbo-fee" class="money-input" inputmode="decimal" placeholder="0,00">
-                        </div>
+                        <div id="pbo-rate-live-hint" class="sfc-rate-live-wrap hidden"></div>
+
+                        <details id="pbo-advanced-details" class="rst-adv-details">
+                            <summary>Opciones avanzadas (compra parcial, amortización, estudio, gracia)</summary>
+                            <div class="rst-adv-body">
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group">
+                                        <label for="pbo-custom-amount">Compra parcial ($, vacío = total)</label>
+                                        <input type="text" id="pbo-custom-amount" class="money-input" inputmode="decimal" placeholder="Comprar todo lo marcado">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pbo-amort-method">Sistema de cuota</label>
+                                        <select id="pbo-amort-method" class="rst-native-select">
+                                            <option value="auto" selected>Automático según medio</option>
+                                            <option value="french">Cuota fija (Francés)</option>
+                                            <option value="german">Abono fijo capital (Alemán)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group">
+                                        <label for="pbo-fee">Comisión / Estudio inicial ($)</label>
+                                        <input type="text" id="pbo-fee" class="money-input" inputmode="decimal" placeholder="0,00">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pbo-grace">Primera cuota en</label>
+                                        <select id="pbo-grace" class="rst-native-select">
+                                            <option value="0" selected>Próximo extracto / mes</option>
+                                            <option value="1">Siguiente ciclo (1 mes gracia)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div id="pbo-fee-handling-box" class="hidden" style="margin-top:4px;">
+                                    <label class="rst-inline-check" style="margin-bottom:6px;">
+                                        <input type="checkbox" id="pbo-capitalize-fee">
+                                        <span>El banco suma la comisión al capital financiado</span>
+                                    </label>
+                                    <div id="pbo-fee-account-wrap" class="form-group" style="margin-bottom:0;">
+                                        <label for="pbo-fee-account">Cuenta para pagar comisión hoy</label>
+                                        <select id="pbo-fee-account" class="rst-native-select"></select>
+                                    </div>
+                                </div>
+                                <label id="pbo-overlimit-check-wrap" class="rst-inline-check hidden" style="margin-top:6px;">
+                                    <input type="checkbox" id="pbo-allow-overlimit">
+                                    <span>El banco autorizó sobrecupo en la tarjeta para esta compra</span>
+                                </label>
+                                <div class="form-group" style="margin-top:6px; margin-bottom:6px;">
+                                    <label for="pbo-sfc-modality">Modalidad crédito (Referencia SFC opcional)</label>
+                                    <select id="pbo-sfc-modality" class="rst-native-select">${_buildSfcModalityOptionsHtml('consumo_ordinario')}</select>
+                                </div>
+                                <label class="rst-inline-check" style="margin-top:6px;">
+                                    <input type="checkbox" id="pbo-archive-paid-loans">
+                                    <span>Archivar préstamos origen que queden totalmente saldados en $0</span>
+                                </label>
+                            </div>
+                        </details>
                     </section>
 
                     <div id="pbo-results-slot" style="display:flex; flex-direction:column; gap:12px;"></div>
@@ -286,6 +741,17 @@ window.openPortfolioBuyoutModal = () => {
             });
         };
 
+        modalEl._syncPboDestSeg = (val) => {
+            const next = val === 'credit_card' ? 'credit_card' : 'loan';
+            const inp = modalEl.querySelector('#pbo-dest-type');
+            if (inp) inp.value = next;
+            modalEl.querySelectorAll('#pbo-dest-type-seg [data-pbo-dest]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-pbo-dest') === next);
+            });
+            modalEl.querySelector('#pbo-dest-loan-box')?.classList.toggle('hidden', next !== 'loan');
+            modalEl.querySelector('#pbo-dest-card-box')?.classList.toggle('hidden', next !== 'credit_card');
+        };
+
         modalEl.addEventListener('click', (ev) => {
             if (ev.target === modalEl) { hasUnsavedChanges = false; modalEl.classList.add('hidden'); }
         });
@@ -297,21 +763,89 @@ window.openPortfolioBuyoutModal = () => {
             ev.stopPropagation();
             handleSimBack(modalEl);
         });
+        modalEl.querySelector('#btn-pbo-switch-to-refi')?.addEventListener('click', () => {
+            modalEl.classList.add('hidden');
+            window.openDebtRefinanceModal?.();
+        });
     }
 
     let eligibleDebtsMap = new Map();
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
 
-    const renderPortfolioBuyoutSelectionSummary = (selectedIds) => {
-        let sumBox = document.getElementById('pbo-selection-summary');
-        if (!sumBox) {
-            const checklist = document.getElementById('pbo-debts-checklist');
-            if (checklist) {
-                sumBox = document.createElement('div');
-                sumBox.id = 'pbo-selection-summary';
-                sumBox.className = 'pbo-selection-summary-card';
-                checklist.insertAdjacentElement('afterend', sumBox);
+    const populateDestinationSelectors = () => {
+        const cards = (financeData.customAccounts || []).filter(a => a && a.category === 'credit_card' && !a.isArchived);
+        const cardSel = modalEl.querySelector('#pbo-dest-card-select');
+        if (cardSel) {
+            const prevVal = cardSel.value;
+            const opts = cards.map(c => {
+                const debt = Math.max(0, round2(currentBalances?.[c.id] || 0));
+                const lim = round2(c.creditLimit || 0);
+                const avail = lim > 0 ? round2(lim - debt) : 0;
+                const availTxt = lim > 0 ? `Disp. ${formatCompact(avail)}` : 'Sin tope fijado';
+                return `<option value="${escA(c.id)}">${esc(stripLeadingEmoji(c.name))} · ${availTxt}</option>`;
+            });
+            opts.push(`<option value="__NEW_CARD__">+ Nueva tarjeta aprobada para esta compra...</option>`);
+            cardSel.innerHTML = opts.join('');
+            if (prevVal && Array.from(cardSel.options).some(o => o.value === prevVal)) {
+                cardSel.value = prevVal;
+            } else if (cards.length === 0) {
+                cardSel.value = '__NEW_CARD__';
             }
         }
+
+        const fixedLoans = (financeData.customAccounts || []).filter(a => a && a.category === 'debt' && a.debtType !== 'revolving' && !a.isArchived);
+        const loanSel = modalEl.querySelector('#pbo-dest-loan-select');
+        if (loanSel) {
+            const opts = [`<option value="__NEW_LOAN__" selected>+ Crear nuevo préstamo con esta compra</option>`];
+            fixedLoans.forEach(l => {
+                const bal = Math.max(0, round2(currentBalances?.[l.id] || 0));
+                opts.push(`<option value="${escA(l.id)}">Sumar a préstamo existente: ${esc(stripLeadingEmoji(l.name))} (${formatCompact(bal)})</option>`);
+            });
+            loanSel.innerHTML = opts.join('');
+        }
+
+        const feeAccSel = modalEl.querySelector('#pbo-fee-account');
+        if (feeAccSel) feeAccSel.innerHTML = _buildLiquidAssetOptionsHtml();
+    };
+
+    const syncDestSubfieldsAndSourceLocks = () => {
+        const destType = modalEl.querySelector('#pbo-dest-type')?.value || 'loan';
+        const cardId = modalEl.querySelector('#pbo-dest-card-select')?.value || '';
+        const loanId = modalEl.querySelector('#pbo-dest-loan-select')?.value || '__NEW_LOAN__';
+
+        modalEl.querySelector('#pbo-new-card-fields')?.classList.toggle('hidden', !(destType === 'credit_card' && cardId === '__NEW_CARD__'));
+        modalEl.querySelector('#pbo-new-loan-fields')?.classList.toggle('hidden', !(destType === 'loan' && loanId === '__NEW_LOAN__'));
+
+        const lockedOriginId = destType === 'credit_card' && cardId && cardId !== '__NEW_CARD__'
+            ? String(cardId)
+            : (destType === 'loan' && loanId && loanId !== '__NEW_LOAN__' ? String(loanId) : '');
+
+        modalEl.querySelectorAll('#pbo-debts-checklist .sim-check-row').forEach(row => {
+            const chk = row.querySelector('.pbo-debt-check');
+            const badge = row.querySelector('.rst-dest-lock-pill');
+            if (!chk) return;
+            const isSameAsDest = lockedOriginId && String(chk.value) === lockedOriginId;
+            if (isSameAsDest) {
+                chk.checked = false;
+                chk.disabled = true;
+                row.classList.add('is-disabled-dest');
+                badge?.classList.remove('hidden');
+            } else {
+                chk.disabled = false;
+                row.classList.remove('is-disabled-dest');
+                badge?.classList.add('hidden');
+            }
+        });
+
+        const feeVal = parseMoneyInput(modalEl.querySelector('#pbo-fee')?.value);
+        const capFee = !!modalEl.querySelector('#pbo-capitalize-fee')?.checked;
+        modalEl.querySelector('#pbo-fee-handling-box')?.classList.toggle('hidden', !(feeVal > 0));
+        modalEl.querySelector('#pbo-fee-account-wrap')?.classList.toggle('hidden', capFee);
+    };
+
+    const renderPortfolioBuyoutSelectionSummary = (selectedIds) => {
+        const sumBox = document.getElementById('pbo-selection-summary');
         if (!sumBox) return;
 
         const totalAvailable = eligibleDebtsMap.size;
@@ -346,8 +880,12 @@ window.openPortfolioBuyoutModal = () => {
     };
 
     const renderPortfolioBuyoutResults = () => {
+        syncDestSubfieldsAndSourceLocks();
+
         const slot = document.getElementById('pbo-results-slot');
-        const allChecks = Array.from(document.querySelectorAll('#pbo-debts-checklist .pbo-debt-check'));
+        const limitFeedback = document.getElementById('pbo-card-limit-feedback');
+        const overlimitWrap = document.getElementById('pbo-overlimit-check-wrap');
+        const allChecks = Array.from(document.querySelectorAll('#pbo-debts-checklist .pbo-debt-check')).filter(c => !c.disabled);
         const selectedIds = allChecks.filter(c => c.checked).map(c => c.value);
         const selectAllBtnRef = document.getElementById('btn-pbo-select-all');
         if (selectAllBtnRef && allChecks.length > 0) {
@@ -355,23 +893,52 @@ window.openPortfolioBuyoutModal = () => {
         }
 
         renderPortfolioBuyoutSelectionSummary(selectedIds);
+        if (limitFeedback) limitFeedback.innerHTML = '';
+        overlimitWrap?.classList.add('hidden');
 
         if (!slot || typeof simulatePortfolioBuyout !== 'function') return;
 
-        const months = parseInt(document.getElementById('pbo-months')?.value, 10) || 24;
+        const destType = modalEl.querySelector('#pbo-dest-type')?.value || 'loan';
+        const destAccId = destType === 'credit_card'
+            ? (modalEl.querySelector('#pbo-dest-card-select')?.value || '__NEW_CARD__')
+            : (modalEl.querySelector('#pbo-dest-loan-select')?.value || '__NEW_LOAN__');
+        const newCardLimit = destType === 'credit_card' && destAccId === '__NEW_CARD__'
+            ? parseMoneyInput(modalEl.querySelector('#pbo-new-card-limit')?.value)
+            : 0;
+
+        if (selectedIds.length === 0) {
+            const hasOnlyDestCard = destType === 'credit_card' && eligibleDebtsMap.size === 1 && eligibleDebtsMap.has(String(destAccId));
+            slot.innerHTML = hasOnlyDestCard
+                ? `<div class="sim-empty-state"><small>Elegiste tu única tarjeta con deuda como destino. Si quieres rediferir compras dentro de esa misma tarjeta, abre <button type="button" id="btn-pbo-empty-go-refi" class="rst-inline-link">Refinanciación y Rediferido ›</button></small></div>`
+                : `<div class="sim-empty-state"><small>Selecciona al menos una tarjeta o préstamo con saldo para recoger.</small></div>`;
+            slot.querySelector('#btn-pbo-empty-go-refi')?.addEventListener('click', () => {
+                modalEl.classList.add('hidden');
+                window.openDebtRefinanceModal?.(destAccId);
+            });
+            return;
+        }
+
+        const rawMonthsText = String(document.getElementById('pbo-months')?.value || '').trim();
+        const parsedMonths = parseInt(rawMonthsText, 10);
         const rateType = document.getElementById('pbo-rate-type')?.value || 'annual';
         const rawRateText = String(document.getElementById('pbo-rate')?.value || '').trim().replace(',', '.');
-        if (selectedIds.length === 0) {
-            slot.innerHTML = `<div class="sim-empty-state"><small>Selecciona al menos una tarjeta o préstamo con saldo.</small></div>`;
+        const pboModality = document.getElementById('pbo-sfc-modality')?.value || 'consumo_ordinario';
+        renderRateUsuryLiveHint(document.getElementById('pbo-rate-live-hint'), rawRateText, rateType, pboModality, renderPortfolioBuyoutResults);
+        if (rawMonthsText === '' || !Number.isFinite(parsedMonths) || parsedMonths < 1 || rawRateText === '') {
+            slot.innerHTML = `<div class="sim-empty-state"><small>Ingresa el <b>plazo en meses</b> y la <b>tasa ofrecida</b> para calcular tu nueva cuota, cupo y ahorro real.</small></div>`;
             return;
         }
-        if (rawRateText === '') {
-            slot.innerHTML = `<div class="sim-empty-state"><small>Ingresa la tasa ofrecida por el banco para calcular tu nueva cuota y ahorro real.</small></div>`;
-            return;
-        }
+        const months = Math.min(180, parsedMonths);
+
         const rate = Math.max(0, Math.min(150, parseFloat(rawRateText) || 0));
         const ins = parseMoneyInput(document.getElementById('pbo-insurance')?.value);
         const fee = parseMoneyInput(document.getElementById('pbo-fee')?.value);
+        const capFee = !!document.getElementById('pbo-capitalize-fee')?.checked;
+        const customAmtRaw = parseMoneyInput(document.getElementById('pbo-custom-amount')?.value);
+        const customBuyoutAmount = customAmtRaw > 0 ? customAmtRaw : null;
+        const amortMethod = document.getElementById('pbo-amort-method')?.value || 'auto';
+        const graceCycles = parseInt(document.getElementById('pbo-grace')?.value, 10) || 0;
+        const allowOverlimit = !!document.getElementById('pbo-allow-overlimit')?.checked;
 
         const sim = simulatePortfolioBuyout({
             selectedIds,
@@ -379,13 +946,63 @@ window.openPortfolioBuyoutModal = () => {
             newRateType: rateType,
             newMonths: months,
             monthlyInsurance: ins,
-            originationFee: fee
+            originationFee: fee,
+            capitalizeFee: capFee,
+            destinationType: destType,
+            destinationAccountId: destAccId,
+            newCardLimit,
+            customBuyoutAmount,
+            amortMethod,
+            graceCycles
         });
 
         if (!sim.valid) {
-            const escReason = window.escapeHtml || ((s) => String(s ?? ''));
-            slot.innerHTML = `<div class="sim-empty-state"><small>${escReason(sim.reason)}</small></div>`;
+            slot.innerHTML = `<div class="sim-empty-state"><small>${esc(sim.reason)}</small></div>`;
             return;
+        }
+
+        if (destType === 'credit_card' && sim.cardLimitCheck && limitFeedback) {
+            const lc = sim.cardLimitCheck;
+            if (lc.exceedsLimit) {
+                overlimitWrap?.classList.remove('hidden');
+                const canPartial = lc.maxPartialBuyoutAmount > 1000;
+                limitFeedback.innerHTML = `
+                    <div class="rst-alert-box is-warn" style="margin-top:6px;">
+                        <div>
+                            <strong>Supera el cupo disponible por ${formatMoney(lc.overLimitAmount)}</strong>
+                            <span>${esc(lc.cardName)} tiene <b>${formatMoney(Math.max(0, lc.availableBefore))}</b> disponibles frente a <b>${formatMoney(sim.financedPrincipal)}</b> a cargar.</span>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:7px;">
+                            ${canPartial ? `<button type="button" id="btn-pbo-fit-available" class="mini-action-btn" style="font-size:0.6875rem; font-weight:800; color:var(--accent); border-color:var(--accent-border);">Ajustar a compra parcial (${formatCompact(lc.maxPartialBuyoutAmount)})</button>` : ''}
+                            <button type="button" id="btn-pbo-toggle-overlimit" class="mini-action-btn" style="font-size:0.6875rem; font-weight:700;">${allowOverlimit ? '✓ Sobrecupo autorizado' : 'Autorizar sobrecupo'}</button>
+                        </div>
+                    </div>
+                `;
+                limitFeedback.querySelector('#btn-pbo-fit-available')?.addEventListener('click', () => {
+                    const cInp = modalEl.querySelector('#pbo-custom-amount');
+                    const adv = modalEl.querySelector('#pbo-advanced-details');
+                    if (adv) adv.open = true;
+                    if (cInp) {
+                        cInp.value = formatNumberInput(lc.maxPartialBuyoutAmount);
+                        renderPortfolioBuyoutResults();
+                    }
+                });
+                limitFeedback.querySelector('#btn-pbo-toggle-overlimit')?.addEventListener('click', () => {
+                    const chk = modalEl.querySelector('#pbo-allow-overlimit');
+                    const adv = modalEl.querySelector('#pbo-advanced-details');
+                    if (adv) adv.open = true;
+                    if (chk) {
+                        chk.checked = !chk.checked;
+                        renderPortfolioBuyoutResults();
+                    }
+                });
+            } else if (lc.hasLimitConfigured) {
+                limitFeedback.innerHTML = `
+                    <div class="rst-pill-ok" style="margin-top:6px;">
+                        ✓ Cupo suficiente · Quedarán <b>${formatMoney(lc.availableAfter)}</b> disponibles en ${esc(lc.cardName)}
+                    </div>
+                `;
+            }
         }
 
         let verdictTone = 'is-danger';
@@ -403,8 +1020,37 @@ window.openPortfolioBuyoutModal = () => {
         } else if (sim.verdict === 'cashflow_only') {
             verdictTone = 'is-warn';
             verdictTitle = 'Alivia flujo mensual, pero cuesta más en total';
-            verdictDesc = `Liberas <b>${formatMoney(sim.monthlyCashflowSavings)}/mes</b> en caja, pero al extender a ${sim.newMonths} meses pagarías <b>${formatMoney(Math.abs(sim.totalCostSavings))}</b> extra en intereses y seguros.`;
+            verdictDesc = `Liberas <b>${formatMoney(sim.monthlyCashflowSavings)}/mes</b> en caja, pero al extender a ${sim.newMonths} meses pagarías <b>${formatMoney(Math.abs(sim.totalCostSavings))}</b> extra en intereses y cargos.`;
         }
+
+        const extraWarnings = [];
+        if (sim.activatedMgmtFeeMonthly > 0 || sim.activatedCardInsMonthly > 0) {
+            const sumAct = round2(sim.activatedMgmtFeeMonthly + sim.activatedCardInsMonthly);
+            extraWarnings.push(`Al cargar saldo en esta tarjeta se activarán <b>+${formatMoney(sumAct)}/mes</b> de cuota de manejo/seguro configurados en el plástico (ya incluidos en el cálculo).`);
+        }
+        if (Array.isArray(sim.preferentialWarnings) && sim.preferentialWarnings.length > 0) {
+            const zeroCnt = sim.preferentialWarnings.filter(w => w.zeroInterest).length;
+            extraWarnings.push(zeroCnt > 0
+                ? `Ojo: dentro de las deudas marcadas hay <b>${zeroCnt} compra(s) al 0% de interés</b> que pasarían a pagar ${String(sim.newEA).replace('.', ',')}% E.A.`
+                : `Hay <b>${sim.preferentialWarnings.length} ítem(s)</b> con tasa actual menor a la nueva oferta.`);
+        }
+        if (sim.remainingUnabsorbedBalance > 0.5) {
+            extraWarnings.push(`Compra parcial: se recogen <b>${formatMoney(sim.absorbedBalance)}</b> y quedan <b>${formatMoney(sim.remainingUnabsorbedBalance)}</b> activos en origen (cuota combinada total: <b>${formatMoney(sim.combinedQuotaAfter)}/mes</b>).`);
+        }
+
+        const quotaSubNote = sim.amortMethod === 'german'
+            ? `<small style="font-size:0.625rem; color:var(--text-muted); margin-top:2px;">Alemán: baja hasta <b class="privacy-sensitive">${formatCompact(sim.lastMonthQuota)}</b> (capital base ${formatCompact(sim.purePrincipalQuota)}/m)</small>`
+            : `<small style="font-size:0.625rem; color:var(--text-muted); margin-top:2px;">Cuota fija · Capital base ${formatCompact(sim.purePrincipalQuota)}/m</small>`;
+
+        const destTargetLabel = destType === 'credit_card'
+            ? (destAccId === '__NEW_CARD__'
+                ? ((modalEl.querySelector('#pbo-new-card-name')?.value || '').trim() || 'Nueva Tarjeta')
+                : stripLeadingEmoji(((financeData.customAccounts || []).find(a => String(a.id) === String(destAccId))?.name) || 'Tarjeta'))
+            : (destAccId === '__NEW_LOAN__'
+                ? ((modalEl.querySelector('#pbo-new-loan-name')?.value || '').trim() || 'Nuevo Préstamo')
+                : stripLeadingEmoji(((financeData.customAccounts || []).find(a => String(a.id) === String(destAccId))?.name) || 'Préstamo'));
+
+        const blockedByOverlimit = Boolean(destType === 'credit_card' && sim.cardLimitCheck?.exceedsLimit && !allowOverlimit);
 
         slot.innerHTML = `
             <div class="pe-callout ${verdictTone}">
@@ -414,10 +1060,16 @@ window.openPortfolioBuyoutModal = () => {
                 </div>
             </div>
 
+            ${extraWarnings.length > 0 ? `
+                <div class="rst-alert-box is-info">
+                    ${extraWarnings.map(w => `<div style="font-size:0.7031rem; line-height:1.4;">• ${w}</div>`).join('')}
+                </div>
+            ` : ''}
+
             <div class="sim-compare-grid">
                 <div class="sim-compare-col">
                     <span class="extra-sim-tag neutral">Actual (${sim.selectedCount} · ~${sim.currentMaxMonths}m)</span>
-                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">Cuota combinada</small>
+                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">Cuota deuda recogida</small>
                     <strong class="privacy-sensitive" style="font-size:0.9062rem; color:var(--text-main);">${formatMoney(sim.currentMonthlyQuota)}</strong>
                     <small style="font-size:0.6562rem; color:var(--text-muted); margin-top:2px;">Tasa prom.: <b style="color:var(--text-main);">${String(sim.weightedCurrentEA).replace('.', ',')}% E.A.</b></small>
                     <div class="sim-compare-foot">
@@ -427,56 +1079,151 @@ window.openPortfolioBuyoutModal = () => {
                 </div>
 
                 <div class="sim-compare-col ${sim.totalCostSavings > 0 ? 'is-recommended' : ''}">
-                    <span class="extra-sim-tag">Nueva oferta (${sim.newMonths}m)</span>
-                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">Nueva cuota</small>
+                    <span class="extra-sim-tag">${destType === 'credit_card' ? 'En Tarjeta' : 'En Préstamo'} (${sim.newMonths}m)</span>
+                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">${sim.amortMethod === 'german' ? 'Primera cuota real' : 'Nueva cuota'}</small>
                     <strong class="${sim.monthlyCashflowSavings >= 0 ? 'positive' : 'negative'} privacy-sensitive" style="font-size:0.9062rem;">${formatMoney(sim.newMonthlyQuota)}</strong>
                     <small style="font-size:0.6562rem; color:var(--text-muted); margin-top:2px;">Tasa: <b style="color:var(--text-main);">${String(sim.newEA).replace('.', ',')}% E.A.</b></small>
+                    ${quotaSubNote}
                     <div class="sim-compare-foot">
-                        <span style="color:var(--text-muted); display:block;">Total con seguros</span>
+                        <span style="color:var(--text-muted); display:block;">Total con cargos</span>
                         <strong class="${sim.totalCostSavings >= 0 ? 'positive' : 'negative'} privacy-sensitive">${formatMoney(sim.newTotalCost)}</strong>
                     </div>
                 </div>
             </div>
 
-            <button type="button" id="btn-pbo-create-debt" class="btn btn-primary" style="width:100%;">
-                Crear crédito con esta compra (${formatCompact(sim.totalBalance)})
+            ${_renderRescueInsightsCardHtml(sim)}
+
+            <button type="button" id="btn-pbo-execute-atomic" class="btn btn-primary" style="width:100%;" ${blockedByOverlimit ? 'disabled title="Ajusta a compra parcial o autoriza sobrecupo arriba"' : ''}>
+                Aplicar compra en ${esc(destTargetLabel)} y saldar origen (${formatCompact(sim.financedPrincipal)})
             </button>
+            ${destType === 'loan' && destAccId === '__NEW_LOAN__' ? `
+                <button type="button" id="btn-pbo-preset-only" class="rst-subtle-btn">
+                    Solo prellenar formulario de préstamo (sin saldar deudas actuales)
+                </button>
+            ` : ''}
+            <div class="lumen-notice is-compact" role="note"><svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><div><b>Aviso referencial:</b> Proyección matemática basada únicamente en los saldos y condiciones que ingresaste manualmente en Lumen. Verifica el plan de pagos oficial con tu entidad.</div></div>
         `;
 
-        slot.querySelector('#btn-pbo-create-debt')?.addEventListener('click', () => {
+        slot.querySelector('#btn-pbo-preset-only')?.addEventListener('click', () => {
             modalEl.classList.add('hidden');
             if (typeof openCreateDebtWithPreset === 'function') {
                 openCreateDebtWithPreset({
-                    name: 'Compra de Cartera',
-                    principal: sim.totalBalance,
+                    name: (modalEl.querySelector('#pbo-new-loan-name')?.value || '').trim() || 'Compra de Cartera',
+                    principal: sim.financedPrincipal,
                     periods: sim.newMonths,
-                    rate: rate,
-                    rateType: rateType,
+                    rate,
+                    rateType,
                     monthlyQuota: sim.newMonthlyQuota
                 });
+            }
+        });
+
+        slot.querySelector('#btn-pbo-execute-atomic')?.addEventListener('click', () => {
+            if (typeof executeDebtRestructure !== 'function') return;
+
+            if (destType === 'credit_card' && destAccId === '__NEW_CARD__') {
+                const cDayVal = parseInt(modalEl.querySelector('#pbo-new-card-cutoff')?.value, 10);
+                const pDayVal = parseInt(modalEl.querySelector('#pbo-new-card-payment')?.value, 10);
+                if (!(cDayVal >= 1 && cDayVal <= 31) || !(pDayVal >= 1 && pDayVal <= 31)) {
+                    alert('Ingresa el día de corte y el día de pago (1 al 31) de la nueva tarjeta.');
+                    return;
+                }
+            }
+
+            const newDestCfg = destType === 'credit_card' && destAccId === '__NEW_CARD__'
+                ? {
+                    name: (modalEl.querySelector('#pbo-new-card-name')?.value || '').trim() || 'TC Compra de Cartera',
+                    creditLimit: Math.max(sim.financedPrincipal, parseMoneyInput(modalEl.querySelector('#pbo-new-card-limit')?.value)),
+                    cutoffDay: parseInt(modalEl.querySelector('#pbo-new-card-cutoff')?.value, 10),
+                    paymentDay: parseInt(modalEl.querySelector('#pbo-new-card-payment')?.value, 10)
+                }
+                : (destType === 'loan' && destAccId === '__NEW_LOAN__'
+                    ? {
+                        name: (modalEl.querySelector('#pbo-new-loan-name')?.value || '').trim() || 'Compra de Cartera',
+                        paymentDay: parseInt(modalEl.querySelector('#pbo-new-loan-payday')?.value, 10) || null,
+                        payrollDeduction: !!modalEl.querySelector('#pbo-new-loan-payroll')?.checked
+                    }
+                    : null);
+
+            const payload = {
+                mode: 'buyout',
+                selectedIds,
+                customBuyoutAmount,
+                destinationType: destType,
+                destinationAccountId: destAccId,
+                newDestinationConfig: newDestCfg,
+                allowOverlimit,
+                amortMethod,
+                newRate: rate,
+                newRateType: rateType,
+                newMonths: months,
+                monthlyInsurance: ins,
+                originationFee: fee,
+                capitalizeFee: capFee,
+                feeSourceAccountId: modalEl.querySelector('#pbo-fee-account')?.value || '',
+                graceCycles,
+                archiveCancelledSources: !!modalEl.querySelector('#pbo-archive-paid-loans')?.checked
+            };
+
+            const originNames = sim.chosen.map(c => esc(c.name)).join(', ');
+            const confirmMsg = `
+                Se recogerán <b>${formatMoney(sim.absorbedBalance)}</b> de <b>${originNames}</b> hacia <b>${esc(destTargetLabel)}</b> (${sim.newMonths} cuotas al ${String(rate).replace('.', ',')}% ${rateType === 'annual' ? 'E.A.' : 'M.V.'}).<br><br>
+                • Tus compras e historial pasado se conservan intactos.<br>
+                • No duplica gastos en Presupuesto ni topes del Radar DIAN.<br>
+                • Puedes deshacer toda la operación desde la Papelera si lo necesitas.
+            `;
+
+            if (typeof window.openBentoConfirmModal === 'function') {
+                window.openBentoConfirmModal({
+                    title: 'Confirmar Compra de Cartera',
+                    subtitle: `${destType === 'credit_card' ? 'Destino: Tarjeta de Crédito' : 'Destino: Préstamo'} · Cero cuentas puente`,
+                    message: confirmMsg,
+                    confirmText: 'Aplicar ahora',
+                    cancelText: 'Revisar',
+                    danger: false,
+                    onConfirm: () => {
+                        const res = executeDebtRestructure(payload);
+                        if (!res.ok) {
+                            alert(res.reason || 'No se pudo aplicar la compra de cartera.');
+                            return;
+                        }
+                        _navigateAfterRestructureExecution(modalEl, res);
+                    }
+                });
+            } else {
+                const res = executeDebtRestructure(payload);
+                if (!res.ok) { alert(res.reason || 'No se pudo aplicar la compra de cartera.'); return; }
+                _navigateAfterRestructureExecution(modalEl, res);
             }
         });
     };
 
     const debtsList = typeof getRefinanceEligibleDebts === 'function' ? getRefinanceEligibleDebts() : [];
     eligibleDebtsMap = new Map(debtsList.map(d => [String(d.id), d]));
+    populateDestinationSelectors();
+
     const listBox = document.getElementById('pbo-debts-checklist');
     if (listBox) {
-        const esc = window.escapeHtml || ((s) => String(s ?? ''));
-        const escA = window.escapeAttr || esc;
         if (debtsList.length === 0) {
             listBox.innerHTML = `<div class="sim-empty-state"><small>No tienes tarjetas ni préstamos con saldo pendiente para unificar.</small></div>`;
         } else {
-            listBox.innerHTML = debtsList.map(d => `
-                <label class="sim-check-row">
-                    <input type="checkbox" class="pbo-debt-check" value="${escA(d.id)}" checked>
-                    <div style="flex:1; min-width:0;">
-                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(d.name)}</strong>
-                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">Cuota: ${formatCompact(d.currentQuota)}/m · ${d.eaRate > 0 ? `${String(d.eaRate).replace('.', ',')}% E.A.` : '0% tasa'}</small>
-                    </div>
-                    <strong class="negative privacy-sensitive" style="font-size:0.8125rem; white-space:nowrap;">${formatCompact(d.balance)}</strong>
-                </label>
-            `).join('');
+            const presetIds = Array.isArray(presetConfig?.selectedIds) ? new Set(presetConfig.selectedIds.map(String)) : null;
+            listBox.innerHTML = debtsList.map(d => {
+                const isChecked = presetIds ? presetIds.has(String(d.id)) : true;
+                return `
+                    <label class="sim-check-row">
+                        <input type="checkbox" class="pbo-debt-check" value="${escA(d.id)}" ${isChecked ? 'checked' : ''}>
+                        <div style="flex:1; min-width:0;">
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <strong style="display:block; font-size:0.8125rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(d.name)}</strong>
+                                <span class="rst-dest-lock-pill hidden">Destino actual</span>
+                            </div>
+                            <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">Cuota: ${formatCompact(d.currentQuota)}/m · ${d.eaRate > 0 ? `${String(d.eaRate).replace('.', ',')}% E.A.` : '0% tasa'}</small>
+                        </div>
+                        <strong class="negative privacy-sensitive" style="font-size:0.8125rem; white-space:nowrap;">${formatCompact(d.balance)}</strong>
+                    </label>
+                `;
+            }).join('');
             listBox.querySelectorAll('.pbo-debt-check').forEach(chk => chk.addEventListener('change', renderPortfolioBuyoutResults));
         }
     }
@@ -485,22 +1232,29 @@ window.openPortfolioBuyoutModal = () => {
     if (selectAllBtn) {
         selectAllBtn.textContent = debtsList.length > 0 ? 'Desmarcar' : 'Marcar todas';
         selectAllBtn.onclick = () => {
-            const checks = Array.from(document.querySelectorAll('#pbo-debts-checklist .pbo-debt-check'));
-            const allChecked = checks.every(c => c.checked);
+            const checks = Array.from(document.querySelectorAll('#pbo-debts-checklist .pbo-debt-check')).filter(c => !c.disabled);
+            const allChecked = checks.length > 0 && checks.every(c => c.checked);
             checks.forEach(c => { c.checked = !allChecked; });
             selectAllBtn.textContent = allChecked ? 'Marcar todas' : 'Desmarcar';
             renderPortfolioBuyoutResults();
         };
     }
 
-    const monthsEl = modalEl.querySelector('#pbo-months');
-    if (monthsEl) monthsEl.value = '24';
+    modalEl._syncPboDestSeg?.(presetConfig?.destinationType === 'credit_card' ? 'credit_card' : 'loan');
     modalEl._syncPboRateSeg?.('annual');
-    ['#pbo-rate', '#pbo-insurance', '#pbo-fee'].forEach(sel => {
+    if (modalEl.querySelector('#pbo-amort-method')) modalEl.querySelector('#pbo-amort-method').value = 'auto';
+    if (modalEl.querySelector('#pbo-grace')) modalEl.querySelector('#pbo-grace').value = '0';
+    if (modalEl.querySelector('#pbo-sfc-modality')) modalEl.querySelector('#pbo-sfc-modality').value = 'consumo_ordinario';
+
+    ['#pbo-months', '#pbo-rate', '#pbo-insurance', '#pbo-fee', '#pbo-custom-amount', '#pbo-new-loan-name', '#pbo-new-loan-payday', '#pbo-new-card-name', '#pbo-new-card-limit', '#pbo-new-card-cutoff', '#pbo-new-card-payment'].forEach(sel => {
         const el = modalEl.querySelector(sel);
         if (el) el.value = '';
     });
-    modalEl.querySelector('details')?.removeAttribute('open');
+    ['#pbo-new-loan-payroll', '#pbo-capitalize-fee', '#pbo-allow-overlimit', '#pbo-archive-paid-loans'].forEach(sel => {
+        const el = modalEl.querySelector(sel);
+        if (el) el.checked = false;
+    });
+    modalEl.querySelectorAll('details').forEach(d => d.removeAttribute('open'));
     const pboScroll = modalEl.querySelector('#pbo-scroll-body');
     if (pboScroll) pboScroll.scrollTop = 0;
 
@@ -514,15 +1268,30 @@ window.openPortfolioBuyoutModal = () => {
         };
     }
 
-    ['#pbo-months', '#pbo-rate-type', '#pbo-rate', '#pbo-insurance', '#pbo-fee'].forEach(sel => {
+    const pboDestSeg = modalEl.querySelector('#pbo-dest-type-seg');
+    if (pboDestSeg) {
+        pboDestSeg.onclick = (ev) => {
+            const btn = ev.target.closest('[data-pbo-dest]');
+            if (!btn) return;
+            modalEl._syncPboDestSeg?.(btn.getAttribute('data-pbo-dest'));
+            renderPortfolioBuyoutResults();
+        };
+    }
+
+    [
+        '#pbo-months', '#pbo-rate-type', '#pbo-rate', '#pbo-insurance', '#pbo-fee',
+        '#pbo-custom-amount', '#pbo-amort-method', '#pbo-grace', '#pbo-dest-card-select',
+        '#pbo-dest-loan-select', '#pbo-new-loan-name', '#pbo-new-loan-payday', '#pbo-new-loan-payroll',
+        '#pbo-new-card-name', '#pbo-new-card-limit', '#pbo-new-card-cutoff', '#pbo-new-card-payment',
+        '#pbo-capitalize-fee', '#pbo-fee-account', '#pbo-allow-overlimit', '#pbo-archive-paid-loans', '#pbo-sfc-modality'
+    ].forEach(sel => {
         const el = modalEl.querySelector(sel);
-        if (el) {
-            el.oninput = (e) => {
-                if (el.classList.contains('money-input')) applyLiveDecimalFormatting(e.target);
-                renderPortfolioBuyoutResults();
-            };
-            el.onchange = renderPortfolioBuyoutResults;
-        }
+        if (!el) return;
+        el.oninput = (e) => {
+            if (el.classList.contains('money-input')) applyLiveDecimalFormatting(e.target);
+            renderPortfolioBuyoutResults();
+        };
+        el.onchange = renderPortfolioBuyoutResults;
     });
 
     rememberSimOrigin(modalEl);
@@ -531,8 +1300,786 @@ window.openPortfolioBuyoutModal = () => {
     renderPortfolioBuyoutResults();
 };
 
+// 1B. NUEVO ASESOR INTELIGENTE: REFINANCIACIÓN Y REDIFERIDO DE DEUDA (UNA SOLA OBLIGACIÓN, CERO CUENTAS PUENTE)
+window.openDebtRefinanceModal = (presetAccountId = null) => {
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    let modalEl = document.getElementById('debt-refinance-modal');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'debt-refinance-modal';
+        modalEl.className = 'modal hidden';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.style.cssText = 'z-index: 2636;';
+        modalEl.innerHTML = `
+            <div class="modal-content sim-modal-shell">
+                <div class="sim-sheet-head">
+                    ${SIM_BACK_BTN_HTML}
+                    <div class="sim-sheet-head-copy">
+                        <h3>Refinanciación y Rediferido</h3>
+                        <small>Renegocia plazo o tasa de una obligación sin perder tu historial</small>
+                    </div>
+                    <button type="button" id="close-debt-refinance-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
+                </div>
+
+                <div id="drf-scroll-body" class="sim-sheet-body">
+                    <details class="pe-ia-guide">
+                        <summary>
+                            <span style="display:inline-flex; align-items:center; gap:6px;">
+                                ${renderIcon('help', 14)}
+                                <span>¿Cuándo usar Refinanciación vs. Compra de Cartera?</span>
+                            </span>
+                            <span style="color:var(--text-muted);">▾</span>
+                        </summary>
+                        <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
+                            <span>• Usa este asesor cuando renegocias <b style="color:var(--text-main);">una misma tarjeta, cupo rotativo o préstamo</b> (todas sus compras internas o solo algunas) sin borrar compras pasadas ni crear cuentas puente.</span>
+                            <span>• Si vas a <b style="color:var(--text-main);">unificar varias obligaciones distintas</b> o trasladar la deuda a otro banco/tarjeta, abre <button type="button" id="btn-drf-switch-to-buyout" class="rst-inline-link">Compra de Cartera ›</button></span>
+                        </div>
+                    </details>
+
+                    <section class="pe-section" aria-label="Obligación a refinanciar">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">1. Obligación a refinanciar</span>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom:8px;">
+                            <label for="drf-source-account">Tarjeta, cupo rotativo o préstamo</label>
+                            <select id="drf-source-account" class="rst-native-select"></select>
+                        </div>
+
+                        <div id="drf-items-section" class="hidden">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <small style="font-size:0.7031rem; font-weight:700; color:var(--text-muted);">Compras / saldos de esta obligación a incluir</small>
+                                <button type="button" id="btn-drf-toggle-all-items" class="mini-action-btn" style="font-size:0.6562rem; padding:3px 9px; color:var(--accent); font-weight:700;">Desmarcar</button>
+                            </div>
+                            <div id="drf-items-checklist" class="sim-check-list"></div>
+                        </div>
+
+                        <div id="drf-selection-summary" class="sim-summary-strip" style="margin-top:8px;"></div>
+                    </section>
+
+                    <section class="pe-section" aria-label="Condiciones del acuerdo">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">2. Condiciones del acuerdo</span>
+                            <button type="button" id="btn-drf-sync-principal" class="mini-action-btn hidden" style="font-size:0.6562rem; padding:3px 8px; color:var(--accent); font-weight:700;">Igualar al saldo</button>
+                        </div>
+
+                        <div class="form-row" style="gap:10px;">
+                            <div class="form-group" style="flex:1.15;">
+                                <label for="drf-agreed-principal">Capital total a diferir ($)</label>
+                                <input type="text" id="drf-agreed-principal" class="money-input" inputmode="decimal" placeholder="0,00">
+                            </div>
+                            <div class="form-group" style="flex:0.85;">
+                                <label for="drf-activation-pay">Pago activación hoy ($)</label>
+                                <input type="text" id="drf-activation-pay" class="money-input" inputmode="decimal" placeholder="0,00">
+                            </div>
+                        </div>
+                        <div id="drf-principal-delta-note" class="rst-delta-hint"></div>
+
+                        <div id="drf-activation-source-wrap" class="form-group hidden" style="margin-top:6px;">
+                            <label for="drf-activation-source">Cuenta desde donde pagas la activación</label>
+                            <select id="drf-activation-source" class="rst-native-select"></select>
+                        </div>
+
+                        <div class="form-row" style="gap:10px; margin-top:6px;">
+                            <div class="form-group">
+                                <label for="drf-months">Nuevo plazo (meses)</label>
+                                <input type="number" id="drf-months" min="1" max="240" placeholder="Ej. 18">
+                            </div>
+                            <div class="form-group">
+                                <label>Modalidad tasa</label>
+                                <div id="drf-rate-type-seg" class="segmented-control sim-rate-seg" role="radiogroup">
+                                    <button type="button" class="segmented-btn active" data-drf-rt="annual">% E.A.</button>
+                                    <button type="button" class="segmented-btn" data-drf-rt="monthly">% M.V.</button>
+                                </div>
+                                <select id="drf-rate-type" class="hidden" aria-hidden="true" tabindex="-1">
+                                    <option value="annual" selected>% E.A.</option>
+                                    <option value="monthly">% M.V.</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row" style="gap:10px;">
+                            <div class="form-group">
+                                <label for="drf-rate">Tasa del acuerdo (%)</label>
+                                <input type="text" id="drf-rate" inputmode="decimal" placeholder="Ej. 24,5">
+                            </div>
+                            <div class="form-group">
+                                <label for="drf-insurance">Seguro / Cargo fijo mes ($)</label>
+                                <input type="text" id="drf-insurance" class="money-input" inputmode="decimal" placeholder="0,00">
+                            </div>
+                        </div>
+                        <div id="drf-rate-live-hint" class="sfc-rate-live-wrap hidden"></div>
+
+                        <details id="drf-advanced-details" class="rst-adv-details">
+                            <summary>Ajustes del contrato (sistema de cuota, corte/gracia, nombre, cupo)</summary>
+                            <div class="rst-adv-body">
+                                <div class="form-row" style="gap:10px;">
+                                    <div class="form-group">
+                                        <label for="drf-amort-method">Sistema de cuota</label>
+                                        <select id="drf-amort-method" class="rst-native-select">
+                                            <option value="auto" selected>Automático según producto</option>
+                                            <option value="german">Abono fijo capital (Alemán)</option>
+                                            <option value="french">Cuota fija nivelada (Francés)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="drf-grace">Primera cuota en</label>
+                                        <select id="drf-grace" class="rst-native-select">
+                                            <option value="0" selected>Próximo extracto / pago</option>
+                                            <option value="1">Siguiente ciclo (1 mes gracia)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group" style="margin-bottom:6px;">
+                                    <label for="drf-sfc-modality">Modalidad crédito (Referencia SFC opcional)</label>
+                                    <select id="drf-sfc-modality" class="rst-native-select">${_buildSfcModalityOptionsHtml('consumo_ordinario')}</select>
+                                </div>
+                                <div class="form-group" style="margin-bottom:6px;">
+                                    <label for="drf-description">Nombre en movimientos / extracto</label>
+                                    <input type="text" id="drf-description" placeholder="Ej. Acuerdo de refinanciación">
+                                </div>
+                                <label id="drf-freeze-card-wrap" class="rst-inline-check hidden">
+                                    <input type="checkbox" id="drf-freeze-card-limit">
+                                    <span>El acuerdo bloquea nuevas compras (ajustar cupo de la tarjeta al saldo)</span>
+                                </label>
+                            </div>
+                        </details>
+                    </section>
+
+                    <div id="drf-results-slot" style="display:flex; flex-direction:column; gap:12px;"></div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalEl);
+
+        modalEl._syncDrfRateSeg = (val) => {
+            const next = val === 'monthly' ? 'monthly' : 'annual';
+            const sel = modalEl.querySelector('#drf-rate-type');
+            if (sel) sel.value = next;
+            modalEl.querySelectorAll('#drf-rate-type-seg [data-drf-rt]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-drf-rt') === next);
+            });
+        };
+
+        modalEl.addEventListener('click', (ev) => {
+            if (ev.target === modalEl) { hasUnsavedChanges = false; modalEl.classList.add('hidden'); }
+        });
+        modalEl.querySelector('#close-debt-refinance-btn')?.addEventListener('click', () => {
+            hasUnsavedChanges = false;
+            modalEl.classList.add('hidden');
+        });
+        modalEl.querySelector('.sim-back-btn')?.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            handleSimBack(modalEl);
+        });
+        modalEl.querySelector('#btn-drf-switch-to-buyout')?.addEventListener('click', () => {
+            const curAccId = modalEl.querySelector('#drf-source-account')?.value || '';
+            modalEl.classList.add('hidden');
+            window.openPortfolioBuyoutModal?.(curAccId ? { selectedIds: [curAccId] } : null);
+        });
+    }
+
+    const esc = window.escapeHtml || ((s) => String(s ?? ''));
+    const escA = window.escapeAttr || esc;
+    let userEditedAgreedPrincipal = false;
+    let currentBreakdown = null;
+
+    const debtsList = typeof getRefinanceEligibleDebts === 'function' ? getRefinanceEligibleDebts() : [];
+    const debtsMap = new Map(debtsList.map(d => [String(d.id), d]));
+
+    const actSourceSel = modalEl.querySelector('#drf-activation-source');
+    if (actSourceSel) actSourceSel.innerHTML = _buildLiquidAssetOptionsHtml();
+
+    const srcSel = modalEl.querySelector('#drf-source-account');
+    if (srcSel) {
+        if (debtsList.length === 0) {
+            srcSel.innerHTML = `<option value="">Sin obligaciones con saldo activo</option>`;
+        } else {
+            srcSel.innerHTML = debtsList.map(d => {
+                const kindLbl = d.category === 'credit_card' ? 'TC' : (d.debtType === 'revolving' ? 'Cupo' : 'Crédito');
+                return `<option value="${escA(d.id)}">[${kindLbl}] ${esc(d.name)} · ${formatMoney(d.balance)}</option>`;
+            }).join('');
+            if (presetAccountId && debtsMap.has(String(presetAccountId))) {
+                srcSel.value = String(presetAccountId);
+            }
+        }
+    }
+
+    const renderSingleSourceItems = (prefillRateFromSource = false) => {
+        const accId = modalEl.querySelector('#drf-source-account')?.value || '';
+        const itemsSec = modalEl.querySelector('#drf-items-section');
+        const itemsBox = modalEl.querySelector('#drf-items-checklist');
+        currentBreakdown = (accId && typeof getRestructureSourceBreakdown === 'function')
+            ? getRestructureSourceBreakdown(accId)
+            : null;
+
+        if (!currentBreakdown || !itemsBox || !itemsSec) {
+            itemsSec?.classList.add('hidden');
+            return;
+        }
+
+        if (prefillRateFromSource) {
+            const descInp = modalEl.querySelector('#drf-description');
+            if (descInp) {
+                descInp.placeholder = currentBreakdown.category === 'credit_card'
+                    ? 'Ej. Acuerdo de rediferido'
+                    : 'Ej. Acuerdo de refinanciación';
+            }
+        }
+
+        const isGranular = currentBreakdown.category === 'credit_card' || currentBreakdown.debtType === 'revolving';
+        const allSlices = currentBreakdown.unallocatedItem
+            ? [...currentBreakdown.items, currentBreakdown.unallocatedItem]
+            : [...currentBreakdown.items];
+
+        if (!isGranular || allSlices.length === 0) {
+            itemsSec.classList.add('hidden');
+            itemsBox.innerHTML = '';
+            return;
+        }
+
+        itemsSec.classList.remove('hidden');
+        itemsBox.innerHTML = allSlices.map(sl => {
+            const qBadge = sl.kind === 'unallocated'
+                ? 'Saldo previo'
+                : `Cuota ${Math.min(sl.installments, sl.paidInstallments + 1)}/${sl.installments}`;
+            const rateBadge = sl.zeroInterest ? '<b style="color:var(--positive);">0% interés</b>' : `${String(sl.eaRate).replace('.', ',')}% E.A.`;
+            return `
+                <label class="sim-check-row">
+                    <input type="checkbox" class="drf-item-check" value="${escA(sl.txId)}" data-cap="${sl.remCapital}" checked>
+                    <div style="flex:1; min-width:0;">
+                        <strong style="display:block; font-size:0.7969rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sl.title)}</strong>
+                        <small style="display:block; font-size:0.6719rem; color:var(--text-muted);">${esc(qBadge)} · ${rateBadge} · Cuota: ${formatMoney(sl.nextQuota)}</small>
+                    </div>
+                    <strong class="negative privacy-sensitive" style="font-size:0.7969rem; white-space:nowrap;">${formatMoney(sl.remCapital)}</strong>
+                </label>
+            `;
+        }).join('');
+
+        const toggleBtn = modalEl.querySelector('#btn-drf-toggle-all-items');
+        if (toggleBtn) toggleBtn.textContent = 'Desmarcar';
+
+        itemsBox.querySelectorAll('.drf-item-check').forEach(chk => {
+            chk.addEventListener('change', () => {
+                userEditedAgreedPrincipal = false;
+                renderDebtRefinanceResults();
+            });
+        });
+    };
+
+    const collectActiveSourcesPayload = () => {
+        const accId = modalEl.querySelector('#drf-source-account')?.value || '';
+        if (!accId || !currentBreakdown) return [];
+        const isGranular = currentBreakdown.category === 'credit_card' || currentBreakdown.debtType === 'revolving';
+        if (!isGranular) {
+            return [{ accountId: accId, selectedTxIds: null, includeUnallocated: true }];
+        }
+        const itemChecks = Array.from(modalEl.querySelectorAll('#drf-items-checklist .drf-item-check'));
+        if (itemChecks.length === 0) {
+            return [{ accountId: accId, selectedTxIds: null, includeUnallocated: true }];
+        }
+        const selectedTxIds = itemChecks.filter(c => c.checked).map(c => String(c.value));
+        if (selectedTxIds.length === 0) return [];
+        return [{
+            accountId: accId,
+            selectedTxIds,
+            includeUnallocated: selectedTxIds.includes('__UNALLOCATED__')
+        }];
+    };
+
+    const computeRawSelectedCap = (sourcesPayload) => {
+        if (!Array.isArray(sourcesPayload) || sourcesPayload.length === 0 || !currentBreakdown) {
+            return { cap: 0, quota: 0, ea: 0, count: 0 };
+        }
+        const src = sourcesPayload[0];
+        if (!Array.isArray(src.selectedTxIds)) {
+            return {
+                cap: currentBreakdown.balance,
+                quota: currentBreakdown.currentQuota,
+                ea: currentBreakdown.weightedEA,
+                count: 1
+            };
+        }
+        const set = new Set(src.selectedTxIds.map(String));
+        const allSlices = currentBreakdown.unallocatedItem
+            ? [...currentBreakdown.items, currentBreakdown.unallocatedItem]
+            : [...currentBreakdown.items];
+        let cap = 0, quota = 0, wAcc = 0, cnt = 0;
+        allSlices.forEach(sl => {
+            if (!set.has(String(sl.txId))) return;
+            cnt++;
+            cap = round2(cap + sl.remCapital);
+            quota = round2(quota + sl.nextQuota);
+            wAcc += sl.remCapital * sl.eaRate;
+        });
+        return { cap, quota, ea: cap > 0 ? round2(wAcc / cap) : 0, count: cnt };
+    };
+
+    const renderDebtRefinanceResults = () => {
+        const sourcesPayload = collectActiveSourcesPayload();
+        const rawSel = computeRawSelectedCap(sourcesPayload);
+        const sumStrip = modalEl.querySelector('#drf-selection-summary');
+        const slot = modalEl.querySelector('#drf-results-slot');
+        const deltaNoteEl = modalEl.querySelector('#drf-principal-delta-note');
+        const syncBtn = modalEl.querySelector('#btn-drf-sync-principal');
+
+        const itemChecks = Array.from(modalEl.querySelectorAll('#drf-items-checklist .drf-item-check'));
+        const toggleItemsBtn = modalEl.querySelector('#btn-drf-toggle-all-items');
+        if (toggleItemsBtn && itemChecks.length > 0) {
+            toggleItemsBtn.textContent = itemChecks.every(c => c.checked) ? 'Desmarcar' : 'Marcar todas';
+        }
+
+        if (sumStrip) {
+            if (rawSel.cap <= 0) {
+                sumStrip.classList.add('hidden');
+            } else {
+                sumStrip.classList.remove('hidden');
+                sumStrip.innerHTML = `
+                    <div class="pbo-sel-top">
+                        <div>
+                            <small>Saldo actual seleccionado para renegociar</small>
+                            <strong class="negative privacy-sensitive">${formatMoney(rawSel.cap)}</strong>
+                        </div>
+                    </div>
+                    <div class="pbo-sel-bottom">
+                        <span>Cuota actual: <b class="privacy-sensitive">${formatMoney(rawSel.quota)}/m</b></span>
+                        <span>Tasa prom. actual: <b>${String(rawSel.ea).replace('.', ',')}% E.A.</b></span>
+                    </div>
+                `;
+            }
+        }
+
+        const actPay = parseMoneyInput(modalEl.querySelector('#drf-activation-pay')?.value);
+        modalEl.querySelector('#drf-activation-source-wrap')?.classList.toggle('hidden', !(actPay > 0));
+
+        const expectedBasePrincipal = Math.max(0, round2(rawSel.cap - Math.min(rawSel.cap, actPay)));
+        const agreedInp = modalEl.querySelector('#drf-agreed-principal');
+        if (agreedInp && !userEditedAgreedPrincipal) {
+            agreedInp.value = expectedBasePrincipal > 0 ? formatNumberInput(expectedBasePrincipal) : '';
+        }
+
+        const agreedVal = parseMoneyInput(agreedInp?.value);
+        const delta = round2(agreedVal - expectedBasePrincipal);
+        syncBtn?.classList.toggle('hidden', !(userEditedAgreedPrincipal && Math.abs(delta) > 0.01 && expectedBasePrincipal > 0));
+
+        if (deltaNoteEl) {
+            if (rawSel.cap <= 0 || agreedVal <= 0) {
+                deltaNoteEl.innerHTML = '';
+            } else if (Math.abs(delta) <= 0.01) {
+                deltaNoteEl.innerHTML = `<span style="color:var(--positive);">✓ Cuadra al centavo con el saldo seleccionado${actPay > 0 ? ' menos el pago de activación' : ''}.</span>`;
+            } else if (delta < 0) {
+                deltaNoteEl.innerHTML = `<span style="color:var(--positive);">Ajuste a favor por <b>-${formatMoney(Math.abs(delta))}</b> frente al saldo registrado (se conciliará sin tocar tu presupuesto).</span>`;
+            } else {
+                deltaNoteEl.innerHTML = `<span style="color:#d97706;">Incluye <b>+${formatMoney(delta)}</b> adicionales sobre el saldo actual (intereses corridos o cargos capitalizados por el banco).</span>`;
+            }
+        }
+
+        const targetIsCard = currentBreakdown?.category === 'credit_card';
+        modalEl.querySelector('#drf-freeze-card-wrap')?.classList.toggle('hidden', !targetIsCard);
+
+        if (!slot || typeof simulateDebtRestructure !== 'function') return;
+
+        if (debtsList.length === 0) {
+            slot.innerHTML = `<div class="sim-empty-state"><small>No tienes tarjetas ni préstamos con saldo pendiente para refinanciar.</small></div>`;
+            return;
+        }
+        if (sourcesPayload.length === 0 || rawSel.cap <= 0) {
+            slot.innerHTML = `<div class="sim-empty-state"><small>Marca al menos una compra o saldo pendiente arriba.</small></div>`;
+            return;
+        }
+
+        const rawMonthsText = String(modalEl.querySelector('#drf-months')?.value || '').trim();
+        const parsedMonths = parseInt(rawMonthsText, 10);
+        const rawRateText = String(modalEl.querySelector('#drf-rate')?.value || '').trim().replace(',', '.');
+        const drfRateTypePreview = modalEl.querySelector('#drf-rate-type')?.value || 'annual';
+        const drfModality = modalEl.querySelector('#drf-sfc-modality')?.value || 'consumo_ordinario';
+        renderRateUsuryLiveHint(modalEl.querySelector('#drf-rate-live-hint'), rawRateText, drfRateTypePreview, drfModality, renderDebtRefinanceResults);
+        if (rawMonthsText === '' || !Number.isFinite(parsedMonths) || parsedMonths < 1 || rawRateText === '') {
+            slot.innerHTML = `<div class="sim-empty-state"><small>Ingresa el <b>nuevo plazo en meses</b> y la <b>tasa del acuerdo</b> para comparar cuota de solo capital vs. cuota real con intereses.</small></div>`;
+            return;
+        }
+
+        const rate = Math.max(0, Math.min(180, parseFloat(rawRateText) || 0));
+        const rateType = modalEl.querySelector('#drf-rate-type')?.value || 'annual';
+        const months = Math.min(240, parsedMonths);
+        const ins = parseMoneyInput(modalEl.querySelector('#drf-insurance')?.value);
+        const amortMethod = modalEl.querySelector('#drf-amort-method')?.value || 'auto';
+        const graceCycles = parseInt(modalEl.querySelector('#drf-grace')?.value, 10) || 0;
+
+        const sim = simulateDebtRestructure({
+            mode: 'refinance',
+            sources: sourcesPayload,
+            agreedPrincipal: agreedVal > 0 ? agreedVal : null,
+            activationPayment: actPay,
+            destinationType: 'same',
+            amortMethod,
+            newRate: rate,
+            newRateType: rateType,
+            newMonths: months,
+            monthlyInsurance: ins,
+            graceCycles
+        });
+
+        if (!sim.valid) {
+            slot.innerHTML = `<div class="sim-empty-state"><small>${esc(sim.reason)}</small></div>`;
+            return;
+        }
+
+        let verdictTone = 'is-danger';
+        let verdictTitle = 'Cuesta más y sube tu cuota';
+        let verdictDesc = `Pagarías <b>${formatMoney(Math.abs(sim.totalCostSavings))}</b> adicionales y tu cuota subiría <b>${formatMoney(Math.abs(sim.monthlyCashflowSavings))}/mes</b>.`;
+
+        if (sim.verdict === 'ideal') {
+            verdictTone = 'is-good';
+            verdictTitle = 'Refinanciación favorable en flujo y costo';
+            verdictDesc = `Liberas <b>${formatMoney(sim.monthlyCashflowSavings)}/mes</b> en caja y además ahorras <b>${formatMoney(sim.totalCostSavings)}</b> en el total de la deuda.`;
+        } else if (sim.verdict === 'cheaper_higher_quota') {
+            verdictTone = 'is-good';
+            verdictTitle = 'Ahorras intereses, pero exige cuota más alta';
+            verdictDesc = `Ahorras <b>${formatMoney(sim.totalCostSavings)}</b> en total al acortar plazo, pero tu cuota sube <b>${formatMoney(Math.abs(sim.monthlyCashflowSavings))}/mes</b>.`;
+        } else if (sim.verdict === 'cashflow_only') {
+            verdictTone = 'is-warn';
+            verdictTitle = 'Alivia tu flujo mensual, con mayor costo total';
+            verdictDesc = `Liberas <b>${formatMoney(sim.monthlyCashflowSavings)}/mes</b> de liquidez inmediata, a cambio de <b>${formatMoney(Math.abs(sim.totalCostSavings))}</b> extra durante los ${sim.newMonths} meses.`;
+        }
+
+        const antiTrapHtml = sim.newEA > 0 ? `
+            <div class="rst-antitrap-card">
+                <div class="rst-antitrap-head">
+                    <strong>Desglose real de cuota (${sim.amortMethod === 'german' ? 'Abono fijo a capital · Alemán' : 'Cuota fija · Francés'})</strong>
+                </div>
+                <div class="rst-antitrap-grid">
+                    <div>
+                        <small>Solo capital (Capital ÷ ${sim.newMonths})</small>
+                        <strong class="privacy-sensitive">${formatMoney(sim.purePrincipalQuota)}/m</strong>
+                        <span>Vista previa sin intereses del mes</span>
+                    </div>
+                    <div>
+                        <small>${sim.amortMethod === 'german' ? 'Cuota real con intereses (Mes 1 → Mes ' + sim.newMonths + ')' : 'Cuota fija real con intereses'}</small>
+                        <strong class="privacy-sensitive" style="color:var(--accent);">${sim.amortMethod === 'german'
+                            ? `${formatCompact(sim.firstMonthQuota)} → ${formatCompact(sim.lastMonthQuota)}`
+                            : `${formatMoney(sim.newMonthlyQuota)}/m`}</strong>
+                        <span>${sim.amortMethod === 'german'
+                            ? `Promedio ~${formatCompact(sim.averageMonthlyQuota)}/m · Total intereses ${formatCompact(sim.newTotalInterest)}`
+                            : `Incluye intereses al ${String(sim.newEA).replace('.', ',')}% E.A.${ins > 0 ? ' + seguro' : ''}`}</span>
+                    </div>
+                </div>
+            </div>
+        ` : '';
+
+        const alerts = [];
+        if (Array.isArray(sim.preferentialWarnings) && sim.preferentialWarnings.length > 0) {
+            const zeroItems = sim.preferentialWarnings.filter(w => w.zeroInterest);
+            if (zeroItems.length > 0) {
+                alerts.push(`Incluiste <b>${zeroItems.length} compra(s) al 0% de interés</b> (${formatCompact(zeroItems.reduce((s, x) => s + x.remCapital, 0))}). Si tu banco permite rediferido parcial, puedes desmarcarlas arriba para no subirles tasa.`);
+            } else {
+                alerts.push(`Incluiste <b>${sim.preferentialWarnings.length} ítem(s)</b> cuya tasa actual es menor al ${String(sim.newEA).replace('.', ',')}% E.A. del acuerdo.`);
+            }
+        }
+        if (sim.remainingUnabsorbedBalance > 0.5) {
+            alerts.push(`Rediferido parcial: quedan <b>${formatMoney(sim.remainingUnabsorbedBalance)}</b> fuera del acuerdo con cuota de <b>${formatMoney(sim.remainingUnabsorbedQuota)}/m</b> (tu pago mensual total será <b>${formatMoney(sim.combinedQuotaAfter)}/m</b>).`);
+        }
+        if (sim.currentBurdenPct > 0) {
+            alerts.push(`Carga mensual sobre tus ingresos: pasa de <b>${String(sim.currentBurdenPct).replace('.', ',')}%</b> a <b>${String(sim.projectedBurdenPct).replace('.', ',')}%</b>.`);
+        }
+
+        const targetNameLabel = currentBreakdown?.name || 'obligación';
+
+        slot.innerHTML = `
+            <div class="pe-callout ${verdictTone}">
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:3px;">${verdictTitle}</strong>
+                    <span style="font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">${verdictDesc}</span>
+                </div>
+            </div>
+
+            ${antiTrapHtml}
+
+            ${alerts.length > 0 ? `
+                <div class="rst-alert-box is-info">
+                    ${alerts.map(a => `<div style="font-size:0.7031rem; line-height:1.4;">• ${a}</div>`).join('')}
+                </div>
+            ` : ''}
+
+            <div class="sim-compare-grid">
+                <div class="sim-compare-col">
+                    <span class="extra-sim-tag neutral">Actual (~${sim.currentMaxMonths}m)</span>
+                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">Cuota actual</small>
+                    <strong class="privacy-sensitive" style="font-size:0.9062rem; color:var(--text-main);">${formatMoney(sim.currentMonthlyQuota)}</strong>
+                    <small style="font-size:0.6562rem; color:var(--text-muted); margin-top:2px;">Tasa prom.: <b style="color:var(--text-main);">${String(sim.weightedCurrentEA).replace('.', ',')}% E.A.</b></small>
+                    <div class="sim-compare-foot">
+                        <span style="color:var(--text-muted); display:block;">Total futuro est.</span>
+                        <strong class="privacy-sensitive" style="color:var(--text-main);">${formatMoney(sim.currentTotalCost)}</strong>
+                    </div>
+                </div>
+
+                <div class="sim-compare-col ${sim.totalCostSavings > 0 ? 'is-recommended' : ''}">
+                    <span class="extra-sim-tag">Nuevo acuerdo (${sim.newMonths}m)</span>
+                    <small style="font-size:0.625rem; color:var(--text-muted); margin-top:5px;">${sim.amortMethod === 'german' ? 'Cuota Mes 1 c/ intereses' : 'Nueva cuota fija'}</small>
+                    <strong class="${sim.monthlyCashflowSavings >= 0 ? 'positive' : 'negative'} privacy-sensitive" style="font-size:0.9062rem;">${formatMoney(sim.newMonthlyQuota)}</strong>
+                    <small style="font-size:0.6562rem; color:var(--text-muted); margin-top:2px;">Tasa: <b style="color:var(--text-main);">${String(sim.newEA).replace('.', ',')}% E.A.</b></small>
+                    <div class="sim-compare-foot">
+                        <span style="color:var(--text-muted); display:block;">Total estimado acuerdo</span>
+                        <strong class="${sim.totalCostSavings >= 0 ? 'positive' : 'negative'} privacy-sensitive">${formatMoney(sim.newTotalCost)}</strong>
+                    </div>
+                </div>
+            </div>
+
+            ${_renderRescueInsightsCardHtml(sim)}
+
+            <button type="button" id="btn-drf-execute" class="btn btn-primary" style="width:100%;">
+                Aplicar acuerdo en ${esc(targetNameLabel)} (${formatCompact(sim.financedPrincipal)})
+            </button>
+            <div class="lumen-notice is-compact" role="note"><svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><div><b>Aviso referencial:</b> Proyección matemática calculada con los datos que ingresaste manualmente en Lumen. Confirma intereses, seguros y fecha de corte en tu contrato oficial.</div></div>
+        `;
+
+        slot.querySelector('#btn-drf-execute')?.addEventListener('click', () => {
+            if (typeof executeDebtRestructure !== 'function') return;
+            const actAccId = modalEl.querySelector('#drf-activation-source')?.value || '';
+            if (sim.activationPayment > 0 && !actAccId) {
+                alert('Selecciona la cuenta líquida desde donde realizarás el pago de activación.');
+                return;
+            }
+
+            const customDesc = (modalEl.querySelector('#drf-description')?.value || '').trim();
+            const payload = {
+                mode: 'refinance',
+                sources: sourcesPayload,
+                agreedPrincipal: agreedVal > 0 ? agreedVal : null,
+                activationPayment: actPay,
+                activationSourceAccountId: actAccId,
+                destinationType: 'same',
+                allowOverlimit: true,
+                amortMethod,
+                newRate: rate,
+                newRateType: rateType,
+                newMonths: months,
+                monthlyInsurance: ins,
+                graceCycles,
+                freezeSourceCardLimit: Boolean(targetIsCard && modalEl.querySelector('#drf-freeze-card-limit')?.checked),
+                description: customDesc
+            };
+
+            const deltaLine = Math.abs(sim.principalDelta) > 0.01
+                ? `• Ajuste contable de capital incluido: <b>${sim.principalDelta > 0 ? '+' : '-'}${formatMoney(Math.abs(sim.principalDelta))}</b>.<br>`
+                : '';
+            const actLine = sim.activationPayment > 0
+                ? `• Se registrará el pago de activación hoy por <b>${formatMoney(sim.activationPayment)}</b>.<br>`
+                : '';
+
+            const confirmMsg = `
+                Se aplicará el acuerdo por <b>${formatMoney(sim.financedPrincipal)}</b> a <b>${sim.newMonths} cuotas</b> (${String(rate).replace('.', ',')}% ${rateType === 'annual' ? 'E.A.' : 'M.V.'}) en <b>${esc(targetNameLabel)}</b>.<br><br>
+                ${actLine}${deltaLine}• Tus compras e historial anterior permanecen intactos (cero cuentas puente).<br>
+                • No infla tu Presupuesto del mes ni duplica consumos en el Radar DIAN.<br>
+                • Reversión completa en 1 toque desde la Papelera si necesitas deshacerlo.
+            `;
+
+            if (typeof window.openBentoConfirmModal === 'function') {
+                window.openBentoConfirmModal({
+                    title: 'Aplicar Refinanciación / Rediferido',
+                    subtitle: `${esc(targetNameLabel)} · Novación interna limpia`,
+                    message: confirmMsg,
+                    confirmText: 'Sí, aplicar acuerdo',
+                    cancelText: 'Cancelar',
+                    danger: false,
+                    onConfirm: () => {
+                        const res = executeDebtRestructure(payload);
+                        if (!res.ok) {
+                            alert(res.reason || 'No se pudo aplicar la refinanciación.');
+                            return;
+                        }
+                        _navigateAfterRestructureExecution(modalEl, res);
+                    }
+                });
+            } else {
+                const res = executeDebtRestructure(payload);
+                if (!res.ok) { alert(res.reason || 'No se pudo aplicar la refinanciación.'); return; }
+                _navigateAfterRestructureExecution(modalEl, res);
+            }
+        });
+    };
+
+    modalEl._syncDrfRateSeg?.('annual');
+    if (modalEl.querySelector('#drf-amort-method')) modalEl.querySelector('#drf-amort-method').value = 'auto';
+    if (modalEl.querySelector('#drf-grace')) modalEl.querySelector('#drf-grace').value = '0';
+    if (modalEl.querySelector('#drf-sfc-modality')) modalEl.querySelector('#drf-sfc-modality').value = 'consumo_ordinario';
+    ['#drf-months', '#drf-rate', '#drf-insurance', '#drf-activation-pay', '#drf-description'].forEach(sel => {
+        const el = modalEl.querySelector(sel);
+        if (el) el.value = '';
+    });
+    const freezeChk = modalEl.querySelector('#drf-freeze-card-limit');
+    if (freezeChk) freezeChk.checked = false;
+
+    modalEl.querySelectorAll('details').forEach(d => d.removeAttribute('open'));
+    const drfScroll = modalEl.querySelector('#drf-scroll-body');
+    if (drfScroll) drfScroll.scrollTop = 0;
+
+    renderSingleSourceItems(true);
+
+    if (srcSel) {
+        srcSel.onchange = () => {
+            userEditedAgreedPrincipal = false;
+            if (modalEl.querySelector('#drf-rate')) modalEl.querySelector('#drf-rate').value = '';
+            renderSingleSourceItems(true);
+            renderDebtRefinanceResults();
+        };
+    }
+
+    const toggleAllItemsBtn = modalEl.querySelector('#btn-drf-toggle-all-items');
+    if (toggleAllItemsBtn) {
+        toggleAllItemsBtn.onclick = () => {
+            const checks = Array.from(modalEl.querySelectorAll('#drf-items-checklist .drf-item-check'));
+            const allChecked = checks.length > 0 && checks.every(c => c.checked);
+            checks.forEach(c => { c.checked = !allChecked; });
+            userEditedAgreedPrincipal = false;
+            renderDebtRefinanceResults();
+        };
+    }
+
+    const syncPrinBtn = modalEl.querySelector('#btn-drf-sync-principal');
+    if (syncPrinBtn) {
+        syncPrinBtn.onclick = () => {
+            userEditedAgreedPrincipal = false;
+            renderDebtRefinanceResults();
+        };
+    }
+
+    const agreedEl = modalEl.querySelector('#drf-agreed-principal');
+    if (agreedEl) {
+        agreedEl.oninput = (e) => {
+            userEditedAgreedPrincipal = true;
+            applyLiveDecimalFormatting(e.target);
+            renderDebtRefinanceResults();
+        };
+    }
+
+    const actPayEl = modalEl.querySelector('#drf-activation-pay');
+    if (actPayEl) {
+        actPayEl.oninput = (e) => {
+            applyLiveDecimalFormatting(e.target);
+            renderDebtRefinanceResults();
+        };
+    }
+
+    const drfRateSeg = modalEl.querySelector('#drf-rate-type-seg');
+    if (drfRateSeg) {
+        drfRateSeg.onclick = (ev) => {
+            const btn = ev.target.closest('[data-drf-rt]');
+            if (!btn) return;
+            modalEl._syncDrfRateSeg?.(btn.getAttribute('data-drf-rt'));
+            renderDebtRefinanceResults();
+        };
+    }
+
+    [
+        '#drf-months', '#drf-rate-type', '#drf-rate', '#drf-insurance',
+        '#drf-amort-method', '#drf-grace', '#drf-sfc-modality', '#drf-description', '#drf-freeze-card-limit',
+        '#drf-activation-source'
+    ].forEach(sel => {
+        const el = modalEl.querySelector(sel);
+        if (!el) return;
+        el.oninput = (e) => {
+            if (el.classList.contains('money-input')) applyLiveDecimalFormatting(e.target);
+            renderDebtRefinanceResults();
+        };
+        el.onchange = renderDebtRefinanceResults;
+    });
+
+    rememberSimOrigin(modalEl);
+    hasUnsavedChanges = false;
+    modalEl.classList.remove('hidden');
+    renderDebtRefinanceResults();
+};
+
+// 1C. PUNTOS DE ENTRADA EN DRAWER, VISTAS DE DEUDA/TARJETAS Y DETALLE DE CADA OBLIGACIÓN
+const syncLiabilityRestructureDetailActions = (accountId = null) => {
+    const targetId = accountId || document.getElementById('reconcile-account-id')?.value || '';
+    if (!targetId) return;
+    const acc = (financeData.customAccounts || []).find(a => String(a.id) === String(targetId));
+    if (!acc) return;
+
+    const featureAllowed = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('debt_restructure');
+    const bal = round2(currentBalances?.[acc.id] || 0);
+
+    // 1. Botón contextual en Detalle de Tarjeta de Crédito
+    const detailRoot = document.getElementById('reconcile-account-id')?.closest('.modal') || document;
+    const cardIcsBtn =
+        document.getElementById('btn-detail-card-ics') ||
+        Array.from(detailRoot.querySelectorAll('button')).find(b => /Alarma de Pago|\.ics\)/i.test(b.textContent || ''));
+    if (cardIcsBtn) {
+        let cardSlot = document.getElementById('card-restructure-action-slot');
+        if (!cardSlot) {
+            cardSlot = document.createElement('div');
+            cardSlot.id = 'card-restructure-action-slot';
+            cardSlot.style.margin = '6px 0 8px 0';
+            cardIcsBtn.insertAdjacentElement('beforebegin', cardSlot);
+        }
+        if (acc.category === 'credit_card' && bal > 0.01 && featureAllowed) {
+            cardSlot.classList.remove('hidden');
+            const frozenNote = acc.isFrozenByAgreement
+                ? `<div class="rst-frozen-pill">Cupo congelado por acuerdo de pago vigente</div>`
+                : '';
+            cardSlot.innerHTML = `
+                ${frozenNote}
+                <div class="rst-detail-actions-row">
+                    <button type="button" id="btn-detail-card-refinance" class="mini-action-btn rst-detail-btn-primary">
+                        ${renderIcon('sliders', 13)}
+                        <span>Rediferir</span>
+                    </button>
+                    <button type="button" id="btn-detail-card-buyout" class="mini-action-btn rst-detail-btn-secondary">
+                        ${renderIcon('repeat', 13)}
+                        <span>Compra Cartera</span>
+                    </button>
+                </div>
+            `;
+            cardSlot.querySelector('#btn-detail-card-refinance')?.addEventListener('click', () => window.openDebtRefinanceModal(acc.id));
+            cardSlot.querySelector('#btn-detail-card-buyout')?.addEventListener('click', () => window.openPortfolioBuyoutModal({ selectedIds: [acc.id] }));
+        } else {
+            cardSlot.innerHTML = '';
+            cardSlot.classList.add('hidden');
+        }
+    }
+
+    // 2. Botón contextual en Detalle de Préstamo o Cupo Rotativo
+    const payDebtBtn = document.getElementById('open-pay-installment-btn');
+    if (payDebtBtn) {
+        const anchorEl = document.getElementById('debt-prepaid-cycle-slot') || payDebtBtn.closest('.form-row') || payDebtBtn;
+        let debtSlot = document.getElementById('debt-restructure-action-slot');
+        if (!debtSlot) {
+            debtSlot = document.createElement('div');
+            debtSlot.id = 'debt-restructure-action-slot';
+            debtSlot.style.marginTop = '8px';
+            anchorEl.insertAdjacentElement('afterend', debtSlot);
+        }
+        if (acc.category === 'debt' && bal > 0.01 && featureAllowed) {
+            debtSlot.classList.remove('hidden');
+            const lbl = acc.debtType === 'revolving' ? 'Rediferir cupo' : 'Refinanciar';
+            debtSlot.innerHTML = `
+                <div class="rst-detail-actions-row">
+                    <button type="button" id="btn-detail-debt-refinance" class="mini-action-btn rst-detail-btn-primary">
+                        ${renderIcon('sliders', 13)}
+                        <span>${lbl}</span>
+                    </button>
+                    <button type="button" id="btn-detail-debt-buyout" class="mini-action-btn rst-detail-btn-secondary">
+                        ${renderIcon('repeat', 13)}
+                        <span>Compra Cartera</span>
+                    </button>
+                </div>
+            `;
+            debtSlot.querySelector('#btn-detail-debt-refinance')?.addEventListener('click', () => window.openDebtRefinanceModal(acc.id));
+            debtSlot.querySelector('#btn-detail-debt-buyout')?.addEventListener('click', () => window.openPortfolioBuyoutModal({ selectedIds: [acc.id] }));
+        } else {
+            debtSlot.innerHTML = '';
+            debtSlot.classList.add('hidden');
+        }
+    }
+};
+
 const injectPortfolioBuyoutEntryPoints = () => {
-    // 1. En el menú lateral > Asesores Inteligentes
+    const featureAllowed = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('debt_restructure');
+
+    // 1. En el menú lateral > Asesores Inteligentes: Compra de Cartera + Refinanciación y Rediferido
     const compareBtn = document.getElementById('drawer-credit-compare');
     if (compareBtn && !document.getElementById('drawer-portfolio-buyout')) {
         const btn = document.createElement('button');
@@ -552,28 +2099,189 @@ const injectPortfolioBuyoutEntryPoints = () => {
         compareBtn.insertAdjacentElement('afterend', btn);
     }
 
-    // 2. Acceso rápido a ancho completo debajo de la tarjeta Hero de Deuda Vigente
-    const plannerBtn = document.getElementById('open-debt-planner-btn');
-    if (plannerBtn && !document.getElementById('open-portfolio-buyout-from-debts')) {
-        const quickBtn = document.createElement('button');
-        quickBtn.type = 'button';
-        quickBtn.id = 'open-portfolio-buyout-from-debts';
-        quickBtn.className = 'btn btn-secondary';
-        quickBtn.style.cssText = 'width:100%; margin:0 0 12px 0; min-height:40px; padding:9px 14px; border-radius:14px; font-size:0.7812rem; font-weight:700; display:flex; align-items:center; justify-content:center; gap:7px;';
-        quickBtn.innerHTML = `${renderIcon('repeat', 14)}<span>Simular Compra de Cartera</span>`;
-        quickBtn.addEventListener('click', () => window.openPortfolioBuyoutModal());
+    const buyoutDrawerBtn = document.getElementById('drawer-portfolio-buyout');
+    if (buyoutDrawerBtn && !document.getElementById('drawer-debt-refinance')) {
+        const refiBtn = document.createElement('button');
+        refiBtn.type = 'button';
+        refiBtn.id = 'drawer-debt-refinance';
+        refiBtn.className = 'drawer-sub-item';
+        refiBtn.innerHTML = `
+            <span class="drawer-icon-box" style="background:rgba(168, 85, 247, 0.14); color:#a855f7;">${renderIcon('sliders', 15)}</span>
+            <span>Refinanciación y Rediferido</span>
+        `;
+        refiBtn.addEventListener('click', () => {
+            if (typeof closeSideDrawer === 'function') closeSideDrawer();
+            if (typeof attemptCloseModals === 'function' && attemptCloseModals()) {
+                window.openDebtRefinanceModal();
+            }
+        });
+        buyoutDrawerBtn.insertAdjacentElement('afterend', refiBtn);
+    }
 
-        const summaryBox = plannerBtn.closest('.lumen-hero-card, .budget-summary-box, .reconcile-box, .glass-sub-box') || plannerBtn.parentElement;
-        if (summaryBox && summaryBox !== plannerBtn) {
-            summaryBox.insertAdjacentElement('afterend', quickBtn);
-        } else {
-            plannerBtn.insertAdjacentElement('afterend', quickBtn);
+    document.getElementById('drawer-debt-refinance')?.classList.toggle('hidden', !featureAllowed);
+    document.getElementById('drawer-portfolio-buyout')?.classList.toggle('hidden', !featureAllowed);
+
+    // 2. Barra dual debajo de la tarjeta Hero de Deuda Vigente (Préstamos)
+    const plannerBtn = document.getElementById('open-debt-planner-btn');
+    if (plannerBtn) {
+        let dualBar = document.getElementById('debts-restructure-quick-bar');
+        const legacyBtn = document.getElementById('open-portfolio-buyout-from-debts');
+        if (legacyBtn) legacyBtn.remove();
+
+        if (!dualBar) {
+            dualBar = document.createElement('div');
+            dualBar.id = 'debts-restructure-quick-bar';
+            dualBar.className = 'rst-quick-dual-bar';
+            dualBar.innerHTML = `
+                <button type="button" id="btn-debts-open-refinance" class="btn btn-secondary rst-quick-dual-btn">
+                    ${renderIcon('sliders', 14)}<span>Refinanciar</span>
+                </button>
+                <button type="button" id="btn-debts-open-buyout" class="btn btn-secondary rst-quick-dual-btn">
+                    ${renderIcon('repeat', 14)}<span>Compra de Cartera</span>
+                </button>
+            `;
+            const summaryBox = plannerBtn.closest('.lumen-hero-card, .budget-summary-box, .reconcile-box, .glass-sub-box') || plannerBtn.parentElement;
+            if (summaryBox && summaryBox !== plannerBtn) {
+                summaryBox.insertAdjacentElement('afterend', dualBar);
+            } else {
+                plannerBtn.insertAdjacentElement('afterend', dualBar);
+            }
+            dualBar.querySelector('#btn-debts-open-refinance')?.addEventListener('click', () => window.openDebtRefinanceModal());
+            dualBar.querySelector('#btn-debts-open-buyout')?.addEventListener('click', () => window.openPortfolioBuyoutModal());
         }
+        dualBar.classList.toggle('hidden', !featureAllowed);
+    }
+
+    // 3. Acceso rápido también en el modal general de Tarjetas de Crédito (#cards-modal)
+    const cardsList = document.getElementById('cards-breakdown-list');
+    if (cardsList) {
+        let cardsBar = document.getElementById('cards-restructure-quick-bar');
+        if (!cardsBar) {
+            cardsBar = document.createElement('div');
+            cardsBar.id = 'cards-restructure-quick-bar';
+            cardsBar.className = 'rst-quick-dual-bar';
+            cardsBar.innerHTML = `
+                <button type="button" id="btn-cards-open-refinance" class="btn btn-secondary rst-quick-dual-btn">
+                    ${renderIcon('sliders', 14)}<span>Rediferir Tarjeta</span>
+                </button>
+                <button type="button" id="btn-cards-open-buyout" class="btn btn-secondary rst-quick-dual-btn">
+                    ${renderIcon('repeat', 14)}<span>Compra de Cartera</span>
+                </button>
+            `;
+            cardsList.insertAdjacentElement('beforebegin', cardsBar);
+            cardsBar.querySelector('#btn-cards-open-refinance')?.addEventListener('click', () => window.openDebtRefinanceModal());
+            cardsBar.querySelector('#btn-cards-open-buyout')?.addEventListener('click', () => window.openPortfolioBuyoutModal({ destinationType: 'credit_card' }));
+        }
+        cardsBar.classList.toggle('hidden', !featureAllowed);
+    }
+};
+
+const _bindAccountDetailRestructureHook = () => {
+    const curFn = window.openAccountDetail;
+    if (typeof curFn === 'function' && !curFn._restructureDetailWrapped) {
+        const wrapped = function (accountId, originType = 'home') {
+            const res = curFn.call(this, accountId, originType);
+            syncLiabilityRestructureDetailActions(accountId);
+            return res;
+        };
+        wrapped._restructureDetailWrapped = true;
+        window.openAccountDetail = wrapped;
     }
 };
 
 injectPortfolioBuyoutEntryPoints();
-setTimeout(injectPortfolioBuyoutEntryPoints, 450);
+_bindAccountDetailRestructureHook();
+_bindSfcTibcParamsEvents();
+window.renderSfcTibcParamsUI?.();
+setTimeout(() => {
+    injectPortfolioBuyoutEntryPoints();
+    _bindAccountDetailRestructureHook();
+    _bindSfcTibcParamsEvents();
+    window.renderSfcTibcParamsUI?.();
+}, 350);
+const _dismissLumiBeforeAdvisorFlow = () => {
+    window.LumenAppCdtLumi?.cancelPendingLumiReply?.(false);
+    document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+};
+
+window.openDebtRefinanceFlow = (presetAccountId = null, presetMonths = null, presetRate = null) => {
+    _dismissLumiBeforeAdvisorFlow();
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    if (typeof window.openDebtRefinanceModal === 'function') {
+        window.openDebtRefinanceModal(presetAccountId || null);
+        const modalEl = document.getElementById('debt-refinance-modal');
+        if (modalEl && (presetMonths || presetRate !== null)) {
+            const mInp = modalEl.querySelector('#drf-months');
+            const rInp = modalEl.querySelector('#drf-rate');
+            if (mInp && Number(presetMonths) > 0) mInp.value = String(Math.round(Number(presetMonths)));
+            if (rInp && presetRate !== null && String(presetRate).trim() !== '') rInp.value = String(presetRate).replace('.', ',');
+            mInp?.dispatchEvent(new Event('input'));
+        }
+    }
+};
+
+window.openPortfolioBuyoutFlow = (presetMonths = null, presetRate = null, presetDestType = null) => {
+    _dismissLumiBeforeAdvisorFlow();
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    if (typeof window.openPortfolioBuyoutModal === 'function') {
+        const cfg = presetDestType === 'credit_card' ? { destinationType: 'credit_card' } : null;
+        window.openPortfolioBuyoutModal(cfg);
+        const modalEl = document.getElementById('portfolio-buyout-modal');
+        if (modalEl && (presetMonths || presetRate !== null)) {
+            const mInp = modalEl.querySelector('#pbo-months');
+            const rInp = modalEl.querySelector('#pbo-rate');
+            if (mInp && Number(presetMonths) > 0) mInp.value = String(Math.round(Number(presetMonths)));
+            if (rInp && presetRate !== null && String(presetRate).trim() !== '') rInp.value = String(presetRate).replace('.', ',');
+            mInp?.dispatchEvent(new Event('input'));
+        }
+    }
+};
+
+window.openCreditCompareFlow = () => {
+    _dismissLumiBeforeAdvisorFlow();
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    window.openCreditCompareModal?.();
+};
+
+window.openSavingsCalcFlow = () => {
+    _dismissLumiBeforeAdvisorFlow();
+    if (typeof closeSideDrawer === 'function') closeSideDrawer();
+    if (typeof attemptCloseModals === 'function' && !attemptCloseModals()) return;
+    if (typeof openSavingsSection === 'function') openSavingsSection('simulator');
+};
+
+window.addEventListener('lumen:mode-changed', () => {
+    injectPortfolioBuyoutEntryPoints();
+    syncLiabilityRestructureDetailActions();
+});
+
+window.addEventListener('lumen:vault-locked', () => {
+    ['portfolio-buyout-modal', 'debt-refinance-modal'].forEach(mid => {
+        document.getElementById(mid)?.classList.add('hidden');
+    });
+    [
+        'pbo-debts-checklist', 'pbo-selection-summary', 'pbo-results-slot', 'pbo-card-limit-feedback',
+        'drf-items-checklist', 'drf-multi-checklist', 'drf-selection-summary', 'drf-results-slot', 'drf-principal-delta-note'
+    ].forEach(sid => {
+        const el = document.getElementById(sid);
+        if (el) el.innerHTML = '';
+    });
+    [
+        'pbo-rate', 'pbo-insurance', 'pbo-fee', 'pbo-custom-amount', 'pbo-new-loan-name', 'pbo-new-card-name', 'pbo-new-card-limit',
+        'drf-agreed-principal', 'drf-activation-pay', 'drf-rate', 'drf-insurance', 'drf-description', 'drf-multi-new-name',
+        'sfc-ibc-consumo', 'sfc-ibc-bajo-monto', 'sfc-ibc-prod-mayor', 'sfc-valid-to'
+    ].forEach(iid => {
+        const inp = document.getElementById(iid);
+        if (inp) inp.value = '';
+    });
+    ['pbo-rate-live-hint', 'drf-rate-live-hint', 'csim-rate-live-hint', 'ccmp-a-rate-live-hint', 'ccmp-b-rate-live-hint', 'sfc-extra-modalities-box'].forEach(hid => {
+        const el = document.getElementById(hid);
+        if (el) { el.innerHTML = ''; el.classList.add('hidden'); }
+    });
+});
 
 // ==========================================
 // MÓDULO 11: GENERADORES DE REPORTES EJECUTIVOS PDF
@@ -1185,7 +2893,7 @@ window.generateExecutivePdfReport = () => {
                 </div>
             </div>
             <div class="print-meta">
-                <p>Titular: <strong>${userName}</strong></p>
+                <p>Titular: <strong>${esc(userName)}</strong></p>
                 <p>Periodo: <strong style="text-transform:capitalize;">${esc(periodTitle)}</strong></p>
                 <p>Generado: <strong>${esc(todayStr)}</strong></p>
             </div>
@@ -1552,6 +3260,9 @@ const setupSmartAdvisorsDrawer = () => {
     groupDiv.appendChild(triggerBtn);
     groupDiv.appendChild(subList);
     anchorGroup.insertAdjacentElement('afterend', groupDiv);
+    if (typeof injectPortfolioBuyoutEntryPoints === 'function') {
+        injectPortfolioBuyoutEntryPoints();
+    }
 };
 
 // Navegación "<" compartida para los 5 Asesores Inteligentes y Simuladores
@@ -1570,7 +3281,7 @@ if (!window._lumenSimOriginTrackerInit) {
         }
         const ownerModal = t.closest('.modal');
         if (ownerModal && !ownerModal.classList.contains('hidden')) {
-            const simIds = new Set(['card-advisor-modal', 'smart-purchase-modal', 'credit-simulator-modal', 'credit-compare-modal', 'portfolio-buyout-modal']);
+            const simIds = new Set(['card-advisor-modal', 'smart-purchase-modal', 'credit-simulator-modal', 'credit-compare-modal', 'portfolio-buyout-modal', 'debt-refinance-modal']);
             if (ownerModal.id && !simIds.has(ownerModal.id)) {
                 _lumenLastSimOrigin = { type: 'modal', id: ownerModal.id, at: Date.now() };
             }
@@ -1701,7 +3412,25 @@ const renderCardAdvisorResults = () => {
 
     const bestStarSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 
-    listEl.innerHTML = cards.map((c, idx) => {
+    let splitSuggestionHtml = '';
+    if (amt > 0 && cards.every(c => !c.hasEnoughCredit)) {
+        const availSorted = cards.filter(c => c.available > 0).sort((a, b) => b.available - a.available);
+        if (availSorted.length >= 2) {
+            const sumTwo = round2(availSorted[0].available + availSorted[1].available);
+            if (sumTwo >= amt) {
+                const part1 = availSorted[0].available;
+                const part2 = Math.max(0, round2(amt - part1));
+                splitSuggestionHtml = `
+                    <div class="rst-alert-box is-info" style="margin-bottom:4px;">
+                        <strong style="display:block; font-size:0.75rem; color:var(--text-main); margin-bottom:2px;">Sugerencia: dividir el pago en 2 tarjetas</strong>
+                        <span>Ningún plástico cubre solo <b>${formatMoney(amt)}</b>, pero combinando <b>${esc(availSorted[0].name)}</b> (${formatCompact(part1)}) + <b>${esc(availSorted[1].name)}</b> (${formatCompact(part2)}) cubres la compra sin sobrecupo.</span>
+                    </div>
+                `;
+            }
+        }
+    }
+
+    listEl.innerHTML = splitSuggestionHtml + cards.map((c, idx) => {
         const isBest = idx === 0 && c.hasEnoughCredit;
         const badgeHtml = !c.hasEnoughCredit
             ? `<span class="widget-badge danger" style="font-size:0.5938rem; flex-shrink:0;">Cupo insuficiente</span>`
@@ -1750,6 +3479,19 @@ const renderCardAdvisorResults = () => {
                         <strong class="${c.hasEnoughCredit ? 'positive' : 'negative'} privacy-sensitive">${formatCompact(c.available)}</strong>
                     </div>
                 </div>
+                ${c.limit > 0 && c.hasEnoughCredit ? (() => {
+                    const utilVal = Math.min(999, Math.max(0, round2(c.newUtilPct || 0)));
+                    const utilCls = utilVal >= 85 ? 'is-danger' : (utilVal >= 70 ? 'is-warn' : (utilVal <= 30 ? 'is-good' : 'is-neutral'));
+                    const utilLbl = utilVal >= 85
+                        ? `Uso crítico de cupo (${String(utilVal).replace('.', ',')}% — puede presionar tu perfil crediticio)`
+                        : (utilVal >= 70
+                            ? `Uso alto de cupo (${String(utilVal).replace('.', ',')}% — por encima del 70%)`
+                            : (utilVal <= 30
+                                ? `Uso saludable de cupo (${String(utilVal).replace('.', '%').replace('%', ',')}%)`
+                                : `Uso proyectado del cupo: ${String(utilVal).replace('.', ',')}%`));
+                    const cleanLbl = utilVal <= 30 ? `Uso saludable del cupo (${String(utilVal).replace('.', ',')}%)` : utilLbl;
+                    return `<div class="card-util-meter ${utilCls}"><span>${cleanLbl}</span></div>`;
+                })() : ''}
                 ${cleanReasons.length > 0 ? `
                     <div class="sim-card-reasons">
                         ${cleanReasons.map(r => `<span${/\$/.test(r) ? ' class="privacy-sensitive"' : ''}>${esc(r)}</span>`).join('')}
@@ -2163,24 +3905,22 @@ window.openCreditSimulatorModal = () => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); display:flex; flex-direction:column; gap:8px; font-size:0.7188rem; color:var(--text-muted); line-height:1.45;">
-                            <span>• <strong style="color:var(--text-main);">Cuota fija (Francés):</strong> al inicio pagas mayor proporción de intereses y conforme avanza el plazo abonas más a capital.</span>
+                            <span>• <strong style="color:var(--text-main);">Simular monto:</strong> ingresa el capital, plazo y tasa reales que estás cotizando para conocer tu cuota fija y tabla de amortización.</span>
+                            <span>• <strong style="color:var(--text-main);">Calcular cupo máximo:</strong> ingresa el plazo y la tasa que te ofrece el banco para saber cuánto capital máximo puedes asumir sin superar tu capacidad saludable.</span>
                             <span>• <strong style="color:var(--text-main);">Conversión Colombia:</strong> si ingresas tasa Efectiva Anual (% E.A.), se convierte automáticamente a tasa mensual (% M.V.).</span>
-                            <span>• <strong style="color:var(--text-main);">Validación real:</strong> cruza la cuota resultante contra tu capacidad de endeudamiento y tu flujo libre tras gastos fijos.</span>
-                            <button type="button" id="btn-csim-load-example" class="btn btn-secondary" style="width:100%; min-height:38px; padding:7px 12px; font-size:0.75rem; margin-top:2px;">
-                                Probar ejemplo ($ 10.000.000 a 24 meses)
-                            </button>
                         </div>
                     </details>
 
                     <div class="sim-controls-block">
-                        <div class="sim-preset-grid">
-                            <button type="button" class="sim-chip" data-csim-preset="libre">Libre Inversión</button>
-                            <button type="button" class="sim-chip" data-csim-preset="vehiculo">Vehículo</button>
-                            <button type="button" class="sim-chip" data-csim-preset="vivienda">Vivienda</button>
-                            <button type="button" class="sim-chip" data-csim-preset="max">Cupo máximo</button>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <div id="csim-mode-seg" class="segmented-control rst-seg-2col" role="radiogroup" aria-label="Modo del simulador">
+                                <button type="button" class="segmented-btn active" data-csim-mode="amount">${renderIcon('calculator', 13)}<span>Simular monto</span></button>
+                                <button type="button" class="segmented-btn" data-csim-mode="max">${renderIcon('trending-up', 13)}<span>Cupo máximo</span></button>
+                            </div>
+                            <input type="hidden" id="csim-mode" value="amount">
                         </div>
 
-                        <div class="form-group">
+                        <div id="csim-amount-group" class="form-group">
                             <label for="csim-amount">Monto a solicitar ($)</label>
                             <input type="text" id="csim-amount" class="money-input sim-money-input" inputmode="decimal" placeholder="Ej. 10.000.000">
                         </div>
@@ -2206,12 +3946,17 @@ window.openCreditSimulatorModal = () => {
                         <div class="form-row" style="gap:10px;">
                             <div class="form-group">
                                 <label for="csim-rate">Tasa de interés (%)</label>
-                                <input type="text" id="csim-rate" inputmode="decimal" placeholder="Ej. 22">
+                                <input type="text" id="csim-rate" inputmode="decimal" placeholder="Ej. 18,5">
                             </div>
                             <div class="form-group">
                                 <label for="csim-insurance">Seguro mensual ($)</label>
                                 <input type="text" id="csim-insurance" class="money-input" inputmode="decimal" placeholder="0,00">
                             </div>
+                        </div>
+                        <div id="csim-rate-live-hint" class="sfc-rate-live-wrap hidden"></div>
+                        <div class="form-group" style="margin-bottom:8px;">
+                            <label for="csim-sfc-modality">Modalidad crédito (Referencia SFC opcional)</label>
+                            <select id="csim-sfc-modality" class="rst-native-select">${_buildSfcModalityOptionsHtml('consumo_ordinario')}</select>
                         </div>
 
                         <div class="form-group">
@@ -2234,11 +3979,30 @@ window.openCreditSimulatorModal = () => {
                 b.classList.toggle('active', b.getAttribute('data-csim-rt') === next);
             });
         };
+
+        const syncCsimModeSeg = (val) => {
+            const next = val === 'max' ? 'max' : 'amount';
+            const inp = modalEl.querySelector('#csim-mode');
+            if (inp) inp.value = next;
+            modalEl.querySelectorAll('#csim-mode-seg [data-csim-mode]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-csim-mode') === next);
+            });
+            modalEl.querySelector('#csim-amount-group')?.classList.toggle('hidden', next === 'max');
+        };
+
         modalEl._syncCsimRateSeg = syncCsimRateSeg;
+        modalEl._syncCsimModeSeg = syncCsimModeSeg;
 
         modalEl.addEventListener('click', (e) => { if (e.target === modalEl) modalEl.classList.add('hidden'); });
         modalEl.querySelector('.btn-close-modal')?.addEventListener('click', () => modalEl.classList.add('hidden'));
         modalEl.querySelector('.sim-back-btn')?.addEventListener('click', (e) => { e.stopPropagation(); handleSimBack(modalEl); });
+
+        modalEl.querySelector('#csim-mode-seg')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-csim-mode]');
+            if (!btn) return;
+            syncCsimModeSeg(btn.getAttribute('data-csim-mode'));
+            renderCreditSimulatorResults();
+        });
 
         modalEl.querySelector('#csim-rate-type-seg')?.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-csim-rt]');
@@ -2247,60 +4011,10 @@ window.openCreditSimulatorModal = () => {
             renderCreditSimulatorResults();
         });
 
-        ['#csim-amount', '#csim-months', '#csim-rate-type', '#csim-rate', '#csim-insurance', '#csim-extra'].forEach(sel => {
+        ['#csim-amount', '#csim-months', '#csim-rate-type', '#csim-rate', '#csim-insurance', '#csim-extra', '#csim-sfc-modality'].forEach(sel => {
             const el = modalEl.querySelector(sel);
             el?.addEventListener('input', renderCreditSimulatorResults);
             el?.addEventListener('change', renderCreditSimulatorResults);
-        });
-
-        modalEl.querySelector('#btn-csim-load-example')?.addEventListener('click', (e) => {
-            modalEl.querySelector('#csim-amount').value = formatNumberInput(10000000);
-            modalEl.querySelector('#csim-months').value = '24';
-            syncCsimRateSeg('annual');
-            modalEl.querySelector('#csim-rate').value = '22';
-            modalEl.querySelector('#csim-insurance').value = formatNumberInput(15000);
-            modalEl.querySelector('#csim-extra').value = formatNumberInput(100000);
-            e.target.closest('details')?.removeAttribute('open');
-            renderCreditSimulatorResults();
-        });
-
-        modalEl.querySelectorAll('[data-csim-preset]').forEach(chip => {
-            chip.addEventListener('click', () => {
-                const preset = chip.getAttribute('data-csim-preset');
-                const amtEl = modalEl.querySelector('#csim-amount');
-                const monthsEl = modalEl.querySelector('#csim-months');
-                const typeEl = modalEl.querySelector('#csim-rate-type');
-                const rateEl = modalEl.querySelector('#csim-rate');
-
-                modalEl.querySelectorAll('[data-csim-preset]').forEach((b) => {
-                    b.classList.toggle('active', b === chip);
-                });
-
-                if (preset === 'libre') {
-                    monthsEl.value = '24'; syncCsimRateSeg('annual'); rateEl.value = '22';
-                } else if (preset === 'vehiculo') {
-                    monthsEl.value = '48'; syncCsimRateSeg('annual'); rateEl.value = '16,5';
-                } else if (preset === 'vivienda') {
-                    monthsEl.value = '120'; syncCsimRateSeg('annual'); rateEl.value = '11,5';
-                } else if (preset === 'max') {
-                    if (!monthsEl.value) monthsEl.value = '24';
-                    if (!rateEl.value) { syncCsimRateSeg('annual'); rateEl.value = '22'; }
-                    const probe = simulateCreditLoan({
-                        principal: 1000000,
-                        periods: parseInt(monthsEl.value, 10) || 24,
-                        rate: parseFloat((rateEl.value || '0').replace(',', '.')) || 0,
-                        rateType: typeEl.value,
-                        monthlyInsurance: parseMoneyInput(modalEl.querySelector('#csim-insurance')?.value)
-                    });
-                    if (probe.maxAffordablePrincipal > 0) {
-                        amtEl.value = formatNumberInput(probe.maxAffordablePrincipal);
-                    } else {
-                        alert('Tu capacidad de endeudamiento actual no tiene cupo libre disponible para un nuevo crédito.');
-                    }
-                }
-                renderCreditSimulatorResults();
-                if (preset !== 'max' && !amtEl.value) amtEl.focus();
-            });
         });
     }
 
@@ -2308,8 +4022,9 @@ window.openCreditSimulatorModal = () => {
         const el = modalEl.querySelector(sel);
         if (el) el.value = '';
     });
+    modalEl._syncCsimModeSeg?.('amount');
     modalEl._syncCsimRateSeg?.('annual');
-    modalEl.querySelectorAll('[data-csim-preset]').forEach((b) => b.classList.remove('active'));
+    if (modalEl.querySelector('#csim-sfc-modality')) modalEl.querySelector('#csim-sfc-modality').value = 'consumo_ordinario';
     modalEl.querySelector('details')?.removeAttribute('open');
     const scrollBody = modalEl.querySelector('#csim-view-single');
     if (scrollBody) scrollBody.scrollTop = 0;
@@ -2350,9 +4065,6 @@ window.openCreditCompareModal = () => {
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:7px;">
                             <span>• A veces un banco ofrece una tasa más baja pero cobra un <b style="color:var(--text-main);">seguro costoso</b> o un <b style="color:var(--text-main);">estudio inicial</b> que encarece el préstamo.</span>
                             <span>• Aquí sumamos <b style="color:var(--text-main);">capital + intereses + seguros + comisiones</b> para revelarte el costo real de cada oferta.</span>
-                            <button type="button" id="btn-ccmp-load-example" class="btn btn-secondary" style="width:100%; min-height:38px; padding:7px 12px; font-size:0.75rem; margin-top:2px;">
-                                Probar ejemplo comparativo ($ 15.000.000)
-                            </button>
                         </div>
                     </details>
 
@@ -2368,9 +4080,15 @@ window.openCreditCompareModal = () => {
                         </div>
 
                         <div id="ccmp-pane-a" class="sim-offer-pane">
+                            <div class="form-group" style="margin-bottom:8px;">
+                                <label for="ccmp-a-load-debt">Cargar una deuda mía en Entidad A (opcional)</label>
+                                <select id="ccmp-a-load-debt" class="rst-native-select">
+                                    <option value="">Ingreso manual</option>
+                                </select>
+                            </div>
                             <div class="form-group">
                                 <label for="ccmp-a-name">Nombre entidad A</label>
-                                <input type="text" id="ccmp-a-name" placeholder="Banco A" style="font-weight:700;">
+                                <input type="text" id="ccmp-a-name" placeholder="Entidad A" style="font-weight:700;">
                             </div>
                             <div class="form-row" style="gap:10px;">
                                 <div class="form-group">
@@ -2399,9 +4117,19 @@ window.openCreditCompareModal = () => {
                                     <input type="text" id="ccmp-a-ins" class="money-input" inputmode="decimal" placeholder="0,00">
                                 </div>
                             </div>
-                            <div class="form-group">
-                                <label for="ccmp-a-fee">Estudio / Comisión inicial ($, opcional)</label>
-                                <input type="text" id="ccmp-a-fee" class="money-input" inputmode="decimal" placeholder="0,00">
+                            <div id="ccmp-a-rate-live-hint" class="sfc-rate-live-wrap hidden"></div>
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="ccmp-a-fee">Estudio / Comisión ($)</label>
+                                    <input type="text" id="ccmp-a-fee" class="money-input" inputmode="decimal" placeholder="0,00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ccmp-a-amort">Sistema de cuota</label>
+                                    <select id="ccmp-a-amort" class="rst-native-select">
+                                        <option value="french" selected>Cuota fija (Francés)</option>
+                                        <option value="german">Abono fijo (Alemán)</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
 
@@ -2437,9 +4165,19 @@ window.openCreditCompareModal = () => {
                                     <input type="text" id="ccmp-b-ins" class="money-input" inputmode="decimal" placeholder="0,00">
                                 </div>
                             </div>
-                            <div class="form-group">
-                                <label for="ccmp-b-fee">Estudio / Comisión inicial ($, opcional)</label>
-                                <input type="text" id="ccmp-b-fee" class="money-input" inputmode="decimal" placeholder="0,00">
+                            <div id="ccmp-b-rate-live-hint" class="sfc-rate-live-wrap hidden"></div>
+                            <div class="form-row" style="gap:10px;">
+                                <div class="form-group">
+                                    <label for="ccmp-b-fee">Estudio / Comisión ($)</label>
+                                    <input type="text" id="ccmp-b-fee" class="money-input" inputmode="decimal" placeholder="0,00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ccmp-b-amort">Sistema de cuota</label>
+                                    <select id="ccmp-b-amort" class="rst-native-select">
+                                        <option value="french" selected>Cuota fija (Francés)</option>
+                                        <option value="german">Abono fijo (Alemán)</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2473,8 +4211,8 @@ window.openCreditCompareModal = () => {
         const syncCompareTabLabels = () => {
             const aLbl = (modalEl.querySelector('#ccmp-a-name')?.value || '').trim() || 'Entidad A';
             const bLbl = (modalEl.querySelector('#ccmp-b-name')?.value || '').trim() || 'Entidad B';
-            const aReady = Boolean((modalEl.querySelector('#ccmp-a-months')?.value || '').trim() || (modalEl.querySelector('#ccmp-a-rate')?.value || '').trim());
-            const bReady = Boolean((modalEl.querySelector('#ccmp-b-months')?.value || '').trim() || (modalEl.querySelector('#ccmp-b-rate')?.value || '').trim());
+            const aReady = Boolean((modalEl.querySelector('#ccmp-a-months')?.value || '').trim() && (modalEl.querySelector('#ccmp-a-rate')?.value || '').trim());
+            const bReady = Boolean((modalEl.querySelector('#ccmp-b-months')?.value || '').trim() && (modalEl.querySelector('#ccmp-b-rate')?.value || '').trim());
             const tabA = modalEl.querySelector('[data-ccmp-tab="a"]');
             const tabB = modalEl.querySelector('[data-ccmp-tab="b"]');
             if (tabA) tabA.textContent = aReady ? `${aLbl} ✓` : aLbl;
@@ -2504,32 +4242,11 @@ window.openCreditCompareModal = () => {
             });
         });
 
-        ['#ccmp-amount', '#ccmp-a-name', '#ccmp-a-months', '#ccmp-a-rate-type', '#ccmp-a-rate', '#ccmp-a-ins', '#ccmp-a-fee', '#ccmp-b-name', '#ccmp-b-months', '#ccmp-b-rate-type', '#ccmp-b-rate', '#ccmp-b-ins', '#ccmp-b-fee'].forEach(sel => {
+        ['#ccmp-amount', '#ccmp-a-name', '#ccmp-a-months', '#ccmp-a-rate-type', '#ccmp-a-rate', '#ccmp-a-ins', '#ccmp-a-fee', '#ccmp-a-amort', '#ccmp-b-name', '#ccmp-b-months', '#ccmp-b-rate-type', '#ccmp-b-rate', '#ccmp-b-ins', '#ccmp-b-fee', '#ccmp-b-amort'].forEach(sel => {
             const el = modalEl.querySelector(sel);
             const onUpd = () => { syncCompareTabLabels(); renderCreditCompareResults(); };
             el?.addEventListener('input', onUpd);
             el?.addEventListener('change', onUpd);
-        });
-
-        modalEl.querySelector('#btn-ccmp-load-example')?.addEventListener('click', (e) => {
-            modalEl.querySelector('#ccmp-amount').value = formatNumberInput(15000000);
-            modalEl.querySelector('#ccmp-a-name').value = 'Banco A';
-            modalEl.querySelector('#ccmp-a-months').value = '24';
-            syncCompareRateSeg('a', 'annual');
-            modalEl.querySelector('#ccmp-a-rate').value = '19,5';
-            modalEl.querySelector('#ccmp-a-ins').value = formatNumberInput(28000);
-            modalEl.querySelector('#ccmp-a-fee').value = formatNumberInput(180000);
-
-            modalEl.querySelector('#ccmp-b-name').value = 'Banco B';
-            modalEl.querySelector('#ccmp-b-months').value = '24';
-            syncCompareRateSeg('b', 'annual');
-            modalEl.querySelector('#ccmp-b-rate').value = '21,2';
-            modalEl.querySelector('#ccmp-b-ins').value = '0';
-            modalEl.querySelector('#ccmp-b-fee').value = '0';
-
-            e.target.closest('details')?.removeAttribute('open');
-            syncCompareTabLabels();
-            renderCreditCompareResults();
         });
     }
 
@@ -2537,6 +4254,40 @@ window.openCreditCompareModal = () => {
         const el = modalEl.querySelector(sel);
         if (el) el.value = '';
     });
+    if (modalEl.querySelector('#ccmp-a-amort')) modalEl.querySelector('#ccmp-a-amort').value = 'french';
+    if (modalEl.querySelector('#ccmp-b-amort')) modalEl.querySelector('#ccmp-b-amort').value = 'french';
+    const loadDebtSel = modalEl.querySelector('#ccmp-a-load-debt');
+    if (loadDebtSel && typeof getRefinanceEligibleDebts === 'function') {
+        const escC = window.escapeHtml || ((s) => String(s ?? ''));
+        const escCA = window.escapeAttr || escC;
+        const myDebts = getRefinanceEligibleDebts();
+        loadDebtSel.innerHTML = `<option value="">Ingreso manual</option>` + myDebts.map(d =>
+            `<option value="${escCA(d.id)}">${escC(d.name)} · ${formatCompact(d.balance)} (${String(d.eaRate).replace('.', ',')}% E.A.)</option>`
+        ).join('');
+        loadDebtSel.value = '';
+        loadDebtSel.onchange = () => {
+            const chosenId = loadDebtSel.value;
+            if (!chosenId) return;
+            const d = myDebts.find(x => String(x.id) === String(chosenId));
+            if (!d) return;
+            const brk = typeof getRestructureSourceBreakdown === 'function' ? getRestructureSourceBreakdown(d.id) : null;
+            const amtEl = modalEl.querySelector('#ccmp-amount');
+            if (amtEl) amtEl.value = formatNumberInput(d.balance);
+            const nameEl = modalEl.querySelector('#ccmp-a-name');
+            if (nameEl) nameEl.value = `${d.name} (Actual)`;
+            const mEl = modalEl.querySelector('#ccmp-a-months');
+            if (mEl) mEl.value = String(Math.max(1, d.estMonths || 12));
+            modalEl._syncCompareRateSeg?.('a', 'annual');
+            const rEl = modalEl.querySelector('#ccmp-a-rate');
+            if (rEl) rEl.value = String(d.eaRate || 0).replace('.', ',');
+            const insEl = modalEl.querySelector('#ccmp-a-ins');
+            if (insEl) insEl.value = brk?.insuranceMonthly > 0 ? formatNumberInput(brk.insuranceMonthly) : '';
+            const amEl = modalEl.querySelector('#ccmp-a-amort');
+            if (amEl) amEl.value = brk?.amortMethod === 'german' ? 'german' : 'french';
+            modalEl._syncCompareTabLabels?.();
+            renderCreditCompareResults();
+        };
+    }
     modalEl._syncCompareRateSeg?.('a', 'annual');
     modalEl._syncCompareRateSeg?.('b', 'annual');
     modalEl._setOfferTab?.('a');
@@ -2555,33 +4306,99 @@ const renderCreditSimulatorResults = () => {
     if (!box) return;
 
     if (typeof simulateCreditLoan !== 'function') {
-        box.innerHTML = `<div class="pe-callout is-warn">Falta actualizar <b>core.js</b> con <code>simulateCreditLoan</code>.</div>`;
+        box.innerHTML = `<div class="pe-callout is-warn">Falta actualizar <b>js/creditos.js</b> con <code>simulateCreditLoan</code>.</div>`;
         return;
     }
 
-    const principal = parseMoneyInput(document.getElementById('csim-amount')?.value);
-    const periods = parseInt(document.getElementById('csim-months')?.value, 10) || 12;
+    const mode = document.getElementById('csim-mode')?.value || 'amount';
+    const rawMonthsText = String(document.getElementById('csim-months')?.value || '').trim();
+    const parsedMonths = parseInt(rawMonthsText, 10);
+    const hasValidMonths = rawMonthsText !== '' && Number.isFinite(parsedMonths) && parsedMonths >= 1;
+    const rawRateText = String(document.getElementById('csim-rate')?.value || '').trim().replace(',', '.');
+    const hasValidRate = rawRateText !== '' && Number.isFinite(parseFloat(rawRateText)) && parseFloat(rawRateText) >= 0;
+
     const rateType = document.getElementById('csim-rate-type')?.value || 'annual';
-    const rate = parseFloat((document.getElementById('csim-rate')?.value || '0').replace(',', '.')) || 0;
+    const csimModality = document.getElementById('csim-sfc-modality')?.value || 'consumo_ordinario';
+    renderRateUsuryLiveHint(document.getElementById('csim-rate-live-hint'), rawRateText, rateType, csimModality, renderCreditSimulatorResults);
     const monthlyInsurance = parseMoneyInput(document.getElementById('csim-insurance')?.value);
     const extraMonthly = parseMoneyInput(document.getElementById('csim-extra')?.value);
 
-    const res = simulateCreditLoan({ principal, periods, rate, rateType, monthlyInsurance, extraMonthly });
+    let principal = parseMoneyInput(document.getElementById('csim-amount')?.value);
 
-    if (res.principal <= 0) {
-        box.innerHTML = `
-            <div class="sim-empty-state">
-                <span class="sim-empty-icon">${renderIcon('scale', 18)}</span>
-                <strong>Tu simulación aparecerá aquí</strong>
-                <small>Ingresa monto, plazo y tasa —o elige un escenario arriba— para proyectar tu cuota y validar capacidad.</small>
-            </div>
-        `;
-        return;
+    if (mode === 'max') {
+        if (!hasValidMonths || !hasValidRate) {
+            box.innerHTML = `
+                <div class="sim-empty-state">
+                    <span class="sim-empty-icon">${renderIcon('trending-up', 18)}</span>
+                    <strong>Calcula tu cupo máximo saludable</strong>
+                    <small>Ingresa el <b>plazo en meses</b> y la <b>tasa de interés</b> ofrecida por tu entidad para despejar cuánto capital máximo puedes solicitar sin comprometer tu flujo libre.</small>
+                </div>
+            `;
+            return;
+        }
+        const periodsProbe = Math.min(360, parsedMonths);
+        const rateProbe = Math.max(0, Math.min(150, parseFloat(rawRateText) || 0));
+        const probe = simulateCreditLoan({
+            principal: 1000000,
+            periods: periodsProbe,
+            rate: rateProbe,
+            rateType,
+            monthlyInsurance,
+            extraMonthly: 0
+        });
+        if ((probe.cap?.baseIncome || 0) <= 0) {
+            box.innerHTML = `
+                <div class="pe-callout is-warn">
+                    <div>
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Falta configurar tus ingresos mensuales</strong>
+                        <span style="font-size:0.7188rem; color:var(--text-muted);">Registra tu salario o ingresos base para que Lumen pueda calcular tu cupo de endeudamiento saludable.</span>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+        if ((probe.maxAffordablePrincipal || 0) <= 0) {
+            box.innerHTML = `
+                <div class="pe-callout is-danger">
+                    <div>
+                        <strong style="display:block; font-size:0.8125rem; color:var(--text-main); margin-bottom:2px;">Sin margen saludable para nueva deuda</strong>
+                        <span style="font-size:0.7188rem; color:var(--text-muted);">Tus cuotas actuales ya ocupan tu tope saludable de endeudamiento (${String(probe.cap?.usedPct || 0).replace('.', ',')}% de tu ingreso).</span>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+        principal = probe.maxAffordablePrincipal;
+    } else {
+        if (principal <= 0 || !hasValidMonths || !hasValidRate) {
+            box.innerHTML = `
+                <div class="sim-empty-state">
+                    <span class="sim-empty-icon">${renderIcon('scale', 18)}</span>
+                    <strong>Tu simulación aparecerá aquí</strong>
+                    <small>Ingresa el <b>monto a solicitar</b>, el <b>plazo en meses</b> y la <b>tasa de interés</b> para proyectar tu cuota y validar capacidad.</small>
+                </div>
+            `;
+            return;
+        }
     }
+
+    const periods = Math.min(360, parsedMonths);
+    const rate = Math.max(0, Math.min(150, parseFloat(rawRateText) || 0));
+    const res = simulateCreditLoan({ principal, periods, rate, rateType, monthlyInsurance, extraMonthly });
 
     const viabilityTone = (res.viability === 'good' || res.viability === 'safe' || res.viability === 'ok')
         ? 'is-good'
         : ((res.viability === 'bad' || res.viability === 'danger') ? 'is-danger' : 'is-warn');
+
+    const maxModeHeaderHtml = mode === 'max' ? `
+        <div class="rst-alert-box is-info" style="display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+                <small style="display:block; font-size:0.6562rem; color:var(--text-muted); font-weight:700;">Cupo máximo saludable estimado</small>
+                <strong class="privacy-sensitive" style="font-size:0.9375rem; color:var(--text-main);">${formatMoney(res.principal)}</strong>
+            </div>
+            <button type="button" id="btn-csim-adopt-max" class="mini-action-btn" style="font-size:0.6875rem; font-weight:800; color:var(--accent); flex-shrink:0;">Editar monto</button>
+        </div>
+    ` : '';
 
     const extraBannerHtml = res.savedMonths > 0 ? `
         <div class="pe-callout is-good">
@@ -2593,43 +4410,45 @@ const renderCreditSimulatorResults = () => {
     ` : '';
 
     const hasIns = round2(res.monthlyInsurance || 0) > 0;
-const simBaseDate = new Date();
-const rowsHtml = res.schedule.map((r) => {
-    const dt = new Date(simBaseDate.getFullYear(), simBaseDate.getMonth() + r.period, 1);
-    const mShort = `${getShortMonthLabel(dt)} ${String(dt.getFullYear()).slice(-2)}`;
-    const totalPay = round2(r.payment + (res.monthlyInsurance || 0));
-    const intPlusIns = round2(r.interest + (res.monthlyInsurance || 0));
-    return `
-        <article class="lumen-amort-card">
-            <div class="lumen-amort-top">
-                <div class="lumen-amort-left">
-                    <span class="lumen-amort-pill">${mShort}</span>
-                    <strong class="lumen-amort-title">Cuota ${r.period} de ${res.periods}</strong>
+    const simBaseDate = new Date();
+    const rowsHtml = res.schedule.map((r) => {
+        const dt = new Date(simBaseDate.getFullYear(), simBaseDate.getMonth() + r.period, 1);
+        const mShort = `${getShortMonthLabel(dt)} ${String(dt.getFullYear()).slice(-2)}`;
+        const totalPay = round2(r.payment + (res.monthlyInsurance || 0));
+        const intPlusIns = round2(r.interest + (res.monthlyInsurance || 0));
+        return `
+            <article class="lumen-amort-card">
+                <div class="lumen-amort-top">
+                    <div class="lumen-amort-left">
+                        <span class="lumen-amort-pill">${mShort}</span>
+                        <strong class="lumen-amort-title">Cuota ${r.period} de ${res.periods}</strong>
+                    </div>
+                    <div class="lumen-amort-pay">
+                        <small>Pago Tot.</small>
+                        <strong class="privacy-sensitive">${formatMoneyHtml(totalPay)}</strong>
+                    </div>
                 </div>
-                <div class="lumen-amort-pay">
-                    <small>Pago Tot.</small>
-                    <strong class="privacy-sensitive">${formatMoneyHtml(totalPay)}</strong>
+                <div class="lumen-amort-grid">
+                    <div class="lumen-amort-cell">
+                        <small>Capital</small>
+                        <strong class="positive privacy-sensitive">${formatMoneyHtml(r.principal)}</strong>
+                    </div>
+                    <div class="lumen-amort-cell is-center">
+                        <small>${hasIns ? 'Int. + Seg.' : 'Interés'}</small>
+                        <strong class="negative privacy-sensitive">${formatMoneyHtml(intPlusIns)}</strong>
+                    </div>
+                    <div class="lumen-amort-cell is-right">
+                        <small>Saldo</small>
+                        <strong class="is-accent privacy-sensitive">${formatMoneyHtml(r.balance)}</strong>
+                    </div>
                 </div>
-            </div>
-            <div class="lumen-amort-grid">
-                <div class="lumen-amort-cell">
-                    <small>Capital</small>
-                    <strong class="positive privacy-sensitive">${formatMoneyHtml(r.principal)}</strong>
-                </div>
-                <div class="lumen-amort-cell is-center">
-                    <small>${hasIns ? 'Int. + Seg.' : 'Interés'}</small>
-                    <strong class="negative privacy-sensitive">${formatMoneyHtml(intPlusIns)}</strong>
-                </div>
-                <div class="lumen-amort-cell is-right">
-                    <small>Saldo</small>
-                    <strong class="is-accent privacy-sensitive">${formatMoneyHtml(r.balance)}</strong>
-                </div>
-            </div>
-        </article>
-    `;
-}).join('');
+            </article>
+        `;
+    }).join('');
 
     box.innerHTML = `
+        ${maxModeHeaderHtml}
+
         <section class="lumen-hero-card" style="margin:0; padding:15px 16px;" aria-label="Cuota mensual estimada">
             <div class="hero-kicker-row">
                 <span class="hero-kicker" style="margin:0;">Cuota mensual estimada</span>
@@ -2665,7 +4484,7 @@ const rowsHtml = res.schedule.map((r) => {
         <div class="sim-metric-list">
             <div class="sim-metric-item">
                 <div class="sim-metric-row">
-                    <span class="sim-metric-lbl">Monto solicitado</span>
+                    <span class="sim-metric-lbl">${mode === 'max' ? 'Cupo máximo calculado' : 'Monto solicitado'}</span>
                     <strong class="sim-metric-val privacy-sensitive">${formatMoneyHtml(res.principal)}</strong>
                 </div>
             </div>
@@ -2696,7 +4515,17 @@ const rowsHtml = res.schedule.map((r) => {
                 <div class="lumen-amort-list">${rowsHtml}</div>
             </div>
         </details>
-        `;
+        <div class="lumen-notice is-compact" role="note"><svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><div><b>Aviso referencial:</b> Simulación matemática basada únicamente en los montos, tasas e ingresos ingresados manual y voluntariamente en Lumen. No constituye aprobación ni reemplaza el plan oficial de pagos de tu entidad.</div></div>
+    `;
+
+    box.querySelector('#btn-csim-adopt-max')?.addEventListener('click', () => {
+        const modalRef = document.getElementById('credit-simulator-modal');
+        const amtInp = document.getElementById('csim-amount');
+        if (amtInp) amtInp.value = formatNumberInput(res.principal);
+        modalRef?._syncCsimModeSeg?.('amount');
+        renderCreditSimulatorResults();
+        setTimeout(() => amtInp?.focus(), 40);
+    });
 
     box.querySelector('#btn-csim-create-debt')?.addEventListener('click', () => {
         openCreateDebtWithPreset({
@@ -2714,7 +4543,7 @@ const renderCreditCompareResults = () => {
     if (!box) return;
 
     if (typeof compareCreditOffers !== 'function') {
-        box.innerHTML = `<div class="pe-callout is-warn">Falta actualizar <b>core.js</b> con <code>compareCreditOffers</code>.</div>`;
+        box.innerHTML = `<div class="pe-callout is-warn">Falta actualizar <b>js/creditos.js</b> con <code>compareCreditOffers</code>.</div>`;
         return;
     }
 
@@ -2728,18 +4557,26 @@ const renderCreditCompareResults = () => {
     const aFee = parseMoneyInput(document.getElementById('ccmp-a-fee')?.value);
     const bFee = parseMoneyInput(document.getElementById('ccmp-b-fee')?.value);
 
-    const hasAnyOfferData = !!(aMonthsRaw || bMonthsRaw || aRateRaw || bRateRaw || aIns > 0 || bIns > 0 || aFee > 0 || bFee > 0);
+    renderRateUsuryLiveHint(document.getElementById('ccmp-a-rate-live-hint'), aRateRaw, document.getElementById('ccmp-a-rate-type')?.value || 'annual', 'consumo_ordinario', renderCreditCompareResults);
+    renderRateUsuryLiveHint(document.getElementById('ccmp-b-rate-live-hint'), bRateRaw, document.getElementById('ccmp-b-rate-type')?.value || 'annual', 'consumo_ordinario', renderCreditCompareResults);
 
-    const emptyHtml = `
-        <div class="sim-empty-state">
-            <span class="sim-empty-icon">${renderIcon('scale', 18)}</span>
-            <strong>Comparativa lista para calcular</strong>
-            <small>Ingresa el monto y completa las condiciones en <b>Entidad A</b> y <b>Entidad B</b> para descubrir cuál sale más económica.</small>
-        </div>
-    `;
+    const aReady = Boolean(aMonthsRaw && parseInt(aMonthsRaw, 10) >= 1 && aRateRaw !== '');
+    const bReady = Boolean(bMonthsRaw && parseInt(bMonthsRaw, 10) >= 1 && bRateRaw !== '');
 
-    if (principal <= 0 || !hasAnyOfferData) {
-        box.innerHTML = emptyHtml;
+    if (principal <= 0 || !aReady || !bReady) {
+        let helperMsg = 'Ingresa el <b>monto a cotizar</b> y completa el <b>plazo y tasa</b> tanto en <b>Entidad A</b> como en <b>Entidad B</b> para descubrir cuál cuesta menos.';
+        if (principal > 0 && aReady && !bReady) {
+            helperMsg = 'Entidad A lista ✓. Toca la pestaña <b>Entidad B</b> arriba e ingresa su plazo y tasa para comparar.';
+        } else if (principal > 0 && !aReady && bReady) {
+            helperMsg = 'Entidad B lista ✓. Toca la pestaña <b>Entidad A</b> arriba e ingresa su plazo y tasa para comparar.';
+        }
+        box.innerHTML = `
+            <div class="sim-empty-state">
+                <span class="sim-empty-icon">${renderIcon('scale', 18)}</span>
+                <strong>Comparativa lista para calcular</strong>
+                <small>${helperMsg}</small>
+            </div>
+        `;
         return;
     }
 
@@ -2749,7 +4586,8 @@ const renderCreditCompareResults = () => {
             name: document.getElementById('ccmp-a-name')?.value,
             periods: aMonthsRaw,
             rateType: document.getElementById('ccmp-a-rate-type')?.value,
-            rate: (aRateRaw || '0').replace(',', '.'),
+            rate: aRateRaw.replace(',', '.'),
+            amortMethod: document.getElementById('ccmp-a-amort')?.value || 'french',
             monthlyInsurance: aIns,
             upfrontFee: aFee
         },
@@ -2757,16 +4595,14 @@ const renderCreditCompareResults = () => {
             name: document.getElementById('ccmp-b-name')?.value,
             periods: bMonthsRaw,
             rateType: document.getElementById('ccmp-b-rate-type')?.value,
-            rate: (bRateRaw || '0').replace(',', '.'),
+            rate: bRateRaw.replace(',', '.'),
+            amortMethod: document.getElementById('ccmp-b-amort')?.value || 'french',
             monthlyInsurance: bIns,
             upfrontFee: bFee
         }
     });
 
-    if (!cmp.valid) {
-        box.innerHTML = emptyHtml;
-        return;
-    }
+    if (!cmp.valid) return;
 
     const escCmp = window.escapeHtml || ((s) => String(s ?? ''));
     const { resA, resB, winner, totalSavings, monthlyDiff, higherQuotaWarning } = cmp;
@@ -2782,7 +4618,12 @@ const renderCreditCompareResults = () => {
 
     const quotaNoteHtml = higherQuotaWarning ? `
         <div style="margin-top:5px; font-size:0.6875rem; color:var(--sem-alert); font-weight:600;">
-            Nota: ${safeWinName} cuesta menos en total, pero su cuota mensual es ${formatMoney(monthlyDiff)} más alta por el plazo.
+            Nota: ${safeWinName} cuesta menos en total, pero su cuota inicial es ${formatMoney(monthlyDiff)} más alta.
+        </div>
+    ` : '';
+    const crossoverHtml = cmp.crossoverMonth > 0 ? `
+        <div style="margin-top:5px; font-size:0.6875rem; color:var(--accent); font-weight:700;">
+            Punto de cruce: a partir del mes ${cmp.crossoverMonth}, ${safeWinName} recupera el costo inicial y pasa a ser más económica en desembolso acumulado.
         </div>
     ` : '';
 
@@ -2795,6 +4636,7 @@ const renderCreditCompareResults = () => {
                 <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:2px;">${bannerTitle}</strong>
                 <span style="font-size:0.7188rem; color:var(--text-muted);">${bannerSub}</span>
                 ${quotaNoteHtml}
+                ${crossoverHtml}
             </div>
         </div>
 
@@ -2807,8 +4649,8 @@ const renderCreditCompareResults = () => {
             <div class="pe-ia-row" style="display:block;">
                 <div style="font-size:0.6562rem; color:var(--text-muted); font-weight:600; margin-bottom:3px;">Cuota mensual</div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.8125rem; font-variant-numeric:tabular-nums;">
-                    <strong class="privacy-sensitive" style="white-space:nowrap; color:${resA.monthlyQuota <= resB.monthlyQuota ? 'var(--sem-income)' : 'var(--text-main)'};">${formatCompact(resA.monthlyQuota)}</strong>
-                    <strong class="privacy-sensitive" style="text-align:right; white-space:nowrap; color:${resB.monthlyQuota <= resA.monthlyQuota ? 'var(--sem-income)' : 'var(--text-main)'};">${formatCompact(resB.monthlyQuota)}</strong>
+                    <strong class="privacy-sensitive" style="white-space:nowrap; color:${resA.monthlyQuota <= resB.monthlyQuota ? 'var(--sem-income)' : 'var(--text-main)'};">${resA.amortMethod === 'german' ? `${formatCompact(resA.monthlyQuota)} → ${formatCompact(resA.lastMonthlyQuota)}` : formatCompact(resA.monthlyQuota)}</strong>
+                    <strong class="privacy-sensitive" style="text-align:right; white-space:nowrap; color:${resB.monthlyQuota <= resA.monthlyQuota ? 'var(--sem-income)' : 'var(--text-main)'};">${resB.amortMethod === 'german' ? `${formatCompact(resB.monthlyQuota)} → ${formatCompact(resB.lastMonthlyQuota)}` : formatCompact(resB.monthlyQuota)}</strong>
                 </div>
             </div>
 
@@ -2848,6 +4690,7 @@ const renderCreditCompareResults = () => {
         <button type="button" id="btn-ccmp-adopt-winner" class="btn btn-primary" style="width:100%;">
             + Crear préstamo con ${safeWinName}
         </button>
+        <div class="lumen-notice is-compact" role="note"><svg class="lumen-notice-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><div><b>Aviso referencial:</b> Comparativa matemática calculada únicamente con las condiciones digitadas manualmente. Verifica tasas, seguros, comisiones y condiciones contractuales oficiales con cada entidad.</div></div>
     `;
 
     box.querySelector('#btn-ccmp-adopt-winner')?.addEventListener('click', () => {
@@ -2862,8 +4705,6 @@ const renderCreditCompareResults = () => {
     });
 };
 
-
-
 globalThis.LumenViewSimuladores = Object.freeze({
     printReceivablesPdf: window.printReceivablesPdf,
     openReceivablesPdfPickerModal: window.openReceivablesPdfPickerModal,
@@ -2874,7 +4715,26 @@ globalThis.LumenViewSimuladores = Object.freeze({
     openSmartPurchaseModal: window.openSmartPurchaseModal,
     openCreditSimulatorModal: window.openCreditSimulatorModal,
     openCreditCompareModal: window.openCreditCompareModal,
+    injectPortfolioBuyoutEntryPoints,
     openPortfolioBuyoutModal: window.openPortfolioBuyoutModal,
+    openDebtRefinanceModal: window.openDebtRefinanceModal,
+    renderSfcTibcParamsUI: window.renderSfcTibcParamsUI,
     exportAccountantDianPackageCsv: window.exportAccountantDianPackageCsv,
     decryptAccountantLumenCsvFile: window.decryptAccountantLumenCsvFile
 });
+
+const _ensureSmartAdvisorsReady = () => {
+    setupSmartAdvisorsDrawer();
+    injectPortfolioBuyoutEntryPoints();
+    _bindAccountDetailRestructureHook();
+    _bindSfcTibcParamsEvents();
+    window.renderSfcTibcParamsUI?.();
+    window.syncLumenModeDomMarkers?.();
+    window.syncDrawerModeAccordions?.();
+};
+_ensureSmartAdvisorsReady();
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _ensureSmartAdvisorsReady, { once: true });
+}
+setTimeout(_ensureSmartAdvisorsReady, 500);
+window.addEventListener('lumen:mode-changed', _ensureSmartAdvisorsReady);
