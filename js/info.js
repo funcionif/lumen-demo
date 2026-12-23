@@ -1198,7 +1198,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
 (() => {
     'use strict';
 
-    const REQUIRED_LEGAL_VERSION = '2.3.1.1';
+    const REQUIRED_LEGAL_VERSION = '2.3.2';
     const LEGAL_ACCEPT_KEY = 'lumenLegalAcceptedVersion';
     const LEGAL_ACCEPT_AT_KEY = 'lumenLegalAcceptedAt';
     const MODAL_ID = 'lumen-legal-update-modal';
@@ -1254,7 +1254,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                         </span>
                         <div>
                             <h3 id="lumen-legal-update-title" style="margin:0; font-size:15.5px; line-height:1.25;">Actualizamos nuestras políticas</h3>
-                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 22 de diciembre de 2026</p>
+                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 23 de diciembre de 2026</p>
                         </div>
                     </div>
                 </div>
@@ -1451,7 +1451,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
         if (!fileUrl || typeof fetch !== 'function') return null;
 
         const sep = fileUrl.includes('?') ? '&' : '?';
-        const verParam = typeof APP_VERSION === 'string' ? encodeURIComponent(APP_VERSION) : '2.3.1';
+        const verParam = typeof APP_VERSION === 'string' ? encodeURIComponent(APP_VERSION) : '2.3.2';
         const res = await fetch(`${fileUrl}${sep}v=${verParam}`, { cache: 'no-cache' });
         if (!res.ok) return null;
 

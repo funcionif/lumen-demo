@@ -9227,7 +9227,7 @@ globalThis.LumenAppOmnimodal = Object.freeze({
 // FIX V2.3.1.1-r5: SINCRONIZACION DETERMINISTICA DE CUENTA DESTINO VS CATEGORIA
 // ============================================================
 (() => {
-    window.__LUMEN_BUILD__ = '2.3.1.1-r6';
+    window.__LUMEN_BUILD__ = '2.3.2-r13';
 
     const formatAccountTriggerMeta = (accId) => {
         if (!accId) return '';
