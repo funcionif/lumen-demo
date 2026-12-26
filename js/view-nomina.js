@@ -901,11 +901,7 @@ const openQuickIncomeModal = ({
             account: typeof getDefaultAccountId === 'function' ? getDefaultAccountId(true) : '',
             amount: chosenAmt > 0 ? chosenAmt : '',
             category: catStr,
-            description: finalDesc,
-            status: isFutureM ? 'pending' : 'closed',
-            subscriptionId: linkedSubscriptionId || null,
-            payrollPeriod: pCode
-        });
+            description: finalDesc, status: isFutureM ? 'pending' : 'closed', subscriptionId: linkedSubscriptionId || null, payrollPeriod: pCode, defaultMonth: targetM });
         return;
     }
     const qModal = document.getElementById('quick-income-modal');
@@ -3289,14 +3285,14 @@ const getNonSalaryItemsFromDOM = () => {
     const rows = document.querySelectorAll('#non-salary-items-list .non-salary-item-row');
     const items = [];
     rows.forEach((row, idx) => {
-        const name = (row.querySelector('.ns-item-name')?.value || '').trim() || `Concepto ${idx + 1}`;
+        const rawName = (row.querySelector('.ns-item-name')?.value || '').trim();
         const amount = parseCleanCOP(row.querySelector('.ns-item-amount')?.value);
         const month = row.querySelector('.ns-item-month')?.value || 'all';
         const taxable = !!row.querySelector('.ns-item-taxable')?.checked;
-        if (amount > 0 || name) {
+        if (amount > 0 || rawName.length > 0) {
             items.push({
                 id: row.dataset.itemId || `ns_${Date.now()}_${idx}`,
-                name,
+                name: rawName || `Concepto ${idx + 1}`,
                 amount,
                 month,
                 taxable
@@ -3365,10 +3361,10 @@ const createNonSalaryItemRowHTML = (item = {}) => {
     return `
         <div class="non-salary-item-row" data-item-id="${id}">
             <div class="ns-row-top">
-                <input type="text" class="ns-item-name" value="${name}" placeholder="Nombre (Ej. Prima extralegal)" aria-label="Nombre del concepto no salarial">
+                <input type="text" class="ns-item-name" value="${name}" placeholder="Concepto (Ej. Prima extralegal)" aria-label="Descripción del concepto no salarial" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
                 <button type="button" class="btn-remove-ns-item" title="Eliminar concepto" aria-label="Eliminar concepto">✕</button>
             </div>
-            <input type="text" class="ns-item-amount money-input" inputmode="decimal" value="${amountVal}" placeholder="Valor ($)" aria-label="Valor del concepto no salarial">
+            <input type="text" class="ns-item-amount money-input" inputmode="decimal" value="${amountVal}" placeholder="Valor ($)" aria-label="Valor del concepto no salarial" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
             <div class="ns-row-bottom">
                 <div class="ns-month-wrap">
                     <select class="ns-item-month" data-bento-compact="1" aria-label="Periodicidad o mes del concepto">
@@ -3431,7 +3427,19 @@ document.getElementById('btn-add-non-salary-item')?.addEventListener('click', ()
     list.insertAdjacentHTML('beforeend', createNonSalaryItemRowHTML({ name: '', amount: 0, month: 'all', taxable: true }));
     syncNonSalaryToggleBtnState(true);
     updateNonSalaryMonthSummaryBadge();
-    list.lastElementChild?.querySelector('.ns-item-name')?.focus();
+    const newRow = list.lastElementChild;
+    const nameInp = newRow?.querySelector('.ns-item-name');
+    requestAnimationFrame(() => {
+        const scroller = list.closest('.profile-body') || document.getElementById('profile-salary-view');
+        if (scroller && newRow) {
+            const targetTop = Math.max(0, newRow.offsetTop - 96);
+            try { scroller.scrollTo({ top: targetTop, behavior: 'smooth' }); } catch (_e) { scroller.scrollTop = targetTop; }
+        }
+        if (nameInp) {
+            try { nameInp.focus({ preventScroll: true }); } catch (_e) { try { nameInp.focus(); } catch (_e2) {} }
+        }
+        if ((window.scrollY || 0) !== 0) { try { window.scrollTo(0, 0); } catch (_e) {} }
+    });
 });
 
 document.getElementById('non-salary-items-list')?.addEventListener('click', (e) => {
@@ -4851,4 +4859,89 @@ window.addEventListener('lumen:vault-locked', () => {
         document.getElementById('lumen-tax-transition-modal')?.remove();
         document.getElementById('lumen-push-sim-2027')?.remove();
     });
+})();
+
+// === ADAPTADOR VISUAL-VIEWPORT TECLADO iOS EN #profile-modal (NOMINA / PERFIL) ===
+(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const isIosTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+    if (!isIosTouch || !window.visualViewport) return;
+
+    let profVvRaf = null;
+    const resetOrigin = () => {
+        if ((window.scrollY || 0) !== 0 || (document.documentElement?.scrollTop || 0) !== 0) {
+            try { window.scrollTo(0, 0); } catch (_e) {}
+            if (document.documentElement) document.documentElement.scrollTop = 0;
+            if (document.body) document.body.scrollTop = 0;
+        }
+    };
+
+    const clearProfVv = (modalEl) => {
+        if (!modalEl) return;
+        modalEl.removeAttribute("data-prof-vv");
+        modalEl.removeAttribute("data-prof-ios-kb");
+        modalEl.style.removeProperty("--prof-vv-top");
+        modalEl.style.removeProperty("--prof-vv-height");
+    };
+
+    const syncProfVv = () => {
+        profVvRaf = null;
+        const modalEl = document.getElementById("profile-modal");
+        if (!modalEl || modalEl.classList.contains("hidden")) {
+            clearProfVv(modalEl);
+            return;
+        }
+        const vv = window.visualViewport;
+        if (!vv) return;
+        const layoutH = window.innerHeight || document.documentElement?.clientHeight || vv.height;
+        const activeEl = document.activeElement;
+        const hasFocusedInput = Boolean(
+            activeEl && modalEl.contains(activeEl) &&
+            (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT")
+        );
+        const kbHeight = Math.max(0, layoutH - vv.height);
+        const kbOpen = hasFocusedInput && kbHeight > 95;
+
+        if (!kbOpen) {
+            clearProfVv(modalEl);
+            return;
+        }
+
+        resetOrigin();
+        modalEl.setAttribute("data-prof-vv", "1");
+        modalEl.setAttribute("data-prof-ios-kb", "1");
+        modalEl.style.setProperty("--prof-vv-top", `${Math.max(0, Math.round(vv.offsetTop))}px`);
+        modalEl.style.setProperty("--prof-vv-height", `${Math.max(240, Math.round(vv.height))}px`);
+
+        if (activeEl) {
+            const scroller = activeEl.closest(".profile-body, .profile-menu-list");
+            if (scroller) {
+                const sr = scroller.getBoundingClientRect();
+                const ir = activeEl.getBoundingClientRect();
+                if (ir.bottom > sr.bottom - 18 || ir.top < sr.top + 12) {
+                    const delta = (ir.top - sr.top) - Math.max(36, (sr.height * 0.32));
+                    scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+                }
+            }
+        }
+    };
+
+    const queueProfVv = () => {
+        if (profVvRaf) return;
+        profVvRaf = requestAnimationFrame(syncProfVv);
+    };
+
+    window.visualViewport.addEventListener("resize", queueProfVv, { passive: true });
+    window.visualViewport.addEventListener("scroll", queueProfVv, { passive: true });
+    document.addEventListener("focusin", (ev) => {
+        const pm = document.getElementById("profile-modal");
+        if (pm && !pm.classList.contains("hidden") && pm.contains(ev.target)) {
+            setTimeout(queueProfVv, 45);
+            setTimeout(queueProfVv, 180);
+        }
+    }, true);
+    document.addEventListener("focusout", () => {
+        setTimeout(queueProfVv, 80);
+    }, true);
 })();

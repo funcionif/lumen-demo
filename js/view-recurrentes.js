@@ -898,8 +898,11 @@ window.processSubscriptionPayment = (subId) => {
         }
     }
     financeData.transactions.push(createdRecTx);
+            if (!isInc && typeof window.ensureGmfTaxForClosedTx === 'function') {
+                window.ensureGmfTaxForClosedTx(createdRecTx, { dateObj: txDateObj, dateLabel: createdRecTx.date });
+            }
 
-    if (!isInc && sub.linkedAssetId && sub.linkedObligationId && Array.isArray(financeData.fixedAssets)) {
+            if (!isInc && sub.linkedAssetId && sub.linkedObligationId && Array.isArray(financeData.fixedAssets)) {
         const refAsset = financeData.fixedAssets.find(a => String(a.id) === String(sub.linkedAssetId));
         const refOb = refAsset?.annualObligations?.find(o => String(o.id) === String(sub.linkedObligationId));
         const createdSubTx = financeData.transactions[financeData.transactions.length - 1];

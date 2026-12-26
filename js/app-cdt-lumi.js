@@ -1273,6 +1273,22 @@ document.addEventListener('click', (e) => {
     });
 })();
 
+const resolveLumiMessageLevelMeta = (msg) => {
+    const id = String(msg?.intentId || '').trim();
+    const acts = Array.isArray(msg?.actions) ? msg.actions : [];
+    const hasDraftOrConfirm = id.startsWith('H-DRAFT-') || acts.some((a) => a && (a.cmd === 'openLumiDraftTxFlow' || a.cmd === 'confirmLumiAliasFlow'));
+    if (hasDraftOrConfirm) {
+        return { label: 'ACCIÓN · CONFIRMACIÓN REQUERIDA', cssClass: 'is-level-act' };
+    }
+    if (/^(?:H-14|H-15|H-22|H-ARB-|H-SIM-|H-SCENARIO-|H-CREDIT-SCORE-SIM|H-FX-PORTFOLIO|H-TAX-COMPARE-26-27|H-GOAL-PLAN)/.test(id)) {
+        return { label: 'SIMULACIÓN · ESCENARIO ESTIMADO', cssClass: 'is-level-sim' };
+    }
+    if (/^(?:H-01|H-02|H-03|H-04|H-05|H-06|H-07|H-08|H-09|H-10|H-66|H-HOWTO-GUIDE|H-ALIAS-|H-GUARD-READONLY|H-PROVENANCE-AUDIT)/.test(id)) {
+        return { label: 'CONVERSACIÓN · GUÍA LOCAL', cssClass: 'is-level-chat' };
+    }
+    return { label: 'ANÁLISIS · DATOS REALES', cssClass: 'is-level-analysis' };
+};
+
 const buildLumiMessageNode = (msg, isLastItem, allowActions = false) => {
     const row = document.createElement('div');
     row.className = `lumi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-lumi'}`;
@@ -1285,8 +1301,17 @@ const buildLumiMessageNode = (msg, isLastItem, allowActions = false) => {
         return row;
     }
 
+    const lvl = resolveLumiMessageLevelMeta(msg);
     const bubble = document.createElement('div');
-    bubble.className = 'lumi-bubble-lumi';
+    bubble.className = `lumi-bubble-lumi ${lvl.cssClass}`;
+
+    const kickerEl = document.createElement('div');
+    kickerEl.className = 'lumi-c-msg-kicker';
+    kickerEl.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
+    const kickerTxt = document.createElement('span');
+    kickerTxt.textContent = lvl.label;
+    kickerEl.appendChild(kickerTxt);
+    const ttsBtn = document.createElement("button"); ttsBtn.type = "button"; ttsBtn.className = "lumi-c-tts-btn"; ttsBtn.title = "Escuchar respuesta"; ttsBtn.setAttribute("aria-label", "Escuchar respuesta"); ttsBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>'; ttsBtn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); window.LumiEvolution?.speakLumiText?.(msg.title || "Lumi", msg.answer || "", { forceManual: true }); }); kickerEl.appendChild(ttsBtn);
 
     const titleEl = document.createElement('strong');
     titleEl.className = 'lumi-bubble-title';
@@ -1296,10 +1321,24 @@ const buildLumiMessageNode = (msg, isLastItem, allowActions = false) => {
     bodyEl.className = 'lumi-bubble-body';
     bodyEl.innerHTML = sanitizeLumiHtml(msg.answer || '');
 
+    bubble.appendChild(kickerEl);
     bubble.appendChild(titleEl);
     bubble.appendChild(bodyEl);
 
     const hasQuickOptions = isLastItem && Array.isArray(msg.quickOptions) && msg.quickOptions.length > 0;
+    const hasActions = allowActions && Array.isArray(msg.actions) && msg.actions.length > 0;
+
+    if (hasActions) {
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'lumi-action-bar';
+        msg.actions.slice(0, 2).forEach((act) => {
+            const actBtn = buildSafeLumiActionButton(act);
+            if (actBtn) actionsWrap.appendChild(actBtn);
+        });
+        if (actionsWrap.childElementCount > 0) {
+            bubble.appendChild(actionsWrap);
+        }
+    }
     if (hasQuickOptions) {
         const optsWrap = document.createElement('div');
         optsWrap.className = 'lumi-quick-options';
@@ -1312,16 +1351,6 @@ const buildLumiMessageNode = (msg, isLastItem, allowActions = false) => {
             optsWrap.appendChild(optBtn);
         });
         bubble.appendChild(optsWrap);
-    } else if (allowActions && Array.isArray(msg.actions) && msg.actions.length > 0) {
-        const actionsWrap = document.createElement('div');
-        actionsWrap.className = 'lumi-action-bar';
-        msg.actions.slice(0, 2).forEach((act) => {
-            const actBtn = buildSafeLumiActionButton(act);
-            if (actBtn) actionsWrap.appendChild(actBtn);
-        });
-        if (actionsWrap.childElementCount > 0) {
-            bubble.appendChild(actionsWrap);
-        }
     }
 
     row.appendChild(bubble);
@@ -1382,6 +1411,7 @@ window.addEventListener('lumen:vault-locked', () => {
 const renderAssistantReply = (question) => {
     if (isLumiVaultBlocked() || typeof window.askLumi !== 'function') return;
     const res = window.askLumi(question);
+    if (window._lumiNextTurnFromVoice) { window._lumiNextTurnFromVoice = false; window.LumiEvolution?.speakLumiText?.(res?.title || "Lumi", res?.answer || "", { forceManual: false }); }
     const threadEl = document.getElementById('lumen-assistant-thread');
 
     if (threadEl && typeof window.LumiEngine?.getHistory === 'function') {
@@ -1484,7 +1514,13 @@ document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) 
     if (!input || !input.value.trim()) return;
     const question = input.value;
     input.value = '';
-    scheduleLumiQuestion(question, 220);
+    if (typeof window.foldLumiComposerBar === "function") {
+        window.foldLumiComposerBar();
+    } else {
+        try { input.blur(); } catch (_e) {}
+    }
+    if (typeof restoreWindowViewportOrigin === "function") setTimeout(restoreWindowViewportOrigin, 70);
+    scheduleLumiQuestion(question, 180);
 });
 
 (() => {
@@ -2113,7 +2149,7 @@ const detectActiveLumiContext = () => {
     return 'home';
 };
 
-const syncLumiContextualChips = () => {
+let syncLumiContextualChips = () => {
     const activeMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
     const rawCtx = detectActiveLumiContext();
     const hasActiveCdt = typeof getCDTPortfolioInsights === 'function' && getCDTPortfolioInsights().cantidadActivos > 0;
@@ -2340,15 +2376,21 @@ const isLumiVaultBlocked = () => Boolean(
 );
 
 // ============================================================
-// SUBVISTA MI PERFIL: COPILOTO LUMI (FUNCIONES OPCIONALES)
+// SUBVISTA MI PERFIL: COPILOTO LUMI (PREFERENCIAS, MEMORIA Y ALIAS)
 // ============================================================
 (() => {
     const LUMI_PREF_MAP = Object.freeze({
-        fab: { prop: 'showLumiFab', minRank: 1, toggleId: 'pref-lumi-show-fab' },
-        suggestions: { prop: 'showLumiSuggestions', minRank: 1, toggleId: 'pref-lumi-show-suggestions' },
-        liveTips: { prop: 'showLumiLiveTips', minRank: 1, toggleId: 'pref-lumi-live-tips' },
-        dailyPulse: { prop: 'showLumiDailyPulse', minRank: 2, toggleId: 'pref-lumi-daily-pulse' },
-        healthNba: { prop: 'showHealthNba', minRank: 3, toggleId: 'pref-lumi-health-nba' }
+        fab:         { prop: 'showLumiFab',         minRank: 1, defaultVal: true,  toggleId: 'pref-lumi-show-fab' },
+        suggestions: { prop: 'showLumiSuggestions', minRank: 1, defaultVal: true,  toggleId: 'pref-lumi-show-suggestions' },
+        charts:      { prop: 'showLumiCharts',      minRank: 2, defaultVal: true,  toggleId: 'pref-lumi-show-charts' },
+        voice:       { prop: 'showLumiVoice',       minRank: 1, defaultVal: true,  toggleId: 'pref-lumi-show-voice' },
+        liveTips:    { prop: 'showLumiLiveTips',    minRank: 1, defaultVal: true,  toggleId: 'pref-lumi-live-tips' },
+        dailyPulse:  { prop: 'showLumiDailyPulse',  minRank: 2, defaultVal: true,  toggleId: 'pref-lumi-daily-pulse' },
+        healthNba:   { prop: 'showHealthNba',       minRank: 3, defaultVal: true,  toggleId: 'pref-lumi-health-nba' },
+        drafts:      { prop: 'enableLumiDrafts',    minRank: 1, defaultVal: true,  toggleId: 'pref-lumi-enable-drafts' },
+        clearOnClose:{ prop: 'clearLumiOnClose',    minRank: 1, defaultVal: false, toggleId: 'pref-lumi-clear-on-close', excludeFromCount: true },
+        speakReplies:{ prop: 'speakLumiReplies',    minRank: 1, defaultVal: false, toggleId: 'pref-lumi-speak-replies',  excludeFromCount: true },
+        pdfVerdict:  { prop: 'showLumiPdfVerdict',  minRank: 2, defaultVal: true,  toggleId: 'pref-lumi-pdf-verdict' }
     });
 
     const getModeRank = () => {
@@ -2356,16 +2398,35 @@ const isLumiVaultBlocked = () => Boolean(
         return m === 'essential' ? 1 : (m === 'intermediate' ? 2 : 3);
     };
 
+    const persistFinancePrefs = () => {
+        if (typeof financeData === 'undefined' || !financeData) return;
+        if (typeof saveData === 'function') {
+            try { saveData(); return; } catch (_e) {}
+        }
+        try {
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+        } catch (_e) {}
+    };
+
     const ensureLumiPrefsStyle = () => {
-        if (document.getElementById('lumen-lumi-prefs-style')) return;
-        const st = document.createElement('style');
-        st.id = 'lumen-lumi-prefs-style';
+        let st = document.getElementById('lumen-lumi-prefs-style');
+        if (!st) {
+            st = document.createElement('style');
+            st.id = 'lumen-lumi-prefs-style';
+            document.head?.appendChild(st);
+        }
         st.textContent = `
-            } else if (key === 'liveTips') {
-                if (!nextVal) window.purgeAllLiveTipsDom?.();
-                else window.scheduleTxLiveTipsUpdate?.(true);
+            body.lumi-hide-fab:not(.lumi-coachmarks-running) #btn-open-lumi {
+                display: none !important;
             }
             body.lumi-hide-suggestions #lumen-suggestions-wrap {
+                display: none !important;
+            }
+            body.lumi-hide-charts #lumen-assistant-modal .lumi-viz-card {
+                display: none !important;
+            }
+            body.lumi-hide-voice #btn-lumi-dock-mic,
+            body.lumi-hide-voice #btn-lumi-inline-mic {
                 display: none !important;
             }
             body.lumi-hide-live-tips .lumi-quincena-tip,
@@ -2375,14 +2436,37 @@ const isLumiVaultBlocked = () => Boolean(
                 display: none !important;
             }
         `;
-        document.head?.appendChild(st);
     };
 
     window.isLumiPrefEnabled = (key) => {
         const meta = LUMI_PREF_MAP[key];
         if (!meta) return true;
-        if (typeof financeData === 'undefined' || !financeData) return true;
-        return financeData.preferences?.[meta.prop] !== false;
+        if (typeof financeData === 'undefined' || !financeData) return meta.defaultVal;
+        const rawVal = financeData.preferences?.[meta.prop];
+        if (typeof rawVal === 'boolean') return rawVal;
+        return meta.defaultVal;
+    };
+
+    window.getLumiDefaultView = () => {
+        const v = (typeof financeData !== 'undefined' && financeData?.preferences?.lumiDefaultView) || 'foco';
+        return v === 'hilo' ? 'hilo' : 'foco';
+    };
+
+    window.setLumiDefaultView = (viewMode, options = {}) => {
+        if (isLumiVaultBlocked()) return;
+        if (typeof financeData === 'undefined' || !financeData) return;
+        if (!financeData.preferences || typeof financeData.preferences !== 'object' || Array.isArray(financeData.preferences)) {
+            financeData.preferences = {};
+        }
+        financeData.preferences.lumiDefaultView = viewMode === 'hilo' ? 'hilo' : 'foco';
+        persistFinancePrefs();
+        window.syncLumiPrefsUI?.();
+        if (!options.silent) {
+            const hist = typeof window.LumiEngine?.getHistory === 'function' ? window.LumiEngine.getHistory() : [];
+            if (hist.length === 0 && typeof window.setLumiConsoleView === "function") {
+                window.setLumiConsoleView(financeData.preferences.lumiDefaultView, 0);
+            }
+        }
     };
 
     const applyLumiBodyPrefClasses = () => {
@@ -2390,7 +2474,70 @@ const isLumiVaultBlocked = () => Boolean(
         if (!document.body) return;
         document.body.classList.toggle('lumi-hide-fab', !window.isLumiPrefEnabled('fab'));
         document.body.classList.toggle('lumi-hide-suggestions', !window.isLumiPrefEnabled('suggestions'));
+        document.body.classList.toggle('lumi-hide-charts', !window.isLumiPrefEnabled('charts'));
+        document.body.classList.toggle('lumi-hide-voice', !window.isLumiPrefEnabled('voice'));
         document.body.classList.toggle('lumi-hide-live-tips', !window.isLumiPrefEnabled('liveTips'));
+    };
+
+    const renderLumiCommitmentsSettingsList = () => {
+        const box = document.getElementById('lumi-commitments-settings-list'), pill = document.getElementById('lumi-commitments-count-pill');
+        if (!box) return;
+        const list = window.LumiEvolution?.readCommitments?.() || [];
+        if (pill) pill.textContent = list.length === 1 ? "1 activo" : `${list.length} activos`;
+        box.innerHTML = "";
+        if (!list.length) { const s = document.createElement("small"); s.style.cssText = "display:block;font-size:0.7188rem;color:var(--text-muted);line-height:1.42;"; s.textContent = "Sin metas fijadas. Ejemplo en el chat: \u201cAcordemos ahorrar 300.000 este mes\u201d."; box.appendChild(s); return; }
+        list.forEach((c) => {
+            const st = window.LumiEvolution.evaluateCommitmentProgress(c);
+            const r = document.createElement("div"); r.className = "lumi-alias-item";
+            const cp = document.createElement("div"); cp.style.cssText = "min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+            const b = document.createElement("strong"); b.textContent = st.label; cp.appendChild(b); cp.appendChild(document.createTextNode(` \u00b7 ${st.pct}%`));
+            const d = document.createElement("button"); d.type = "button"; d.className = "lumi-alias-del-btn"; d.setAttribute("data-lumi-del-commitment", String(c.id)); d.textContent = "\u2715";
+            r.appendChild(cp); r.appendChild(d); box.appendChild(r);
+        });
+    };
+
+    const renderLumiAliasesSettingsList = () => {
+        const listBox = document.getElementById('lumi-aliases-settings-list');
+        const badgeEl = document.getElementById('lumi-aliases-count-pill');
+        if (!listBox) return;
+        const rawMap = (typeof financeData !== 'undefined' && financeData?.lumiAliases && typeof financeData.lumiAliases === 'object' && !Array.isArray(financeData.lumiAliases))
+            ? financeData.lumiAliases
+            : {};
+        const entries = Object.entries(rawMap).filter(([k, v]) => k && v && typeof v === "object" && (v.targetName || v.alias));
+        if (badgeEl) {
+            badgeEl.textContent = entries.length === 1 ? "1 guardado" : `${entries.length} guardados`;
+        }
+        listBox.innerHTML = "";
+        if (entries.length === 0) {
+            const empty = document.createElement('small');
+            empty.style.cssText = 'display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.42;';
+            empty.textContent = "Aún no has guardado apodos. Ejemplo en el chat: “Cuando diga la azul me refiero a Visa Clásica”.";
+            listBox.appendChild(empty);
+            return;
+        }
+        entries.forEach(([aliasKey, info]) => {
+            const row = document.createElement('div');
+            row.className = 'lumi-alias-item';
+            const copy = document.createElement('div');
+            copy.style.cssText = 'min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+            const b = document.createElement('strong');
+            b.textContent = `“${String(info.alias || aliasKey)}”`;
+            const arrow = document.createTextNode(` → ${String(info.targetName || '')}`);
+            copy.appendChild(b);
+            copy.appendChild(arrow);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'lumi-alias-del-btn';
+            delBtn.setAttribute('data-lumi-del-alias', String(aliasKey));
+            delBtn.setAttribute('aria-label', `Eliminar alias ${String(info.alias || aliasKey)}`);
+            delBtn.title = 'Eliminar alias';
+            delBtn.textContent = '✕';
+
+            row.appendChild(copy);
+            row.appendChild(delBtn);
+            listBox.appendChild(row);
+        });
     };
 
     window.syncLumiPrefsUI = () => {
@@ -2408,11 +2555,21 @@ const isLumiVaultBlocked = () => Boolean(
             const row = document.querySelector(`[data-lumi-pref-row="${key}"]`);
             if (row) row.classList.toggle('hidden', rank < meta.minRank);
 
-            if (rank >= meta.minRank) {
+            if (!meta.excludeFromCount && rank >= meta.minRank) {
                 totalAvailable += 1;
                 if (enabled) activeCount += 1;
             }
         });
+
+        const defView = window.getLumiDefaultView();
+        document.querySelectorAll("[data-lumi-def-view]").forEach((btn) => {
+            const isAct = btn.getAttribute("data-lumi-def-view") === defView;
+            btn.classList.toggle("is-active", isAct);
+            btn.setAttribute("aria-pressed", isAct ? "true" : "false");
+        });
+
+        renderLumiAliasesSettingsList();
+        renderLumiCommitmentsSettingsList();
 
         const pillEl = document.getElementById('menu-lumi-pill');
         if (pillEl && totalAvailable > 0) {
@@ -2422,8 +2579,8 @@ const isLumiVaultBlocked = () => Boolean(
 
         const subEl = document.getElementById('menu-lumi-sub');
         if (subEl) {
-            const fabTxt = window.isLumiPrefEnabled('fab') ? 'Botón visible' : 'Botón oculto';
-            subEl.textContent = `${fabTxt} · ${activeCount} de ${totalAvailable} ayudas activas`;
+            const fabTxt = window.isLumiPrefEnabled('fab') ? 'Acceso visible' : 'Acceso oculto';
+            subEl.textContent = `${fabTxt} · ${activeCount} de ${totalAvailable} funciones activas`;
         }
     };
 
@@ -2437,10 +2594,7 @@ const isLumiVaultBlocked = () => Boolean(
         }
         const nextVal = Boolean(enabled);
         financeData.preferences[meta.prop] = nextVal;
-        try {
-            localStorage.setItem('myFinances', JSON.stringify(financeData));
-        } catch (_) {}
-
+        persistFinancePrefs();
         window.syncLumiPrefsUI();
 
         if (!options.silent) {
@@ -2450,6 +2604,13 @@ const isLumiVaultBlocked = () => Boolean(
                 window.renderHealthNextBestAction(mId, snap);
             } else if (key === 'dailyPulse' && typeof window.updateDashboard === 'function') {
                 window.updateDashboard();
+            } else if (key === 'liveTips') {
+                if (!nextVal) window.purgeAllLiveTipsDom?.();
+                else window.scheduleTxLiveTipsUpdate?.(true);
+            } else if (key === 'voice' && !nextVal) {
+                window.stopLumiVoiceCapture?.(true);
+            } else if (key === 'fab') {
+                requestAnimationFrame(() => { try { window.dispatchEvent(new Event('resize')); } catch (_e) {} });
             }
         }
     };
@@ -2509,11 +2670,11 @@ const isLumiVaultBlocked = () => Boolean(
                     </span>
                     <div class="profile-menu-text">
                         <strong>Copiloto Lumi</strong>
-                        <small id="menu-lumi-sub">Botón flotante, sugerencias y ayudas proactivas</small>
+                        <small id="menu-lumi-sub">Acceso, voz, borradores y ayudas proactivas</small>
                     </div>
                 </div>
                 <div class="profile-row-end">
-                    <span id="menu-lumi-pill" class="profile-row-pill is-accent">5/5</span>
+                    <span id="menu-lumi-pill" class="profile-row-pill is-accent">8/8</span>
                     <span class="profile-menu-arrow" aria-hidden="true">›</span>
                 </div>
             `;
@@ -2527,89 +2688,161 @@ const isLumiVaultBlocked = () => Boolean(
         if (!document.getElementById('profile-lumi-view')) {
             const view = document.createElement('div');
             view.id = 'profile-lumi-view';
-        view.className = 'profile-body hidden';
-        view.innerHTML = `
-            <div class="pe-ab-hero-card" style="margin-bottom:16px;">
-                <div style="display:flex; align-items:flex-start; gap:12px;">
-                    <span class="lumi-icon-container" style="width:38px; height:38px; border-radius:12px; flex-shrink:0; margin-top:1px;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-                    </span>
-                    <div style="min-width:0; flex:1;">
-                        <strong style="display:block; font-size:0.9063rem; font-weight:800; color:var(--text-main); margin-bottom:2px; line-height:1.25;">Local y bajo tu control</strong>
-                        <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">Lumi analiza tus cifras en tu dispositivo, sin servidores externos. Elige qué ayudas automáticas quieres ver.</small>
+            view.className = 'profile-body hidden';
+            view.innerHTML = `
+                <div class="pe-ab-hero-card" style="margin-bottom:16px;">
+                    <div style="display:flex; align-items:flex-start; gap:12px;">
+                        <span class="lumi-icon-container" style="width:38px; height:38px; border-radius:12px; flex-shrink:0; margin-top:1px;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                        </span>
+                        <div style="min-width:0; flex:1;">
+                            <strong style="display:block; font-size:0.9063rem; font-weight:800; color:var(--text-main); margin-bottom:2px; line-height:1.25;">Local y bajo tu control</strong>
+                            <small style="display:block; font-size:0.7188rem; color:var(--text-muted); line-height:1.42;">Lumi analiza tus cifras en tu dispositivo, sin servidores externos. Personaliza su vista, memoria y ayudas automáticas.</small>
+                        </div>
                     </div>
+                    <button type="button" id="btn-open-lumi-from-profile" class="btn btn-primary" style="width:100%; min-height:40px; padding:9px 14px; border-radius:12px; font-size:0.8125rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                        <span>Abrir Copiloto Lumi</span>
+                    </button>
+                    <button type="button" id="btn-reset-lumi-prefs" class="hidden" aria-hidden="true" tabindex="-1">Restaurar</button>
                 </div>
-                <button type="button" id="btn-open-lumi-from-profile" class="btn btn-primary" style="width:100%; min-height:40px; padding:9px 14px; border-radius:12px; font-size:0.8125rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-                    <span>Abrir chat con Lumi</span>
-                </button>
-                <button type="button" id="btn-reset-lumi-prefs" class="hidden" aria-hidden="true" tabindex="-1">Restaurar</button>
-            </div>
 
-            <div class="pe-stack">
-                <section class="pe-section" aria-label="Acceso y conversación">
-                    <div class="pe-section-head">
-                        <span class="pe-section-label">
-                            <span class="pe-sec-icon" style="background:rgba(59,130,246,0.14); color:#3b82f6;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <div class="pe-stack">
+                    <section class="pe-section" aria-label="Acceso y conversación">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(59,130,246,0.14); color:#3b82f6;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                </span>
+                                <span>Acceso y conversación</span>
                             </span>
-                            <span>Acceso y conversación</span>
-                        </span>
-                    </div>
-                    <div class="pe-flat-list">
-                        <div class="switch-row pe-flat-row" data-lumi-pref-row="fab">
-                            <div>
-                                <strong>Botón flotante en pantalla</strong>
-                                <small>Muestra el acceso directo de Lumi en la esquina inferior</small>
-                            </div>
-                            <label class="switch"><input type="checkbox" id="pref-lumi-show-fab" data-lumi-pref-key="fab" checked><span class="slider"></span></label>
                         </div>
-                        <div class="switch-row pe-flat-row" data-lumi-pref-row="suggestions">
-                            <div>
-                                <strong>Preguntas sugeridas en el chat</strong>
-                                <small>Muestra chips contextuales según el módulo abierto</small>
+                        <div class="pe-flat-list">
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="fab">
+                                <div>
+                                    <strong>Acceso a Lumi en barra inferior</strong>
+                                    <small>Muestra el botón de Lumi junto a la navegación principal</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-show-fab" data-lumi-pref-key="fab" checked><span class="slider"></span></label>
                             </div>
-                            <label class="switch"><input type="checkbox" id="pref-lumi-show-suggestions" data-lumi-pref-key="suggestions" checked><span class="slider"></span></label>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="defaultView">
+                                <div>
+                                    <strong>Vista inicial al abrir</strong>
+                                    <small>Elige entre el pulso ejecutivo (Foco) o ir directo al chat (Hilo)</small>
+                                </div>
+                                <div class="lumi-pref-seg" role="group" aria-label="Vista inicial de Lumi">
+                                    <button type="button" class="lumi-pref-seg-btn is-active" data-lumi-def-view="foco">Foco</button>
+                                    <button type="button" class="lumi-pref-seg-btn" data-lumi-def-view="hilo">Hilo</button>
+                                </div>
+                            </div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="suggestions">
+                                <div>
+                                    <strong>Preguntas sugeridas en el chat</strong>
+                                    <small>Muestra chips contextuales según el módulo abierto</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-show-suggestions" data-lumi-pref-key="suggestions" checked><span class="slider"></span></label>
+                            </div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="charts" data-min-mode="intermediate">
+                                <div>
+                                    <strong>Gráficos integrados en respuestas</strong>
+                                    <small>Barras comparativas y visualizaciones en análisis y arbitrajes</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-show-charts" data-lumi-pref-key="charts" checked><span class="slider"></span></label>
+                            </div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="speakReplies"><div><strong>Lectura en voz alta de respuestas</strong><small>Lee respuestas al hablar por micr\u00f3fono (se silencia en Modo Privacidad)</small></div><label class="switch"><input type="checkbox" id="pref-lumi-speak-replies" data-lumi-pref-key="speakReplies"><span class="slider"></span></label></div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="pdfVerdict" data-min-mode="intermediate"><div><strong>Dictamen ejecutivo en reportes PDF</strong><small>Incluye s\u00edntesis de 3 hallazgos de Lumi en Resumen del Mes e impresi\u00f3n PDF</small></div><label class="switch"><input type="checkbox" id="pref-lumi-pdf-verdict" data-lumi-pref-key="pdfVerdict" checked><span class="slider"></span></label></div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="voice">
+                                <div>
+                                    <strong>Entrada por voz en el compositor</strong>
+                                    <small>Muestra el micrófono para hablarle directamente a Lumi</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-show-voice" data-lumi-pref-key="voice" checked><span class="slider"></span></label>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
 
-                <section class="pe-section pe-tax-sec-divider" aria-label="Sugerencias proactivas">
-                    <div class="pe-section-head">
-                        <span class="pe-section-label">
-                            <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                    <section class="pe-section pe-tax-sec-divider" aria-label="Sugerencias proactivas">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(139,92,246,0.14); color:#8b5cf6;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+                                </span>
+                                <span>Sugerencias proactivas</span>
                             </span>
-                            <span>Sugerencias proactivas</span>
-                        </span>
-                    </div>
-                    <div class="pe-flat-list">
-                        <div class="switch-row pe-flat-row" data-lumi-pref-row="liveTips">
-                            <div>
-                                <strong>Tips en vivo en formularios</strong>
-                                <small>Avisos de quincena, flujo y abonos al registrar o presupuestar</small>
-                            </div>
-                            <label class="switch"><input type="checkbox" id="pref-lumi-live-tips" data-lumi-pref-key="liveTips" checked><span class="slider"></span></label>
                         </div>
-                        <div class="switch-row pe-flat-row" data-lumi-pref-row="dailyPulse" data-min-mode="intermediate">
-                            <div>
-                                <strong>Pulso del Día en Inicio</strong>
-                                <small>Alertas tempranas de liquidez, vencimientos y sobrante mensual</small>
+                        <div class="pe-flat-list">
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="liveTips">
+                                <div>
+                                    <strong>Tips en vivo en formularios</strong>
+                                    <small>Avisos de quincena, flujo y abonos al registrar o presupuestar</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-live-tips" data-lumi-pref-key="liveTips" checked><span class="slider"></span></label>
                             </div>
-                            <label class="switch"><input type="checkbox" id="pref-lumi-daily-pulse" data-lumi-pref-key="dailyPulse" checked><span class="slider"></span></label>
-                        </div>
-                        <div class="switch-row pe-flat-row" data-lumi-pref-row="healthNba" data-min-mode="expert">
-                            <div>
-                                <strong>«Siguiente mejor acción» en Salud Financiera</strong>
-                                <small>Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="dailyPulse" data-min-mode="intermediate">
+                                <div>
+                                    <strong>Pulso del Día en Inicio</strong>
+                                    <small>Alertas tempranas de liquidez, vencimientos y sobrante mensual</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-daily-pulse" data-lumi-pref-key="dailyPulse" checked><span class="slider"></span></label>
                             </div>
-                            <label class="switch"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="healthNba" data-min-mode="expert">
+                                <div>
+                                    <strong>«Siguiente mejor acción» en Salud Financiera</strong>
+                                    <small>Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>
+                            </div>
                         </div>
-                    </div>
-                </section>
-            </div>
-        `;
-        modalContent.appendChild(view);
+                    </section>
+
+                    <section class="pe-section pe-tax-sec-divider" aria-label="Inteligencia, memoria y acciones">
+                        <div class="pe-section-head">
+                            <span class="pe-section-label">
+                                <span class="pe-sec-icon" style="background:rgba(16,185,129,0.14); color:#10b981;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>
+                                </span>
+                                <span>Inteligencia, memoria y acciones</span>
+                            </span>
+                        </div>
+                        <div class="pe-flat-list">
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="drafts">
+                                <div>
+                                    <strong>Preparar borradores desde el chat</strong>
+                                    <small>Prellena el formulario (+) al dictar gastos o ingresos; apágalo para modo solo consulta</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-enable-drafts" data-lumi-pref-key="drafts" checked><span class="slider"></span></label>
+                            </div>
+                            <div class="switch-row pe-flat-row" data-lumi-pref-row="clearOnClose">
+                                <div>
+                                    <strong>Borrar conversación al cerrar Lumi</strong>
+                                    <small>Limpia el hilo y escenarios en RAM cada vez que sales de la ventana de Lumi</small>
+                                </div>
+                                <label class="switch"><input type="checkbox" id="pref-lumi-clear-on-close" data-lumi-pref-key="clearOnClose"><span class="slider"></span></label>
+                            </div>
+                        </div>
+
+                        <div class="lumi-aliases-card" style="margin-bottom:8px;">
+                            <div class="lumi-aliases-head">
+                                <div><strong style="display:block;font-size:0.8125rem;font-weight:800;color:var(--text-main);">Mis compromisos activos</strong><small style="display:block;font-size:0.6875rem;color:var(--text-muted);">Objetivos cifrados en tu b\u00f3veda local</small></div>
+                                <span id="lumi-commitments-count-pill" class="profile-row-pill">0 activos</span>
+                            </div>
+                            <div id="lumi-commitments-settings-list" class="lumi-aliases-list"></div>
+                        </div>
+                        <div class="lumi-aliases-card">
+                            <div class="lumi-aliases-head">
+                                <div>
+                                    <strong style="display:block; font-size:0.8125rem; font-weight:800; color:var(--text-main);">Mis alias personalizados</strong>
+                                    <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">Apodos de cuentas, tarjetas o rubros aprendidos por Lumi</small>
+                                </div>
+                                <span id="lumi-aliases-count-pill" class="profile-row-pill">0 guardados</span>
+                            </div>
+                            <div id="lumi-aliases-settings-list" class="lumi-aliases-list"></div>
+                            <button type="button" id="btn-lumi-purge-ram-now" class="btn btn-secondary" style="width:100%; min-height:36px; padding:7px 12px; border-radius:10px; font-size:0.75rem; font-weight:700;">Limpiar memoria de sesión ahora</button>
+                        </div>
+                    </section>
+                </div>
+            `;
+            modalContent.appendChild(view);
 
             const syncLumiHeaderTitle = () => {
                 if (!view.classList.contains('hidden')) {
@@ -2632,6 +2865,40 @@ const isLumiVaultBlocked = () => Boolean(
                 window.setLumiPrefEnabled(key, Boolean(inp.checked));
             });
 
+            view.addEventListener('click', (ev) => {
+                if (isLumiVaultBlocked()) return;
+
+                const defViewBtn = ev.target.closest('[data-lumi-def-view]');
+                if (defViewBtn) {
+                    ev.preventDefault();
+                    window.setLumiDefaultView(defViewBtn.getAttribute('data-lumi-def-view'));
+                    return;
+                }
+
+                const delCommBtn = ev.target.closest('[data-lumi-del-commitment]');
+                if (delCommBtn) { ev.preventDefault(); window.LumiEvolution?.deleteCommitmentById?.(delCommBtn.getAttribute('data-lumi-del-commitment')); renderLumiCommitmentsSettingsList(); (window.showLumenToast || window.showToast)?.('Compromiso eliminado', 'success'); return; }
+                const delAliasBtn = ev.target.closest('[data-lumi-del-alias]');
+                if (delAliasBtn) {
+                    ev.preventDefault();
+                    const aliasKey = delAliasBtn.getAttribute('data-lumi-del-alias');
+                    if (aliasKey && financeData?.lumiAliases && typeof financeData.lumiAliases === "object") {
+                        delete financeData.lumiAliases[aliasKey];
+                        persistFinancePrefs();
+                        renderLumiAliasesSettingsList();
+                        (window.showLumenToast || window.showToast)?.('Alias eliminado', 'success');
+                    }
+                    return;
+                }
+
+                if (ev.target.closest('#btn-lumi-purge-ram-now')) {
+                    ev.preventDefault();
+                    cancelPendingLumiReply(true);
+                    window.LumiEngine?.clearSession?.();
+                    resetLumiThreadUi(true);
+                    (window.showLumenToast || window.showToast)?.('Memoria de sesión de Lumi limpiada', 'success');
+                }
+            });
+
             view.querySelector('#btn-open-lumi-from-profile')?.addEventListener('click', () => {
                 if (isLumiVaultBlocked()) return;
                 profModal.classList.add('hidden');
@@ -2640,10 +2907,13 @@ const isLumiVaultBlocked = () => Boolean(
 
             view.querySelector('#btn-reset-lumi-prefs')?.addEventListener('click', () => {
                 if (isLumiVaultBlocked()) return;
-                Object.keys(LUMI_PREF_MAP).forEach((k) => window.setLumiPrefEnabled(k, true, { silent: true }));
+                Object.keys(LUMI_PREF_MAP).forEach((k) => {
+                    window.setLumiPrefEnabled(k, LUMI_PREF_MAP[k].defaultVal, { silent: true });
+                });
+                window.setLumiDefaultView('foco', { silent: true });
                 if (typeof window.updateDashboard === 'function') window.updateDashboard();
                 if (typeof window.renderHealthNextBestAction === 'function') window.renderHealthNextBestAction();
-                window.showLumenToast?.('Opciones de Lumi restauradas', 'success');
+                (window.showLumenToast || window.showToast)?.('Opciones de Lumi restauradas', 'success');
             });
         }
 
@@ -2741,57 +3011,422 @@ const isLumiVaultBlocked = () => Boolean(
     }
 })();
 
-const renderLumiWelcomeCard = () => {
-    const box = document.getElementById('lumen-assistant-response');
-    if (!box) return;
-    let firstName = '';
+let activeLumiHubMetric = "spend";
+
+const fmtHubTileCompact = (val, privOn) => {
+    if (privOn) return "$ ****";
+    const n = Number(val) || 0;
+    const abs = Math.abs(n);
+    const sign = n < 0 ? "-" : "";
+    const sym = (typeof financeData === "undefined" || financeData?.preferences?.showCurrencySymbol !== false) ? "$ " : "";
+    if (abs >= 1000000000) {
+        return `${sign}${sym}${(abs / 1000000000).toFixed(2).replace(".", ",")}MM`;
+    }
+    if (abs >= 1000000) {
+        const dec = abs >= 100000000 ? 1 : 2;
+        return `${sign}${sym}${(abs / 1000000).toFixed(dec).replace(".", ",")}M`;
+    }
+    return `${sign}${sym}${Math.round(abs).toLocaleString("es-CO")}`;
+};
+
+const shortenHubCardName = (rawName) => {
+    const clean = (typeof stripLeadingEmoji === "function" ? stripLeadingEmoji(String(rawName || "")) : String(rawName || ""))
+        .replace(/Tarjeta\s+de\s+Cr[e\u00e9]dito/gi, "TC")
+        .replace(/Mastercard/gi, "MC")
+        .replace(/American\s+Express/gi, "Amex")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!clean) return "TC";
+    if (clean.length <= 9) return clean;
+    const parts = clean.split(" ");
+    if (parts.length >= 2 && /^(?:TC|MC|Visa|Amex|Nu)$/i.test(parts[0])) {
+        const second = parts[1].length > 5 ? parts[1].slice(0, 5) : parts[1];
+        return `${parts[0]} ${second}`;
+    }
+    return clean.slice(0, 8).trim() + "\u2026";
+};
+
+const _computeLumiFocoLiveBriefRaw = () => {
+    const nowRef = (typeof currentDate !== "undefined" && currentDate instanceof Date && !Number.isNaN(currentDate.getTime())) ? currentDate : new Date();
+    const currMId = typeof getMonthId === "function" ? getMonthId(nowRef) : `${nowRef.getFullYear()}-${String(nowRef.getMonth() + 1).padStart(2, "0")}`;
+    const prevDt = new Date(nowRef.getFullYear(), nowRef.getMonth() - 1, 1);
+    const prevMId = typeof getMonthId === "function" ? getMonthId(prevDt) : `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, "0")}`;
+    const monthNamesShort = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+    const monthNamesLower = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const currShort = monthNamesShort[nowRef.getMonth()] || "MES";
+    const prevShort = monthNamesShort[prevDt.getMonth()] || "ANT";
+    const prevLower = monthNamesLower[prevDt.getMonth()] || "mes ant.";
+
+    const privOn = (typeof isPrivacyMode !== "undefined" && Boolean(isPrivacyMode)) || localStorage.getItem("myFinancesPrivacyMode") === "true";
+    const fmtVal = (val) => {
+        const n = Number(val) || 0;
+        if (privOn) return "$ ****";
+        const raw = typeof formatMoney === "function" ? formatMoney(typeof round2 === "function" ? round2(n) : n) : ("$ " + Math.round(n).toLocaleString("es-CO"));
+        return typeof window.maskInlineCurrency === "function" ? window.maskInlineCurrency(raw) : raw;
+    };
+    const fmtTile = (val) => fmtHubTileCompact(val, privOn);
+
+    const flowCurr = typeof getMonthlyFlow === "function" ? getMonthlyFlow(currMId, false) : { inc: 0, exp: 0, net: 0 };
+    const flowPrev = typeof getMonthlyFlow === "function" ? getMonthlyFlow(prevMId, false) : { inc: 0, exp: 0, net: 0 };
+    const snap = typeof computeBalancesUpTo === "function" ? computeBalancesUpTo(currMId) : null;
+    const margin = (snap && typeof computeDailyMarginUntilNextPayday === "function") ? computeDailyMarginUntilNextPayday(currMId, snap, nowRef) : null;
+    const safe = margin || ((snap && typeof computeSafeToSpendToday === "function") ? computeSafeToSpendToday(currMId, snap) : null);
+
+    let bestCard = null;
     try {
-        const rawAuth = JSON.parse(localStorage.getItem('myFinancesAuth') || 'null');
+        if (typeof evaluateBestCreditCardForPurchase === "function") {
+            const cardEval = evaluateBestCreditCardForPurchase(0, 1, nowRef);
+            bestCard = cardEval?.bestCard || null;
+        }
+    } catch (_e) {}
+
+    let primaryLiabilityName = "";
+    try {
+        const accs = Array.isArray(financeData?.customAccounts) ? financeData.customAccounts : [];
+        const liab = accs.find((a) => a && (a.category === "credit_card" || a.category === "debt") && Number(snap?.bals?.[a.id] || 0) > 0) ||
+            accs.find((a) => a && (a.category === "credit_card" || a.category === "debt"));
+        if (liab?.name) {
+            primaryLiabilityName = (typeof stripLeadingEmoji === "function" ? stripLeadingEmoji(liab.name) : String(liab.name)).trim();
+        }
+    } catch (_e) {}
+
+    let topCat = "";
+    let topAmt = 0;
+    let topPrevAmt = 0;
+    try {
+        const txs = Array.isArray(financeData?.transactions) ? financeData.transactions : [];
+        const byCatCurr = new Map();
+        const byCatPrev = new Map();
+        const resolveMId = (t) => (typeof getTxMonthId === "function" ? getTxMonthId(t) : String(t.monthId || ""));
+        const cleanLbl = (s) => (typeof stripLeadingEmoji === "function" ? stripLeadingEmoji(String(s || "")) : String(s || "")).trim();
+        for (let i = 0; i < txs.length; i++) {
+            const t = txs[i];
+            if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || (t.isSharedTrip && t.paidBy === "companion")) continue;
+            if (t.status === "pending" || t.isCxcWriteOff || String(t.account || "").startsWith("CxC_")) continue;
+            const m = resolveMId(t);
+            if (m !== currMId && m !== prevMId) continue;
+            if (t.type === "expense") {
+                const c = cleanLbl(t.category || "Otros") || "Otros";
+                const mapRef = m === currMId ? byCatCurr : byCatPrev;
+                mapRef.set(c, (mapRef.get(c) || 0) + (Number(t.amount) || 0));
+            } else if (t.type === "income" && typeof isTxRefundAdjustment === "function" && isTxRefundAdjustment(t) && t.refundCategory) {
+                const rc = cleanLbl(t.refundCategory);
+                const mapRef = m === currMId ? byCatCurr : byCatPrev;
+                if (rc) mapRef.set(rc, Math.max(0, (mapRef.get(rc) || 0) - (Number(t.amount) || 0)));
+            }
+        }
+        byCatCurr.forEach((v, k) => {
+            if (v > topAmt) { topAmt = v; topCat = k; }
+        });
+        if (topCat) topPrevAmt = byCatPrev.get(topCat) || 0;
+    } catch (_e) {}
+
+    const currExp = Number(flowCurr?.exp) || 0;
+    const prevExp = Number(flowPrev?.exp) || 0;
+    const currInc = Number(flowCurr?.inc) || 0;
+    const hasSafe = Boolean(safe && Number.isFinite(Number(safe.safeToSpend)));
+    const safeToSpend = Number(safe?.safeToSpend) || 0;
+    const dailyAllowance = Number(margin?.dailyAllowance) || (hasSafe ? safeToSpend : 0);
+    const daysUntil = Math.max(1, Number(margin?.daysUntil) || 1);
+
+    let rhythmText = `PULSO ACTIVO \u00b7 ${currShort} ${nowRef.getFullYear()}`;
+    let rhythmWarn = false;
+    let arcDash = 104;
+    if (currExp > 0 && prevExp > 0) {
+        const pct = Math.round(((currExp - prevExp) / prevExp) * 100);
+        const sign = pct > 0 ? "+" : "";
+        rhythmText = pct === 0 ? `MISMO RITMO VS. ${prevShort}` : `RITMO ${sign}${pct} % VS. ${prevShort}`;
+        rhythmWarn = pct > 12;
+        arcDash = Math.max(46, Math.min(262, Math.round((Math.min(currExp, prevExp * 1.35) / (prevExp * 1.35)) * 262)));
+    } else if (currExp === 0 && currInc === 0) {
+        rhythmText = "INTELLIGENCE HUB \u00b7 100 % LOCAL";
+        arcDash = 86;
+    }
+
+    let innerArcDash = 112;
+    if (hasSafe && currInc > 0) {
+        innerArcDash = Math.max(42, Math.min(210, Math.round(Math.max(0, Math.min(1, safeToSpend / currInc)) * 210)));
+    } else if (bestCard) {
+        innerArcDash = Math.max(50, Math.min(210, Math.round(Math.min(1, (bestCard.daysToPayment || 20) / 45) * 210)));
+    }
+
+    const thirdTile = bestCard
+        ? { kicker: "CORTE \u00d3PTIMO", value: `${shortenHubCardName(bestCard.name)} \u00b7 ${bestCard.daysToPayment}d`, isCard: true }
+        : (currInc > 0
+            ? { kicker: "FLUJO NETO", value: fmtTile(currInc - currExp), isCard: false }
+            : { kicker: "B\u00d3VEDA", value: "100 % Local", isCard: false });
+
+    return {
+        privOn, fmtVal, fmtTile, currExp, prevExp, currInc, topCat, topAmt, topPrevAmt, prevLower,
+        rhythmText, rhythmWarn, arcDash, innerArcDash,
+        hasSafe, safeToSpend, dailyAllowance, daysUntil,
+        bestCard, primaryLiabilityName, thirdTile
+    };
+};
+
+let _lumiFocoBriefCache = { sig: "", brief: null };
+window.addEventListener("lumen:vault-locked", () => { _lumiFocoBriefCache = { sig: "", brief: null }; });
+
+const computeLumiFocoLiveBrief = () => {
+    const nowRef = (typeof currentDate !== "undefined" && currentDate instanceof Date && !Number.isNaN(currentDate.getTime())) ? currentDate : new Date();
+    const privOn = (typeof isPrivacyMode !== "undefined" && Boolean(isPrivacyMode)) || localStorage.getItem("myFinancesPrivacyMode") === "true";
+    const fd = typeof financeData !== "undefined" ? financeData : null;
+    const txs = Array.isArray(fd?.transactions) ? fd.transactions : [];
+    const accs = Array.isArray(fd?.customAccounts) ? fd.customAccounts : [];
+    let txRoll = txs.length;
+    for (let i = 0; i < txs.length; i++) {
+        const t = txs[i];
+        if (t) txRoll = ((txRoll * 31) + (Number(t.id) | 0) + Math.round(Number(t.amount) || 0) + (t.isDeleted ? 17 : 3) + (t.status === "pending" ? 7 : 1)) | 0;
+    }
+    let accRoll = accs.length;
+    for (let j = 0; j < accs.length; j++) {
+        const a = accs[j];
+        if (a) accRoll = ((accRoll * 31) + String(a.id || "").length + Math.round(Number(a.creditLimit) || 0) + (Number(a.cutoffDay) || 0) + (Number(a.paymentDay) || 0)) | 0;
+    }
+    const sig = `${nowRef.getFullYear()}-${nowRef.getMonth()}-${nowRef.getDate()}|${privOn ? 1 : 0}|${fd?.preferences?.monthStartDay || 1}|${fd?.preferences?.showCurrencySymbol !== false ? 1 : 0}|${fd?.monthlyBudget || 0}|${txRoll}|${accRoll}`;
+    if (_lumiFocoBriefCache.brief && _lumiFocoBriefCache.sig === sig) return _lumiFocoBriefCache.brief;
+    const fresh = _computeLumiFocoLiveBriefRaw();
+    _lumiFocoBriefCache = { sig, brief: fresh };
+    return fresh;
+};
+
+const syncLumiHubThreadStrip = (briefArg = null) => {
+    const stripEl = document.getElementById("lumi-b-thread-strip");
+    if (!stripEl) return;
+    const brief = briefArg || computeLumiFocoLiveBrief();
+    stripEl.innerHTML = "";
+
+    const items = document.createElement("span");
+    items.className = "lumi-b-strip-items";
+
+    const addSeg = (lbl, val, hl = false, priv = true) => {
+        const sp = document.createElement("span");
+        sp.appendChild(document.createTextNode(lbl + " "));
+        const b = document.createElement("b");
+        b.className = [hl ? "is-hl" : "", priv ? "privacy-sensitive" : ""].filter(Boolean).join(" ");
+        b.textContent = val;
+        sp.appendChild(b);
+        items.appendChild(sp);
+    };
+    const addSep = () => {
+        const s = document.createElement("span");
+        s.className = "lumi-b-strip-sep";
+        s.textContent = "\u00b7";
+        items.appendChild(s);
+    };
+
+    addSeg("Libre/d\u00eda", brief.fmtTile(brief.dailyAllowance), true, true);
+    addSep();
+    addSeg("Gasto", brief.fmtTile(brief.currExp), false, true);
+    if (brief.bestCard) {
+        addSep();
+        addSeg("Corte", brief.thirdTile.value, false, false);
+    }
+
+    const cta = document.createElement("span");
+    cta.className = "lumi-b-strip-cta";
+    cta.textContent = "Foco \u2197";
+
+    stripEl.appendChild(items);
+    stripEl.appendChild(cta);
+};
+
+const renderLumiWelcomeCard = () => {
+    const box = document.getElementById("lumen-assistant-response");
+    if (!box) return;
+    let firstName = "";
+    try {
+        const rawAuth = JSON.parse(localStorage.getItem("myFinancesAuth") || "null");
         if (rawAuth && rawAuth.name) {
             firstName = String(rawAuth.name).trim().split(/\s+/)[0];
         }
-    } catch (e) {}
+    } catch (_e) {}
 
-    const activeMode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'expert';
-    const hello = firstName ? `¡Hola, ${firstName}!` : '¡Hola!';
-    box.innerHTML = '';
+    const brief = computeLumiFocoLiveBrief();
+    syncLumiHubThreadStrip(brief);
+    box.innerHTML = "";
 
-    const titleEl = document.createElement('strong');
-    titleEl.style.cssText = 'display:block; font-size:0.9375rem; font-weight:800; color:var(--text-main); margin-bottom:6px; letter-spacing:-0.2px;';
-    titleEl.textContent = `${hello} Soy Lumi, tu copiloto financiero.`;
+    const outerDash = activeLumiHubMetric === "safe" ? Math.max(60, brief.innerArcDash + 34) : brief.arcDash;
+    const innerDash = activeLumiHubMetric === "card" ? 176 : brief.innerArcDash;
 
-    const descEl = document.createElement('span');
-    descEl.style.cssText = 'color:var(--text-muted); display:block; font-size:0.8125rem; line-height:1.48;';
-    if (activeMode === 'essential') {
-        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Pregúntame cuánto puedes gastar hoy, si te alcanza para un gusto, cómo va tu presupuesto o cuánto debes en tus tarjetas.';
-    } else if (activeMode === 'intermediate') {
-        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Pregúntame si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cuánto pagas en recurrentes o cómo va tu mapa de calor.';
+    const orbitWrap = document.createElement("div");
+    orbitWrap.className = "lumi-c-orbit-box";
+    orbitWrap.innerHTML = `
+        <svg class="lumi-c-orbit-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" stroke="var(--border-color)" stroke-width="1.3"/>
+            <circle cx="60" cy="60" r="52" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${outerDash} 330" transform="rotate(-90 60 60)"/>
+            <circle cx="60" cy="8" r="3.2" fill="var(--accent)"/>
+            <circle cx="60" cy="60" r="40" stroke="var(--border-color)" stroke-width="1.1" stroke-dasharray="3 4"/>
+            <circle cx="60" cy="60" r="40" stroke="var(--accent)" stroke-opacity="0.52" stroke-width="2" stroke-linecap="round" stroke-dasharray="${innerDash} 252" transform="rotate(35 60 60)"/>
+        </svg>
+        <span class="lumi-c-orbit-core" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
+    `;
+
+    const pillEl = document.createElement("div");
+    const headEl = document.createElement("h4");
+    headEl.className = "lumi-c-headline";
+    const subEl = document.createElement("p");
+    subEl.className = "lumi-c-subline";
+
+    const appendTxt = (parent, t) => parent.appendChild(document.createTextNode(t));
+    const appendHl = (parent, t, isPriv = true) => {
+        const s = document.createElement("span");
+        s.className = isPriv ? "lumi-c-hl privacy-sensitive" : "lumi-c-hl";
+        s.textContent = t;
+        parent.appendChild(s);
+    };
+
+    if (activeLumiHubMetric === "safe" && brief.hasSafe) {
+        pillEl.className = "lumi-c-rhythm-pill";
+        pillEl.textContent = brief.daysUntil > 1 ? `MARGEN SEGURO \u00b7 ${brief.daysUntil} D\u00cdAS` : "LIQUIDEZ LIBRE HOY";
+        appendTxt(headEl, "Puedes disponer de ");
+        appendHl(headEl, brief.fmtVal(brief.dailyAllowance));
+        appendTxt(headEl, " al d\u00eda sin comprometer tus pagos fijos ni cuotas.");
+        appendTxt(subEl, "Respaldo libre del periodo: ");
+        const st = document.createElement("strong");
+        st.className = "privacy-sensitive";
+        st.textContent = brief.fmtVal(brief.safeToSpend);
+        subEl.appendChild(st);
+        appendTxt(subEl, " \u00b7 Toca de nuevo para auditar");
+    } else if (activeLumiHubMetric === "card") {
+        pillEl.className = "lumi-c-rhythm-pill";
+        if (brief.bestCard) {
+            pillEl.textContent = `ESTRATEGIA TARJETAS \u00b7 ${brief.bestCard.daysToPayment}D HASTA PAGO`;
+            appendTxt(headEl, "Para pagar hoy a 1 cuota te conviene ");
+            appendHl(headEl, brief.bestCard.name, false);
+            appendTxt(headEl, ` con ${brief.bestCard.daysToPayment} d\u00edas de financiaci\u00f3n.`);
+            appendTxt(subEl, `Corte en ${brief.bestCard.daysToCutoff}d \u00b7 Cupo disponible: `);
+            const st = document.createElement("strong");
+            st.className = "privacy-sensitive";
+            st.textContent = brief.fmtVal(Math.max(0, brief.bestCard.available));
+            subEl.appendChild(st);
+        } else {
+            pillEl.textContent = "BALANCE NETO DEL MES";
+            appendTxt(headEl, "Tu flujo neto realizado este mes se ubica en ");
+            appendHl(headEl, brief.fmtVal(brief.currInc - brief.currExp));
+            appendTxt(headEl, ".");
+            appendTxt(subEl, "Toca de nuevo para proyectar el cierre del periodo.");
+        }
     } else {
-        descEl.textContent = 'Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cómo va el mapa de calor de tus gastos o quién te debe plata.';
+        pillEl.className = `lumi-c-rhythm-pill${brief.rhythmWarn ? " is-warn" : ""}`;
+        pillEl.textContent = brief.rhythmText;
+        if (brief.currExp > 0) {
+            const catDelta = brief.topAmt - brief.topPrevAmt;
+            if (brief.topCat && brief.topPrevAmt > 0 && catDelta > 10000) {
+                appendTxt(headEl, "Gastas ");
+                appendHl(headEl, brief.fmtVal(brief.currExp));
+                appendTxt(headEl, ` este mes, pero ${brief.topCat} concentra `);
+                appendHl(headEl, "+" + brief.fmtVal(catDelta));
+                appendTxt(headEl, " sobre tu ritmo habitual.");
+            } else if (brief.topCat) {
+                const share = Math.max(1, Math.round((brief.topAmt / brief.currExp) * 100));
+                appendTxt(headEl, "Llevas ");
+                appendHl(headEl, brief.fmtVal(brief.currExp));
+                appendTxt(headEl, ` este mes; ${brief.topCat} representa el `);
+                appendHl(headEl, `${share} %`, false);
+                appendTxt(headEl, " de tus salidas.");
+            } else {
+                appendTxt(headEl, "Registras ");
+                appendHl(headEl, brief.fmtVal(brief.currExp));
+                appendTxt(headEl, " en gastos acumulados durante este periodo.");
+            }
+        } else if (brief.currInc > 0 || (brief.hasSafe && brief.safeToSpend > 0)) {
+            appendTxt(headEl, firstName ? `Hola, ${firstName}. Tienes ` : "Tienes ");
+            appendHl(headEl, brief.fmtVal(brief.currInc > 0 ? brief.currInc : brief.safeToSpend));
+            appendTxt(headEl, " listos para planificar tu flujo del mes.");
+        } else {
+            appendTxt(headEl, firstName ? `Hola, ${firstName}. ` : "Hola. ");
+            appendTxt(headEl, "Analiza tus cuentas, simula escenarios o prepara movimientos sin conexi\u00f3n.");
+        }
+
+        if (brief.hasSafe) {
+            if (brief.dailyAllowance > 0 && brief.daysUntil > 1) {
+                appendTxt(subEl, "Libre seguro hoy: ");
+                const stDay = document.createElement("strong");
+                stDay.className = "privacy-sensitive";
+                stDay.textContent = `${brief.fmtVal(brief.dailyAllowance)} / d\u00eda`;
+                subEl.appendChild(stDay);
+                appendTxt(subEl, ` (${brief.fmtVal(brief.safeToSpend)} mes)`);
+            } else {
+                appendTxt(subEl, "Libre seguro hoy: ");
+                const st = document.createElement("strong");
+                st.className = "privacy-sensitive";
+                st.textContent = brief.fmtVal(brief.safeToSpend);
+                subEl.appendChild(st);
+            }
+        } else if (brief.currInc > 0) {
+            appendTxt(subEl, "Balance neto realizado: ");
+            const st = document.createElement("strong");
+            st.className = "privacy-sensitive";
+            st.textContent = brief.fmtVal(brief.currInc - brief.currExp);
+            subEl.appendChild(st);
+        } else {
+            appendTxt(subEl, "Elige una capacidad abajo o toca el micr\u00f3fono para hablar.");
+        }
     }
 
-    box.appendChild(titleEl);
-    box.appendChild(descEl);
+    // Mosaico Plano de 3 Indicadores de Lumi B
+    const mosaicEl = document.createElement("div");
+    mosaicEl.className = "lumi-b-mosaic";
+    const tilesMeta = [
+        { key: "safe",  kicker: "LIBRE / D\u00cdA", value: brief.fmtTile(brief.dailyAllowance), accentVal: true,  priv: true,  q: "\u00bfCu\u00e1nto puedo gastar hoy sin descuadrarme?" },
+        { key: "spend", kicker: "GASTO MES",         value: brief.fmtTile(brief.currExp),        accentVal: false, priv: true,  q: "\u00bfEn qu\u00e9 se me fue la plata este mes?" },
+        { key: "card",  kicker: brief.thirdTile.kicker, value: brief.thirdTile.value,            accentVal: false, priv: !brief.thirdTile.isCard, q: brief.bestCard ? "\u00bfCon qu\u00e9 tarjeta me conviene pagar hoy?" : "\u00bfC\u00f3mo voy a cerrar el mes?" }
+    ];
+    tilesMeta.forEach((tm) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `lumi-b-mosaic-tile${activeLumiHubMetric === tm.key ? " is-active" : ""}`;
+        btn.setAttribute("data-hub-metric", tm.key);
+        btn.setAttribute("data-hub-q", tm.q);
+        const kEl = document.createElement("span");
+        kEl.className = "lumi-b-tile-kicker";
+        kEl.textContent = tm.kicker;
+        const vEl = document.createElement("strong");
+        vEl.className = `lumi-b-tile-val${tm.accentVal ? " is-accent" : ""}${tm.priv ? " privacy-sensitive" : ""}`;
+        vEl.textContent = tm.value;
+        btn.appendChild(kEl);
+        btn.appendChild(vEl);
+        mosaicEl.appendChild(btn);
+    });
+
+    box.appendChild(orbitWrap);
+    box.appendChild(pillEl);
+    box.appendChild(headEl);
+    box.appendChild(subEl);
+    box.appendChild(mosaicEl);
+    const rit = window.LumiEvolution?.getPaydayRitualBannerState?.();
+    if (rit?.active) { const rb = document.createElement("button"); rb.type = "button"; rb.className = "lumi-b-ritual-banner"; rb.setAttribute("data-ritual-q", rit.query); rb.textContent = rit.label; box.appendChild(rb); }
 };
 
 window.openLumenAssistant = () => {
     if (isLumiVaultBlocked()) return;
 
+    activeLumiHubMetric = "spend";
+    if (typeof window.stopLumiVoiceCapture === "function") window.stopLumiVoiceCapture(true);
+    if (typeof window.foldLumiComposerBar === "function") window.foldLumiComposerBar();
     renderLumiWelcomeCard();
-    if (typeof syncLumiContextualChips === 'function') {
+    if (typeof syncLumiContextualChips === "function") {
         syncLumiContextualChips();
     }
 
-    const hasHistory = typeof renderLumiThreadFromHistory === 'function' ? renderLumiThreadFromHistory() : false;
+    document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+    document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+    document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+
+    const hasHistory = typeof renderLumiThreadFromHistory === "function" ? renderLumiThreadFromHistory() : false;
+    const preferredInitial = typeof window.getLumiDefaultView === "function" ? window.getLumiDefaultView() : "foco";
+    if (!hasHistory) {
+        if (typeof window.setLumiConsoleView === "function") window.setLumiConsoleView(preferredInitial, 0);
+    } else if (typeof window.setLumiConsoleView === "function") {
+        window.setLumiConsoleView("hilo");
+    }
 
     hideLumiGreetingBubble(true);
-    document.getElementById('lumen-assistant-modal')?.classList.remove('hidden');
+    document.getElementById("lumen-assistant-modal")?.classList.remove("hidden");
 
-    if (hasHistory && typeof scrollLumiThreadToLatest === 'function') {
+    if (hasHistory && typeof scrollLumiThreadToLatest === "function") {
         requestAnimationFrame(() => requestAnimationFrame(() => scrollLumiThreadToLatest(true)));
-    }
-    if (!window.matchMedia?.('(pointer: coarse)')?.matches) {
-        setTimeout(() => document.getElementById('lumen-assistant-input')?.focus(), 180);
     }
 };
 
@@ -2869,35 +3504,142 @@ if (document.readyState === 'loading') {
 }
 
 let lumiReplyTimer = null;
-
-const cancelPendingLumiReply = (clearInput = false) => {
-    if (lumiReplyTimer) {
-        clearTimeout(lumiReplyTimer);
-        lumiReplyTimer = null;
-    }
-    document.getElementById('btn-open-lumi')?.classList.remove('lumi-thinking');
-    if (clearInput) {
-        const input = document.getElementById('lumen-assistant-input');
-        if (input) input.value = '';
-    }
-};
-
-document.getElementById('close-lumen-assistant-btn')?.addEventListener('click', () => {
-    cancelPendingLumiReply(true);
-    document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
-});
-
-(() => {
-    const lumiModalEl = document.getElementById('lumen-assistant-modal');
-    if (lumiModalEl && !lumiModalEl.dataset.lumiCloseObs) {
-        lumiModalEl.dataset.lumiCloseObs = '1';
-        new MutationObserver(() => {
-            if (lumiModalEl.classList.contains('hidden')) {
+            const restoreWindowViewportOrigin = () => {
+                if ((window.scrollY || 0) !== 0 || (document.documentElement?.scrollTop || 0) !== 0 || (document.body?.scrollTop || 0) !== 0) {
+                    window.scrollTo(0, 0);
+                }
+            };
+            const resetLumiViewportVars = (modalEl) => {
+                const m = modalEl || document.getElementById('lumen-assistant-modal');
+                if (!m) return;
+                m.removeAttribute('data-ios-kb');
+                m.removeAttribute('data-lumi-vv');
+                m.style.removeProperty('--lumi-vv-top');
+                m.style.removeProperty('--lumi-vv-height');
+            };
+            const cancelPendingLumiReply = (clearInput = false) => {
+                if (lumiReplyTimer) { clearTimeout(lumiReplyTimer); lumiReplyTimer = null; }
+                document.getElementById('btn-open-lumi')?.classList.remove('lumi-thinking');
+                if (clearInput) {
+                    const lumiModalEl = document.getElementById('lumen-assistant-modal');
+                    const input = document.getElementById('lumen-assistant-input');
+                    if (input) input.value = '';
+                    const act = document.activeElement;
+                    if (act && (act === input || (lumiModalEl && lumiModalEl.contains(act))) && typeof act.blur === 'function') {
+                        try { act.blur(); } catch (_) {}
+                    }
+                    resetLumiViewportVars(lumiModalEl);
+                    restoreWindowViewportOrigin();
+                    setTimeout(restoreWindowViewportOrigin, 90);
+                    setTimeout(restoreWindowViewportOrigin, 230);
+                }
+            };
+            document.getElementById('close-lumen-assistant-btn')?.addEventListener('click', () => { window.setLumiPcDocked?.(false); window.LumiEvolution?.stopSpeaking?.();
                 cancelPendingLumiReply(true);
-            }
-        }).observe(lumiModalEl, { attributes: true, attributeFilter: ['class'] });
-    }
-})();
+                document.getElementById('lumen-assistant-modal')?.classList.add('hidden');
+            });
+            (() => {
+                const lumiModalEl = document.getElementById('lumen-assistant-modal');
+                if (!lumiModalEl || lumiModalEl.dataset.lumiCloseObs) return;
+                lumiModalEl.dataset.lumiCloseObs = '1';
+
+                const isTouchViewport = () => Boolean(
+                    /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+                    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) ||
+                    window.matchMedia?.('(pointer: coarse)')?.matches
+                );
+
+                let vvRaf = 0;
+                let wasKbOpen = false;
+                const syncLumiVisualViewport = () => {
+                    vvRaf = 0;
+                    if (!lumiModalEl || lumiModalEl.classList.contains('hidden')) {
+                        wasKbOpen = false;
+                        resetLumiViewportVars(lumiModalEl);
+                        return;
+                    }
+                    const vv = window.visualViewport;
+                    if (!vv || !isTouchViewport()) return;
+
+                    const layoutH = Math.max(window.innerHeight || 0, document.documentElement?.clientHeight || 0, vv.height || 0);
+                    const vvH = Math.max(200, Math.round(vv.height));
+                    const vvTop = Math.max(0, Math.round(vv.offsetTop));
+                    const inputFocused = document.activeElement?.id === 'lumen-assistant-input';
+                    const kbOpen = (layoutH - vvH) > 105 || (inputFocused && vvTop > 8);
+
+                    if (kbOpen) {
+                        lumiModalEl.setAttribute('data-lumi-vv', '1');
+                        lumiModalEl.setAttribute('data-ios-kb', '1');
+                        lumiModalEl.style.setProperty('--lumi-vv-top', vvTop + 'px');
+                        lumiModalEl.style.setProperty('--lumi-vv-height', vvH + 'px');
+                        if (!wasKbOpen) {
+                            wasKbOpen = true;
+                            requestAnimationFrame(() => {
+                                const threadEl = document.getElementById('lumen-assistant-thread');
+                                if (threadEl && !threadEl.classList.contains('hidden') && threadEl.children.length > 0) {
+                                    if (typeof scrollLumiThreadToLatest === 'function') scrollLumiThreadToLatest(true);
+                                } else {
+                                    const sc = document.getElementById('lumen-assistant-scroll');
+                                    if (sc) sc.scrollTop = 0;
+                                }
+                            });
+                        }
+                    } else {
+                        const justClosedKb = wasKbOpen;
+                        wasKbOpen = false;
+                        resetLumiViewportVars(lumiModalEl);
+                        if (justClosedKb || !inputFocused) {
+                            restoreWindowViewportOrigin();
+                            setTimeout(restoreWindowViewportOrigin, 80);
+                        }
+                    }
+                };
+
+                const queueLumiViewportSync = () => {
+                    if (vvRaf) return;
+                    vvRaf = requestAnimationFrame(syncLumiVisualViewport);
+                };
+
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', queueLumiViewportSync, { passive: true });
+                    window.visualViewport.addEventListener('scroll', queueLumiViewportSync, { passive: true });
+                }
+
+                lumiModalEl.addEventListener('focusin', (ev) => {
+                    if (ev.target?.id === 'lumen-assistant-input') {
+                        queueLumiViewportSync();
+                        setTimeout(queueLumiViewportSync, 120);
+                        setTimeout(queueLumiViewportSync, 280);
+                    }
+                });
+                lumiModalEl.addEventListener('focusout', (ev) => {
+                    if (ev.target?.id === 'lumen-assistant-input') {
+                        setTimeout(() => {
+                            queueLumiViewportSync();
+                            if (document.activeElement?.id !== 'lumen-assistant-input') {
+                                restoreWindowViewportOrigin();
+                            }
+                        }, 70);
+                    }
+                });
+
+                // Evitar que arrastrar sobre la cabecera o el pie mueva el documento detras en iOS
+                lumiModalEl.addEventListener('touchmove', (ev) => {
+                    if (!ev.target?.closest?.('#lumen-assistant-scroll')) {
+                        if (ev.cancelable) ev.preventDefault();
+                    }
+                }, { passive: false });
+
+                new MutationObserver(() => {
+                    if (lumiModalEl.classList.contains('hidden')) {
+                        wasKbOpen = false;
+                        cancelPendingLumiReply(true);
+                    } else {
+                        restoreWindowViewportOrigin();
+                        queueLumiViewportSync();
+                    }
+                }).observe(lumiModalEl, { attributes: true, attributeFilter: ['class'] });
+            })();
 
 const sanitizeLumiHtml = (rawHtml) => {
     if (typeof window.LumiEngine?.sanitizeFragment === 'function') {
@@ -2916,23 +3658,680 @@ const extractSafePlainTitle = (rawTitle) => {
     return String(rawTitle || 'Lumi').replace(/<[^>]*>/g, '').trim() || 'Lumi';
 };
 
-const syncLumiThreadChrome = (turnCount) => {
-    const hasTurns = turnCount > 0;
-    document.getElementById('lumen-welcome-wrap')?.classList.toggle('hidden', hasTurns);
-    document.getElementById('lumen-assistant-thread')?.classList.toggle('hidden', !hasTurns);
-    document.getElementById('btn-clear-lumi-chat')?.classList.toggle('hidden', !hasTurns);
-    document.getElementById('lumen-suggestions-wrap')?.classList.toggle('is-compact', hasTurns);
+let activeLumiConsoleView = "foco";
+let activeLumiPillar = "analizar";
+let activeLumiSpeechRec = null;
+let isLumiVoiceListening = false;
+let lumiVoiceLiveText = "";
+let lumiVoicePauseTimer = null;
+let lumiVoiceMaxTimer = null;
+let lumiVoiceFlushTimer = null;
 
-    const subEl = document.getElementById('lumi-assistant-subtitle');
-    if (subEl) {
-        if (!hasTurns) {
-            subEl.textContent = 'Tu copiloto financiero';
+const buildLumiPillarChipSpecs = (pillarKey) => {
+    const brief = computeLumiFocoLiveBrief();
+    const mode = typeof window.getLumenMode === "function" ? window.getLumenMode() : "expert";
+    const draftsOn = typeof window.isLumiPrefEnabled === "function" ? window.isLumiPrefEnabled("drafts") : true;
+    const shortCat = brief.topCat ? (brief.topCat.length > 13 ? brief.topCat.slice(0, 12).trim() + "\u2026" : brief.topCat) : "";
+    const liabTarget = brief.primaryLiabilityName || "mi tarjeta de cr\u00e9dito";
+
+    if (pillarKey === "simular") {
+        return [
+            { label: "\u00bfMe alcanza $ 50k?", q: "\u00bfMe alcanza para comprar algo de 50.000?" },
+            { label: brief.primaryLiabilityName ? "Abonar $ 500k a deuda" : "Simular abono $ 500k", q: `\u00bfQu\u00e9 pasa si abono 500.000 a ${liabTarget}?` },
+            mode === "essential"
+                ? { label: "Compra a 6 cuotas", q: "\u00bfCu\u00e1nto pagar\u00eda si difiero 600.000 a 6 cuotas?" }
+                : { label: "CDT vs. pagar deuda", q: "Tengo 2.000.000 disponibles. \u00bfMe conviene invertirlos en un CDT al 10,5 % E.A. o abonar ese dinero a mi tarjeta de cr\u00e9dito?" },
+            { label: shortCat ? `Recortar ${shortCat} 20 %` : "Recortar gastos 20 %", q: `\u00bfQu\u00e9 pasa si reduzco ${brief.topCat || "entretenimiento"} un 20 %?`, extra: true },
+            { label: "\u00bfMe alcanza $ 200k?", q: "\u00bfMe alcanza para comprar algo de 200.000?", extra: true }
+        ];
+    }
+    if (pillarKey === "planificar") {
+        return [
+            { label: "Distribuir quincena", q: "Distribuir quincena" },
+            { label: "Fugas y cobros +30d", q: "Audita fugas silenciosas y cobros vencidos" },
+            { label: "Mi presupuesto hoy", q: "\u00bfC\u00f3mo voy con mi presupuesto este mes?" },
+            brief.primaryLiabilityName
+                ? { label: "Plan salida de deudas", q: "\u00bfCu\u00e1l es mi plan de salida de deudas?" }
+                : { label: "Fondo de emergencia", q: "\u00bfCu\u00e1nto tengo ahorrado en bolsillos y fondo de emergencia?" },
+            { label: "Pagos pr\u00f3ximos 7d", q: "\u00bfQu\u00e9 pagos tengo pendientes esta semana?", extra: true },
+            { label: "Mis compromisos", q: "Mis compromisos", extra: true }
+        ];
+    }
+    if (pillarKey === "actuar") {
+        return [
+            draftsOn
+                ? { label: "+ Preparar gasto", draft: "Registra 45.000 de almuerzo en " }
+                : { label: "C\u00f3mo registrar gasto", q: "\u00bfC\u00f3mo ingreso un gasto?" },
+            draftsOn
+                ? { label: "+ Preparar ingreso", draft: "Registra un ingreso de " }
+                : { label: "C\u00f3mo registrar ingreso", q: "\u00bfC\u00f3mo registro un ingreso?" },
+            { label: "Mejor tarjeta hoy", q: "\u00bfCon qu\u00e9 tarjeta me conviene pagar hoy?" },
+            { label: "Guardar un alias", draft: "Cuando diga la principal me refiero a ", extra: true },
+            { label: "Mejor acci\u00f3n hoy", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?", extra: true }
+        ];
+    }
+    // Default: "analizar"
+    return [
+        { label: "\u00bfC\u00f3mo voy en gastos?", q: "\u00bfEn qu\u00e9 se me fue la plata este mes?" },
+        shortCat
+            ? { label: `Desv\u00edo en ${shortCat}`, q: `\u00bfCu\u00e1nto gast\u00e9 en ${brief.topCat} este mes?` }
+            : { label: "Mejor acci\u00f3n hoy", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?" },
+        { label: `Comparar vs. ${brief.prevLower}`, q: "\u00bfC\u00f3mo van mis gastos comparado con el mes pasado?" },
+        { label: "Mejor tarjeta hoy", q: "\u00bfCon qu\u00e9 tarjeta me conviene pagar hoy?", extra: true },
+        { label: "Alertas financieras", q: "\u00bfQu\u00e9 alertas financieras tengo?", extra: true }
+    ];
+};
+
+const setLumiHubPillar = (pillarKey) => {
+    const cleanKey = ["analizar", "simular", "planificar", "actuar"].includes(pillarKey) ? pillarKey : "analizar";
+    activeLumiPillar = cleanKey;
+    const modalEl = document.getElementById("lumen-assistant-modal");
+    if (modalEl) modalEl.setAttribute("data-lumi-active-pillar", cleanKey);
+    modalEl.removeAttribute("data-lumi-pillar");
+
+    document.querySelectorAll("#lumi-b-pillars-bar [data-lumi-pillar]").forEach((tab) => {
+        const isAct = tab.getAttribute("data-lumi-pillar") === cleanKey;
+        tab.classList.toggle("is-active", isAct);
+        tab.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+
+    const specs = buildLumiPillarChipSpecs(cleanKey);
+    const btns = document.querySelectorAll("#lumen-suggestions-wrap .lumen-chip-btn");
+    btns.forEach((btn, idx) => {
+        const sp = btn.querySelector("span:last-child") || btn.querySelector("span");
+        const spec = specs[idx];
+        if (!spec) {
+            btn.classList.add("hidden");
+            return;
+        }
+        btn.classList.remove("hidden");
+        btn.classList.toggle("is-extra-chip", Boolean(spec.extra));
+        if (spec.draft) {
+            btn.removeAttribute("data-q");
+            btn.setAttribute("data-draft-seed", spec.draft);
         } else {
-            const label = turnCount === 1 ? '1 consulta en sesión' : `${turnCount} consultas en sesión`;
-            subEl.textContent = label;
+            btn.removeAttribute("data-draft-seed");
+            btn.setAttribute("data-q", spec.q || "");
+        }
+        if (sp) sp.textContent = spec.label;
+    });
+};
+window.setLumiHubPillar = setLumiHubPillar;
+
+const compactLumiContextualPills = () => {
+    setLumiHubPillar(activeLumiPillar || "analizar");
+};
+
+if (typeof syncLumiContextualChips === "function" && !syncLumiContextualChips._hubBWrapped) {
+    const origSyncChips = syncLumiContextualChips;
+    const wrappedSyncChips = function (...args) {
+        const out = origSyncChips.apply(this, args);
+        setLumiHubPillar(activeLumiPillar || "analizar");
+        return out;
+    };
+    wrappedSyncChips._propCWrapped = true;
+    wrappedSyncChips._hubBWrapped = true;
+    syncLumiContextualChips = wrappedSyncChips;
+    window.syncLumiContextualChips = wrappedSyncChips;
+}
+
+const clearLumiVoiceTimers = () => {
+    if (lumiVoicePauseTimer) { clearTimeout(lumiVoicePauseTimer); lumiVoicePauseTimer = null; }
+    if (lumiVoiceMaxTimer) { clearTimeout(lumiVoiceMaxTimer); lumiVoiceMaxTimer = null; }
+    if (lumiVoiceFlushTimer) { clearTimeout(lumiVoiceFlushTimer); lumiVoiceFlushTimer = null; }
+};
+
+const syncLumiMicButtonUi = (listening) => {
+    const micBtn = document.getElementById("btn-lumi-dock-mic");
+    if (micBtn) {
+        micBtn.classList.toggle("is-listening", Boolean(listening));
+        micBtn.setAttribute("aria-pressed", listening ? "true" : "false");
+        micBtn.title = listening ? "Toca para enviar lo dicho" : "Hablar directamente con Lumi";
+    }
+};
+
+const showLumiVoiceHud = ({ stateLabel = "ESCUCHANDO EN VIVO...", text = "", isError = false, hasWords = false, showKbdBtn = false } = {}) => {
+    const hud = document.getElementById("lumi-c-voice-strip");
+    const lbl = document.getElementById("lumi-c-voice-state-lbl");
+    const tr  = document.getElementById("lumi-c-voice-transcript");
+    const kbd = document.getElementById("btn-lumi-voice-to-kbd");
+    const dot = document.getElementById("lumi-c-voice-dot");
+    if (!hud) return;
+    hud.classList.remove("hidden");
+    hud.classList.toggle("is-error", Boolean(isError));
+    if (dot) dot.classList.toggle("is-live", !isError);
+    if (lbl) lbl.textContent = stateLabel;
+    if (tr) {
+        tr.textContent = text;
+        tr.classList.toggle("has-words", Boolean(hasWords));
+    }
+    if (kbd) kbd.classList.toggle("hidden", !showKbdBtn);
+};
+
+const stopLumiVoiceCapture = (abortDiscard = false) => {
+    clearLumiVoiceTimers();
+    const rec = activeLumiSpeechRec;
+    activeLumiSpeechRec = null;
+    isLumiVoiceListening = false;
+    syncLumiMicButtonUi(false);
+    if (abortDiscard) {
+        lumiVoiceLiveText = "";
+        document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+    }
+    if (rec) {
+        try {
+            if (abortDiscard && typeof rec.abort === "function") rec.abort();
+            else if (typeof rec.stop === "function") rec.stop();
+        } catch (_e) {}
+    }
+};
+window.stopLumiVoiceCapture = stopLumiVoiceCapture;
+
+const foldLumiComposerBar = () => {
+    const formEl = document.getElementById("lumen-assistant-form");
+    const triadEl = document.getElementById("lumi-c-dock-triad");
+    const inputEl = document.getElementById("lumen-assistant-input");
+    if (inputEl) {
+        inputEl.placeholder = "Preg\u00fantale a Lumi...";
+        try { inputEl.blur(); } catch (_e) {}
+    }
+    formEl?.classList.add("hidden");
+    triadEl?.classList.remove("hidden");
+};
+window.foldLumiComposerBar = foldLumiComposerBar;
+
+const startLumiVoiceCapture = () => {
+    if (isLumiVaultBlocked()) return;
+    if (typeof window.isLumiPrefEnabled === "function" && !window.isLumiPrefEnabled("voice")) return;
+
+    if (isLumiVoiceListening && activeLumiSpeechRec) {
+        const recToStop = activeLumiSpeechRec;
+        clearLumiVoiceTimers();
+        showLumiVoiceHud({
+            stateLabel: "PROCESANDO VOZ...",
+            text: lumiVoiceLiveText.trim() ? `\u201c${lumiVoiceLiveText.trim()}\u201d` : "Procesando audio...",
+            isError: false,
+            hasWords: Boolean(lumiVoiceLiveText.trim())
+        });
+        lumiVoiceFlushTimer = setTimeout(() => {
+            const pendingTxt = String(lumiVoiceLiveText || "").trim();
+            stopLumiVoiceCapture(true);
+            if (pendingTxt && !isLumiVaultBlocked()) {
+                window._lumiNextTurnFromVoice = true; scheduleLumiQuestion(pendingTxt, 120);
+            }
+        }, 420);
+        try { recToStop.stop(); } catch (_e) {}
+        return;
+    }
+
+    document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+    document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+    foldLumiComposerBar();
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof SpeechRec !== "function") {
+        if (window.AndroidNativeBridge && typeof window.AndroidNativeBridge.startSystemVoicePrompt === "function") {
+            try {
+                window.__extendNativeBridgeGraceWindow?.(45000);
+                if (window.AndroidNativeBridge.startSystemVoicePrompt("Habla con Lumi...") !== false) {
+                    isLumiVoiceListening = true; syncLumiMicButtonUi(true);
+                    showLumiVoiceHud({ stateLabel: "MICR\u00d3FONO DEL SISTEMA ACTIVO...", text: "Dicta tu consulta o borrador en el panel de voz de Android.", isError: false, hasWords: false });
+                    return;
+                }
+            } catch (_e) {}
+        }
+        showLumiVoiceHud({
+            stateLabel: "MICR\u00d3FONO DIRECTO NO DISPONIBLE",
+            text: "Esta vista del sistema no expone captura directa de voz. Abre el teclado para escribir o usar el dictado del teclado.",
+            isError: true,
+            showKbdBtn: true
+        });
+        return;
+    }
+
+    let rec;
+    try {
+        rec = new SpeechRec();
+    } catch (_err) {
+        showLumiVoiceHud({
+            stateLabel: "MICR\u00d3FONO NO DISPONIBLE",
+            text: "No se pudo inicializar el micr\u00f3fono del dispositivo. Usa el teclado para consultar a Lumi.",
+            isError: true,
+            showKbdBtn: true
+        });
+        return;
+    }
+
+    lumiVoiceLiveText = "";
+    let cancelledOrHandled = false;
+    activeLumiSpeechRec = rec;
+    isLumiVoiceListening = true;
+
+    rec.lang = (typeof navigator !== "undefined" && navigator.language && /^es\b/i.test(navigator.language)) ? navigator.language : "es-CO";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    syncLumiMicButtonUi(true);
+    showLumiVoiceHud({
+        stateLabel: "ESCUCHANDO EN VIVO...",
+        text: "Habla ahora: ej. \u201c\u00bfC\u00f3mo voy en gastos?\u201d o \u201cRegistra 45.000 de almuerzo\u201d",
+        isError: false,
+        hasWords: false
+    });
+
+    const commitCapturedVoice = () => {
+        if (cancelledOrHandled) return;
+        const finalPhrase = String(lumiVoiceLiveText || "").trim();
+        if (!finalPhrase) return;
+        cancelledOrHandled = true;
+        lumiVoiceLiveText = "";
+        stopLumiVoiceCapture(true);
+        if (!isLumiVaultBlocked()) {
+            window._lumiNextTurnFromVoice = true; scheduleLumiQuestion(finalPhrase, 120);
+        }
+    };
+
+    rec.onresult = (ev) => {
+        if (isLumiVaultBlocked()) { cancelledOrHandled = true; stopLumiVoiceCapture(true); return; }
+        let finalChunk = "";
+        let interimChunk = "";
+        const resList = ev?.results || [];
+        for (let i = 0; i < resList.length; i++) {
+            const item = resList[i];
+            const seg = String(item?.[0]?.transcript || "").trim();
+            if (!seg) continue;
+            if (item.isFinal) finalChunk += (finalChunk ? " " : "") + seg;
+            else interimChunk += (interimChunk ? " " : "") + seg;
+        }
+        const combined = [finalChunk, interimChunk].filter(Boolean).join(" ").trim();
+        if (combined) {
+            lumiVoiceLiveText = combined;
+            showLumiVoiceHud({
+                stateLabel: "ESCUCHANDO \u00b7 TOCA MIC PARA ENVIAR",
+                text: `\u201c${combined}\u201d`,
+                isError: false,
+                hasWords: true
+            });
+            if (lumiVoicePauseTimer) clearTimeout(lumiVoicePauseTimer);
+            lumiVoicePauseTimer = setTimeout(() => {
+                commitCapturedVoice();
+            }, finalChunk ? 900 : 2500);
+        }
+    };
+
+    rec.onerror = (ev) => {
+        if (cancelledOrHandled) return;
+        const code = String(ev?.error || "").toLowerCase();
+        if (code === "aborted") {
+            cancelledOrHandled = true;
+            stopLumiVoiceCapture(true);
+            return;
+        }
+        if (lumiVoiceLiveText.trim()) {
+            commitCapturedVoice();
+            return;
+        }
+        cancelledOrHandled = true;
+        clearLumiVoiceTimers();
+        activeLumiSpeechRec = null;
+        isLumiVoiceListening = false;
+        syncLumiMicButtonUi(false);
+
+        if (code === "no-speech") {
+            showLumiVoiceHud({
+                stateLabel: "NO DETECT\u00c9 VOZ",
+                text: "No se escuch\u00f3 ninguna frase. Toca el micr\u00f3fono para hablar de nuevo.",
+                isError: true,
+                showKbdBtn: false
+            });
+        } else if (code === "not-allowed" || code === "service-not-allowed") {
+            showLumiVoiceHud({
+                stateLabel: "PERMISO DE MICR\u00d3FONO REQUERIDO",
+                text: "Habilita el acceso al micr\u00f3fono en tu navegador/tel\u00e9fono o escribe con el teclado.",
+                isError: true,
+                showKbdBtn: true
+            });
+        } else if (code === "network") {
+            showLumiVoiceHud({
+                stateLabel: "DICTADO DEL SISTEMA SIN RED",
+                text: "El motor de voz de tu tel\u00e9fono requiere conexi\u00f3n activa. Puedes escribirle a Lumi 100 % sin conexi\u00f3n.",
+                isError: true,
+                showKbdBtn: true
+            });
+        } else {
+            showLumiVoiceHud({
+                stateLabel: "VOZ NO DISPONIBLE EN ESTE MOMENTO",
+                text: "No pude capturar el audio. Intenta de nuevo o usa el teclado.",
+                isError: true,
+                showKbdBtn: true
+            });
+        }
+    };
+
+    rec.onend = () => {
+        if (cancelledOrHandled) return;
+        if (String(lumiVoiceLiveText || "").trim()) {
+            commitCapturedVoice();
+            return;
+        }
+        clearLumiVoiceTimers();
+        activeLumiSpeechRec = null;
+        isLumiVoiceListening = false;
+        syncLumiMicButtonUi(false);
+        document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+    };
+
+    lumiVoiceMaxTimer = setTimeout(() => {
+        if (!isLumiVoiceListening) return;
+        if (String(lumiVoiceLiveText || "").trim()) commitCapturedVoice();
+        else stopLumiVoiceCapture(true);
+    }, 15000);
+
+    try {
+        rec.start();
+    } catch (_startErr) {
+        cancelledOrHandled = true;
+        stopLumiVoiceCapture(true);
+        showLumiVoiceHud({
+            stateLabel: "NO SE PUDO INICIAR EL MICR\u00d3FONO",
+            text: "Verifica los permisos de micr\u00f3fono o escribe tu consulta con el teclado.",
+            isError: true,
+            showKbdBtn: true
+        });
+    }
+};
+
+const ensureLumiEmptyThreadHint = (turnCount) => {
+    const threadEl = document.getElementById("lumen-assistant-thread");
+    if (!threadEl) return;
+    threadEl.querySelectorAll(".lumi-c-empty-thread").forEach((n) => n.remove());
+    if (turnCount === 0 && activeLumiConsoleView === "hilo" && threadEl.children.length === 0) {
+        const emptyBox = document.createElement("div");
+        emptyBox.className = "lumi-c-empty-thread";
+        const st = document.createElement("strong");
+        st.textContent = "Centro de conversaci\u00f3n listo";
+        const sp = document.createElement("span");
+        sp.textContent = "Elige un pilar arriba, toca una p\u00edldora o habla directamente con el micr\u00f3fono.";
+        emptyBox.appendChild(st);
+        emptyBox.appendChild(sp);
+        threadEl.appendChild(emptyBox);
+    }
+};
+
+const setLumiConsoleView = (viewMode, turnCountOverride = null) => {
+    const nextView = viewMode === "hilo" ? "hilo" : "foco";
+    activeLumiConsoleView = nextView;
+    const modalEl = document.getElementById("lumen-assistant-modal");
+    if (modalEl) modalEl.setAttribute("data-lumi-view", nextView);
+
+    const focoBtn = document.getElementById("lumi-tab-foco");
+    const hiloBtn = document.getElementById("lumi-tab-hilo");
+    if (focoBtn) {
+        focoBtn.classList.toggle("is-active", nextView === "foco");
+        focoBtn.setAttribute("aria-selected", nextView === "foco" ? "true" : "false");
+    }
+    if (hiloBtn) {
+        hiloBtn.classList.toggle("is-active", nextView === "hilo");
+        hiloBtn.setAttribute("aria-selected", nextView === "hilo" ? "true" : "false");
+    }
+
+    const turnCount = typeof turnCountOverride === "number"
+        ? turnCountOverride
+        : (typeof window.LumiEngine?.getHistory === "function" ? window.LumiEngine.getHistory().filter((m) => m.role === "user").length : 0);
+
+    const showHilo = nextView === "hilo";
+    document.getElementById("lumen-welcome-wrap")?.classList.toggle("hidden", showHilo);
+    document.getElementById("lumi-b-thread-strip")?.classList.toggle("hidden", !showHilo);
+    document.getElementById("lumen-assistant-thread")?.classList.toggle("hidden", !showHilo);
+    document.getElementById("lumen-suggestions-wrap")?.classList.toggle("is-compact", showHilo);
+    setLumiHubPillar(activeLumiPillar || "analizar");
+
+    if (showHilo) {
+        syncLumiHubThreadStrip();
+        ensureLumiEmptyThreadHint(turnCount);
+    } else {
+        document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+        document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+        if (!isLumiVoiceListening) {
+            document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+        }
+        foldLumiComposerBar();
+        renderLumiWelcomeCard();
+    }
+};
+window.setLumiConsoleView = setLumiConsoleView;
+
+const openLumiComposerBar = (opts = {}) => {
+    stopLumiVoiceCapture(true);
+    const formEl = document.getElementById("lumen-assistant-form");
+    const triadEl = document.getElementById("lumi-c-dock-triad");
+    const trayEl = document.getElementById("lumi-c-modules-tray");
+    const inputEl = document.getElementById("lumen-assistant-input");
+    trayEl?.classList.add("hidden");
+    document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+    document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+    formEl?.classList.remove("hidden");
+    triadEl?.classList.add("hidden");
+    if (inputEl) {
+        if (typeof opts.seedText === "string") {
+            inputEl.value = opts.seedText;
+        }
+        inputEl.disabled = false;
+        inputEl.readOnly = false;
+        inputEl.placeholder = opts.placeholder || "Preg\u00fantale a Lumi...";
+        if (opts.focus !== false) {
+            try {
+                void formEl?.offsetHeight;
+                inputEl.focus({ preventScroll: true });
+                requestAnimationFrame(() => { if (!formEl?.classList.contains("hidden") && document.activeElement !== inputEl) { try { inputEl.focus({ preventScroll: true }); } catch (_e) {} } });
+                const len = inputEl.value.length;
+                inputEl.setSelectionRange?.(len, len);
+            } catch (_e) {
+                try { inputEl.focus(); } catch (_e2) {}
+            }
+            if (typeof restoreWindowViewportOrigin === "function") restoreWindowViewportOrigin();
+            setTimeout(() => {
+                if (typeof restoreWindowViewportOrigin === "function") restoreWindowViewportOrigin();
+                try { window.visualViewport?.dispatchEvent?.(new Event("resize")); } catch (_e) {}
+            }, 50);
         }
     }
 };
+
+const syncLumiThreadChrome = (turnCount) => {
+    const hasTurns = turnCount > 0;
+    document.getElementById("btn-clear-lumi-chat")?.classList.toggle("hidden", !hasTurns);
+    const subEl = document.getElementById("lumi-assistant-subtitle");
+    if (subEl) {
+        subEl.textContent = !hasTurns
+            ? "Tu copiloto financiero"
+            : (turnCount === 1 ? "1 consulta en sesi\u00f3n" : `${turnCount} consultas en sesi\u00f3n`);
+    }
+    if (!isLumiVoiceListening) {
+        document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+    }
+    foldLumiComposerBar();
+    if (hasTurns) {
+        setLumiConsoleView("hilo", turnCount);
+    } else {
+        const preferredInitial = typeof window.getLumiDefaultView === "function" ? window.getLumiDefaultView() : "foco";
+        setLumiConsoleView(preferredInitial, 0);
+    }
+};
+
+(() => {
+    const lumiModal = document.getElementById("lumen-assistant-modal");
+    if (!lumiModal || lumiModal.dataset.lumiPropCBound === "1") return;
+    lumiModal.dataset.lumiPropCBound = "1";
+
+    window.__lumenReceiveNativeVoiceResult = (p) => {
+        isLumiVoiceListening = false; syncLumiMicButtonUi(false);
+        if (isLumiVaultBlocked()) { document.getElementById("lumi-c-voice-strip")?.classList.add("hidden"); return; }
+        const t = String(p?.transcript || "").trim();
+        if (p?.ok && t) { document.getElementById("lumi-c-voice-strip")?.classList.add("hidden"); window._lumiNextTurnFromVoice = true; scheduleLumiQuestion(t, 100); }
+        else if (p?.error === "cancelled") document.getElementById("lumi-c-voice-strip")?.classList.add("hidden");
+        else showLumiVoiceHud({ stateLabel: "VOZ NO DISPONIBLE", text: "No se recibi\u00f3 audio del sistema. Usa el teclado.", isError: true, showKbdBtn: true });
+    };
+    window.triggerLumiVoiceFromEcosystem = () => { if (isLumiVaultBlocked()) return; if (lumiModal.classList.contains("hidden")) window.openLumenAssistant?.(); setTimeout(() => startLumiVoiceCapture(), 90); };
+    const setLumiPcDocked = (on) => {
+        const ok = (window.innerWidth || 0) >= 1200 && Boolean(on);
+        document.body?.classList.toggle("lumi-pc-docked", ok);
+        const pb = document.getElementById("btn-lumi-pin-dock");
+        if (pb) { pb.classList.toggle("is-active", ok); pb.setAttribute("aria-pressed", ok ? "true" : "false"); }
+        if (ok && lumiModal.classList.contains("hidden")) window.openLumenAssistant?.();
+    };
+    window.setLumiPcDocked = setLumiPcDocked;
+    window.addEventListener("resize", () => { if ((window.innerWidth || 0) < 1200 && document.body?.classList.contains("lumi-pc-docked")) setLumiPcDocked(false); });
+    if (typeof window.updateDashboard === "function" && !window.updateDashboard._lumiDockSync) {
+        const od = window.updateDashboard; window.updateDashboard = function (...a) { const r = od.apply(this, a); if (document.body?.classList.contains("lumi-pc-docked") && !lumiModal.classList.contains("hidden") && !isLumiVaultBlocked()) { renderLumiWelcomeCard(); syncLumiHubThreadStrip(); } return r; }; window.updateDashboard._lumiDockSync = true;
+    }
+    lumiModal.addEventListener("click", (ev) => {
+        if (ev.target.closest("#btn-lumi-pin-dock")) { ev.preventDefault(); setLumiPcDocked(!document.body?.classList.contains("lumi-pc-docked")); return; }
+        if (isLumiVaultBlocked()) return;
+
+        const ritBtn = ev.target.closest("[data-ritual-q]");
+        if (ritBtn) { ev.preventDefault(); scheduleLumiQuestion(ritBtn.getAttribute("data-ritual-q"), 150); return; }
+        const viewBtn = ev.target.closest("[data-lumi-view-btn]");
+        if (viewBtn) {
+            ev.preventDefault();
+            setLumiConsoleView(viewBtn.getAttribute("data-lumi-view-btn"));
+            return;
+        }
+
+        if (ev.target.closest("#lumi-b-thread-strip")) {
+            ev.preventDefault();
+            setLumiConsoleView("foco");
+            return;
+        }
+
+        const pillarBtn = ev.target.closest(".lumi-b-pillar-tab[data-lumi-pillar]");
+        if (pillarBtn) {
+            ev.preventDefault();
+            setLumiHubPillar(pillarBtn.getAttribute("data-lumi-pillar"));
+            return;
+        }
+
+        const mosaicTile = ev.target.closest(".lumi-b-mosaic-tile[data-hub-metric]");
+        if (mosaicTile) {
+            ev.preventDefault();
+            const nextMetric = mosaicTile.getAttribute("data-hub-metric") || "spend";
+            const deepQ = mosaicTile.getAttribute("data-hub-q") || "";
+            if (activeLumiHubMetric === nextMetric && deepQ) {
+                scheduleLumiQuestion(deepQ, 180);
+            } else {
+                activeLumiHubMetric = nextMetric;
+                renderLumiWelcomeCard();
+            }
+            return;
+        }
+
+        const draftChip = ev.target.closest(".lumen-chip-btn[data-draft-seed]");
+        if (draftChip) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const seed = draftChip.getAttribute("data-draft-seed") || "";
+            openLumiComposerBar({ seedText: seed, focus: true });
+            return;
+        }
+
+        if (ev.target.closest("#btn-lumi-dock-kbd") || ev.target.closest("#btn-lumi-voice-to-kbd")) {
+            ev.preventDefault();
+            openLumiComposerBar({ placeholder: "Preg\u00fantale a Lumi...", focus: true });
+            return;
+        }
+
+        if (ev.target.closest("#btn-lumi-dock-mic") || ev.target.closest("#btn-lumi-inline-mic")) {
+            ev.preventDefault();
+            startLumiVoiceCapture();
+            return;
+        }
+
+        if (ev.target.closest("#btn-lumi-voice-cancel")) {
+            ev.preventDefault();
+            stopLumiVoiceCapture(true);
+            return;
+        }
+
+        if (ev.target.closest("#btn-lumi-fold-composer")) {
+            ev.preventDefault();
+            foldLumiComposerBar();
+            if (typeof restoreWindowViewportOrigin === "function") setTimeout(restoreWindowViewportOrigin, 60);
+            return;
+        }
+
+        const gridBtn = ev.target.closest("#btn-lumi-dock-grid");
+        if (gridBtn) {
+            ev.preventDefault();
+            stopLumiVoiceCapture(true);
+            const trayEl = document.getElementById("lumi-c-modules-tray");
+            const nextOpen = Boolean(trayEl && trayEl.classList.contains("hidden"));
+            trayEl?.classList.toggle("hidden", !nextOpen);
+            gridBtn.classList.toggle("is-active", nextOpen);
+            return;
+        }
+
+        if (ev.target.closest("#btn-close-lumi-tray")) {
+            ev.preventDefault();
+            document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+            document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+            return;
+        }
+
+        const trayCard = ev.target.closest(".lumi-c-tray-card");
+        if (trayCard) {
+            ev.preventDefault();
+            document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+            document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+            const draftSeed = trayCard.getAttribute("data-tray-draft");
+            const q = trayCard.getAttribute("data-q");
+            if (draftSeed) {
+                openLumiComposerBar({ seedText: draftSeed, focus: true });
+            } else if (q) {
+                scheduleLumiQuestion(q, 180);
+            }
+            return;
+        }
+
+        if (ev.target === lumiModal) {
+            stopLumiVoiceCapture(true);
+            cancelPendingLumiReply(true);
+            lumiModal.classList.add("hidden");
+        }
+    });
+
+    let wasModalHidden = lumiModal.classList.contains("hidden");
+    new MutationObserver(() => {
+        const nowHidden = lumiModal.classList.contains("hidden");
+        if (nowHidden && !wasModalHidden) {
+            stopLumiVoiceCapture(true);
+            foldLumiComposerBar();
+            document.getElementById("lumi-c-modules-tray")?.classList.add("hidden");
+            document.getElementById("btn-lumi-dock-grid")?.classList.remove("is-active");
+            if (typeof window.isLumiPrefEnabled === "function" && window.isLumiPrefEnabled("clearOnClose")) {
+                window.LumiEngine?.clearSession?.();
+                resetLumiThreadUi(false);
+            }
+        }
+        wasModalHidden = nowHidden;
+    }).observe(lumiModal, { attributes: true, attributeFilter: ["class"] });
+
+    window.addEventListener("lumen:vault-locked", () => {
+        stopLumiVoiceCapture(true); setLumiPcDocked(false); window.LumiEvolution?.stopSpeaking?.();
+        foldLumiComposerBar();
+    });
+
+    document.getElementById("toggle-privacy-btn")?.addEventListener("click", () => {
+        if (!lumiModal.classList.contains("hidden") && !isLumiVaultBlocked()) {
+            requestAnimationFrame(() => {
+                renderLumiWelcomeCard();
+                syncLumiHubThreadStrip();
+            });
+        }
+    });
+
+    setLumiHubPillar("analizar");
+})();
 
 const scrollLumiThreadToLatest = (instant = false) => {
     const scrollEl = document.getElementById('lumen-assistant-scroll');

@@ -242,10 +242,13 @@ body.app-locked > *:not(#lumen-splash-screen):not(#auth-overlay):not(#universal-
 }
 
 body.app-bg-shield::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 2147483646;
+                content: "";
+                position: fixed;
+                top: -100lvh;
+                bottom: -100lvh;
+                left: -10vw;
+                right: -10vw;
+                z-index: 2147483646;
     background-color: var(--bg-canvas, #0B0F19);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Cpath d='M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z' stroke='%2300C49F' stroke-width='9.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat;

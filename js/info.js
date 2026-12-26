@@ -416,6 +416,7 @@ function openUniversalInfoModal(sectionKey) {
                 <details class="changelog-accordion" data-changelog-v232="1" open>
                     <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.2 • Pagos más Claros, Perfil Crediticio y Mayor Velocidad (Actual)</span><span>▾</span></summary>
                     <ul data-v232-full="1">
+                        <li><b>Nuevo • Copiloto Lumi 2.0:</b> Consola <i>Intelligence Hub</i> (<i>Foco</i> e <i>Hilo</i>, 4 pilares y panel acoplable en PC), borradores compuestos en RAM (compartido CxC, Split, USD/EUR, cola SMS, rebalanceo y 4×1000), Ritual de Quincena, Auditoría de fugas/cobros (+30d), Compromisos cifrados, voz nativa Android sin <code>RECORD_AUDIO</code>, TTS con silencio en Privacidad y Dictamen Ejecutivo PDF.</li>
                         <li><b>Nuevo • Transición guiada 2027 (Ley de Rescate Económico):</b> Recorrido interactivo de 4 pasos (con aviso el 1 de enero) para elegir cuándo activar 2027 dejando tu cierre 2026 intacto, con Salud progresiva (4% a 6,5%), Retefuente desde 65 UVT (tramo 9%), exención Fuerza Pública, modo Contratista/Independiente (PILA abr-2027), Radar DIAN 2027 (ingresos 1.040 UVT) y Cédula de Dividendos (10% sobre 300 UVT).</li>
                         <li><b>Nuevo • Perfil Crediticio Estimado (150–950):</b> Calcula un rango referencial en tu equipo (sin centrales), con explicación en <i>Solicitudes de crédito (90d)</i> y menú desplegable de escenarios en el simulador.</li>
                         <li><b>Nuevo • Refinanciación y Rediferido:</b> Renegocia plazo o tasa y unifica compras de una misma tarjeta, cupo o préstamo sin crear cuentas puente.</li>
@@ -1014,7 +1015,8 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                     <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de transparencia v${APP_VERSION} (SFC voluntaria y Perfil Crediticio 100% local)</strong>
                     • <b>Referencia TIBC / Usura SFC (Opcional):</b> Solo se consulta <code>datos.gov.co/pare-7x5i</code> vía <code>GET</code> de solo lectura cuando pulsas manualmente <i>Consultar TIBC oficial</i>, sin enviar saldos, tasas ni datos personales.<br>
                     • <b>Perfil Crediticio Estimado (150–950):</b> Tanto el cálculo como los 3 datos opcionales de calibración viven exclusivamente cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
-                    • <b>Titular y responsable:</b> Función IF • República de Colombia.
+                    • <b>Copiloto Lumi 2.0 (RAM y voz sin RECORD_AUDIO):</b> El chat, simulaciones y borradores/colas SMS viven solo en memoria RAM volátil; en Android el dictado usa el panel del sistema sin permiso <code>RECORD_AUDIO</code>, la voz TTS se silencia en <i>Modo Privacidad</i> y solo los alias/compromisos que confirmes se cifran en tu bóveda.<br>
+                • <b>Titular y responsable:</b> Función IF • República de Colombia.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1029,7 +1031,8 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                     <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de exención de responsabilidad v${APP_VERSION}</strong>
                     • Lumen es una herramienta estrictamente referencial que opera únicamente con los datos ingresados manual y voluntariamente por el usuario.<br>
                     • El <i>Perfil Crediticio Estimado (150–950)</i>, la referencia voluntaria de <i>TIBC/Usura SFC</i>, los asesores de <i>Refinanciación</i>, <i>Compra de Cartera</i>, <i>Ley 1555</i>, <i>4×1000</i>, <i>Nómina</i>, <i>DIAN</i> y <i>Lumi</i> no reemplazan reportes oficiales, resoluciones vigentes, extractos bancarios ni asesoría profesional.<br>
-                    • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
+                    • <b>Confirmación obligatoria en Lumi:</b> Ningún borrador preparado por texto, voz o lote SMS modifica tus saldos sin tu revisión y confirmación manual en el formulario oficial.<br>
+                • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1042,6 +1045,10 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 helpCard.style.cssText = 'margin-bottom:10px;';
                 helpCard.innerHTML = `
                     <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida • Novedades v${APP_VERSION}</strong>
+                <details class="changelog-accordion" data-help-lumi2="1" style="margin-bottom:6px;">
+                    <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el nuevo Copiloto Lumi 2.0 (Intelligence Hub, voz, rituales y borradores compuestos)?</span><span>▾</span></summary>
+                    <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Intelligence Hub (Foco e Hilo):</b> En <b>Foco</b> ves tu anillo de ritmo mensual y 3 indicadores interactivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i> de tarjeta); en <b>Hilo</b> recibes respuestas diferenciadas en <i>Conversación, Análisis, Simulación y Acción</i>, y en pantallas anchas (≥ 1200 px / <i>Lumen en PC</i>) puedes acoplar Lumi como panel lateral fijo.<br>• <b>4 Pilares y Dock Triádico:</b> Filtra sugerencias entre <i>Analizar · Simular · Planificar · Actuar</i> o usa los 3 botones circulares inferiores (<i>Teclado plegable</i>, <i>Micrófono directo</i> sin permiso <code>RECORD_AUDIO</code> en Android y <i>Módulos 2×2</i>), además de lectura en voz alta opcional (se silencia sola en <i>Modo Privacidad</i>).<br>• <b>Borradores compuestos y Rituales:</b> Prepara en RAM <i>Gastos Compartidos (CxC)</i>, <i>Divisiones (Split)</i>, gastos en <i>USD / EUR</i>, <i>colas de lotes SMS</i> pegados en el chat, <i>rebalanceos de presupuesto</i>, <i>Bolsillos</i>, <i>Recurrentes</i> y <i>CDTs</i> con <i>Escudo preventivo 4×1000</i> (nada se guarda sin tu confirmación). En <i>Planificar</i> usa <b>Distribuir quincena</b>, <b>Fugas y cobros +30d</b>, fija <b>Compromisos cifrados</b> y consulta el <b>Dictamen Ejecutivo</b> en tu Resumen de Cierre y PDF.</p>
+                </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el cambio a 2027 (Ley de Rescate), Fuerza Pública, Contratistas y Dividendos?</span><span>▾</span></summary>
                         <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Tú eliges cuándo activar 2027:</b> Lumen mantiene tu <b>2026 (Ley 2277)</b> intacto hasta que confirmes el cambio en el recorrido de 4 pasos (se activa por aviso el 1 de enero o en <b>Perfil › Parámetros Legales › Revisar y activar</b>), guardando 2026 en historial para Renta y Contador.<br>• <b>Nómina 2027:</b> Aplica Salud progresiva (4% hasta 3 SMMLV y hasta 6,5% en salarios altos) y Retefuente desde <b>65 UVT (9%)</b>. Al activar 2027 se habilitan en <i>Configurar Nómina</i> el modo <b>Contratista / Independiente</b> (IBC 40%, ARL y PILA retenida desde abril 2027) y el switch <b>Fuerza Pública</b> (exento del tramo del 9%).<br>• <b>Dividendos y Radar DIAN 2027:</b> Registra dividendos en <b>(+) › Ingreso › Rendimientos › Dividendos</b>; Lumen los liquida en su cédula propia (<b>0% hasta 300 UVT y 10% exceso</b>) y ajusta el tope de ingresos brutos a <b>1.040 UVT</b>. Recuerda confirmar los valores definitivos de decretos y resolución UVT.</p>
@@ -1451,7 +1458,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
         if (!fileUrl || typeof fetch !== 'function') return null;
 
         const sep = fileUrl.includes('?') ? '&' : '?';
-        const verParam = typeof APP_VERSION === 'string' ? encodeURIComponent(APP_VERSION) : '2.3.2';
+        const verParam = '2.3.2-r41';
         const res = await fetch(`${fileUrl}${sep}v=${verParam}`, { cache: 'no-cache' });
         if (!res.ok) return null;
 
@@ -2608,4 +2615,102 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         }
     ]
 };
+// === LUMI_2_GUIDE_ENRICHMENT_R40 ===
+(() => {
+    'use strict';
+    const ext = globalThis.LUMEN_GUIDE_EXTRA_DATA;
+    if (!ext || typeof ext !== "object" || ext._lumi2Enriched) return;
+    ext._lumi2Enriched = true;
+
+    // 1. Novedades destacadas en Guia Rapida
+    if (Array.isArray(ext.novelties)) {
+        ext.novelties.unshift(
+            {
+                q: "¿Cómo funciona el nuevo Copiloto Lumi 2.0 (Intelligence Hub, 4 pilares y borradores compuestos)?",
+                a: "• <b>Foco, Hilo y Panel PC:</b> En <b>Foco</b> consulta tu ritmo mensual en el anillo <i>Dual-Arc</i> y toca los 3 indicadores vivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i>); en <b>Hilo</b> explora respuestas adaptadas a <i>Conversación, Análisis, Simulación y Acción</i>, o acóplala fija a la derecha en pantallas ≥ 1200 px.<br>• <b>4 Pilares y Borradores en RAM:</b> Alterna entre <i>Analizar · Simular · Planificar · Actuar</i>. Pídele preparar <b>Gastos Compartidos (CxC)</b>, <b>Divisiones (Split)</b>, gastos en <b>USD / EUR</b>, <b>lotes de SMS bancarios</b> pegados en el chat (con cola guiada en <code>+</code>), <b>rebalanceos de presupuesto</b>, <b>Bolsillos</b>, <b>Recurrentes</b> o <b>CDTs</b> con <i>Escudo 4×1000</i>. Todo requiere tu confirmación manual."
+            },
+            {
+                q: "¿Cómo uso la voz directa, el Ritual de Quincena, los Compromisos y el Dictamen PDF de Lumi?",
+                a: "• <b>Voz directa y lectura TTS discreta:</b> Habla con el botón circular verde del pie (en Android usa el dictado del sistema sin pedir permiso <code>RECORD_AUDIO</code>) y escucha cualquier respuesta con el ícono de altavoz o activándolo en <b>⚙ › Copiloto Lumi</b>; al activar el <b>Modo Privacidad (****)</b>, toda voz se silencia automáticamente.<br>• <b>Rituales, Compromisos y PDF:</b> En <i>Planificar</i> toca <b>Distribuir quincena</b> para cruzar liquidez vs. obligaciones a 15 días, <b>Fugas y cobros +30d</b> para auditar alzas en suscripciones y copiar recordatorios de cobro, o dile <i>“Acordemos ahorrar 300.000 este mes”</i> para guardar un compromiso cifrado en tu bóveda (sin guardar el chat). Además, el <i>Resumen de Cierre</i> e impresión PDF incluyen su <b>Dictamen Ejecutivo</b>."
+            }
+        );
+    }
+
+    // 2. Casos practicos del buscador FAQ
+    if (Array.isArray(ext.cases) && ext.cases.length > 0) {
+        const sample = ext.cases[0];
+        const qKey = ["q", "question", "title", "titulo"].find((k) => k in sample) || "q";
+        const aKey = ["a", "answer", "plain", "body", "desc", "steps", "html"].find((k) => k in sample) || "a";
+        const buildCase = (titleTxt, bodyHtml) => {
+            const obj = {};
+            Object.keys(sample).forEach((k) => {
+                if (k === qKey) obj[k] = titleTxt;
+                else if (k === aKey) obj[k] = bodyHtml;
+                else if (/^(?:cat|category|categoria|group|tag)$/i.test(k)) obj[k] = "Copiloto Lumi";
+                else if (/^mode$/i.test(k)) obj[k] = "Esencial";
+                else if (/^minMode$/i.test(k)) obj[k] = "essential";
+                else if (Array.isArray(sample[k])) obj[k] = ["lumi", "copiloto", "voz", "borrador", "quincena", "sms", "split", "compromiso"];
+                else if (typeof sample[k] === "string") obj[k] = "";
+                else obj[k] = sample[k];
+            });
+            return obj;
+        };
+        ext.cases.unshift(
+            buildCase(
+                "Quiero preparar gastos compartidos, divididos (Split) o pegar varios SMS bancarios con Lumi",
+                "Abre <b>Lumi</b> y díctalo con el micrófono verde o escríbelo con el teclado: por ejemplo, <i>“Registra 180.000 de almuerzo compartido con Camilo mitad y mitad”</i>, <i>“Divide 240.000: 170.000 en Alimentación y 70.000 en Compras”</i>, <i>“Registra 35 dólares de taxi”</i> o pega varios SMS bancarios juntos. Lumi prepara el borrador en memoria RAM (filtrando posibles duplicados y advirtiendo 4×1000) para que lo revises y confirmes en <b>(+)</b>."
+            ),
+            buildCase(
+                "Quiero distribuir mi quincena, auditar fugas en suscripciones o fijar un compromiso mensual con Lumi",
+                "En Lumi selecciona el pilar <b>Planificar</b> y toca <b>Distribuir quincena</b> (cruza tu liquidez contra recurrentes, cuotas a 15 días y bolsillos) o <b>Fugas y cobros +30d</b> (detecta suscripciones que subieron y copia un recordatorio limpio de cuentas por cobrar). Para fijar una meta cifrada sin guardar historial de chat, escribe <i>“Fijemos el compromiso de limitar Entretenimiento a 400.000 este mes”</i> y gestiónalo en <b>⚙ › Copiloto Lumi</b>."
+            )
+        );
+    }
+
+    // 3. Glosario interactivo ({ term, plain, ... })
+    if (Array.isArray(ext.glossary) && ext.glossary.length > 0) {
+        const gSample = ext.glossary[0];
+        const tKey = ["term", "t", "termino", "title", "name", "q"].find((k) => k in gSample) || "term";
+        const dKey = ["plain", "def", "d", "definition", "definicion", "a", "desc", "body"].find((k) => k in gSample) || "plain";
+        const buildGloss = (termTxt, defTxt) => {
+            const obj = {};
+            Object.keys(gSample).forEach((k) => {
+                if (k === tKey) obj[k] = termTxt;
+                else if (k === dKey) obj[k] = defTxt;
+                else if (/^(?:cat|category|tag|where|donde)$/i.test(k)) obj[k] = "Copiloto Lumi";
+                else if (/^mode$/i.test(k)) obj[k] = "Esencial";
+                else if (typeof gSample[k] === "string") obj[k] = "";
+                else obj[k] = gSample[k];
+            });
+            return obj;
+        };
+        ext.glossary.unshift(
+            buildGloss("Intelligence Hub (Lumi B)", "Consola local de Lumi dividida en Foco (anillo Dual-Arc, mosaico de Libre/Día, Gasto Mes y Corte Óptimo, y 4 pilares) e Hilo (conversación con 4 formatos visuales y cinta de telemetría), acoplable en escritorio."),
+            buildGloss("Borrador Compuesto en RAM", "Prellenado temporal preparado por Lumi (gasto compartido CxC, Split, USD/EUR, cola de lotes SMS, rebalanceo o apertura de bolsillo/recurrente/CDT) que nunca altera saldos hasta que lo confirmas en el formulario oficial."),
+            buildGloss("Compromiso Cifrado de Lumi", "Meta numérica mensual de ahorro o tope de categoría acordada con Lumi que se guarda cifrada con AES-256-GCM en tu bóveda local (< 2 KB) sin almacenar historial de conversación.")
+        );
+    }
+
+    // 4. Capitulos del Manual Buscable (#lvg-manual-search)
+    if (Array.isArray(ext.chapters) && ext.chapters.length > 0) {
+        const chSample = ext.chapters[0];
+        const arrKey = Object.keys(chSample).find((k) => Array.isArray(chSample[k]) && typeof chSample[k][0] === "string");
+        const lumiBullets = [
+            "<b>Intelligence Hub y Panel PC:</b> Alterna entre <i>Foco</i> (anillo Dual-Arc y mosaico interactivo de Libre/Día, Gasto Mes y Corte Óptimo) e <i>Hilo</i> (4 formatos visuales para Conversación, Análisis, Simulación y Acción). En pantallas ≥ 1200 px puedes acoplar Lumi fija a la derecha.",
+            "<b>4 Pilares y Dock Triádico de Voz:</b> Filtra capacidades en <i>Analizar · Simular · Planificar · Actuar</i> y usa los 3 botones circulares (Teclado plegable, Micrófono directo sin permiso RECORD_AUDIO en Android y Módulos 2×2), con lectura TTS que se silencia en Modo Privacidad.",
+            "<b>Borradores Compuestos, Rituales y PDF:</b> Prepara en RAM Gastos Compartidos (CxC), Splits, USD/EUR, lotes de SMS en cola, rebalanceos, Bolsillos, Recurrentes y CDTs con Escudo 4×1000. Incluye Ritual de Quincena, Auditoría de Fugas/CxC (+30d), Compromisos cifrados y Dictamen Ejecutivo en PDF."
+        ];
+        if (arrKey) {
+            const existingLumiCh = ext.chapters.find((c) => /lumi|copiloto|asistente/i.test(String(c?.title || c?.name || "")));
+            if (existingLumiCh && Array.isArray(existingLumiCh[arrKey])) {
+                existingLumiCh[arrKey].unshift(...lumiBullets);
+            } else {
+                const newCh = { ...chSample, [arrKey]: lumiBullets };
+                const titleK = ["title", "name", "heading", "titulo"].find((k) => k in chSample) || "title";
+                newCh[titleK] = "Copiloto Lumi 2.0 (Intelligence Hub, Voz y Rituales)";
+                ext.chapters.unshift(newCh);
+            }
+        }
+    }
+})();
 // === LUMEN_GUIDE_ENGINE_END ===

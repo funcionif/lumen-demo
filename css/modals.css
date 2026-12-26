@@ -821,7 +821,57 @@ body.app-bg-shield .modal > .bento-picker-sheet {
 .lumi-chat-footer { padding: 0.625rem 1rem calc(0.75rem + var(--safe-bottom)) 1rem; background-color: var(--modal-bg); border-top: 1px solid var(--border-color); }
 .lumi-chat-form { display: flex; align-items: center; gap: 0.5rem; background-color: var(--surface-subtle); border: 1px solid var(--border-color); padding: 0.375rem 0.375rem 0.375rem 0.8125rem; border-radius: 14px; }
 #lumen-assistant-input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text-main); font-size: max(16px, 1rem) !important; outline: none; }
-.lumi-send-btn { width: 2.5rem; height: 2.5rem; border-radius: 12px; background-color: var(--accent); color: var(--accent-ink, #FFFFFF); border: none; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; }
+.lumi-send-btn {
+                width: 2.5rem;
+                height: 2.5rem;
+                border-radius: 12px;
+                background-color: var(--accent);
+                color: var(--accent-ink, #FFFFFF);
+                border: none;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                cursor: pointer;
+            }
+
+            /* === ADAPTADOR VISUAL-VIEWPORT TECLADO NATIVO iOS EN LUMI (v2.3.2-r18) === */
+            #lumen-assistant-modal[data-lumi-vv="1"] {
+                top: var(--lumi-vv-top, 0px) !important;
+                bottom: auto !important;
+                height: var(--lumi-vv-height, 100dvh) !important;
+                max-height: var(--lumi-vv-height, 100dvh) !important;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"] {
+                padding: calc(env(safe-area-inset-top, 0px) + 4px) 0 0 0 !important;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"]::before {
+                content: "";
+                position: fixed;
+                left: 0;
+                right: 0;
+                top: -120lvh;
+                bottom: -120lvh;
+                background-color: var(--modal-bg);
+                z-index: 0;
+                pointer-events: none;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"] > .lumi-assistant-sheet {
+                position: relative;
+                z-index: 1;
+                height: 100% !important;
+                max-height: 100% !important;
+                border-radius: 20px 20px 0 0 !important;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"] .lumi-assistant-header {
+                padding: 10px 16px 9px 16px !important;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"] .lumi-chat-footer {
+                padding: 8px 14px 8px 14px !important;
+            }
+            #lumen-assistant-modal[data-ios-kb="1"] .lumi-chat-footer > div:last-child {
+                display: none !important;
+            }
 
 .lumi-quick-options, .lumi-action-bar, .lumi-smart-tip-actions { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
 .lumi-quick-opt-btn, .lumi-action-btn, .lumi-smart-tip-action-btn {
@@ -3120,3 +3170,1172 @@ body.no-animations #lumen-calc-sheet .lcs-key {
         animation: none !important;
     }
 }
+/* === MICROVISUALIZACIONES SVG NATIVAS EN BURBUJAS LUMI (MATE) === */
+.lumi-viz-card { margin-top: 0.625rem; padding: 0.625rem 0.75rem; border-radius: 10px; background-color: var(--surface-subtle); border: 1px solid var(--border-color); }
+.lumi-viz-head { font-size: 0.6875rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.35px; margin-bottom: 0.4375rem; }
+.lumi-viz-row { margin-top: 0.375rem; }
+.lumi-viz-row:first-of-type { margin-top: 0; }
+.lumi-viz-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.75rem; color: var(--text-main); margin-bottom: 0.1875rem; }
+.lumi-viz-row-head strong { font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
+.lumi-viz-svg { display: block; width: 100%; overflow: visible; }
+.lumi-viz-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; margin-top: 0.375rem; text-align: center; }
+.lumi-viz-col small { display: block; font-size: 0.6563rem; color: var(--text-muted); font-weight: 700; }
+.lumi-viz-col strong { display: block; font-size: 0.7188rem; color: var(--text-main); font-weight: 800; margin-top: 0.0625rem; }
+
+/* === INICIO CONSOLA COPILOTO INMERSIVA LUMI (PROPUESTA C ADAPTATIVA) === */
+body.lumi-hide-fab:not(.lumi-coachmarks-running) #btn-open-lumi {
+    display: none !important;
+}
+body.lumi-hide-suggestions #lumen-suggestions-wrap {
+    display: none !important;
+}
+body.lumi-hide-charts #lumen-assistant-modal .lumi-viz-card {
+    display: none !important;
+}
+body.lumi-hide-voice #btn-lumi-dock-mic,
+body.lumi-hide-voice #btn-lumi-inline-mic {
+    display: none !important;
+}
+#lumen-assistant-modal.lumi-c-console .hidden {
+    display: none !important;
+}
+#lumen-assistant-modal.lumi-c-console {
+    --lumi-c-hl: var(--accent-text, color-mix(in srgb, var(--accent) 74%, #0B0F19));
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    padding: 0 !important;
+    background-color: var(--bg-canvas) !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    z-index: 2680 !important;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) #lumen-assistant-modal.lumi-c-console {
+        --lumi-c-hl: var(--accent);
+    }
+}
+html[data-color-mode="dark"] #lumen-assistant-modal.lumi-c-console,
+html[data-color-mode="black"] #lumen-assistant-modal.lumi-c-console {
+    --lumi-c-hl: var(--accent);
+}
+#lumen-assistant-modal.lumi-c-console > .lumi-c-sheet {
+    position: relative;
+    z-index: 1;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background-color: var(--bg-canvas) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+    #lumen-assistant-modal.lumi-c-console:not([data-ios-kb="1"]) {
+        background-color: var(--modal-backdrop) !important;
+        padding: calc(var(--safe-top) + 18px) 20px calc(var(--safe-bottom) + 18px) 20px !important;
+    }
+    #lumen-assistant-modal.lumi-c-console:not([data-ios-kb="1"]) > .lumi-c-sheet {
+        max-width: 496px !important;
+        margin: 0 auto !important;
+        border-radius: 24px !important;
+        border: 1px solid var(--border-color) !important;
+    }
+}
+@media (min-width: 1024px) {
+    #lumen-assistant-modal.lumi-c-console {
+        background-color: rgba(11, 15, 25, 0.18) !important;
+        justify-content: flex-end !important;
+        padding: calc(var(--lumen-top-bar-h, var(--header-h)) + 10px) 14px 14px 14px !important;
+    }
+    #lumen-assistant-modal.lumi-c-console > .lumi-c-sheet {
+        width: 422px !important;
+        max-width: 422px !important;
+        border-radius: 22px !important;
+        border: 1px solid var(--border-color) !important;
+    }
+}
+.lumi-c-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+/* Cabecera Intelligence Hub sin colision entre LOCAL y Ajustes */
+#lumen-assistant-modal.lumi-c-console .lumi-c-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: calc(11px + var(--safe-top)) 14px 10px 14px;
+    background-color: var(--bg-canvas);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+}
+@media (min-width: 640px) {
+    #lumen-assistant-modal.lumi-c-console .lumi-c-topbar {
+        padding: 12px 16px 11px 16px;
+    }
+}
+.lumi-c-back-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 31px;
+    padding: 0 10px 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.14s ease, transform 0.1s ease;
+}
+.lumi-c-back-btn:active { transform: scale(0.95); background-color: var(--hover-bg); }
+.lumi-c-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+.lumi-c-status-emblem {
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--lumi-c-hl);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.lumi-c-brand-title {
+    margin: 0;
+    font-size: 0.9688rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--text-main);
+    line-height: 1.05;
+    white-space: nowrap;
+    display: block !important;
+}
+.lumi-b-local-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 19px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--lumi-c-hl);
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.lumi-b-local-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    flex-shrink: 0;
+}
+@media (max-width: 392px) {
+    .lumi-b-local-txt { display: none; }
+    .lumi-b-local-pill { padding: 0 5px; height: 16px; }
+}
+@media (max-width: 440px) {
+    #lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-b-local-txt { display: none; }
+    #lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-b-local-pill { padding: 0 5px; height: 16px; }
+}
+.lumi-c-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+.lumi-c-icon-top-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 29px;
+    height: 29px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.lumi-c-icon-top-btn:active { background-color: var(--hover-bg); color: var(--text-main); }
+.lumi-c-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 10px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    gap: 2px;
+}
+.lumi-c-seg-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+.lumi-c-seg-btn.is-active {
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-weight: 800;
+}
+/* Lienzo Central */
+#lumen-assistant-modal.lumi-c-console .lumi-c-canvas {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: var(--bg-canvas);
+    padding: 12px 16px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+}
+#lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-c-canvas {
+    justify-content: flex-start;
+    gap: 10px;
+}
+/* Escenario FOCO ? LUMI B INTELLIGENCE HUB */
+.lumi-c-foco-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2px 0;
+}
+.lumi-c-foco-stage {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+.lumi-c-orbit-box {
+    position: relative;
+    width: 108px;
+    height: 108px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+.lumi-c-orbit-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.lumi-c-orbit-core {
+    position: relative;
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--lumi-c-hl);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.lumi-c-rhythm-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--lumi-c-hl);
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    margin-bottom: 13px;
+}
+.lumi-c-rhythm-pill.is-warn {
+    border-color: color-mix(in srgb, var(--sem-danger) 30%, var(--border-color));
+    background-color: var(--sem-danger-soft);
+    color: var(--sem-danger);
+}
+.lumi-c-headline {
+    margin: 0 0 8px 0;
+    font-size: clamp(1.0625rem, 4.4vw, 1.3125rem);
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.026em;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+.lumi-c-headline .lumi-c-hl {
+    color: var(--lumi-c-hl);
+}
+.lumi-c-subline {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.42;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+.lumi-c-subline strong {
+    color: var(--text-main);
+    font-weight: 800;
+}
+/* Mosaico Plano de 3 Indicadores (LIBRE / DIA | GASTO MES | CORTE OPTIMO) */
+.lumi-b-mosaic {
+    width: 100%;
+    margin-top: 15px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    overflow: hidden;
+}
+.lumi-b-mosaic-tile {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    border-right: 1px solid var(--border-color);
+    background: transparent;
+    padding: 9px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+}
+.lumi-b-mosaic-tile:last-child {
+    border-right: none;
+}
+.lumi-b-mosaic-tile.is-active {
+    background-color: var(--accent-soft);
+}
+.lumi-b-mosaic-tile:active {
+    background-color: var(--hover-bg);
+}
+.lumi-b-tile-kicker {
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.lumi-b-mosaic-tile.is-active .lumi-b-tile-kicker {
+    color: var(--lumi-c-hl);
+}
+.lumi-b-tile-val {
+    font-size: 0.7813rem;
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.lumi-b-tile-val.is-accent {
+    color: var(--lumi-c-hl);
+}
+/* Barra Segmentada de 4 Pilares + Pildoras Contextuales */
+#lumen-assistant-modal.lumi-c-console .lumi-c-pills-wrap {
+    width: 100%;
+    max-width: 430px;
+    margin: 0 auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+#lumen-assistant-modal.lumi-c-console .lumen-suggestions-title {
+    display: none;
+}
+.lumi-b-pillars-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+}
+.lumi-b-pillar-tab {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 29px;
+    padding: 0 4px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.7188rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.lumi-b-pillar-tab.is-active {
+    background-color: var(--surface-card);
+    border-color: var(--accent-border);
+    color: var(--lumi-c-hl);
+    font-weight: 800;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-c-pills-list {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+}
+#lumen-assistant-modal.lumi-c-console[data-lumi-view="foco"] .lumen-chip-btn.is-extra-chip {
+    display: none;
+}
+#lumen-assistant-modal.lumi-c-console .lumen-chip-btn {
+    width: auto !important;
+    max-width: 100% !important;
+    padding: 7px 13px !important;
+    border-radius: 999px !important;
+    background-color: var(--surface-card) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-main) !important;
+    font-size: 0.7344rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#lumen-assistant-modal.lumi-c-console .lumen-chip-btn > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#lumen-assistant-modal.lumi-c-console .lumen-chip-btn:active {
+    background-color: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-c-pills-wrap {
+    max-width: 100%;
+    margin-top: auto;
+    padding-top: 4px;
+    gap: 7px;
+}
+#lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-c-pills-list {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+#lumen-assistant-modal.lumi-c-console[data-lumi-view="hilo"] .lumi-c-pills-list::-webkit-scrollbar {
+    display: none;
+}
+/* Cinta Compacta de Telemetria en Vista HILO */
+.lumi-b-thread-strip {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    padding: 7px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+    text-align: left;
+}
+.lumi-b-thread-strip:active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+}
+.lumi-b-strip-items {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+.lumi-b-strip-items b {
+    color: var(--text-main);
+    font-weight: 800;
+}
+.lumi-b-strip-items b.is-hl {
+    color: var(--lumi-c-hl);
+}
+.lumi-b-strip-sep {
+    color: var(--border-color);
+}
+.lumi-b-strip-cta {
+    font-size: 0.625rem;
+    font-weight: 800;
+    color: var(--lumi-c-hl);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+}
+/* Vista HILO: 4 Gramaticas Visuales Diferenciadas (Conversacion / Analisis / Simulacion / Accion) */
+#lumen-assistant-modal.lumi-c-console .lumi-c-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+.lumi-c-empty-thread {
+    margin: 22px auto;
+    max-width: 330px;
+    text-align: center;
+    padding: 16px 15px;
+    border-radius: 18px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+}
+.lumi-c-empty-thread strong {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 4px;
+}
+.lumi-c-empty-thread span {
+    display: block;
+    font-size: 0.7813rem;
+    color: var(--text-muted);
+    line-height: 1.44;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-user {
+    max-width: 85%;
+    padding: 9px 14px;
+    border-radius: 16px 16px 4px 16px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi {
+    width: 100%;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 14px 16px;
+    color: var(--text-main);
+    font-size: 0.8438rem;
+    line-height: 1.5;
+}
+/* 1. Conversacion: ligera, editorial y sin caja pesada */
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-chat {
+    background-color: transparent;
+    border: none;
+    border-left: 2px solid var(--border-color);
+    border-radius: 0;
+    padding: 4px 4px 4px 13px;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-chat .lumi-c-msg-kicker {
+    color: var(--text-muted);
+}
+/* 2. Analisis: tarjeta Intelligence Hub limpia */
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-analysis {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+}
+/* 3. Simulacion: escenario diferenciado con cabecera de acento */
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-sim {
+    background-color: var(--surface-card);
+    border: 1px solid var(--accent-border);
+    border-top: 3px solid var(--accent);
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-sim .lumi-c-msg-kicker {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: var(--accent-soft);
+    margin-bottom: 7px;
+}
+/* 4. Accion: ficha operativa con filete lateral de confirmacion */
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-lumi.is-level-act {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-left: 3.5px solid var(--accent);
+}
+.lumi-c-msg-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lumi-c-hl);
+    margin-bottom: 5px;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-title {
+    display: block;
+    color: var(--text-main);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.28;
+    margin-bottom: 8px;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-bubble-body {
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+}
+#lumen-assistant-modal.lumi-c-console .lumi-action-btn.is-primary {
+    background-color: var(--accent);
+    border-color: transparent;
+    color: var(--accent-ink, #0B0F19);
+    font-weight: 800;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-action-btn.is-secondary {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+/* Pie Minimalista: Bandeja 2x2 + HUD Voz + Compositor Plegable + Dock Triadico Circular */
+#lumen-assistant-modal.lumi-c-console .lumi-c-footer {
+    flex-shrink: 0;
+    background-color: var(--bg-canvas);
+    border-top: 1px solid var(--border-color);
+    padding: 10px 16px calc(10px + var(--safe-bottom)) 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.lumi-c-tray {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 11px 12px 12px 12px;
+}
+.lumi-c-tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 9px;
+}
+.lumi-c-tray-head span {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.lumi-c-mini-close {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.lumi-c-tray-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.lumi-c-tray-card {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 10px 11px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    cursor: pointer;
+}
+.lumi-c-tray-card.is-act {
+    border-left: 3px solid var(--accent);
+}
+.lumi-c-tray-card:active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+}
+.lumi-c-tray-lvl {
+    font-size: 0.5938rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--lumi-c-hl);
+}
+.lumi-c-tray-ttl {
+    font-size: 0.7813rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+}
+.lumi-c-tray-sub {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 1px;
+}
+.lumi-c-voice-hud {
+    padding: 10px 12px;
+    border-radius: 16px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--accent-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.lumi-c-voice-hud.is-error {
+    border-color: color-mix(in srgb, var(--sem-alert) 40%, var(--border-color));
+}
+.lumi-c-voice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.lumi-c-voice-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.6563rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--lumi-c-hl);
+}
+.lumi-c-voice-hud.is-error .lumi-c-voice-status {
+    color: var(--sem-alert);
+}
+.lumi-c-voice-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.lumi-c-voice-kbd-link {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--lumi-c-hl);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+@keyframes lumiVoicePulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.38); opacity: 0.45; }
+}
+.lumi-c-voice-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    flex-shrink: 0;
+}
+.lumi-c-voice-dot.is-live {
+    animation: lumiVoicePulseDot 1.15s ease-in-out infinite;
+}
+.lumi-c-voice-hud.is-error .lumi-c-voice-dot {
+    background-color: var(--sem-alert);
+    animation: none;
+}
+.lumi-c-voice-transcript {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    line-height: 1.42;
+}
+.lumi-c-voice-transcript.has-words {
+    color: var(--text-main);
+    font-weight: 700;
+}
+/* Compositor Plegable */
+#lumen-assistant-modal.lumi-c-console .lumi-c-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    padding: 5px 5px 5px 7px;
+    border-radius: 999px;
+}
+#lumen-assistant-modal.lumi-c-console #lumen-assistant-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: max(16px, 0.9375rem) !important;
+    font-weight: 500;
+    outline: none;
+}
+.lumi-c-fold-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+#lumen-assistant-modal.lumi-c-console .lumi-c-send-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: var(--accent-ink, #0B0F19);
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+/* Dock Triadico Circular (Teclado | Microfono | Modulos 2x2) */
+.lumi-c-triad {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 2px 0;
+}
+.lumi-c-dock-circle {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.lumi-c-dock-circle:active { transform: scale(0.93); }
+.lumi-c-dock-circle.is-side {
+    width: 46px;
+    height: 46px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+.lumi-c-dock-circle.is-side.is-active {
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+    color: var(--lumi-c-hl);
+}
+.lumi-c-dock-circle.is-main {
+    width: 58px;
+    height: 58px;
+    background-color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent-ink, #0B0F19) 12%, transparent);
+    color: var(--accent-ink, #0B0F19);
+}
+.lumi-c-mic-ico-stop { display: none; }
+@keyframes lumiMicRingPulse {
+    0% { transform: scale(1); opacity: 0.75; }
+    100% { transform: scale(1.36); opacity: 0; }
+}
+.lumi-c-dock-circle.is-main.is-listening .lumi-c-mic-ico-idle { display: none; }
+.lumi-c-dock-circle.is-main.is-listening .lumi-c-mic-ico-stop { display: block; }
+.lumi-c-dock-circle.is-main.is-listening::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    pointer-events: none;
+    animation: lumiMicRingPulse 1.25s ease-out infinite;
+}
+.lumi-c-footnote {
+    text-align: center;
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 0 6px;
+}
+.lumi-c-footnote small {
+    display: block;
+    font-size: 0.6563rem;
+    font-weight: 500;
+    line-height: 1.36;
+    color: color-mix(in srgb, var(--text-muted) 88%, var(--text-main));
+}
+/* Controles de Mi Perfil -> Copiloto Lumi (#profile-lumi-view) */
+#profile-lumi-view .lumi-pref-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 11px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    gap: 3px;
+    flex-shrink: 0;
+}
+#profile-lumi-view .lumi-pref-seg-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+#profile-lumi-view .lumi-pref-seg-btn.is-active {
+    background-color: var(--surface-card);
+    color: var(--text-main);
+    font-weight: 800;
+}
+#profile-lumi-view .lumi-aliases-card {
+    margin-top: 8px;
+    padding: 12px 13px;
+    border-radius: 14px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+#profile-lumi-view .lumi-aliases-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+#profile-lumi-view .lumi-aliases-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#profile-lumi-view .lumi-alias-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    font-size: 0.75rem;
+}
+#profile-lumi-view .lumi-alias-del-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+/* === ADAPTADORES PRIORITARIOS TECLADO NATIVO iOS / iPadOS (AL FINAL DE LA CASCADA) === */
+#lumen-assistant-modal.lumi-c-console[data-lumi-vv="1"] {
+    top: var(--lumi-vv-top, 0px) !important;
+    bottom: auto !important;
+    height: var(--lumi-vv-height, 100dvh) !important;
+    max-height: var(--lumi-vv-height, 100dvh) !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] {
+    padding: 0 !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"]::before {
+    content: "";
+    position: fixed;
+    top: -120vh;
+    bottom: -120vh;
+    left: 0;
+    right: 0;
+    background-color: var(--bg-canvas) !important;
+    z-index: 0;
+    pointer-events: none;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] > .lumi-c-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-topbar {
+    padding: max(8px, var(--safe-top)) 14px 8px 14px !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-canvas {
+    padding: 10px 14px 8px 14px !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-orbit-box,
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-b-thread-strip,
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"][data-lumi-view="foco"] .lumi-c-pills-wrap,
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-triad,
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-footnote {
+    display: none !important;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-rhythm-pill {
+    margin-bottom: 8px;
+}
+#lumen-assistant-modal.lumi-c-console[data-ios-kb="1"] .lumi-c-footer {
+    padding: 8px 12px 8px 12px !important;
+}
+#profile-modal[data-prof-vv="1"] {
+    top: var(--prof-vv-top, 0px) !important;
+    bottom: auto !important;
+    height: var(--prof-vv-height, 100dvh) !important;
+    max-height: var(--prof-vv-height, 100dvh) !important;
+}
+#profile-modal[data-prof-ios-kb="1"] {
+    padding: max(4px, var(--safe-top)) 0 0 0 !important;
+}
+#profile-modal[data-prof-ios-kb="1"]::before {
+    content: "";
+    position: fixed;
+    top: -120vh;
+    bottom: -120vh;
+    left: 0;
+    right: 0;
+    background-color: var(--modal-bg) !important;
+    z-index: 0;
+    pointer-events: none;
+}
+#profile-modal[data-prof-ios-kb="1"] > .modal-content {
+    position: relative;
+    z-index: 1;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 18px 18px 0 0 !important;
+}
+body.no-animations #lumen-assistant-modal.lumi-c-console * {
+    transition: none !important;
+    animation: none !important;
+}
+.lumi-b-ritual-banner {
+    appearance: none; -webkit-appearance: none; width: 100%; margin-top: 9px; padding: 8px 12px;
+    border-radius: 12px; border: 1px solid var(--accent-border); background-color: var(--accent-soft);
+    color: var(--lumi-c-hl); font-size: 0.6563rem; font-weight: 800; letter-spacing: 0.06em;
+    text-transform: uppercase; text-align: center; cursor: pointer;
+}
+.lumi-c-tts-btn { appearance:none; -webkit-appearance:none; margin-left:auto; width:24px; height:24px; padding:0; border-radius:50%; border:1px solid var(--border-color); background-color:var(--surface-subtle); color:var(--text-muted); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+.lumi-c-tts-btn:active { background-color:var(--accent-soft); color:var(--lumi-c-hl); }
+body.privacy-mode-active .lumi-c-tts-btn { display:none !important; }
+#lumen-assistant-modal.lumi-c-console .lumi-c-msg-kicker { display:flex; width:100%; }
+.lumi-ctx-trigger-btn { appearance:none; -webkit-appearance:none; padding:5px 11px; border-radius:999px; border:1px solid var(--accent-border); background-color:var(--accent-soft); color:var(--accent-text, color-mix(in srgb, var(--accent) 76%, #0B0F19)); font-size:0.6875rem; font-weight:800; display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+html[data-color-mode="dark"] .lumi-ctx-trigger-btn, html[data-color-mode="black"] .lumi-ctx-trigger-btn { color:var(--accent); }
+.lumi-pc-pin-btn { display:none; }
+@media (min-width: 1200px) {
+    #lumen-assistant-modal.lumi-c-console .lumi-pc-pin-btn { display:inline-flex; }
+    #lumen-assistant-modal.lumi-c-console .lumi-pc-pin-btn.is-active { background-color:var(--accent-soft); border-color:var(--accent-border); color:var(--lumi-c-hl); }
+    body.lumi-pc-docked { padding-right:404px !important; }
+    body.lumi-pc-docked #btn-open-lumi { display:none !important; }
+    body.lumi-pc-docked #lumen-assistant-modal.lumi-c-console { left:auto !important; right:0 !important; top:0 !important; bottom:0 !important; width:404px !important; height:100dvh !important; padding:0 !important; background-color:transparent !important; pointer-events:none !important; z-index:940 !important; }
+    body.lumi-pc-docked #lumen-assistant-modal.lumi-c-console > .lumi-c-sheet { pointer-events:auto !important; width:404px !important; max-width:404px !important; height:100dvh !important; max-height:100dvh !important; border-radius:0 !important; border:none !important; border-left:1px solid var(--border-color) !important; }
+}
+.lumi-print-only-verdict { display:none; }
+@media print { .lumi-print-only-verdict { display:block !important; } #lumen-assistant-modal { display:none !important; } }
+/* === FIN CONSOLA COPILOTO INMERSIVA LUMI (PROPUESTA C ADAPTATIVA) === */

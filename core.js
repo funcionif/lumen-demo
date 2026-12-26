@@ -114,28 +114,31 @@ const inferCategoryIcon = (name, type = 'expense') => {
 };
 
 const inferCategoryFromName = (text, type = 'expense') => {
-    const clean = stripLeadingEmoji(text).toLowerCase();
-    
-    // Reglas Regex para Gastos
+    const clean = stripLeadingEmoji(String(text || ''))
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+    if (!clean) return null;
+
     if (type === 'expense') {
-        if (/d1|ara|olimpica|jumbo|exito|carulla|makro|mercado|tienda|fruver/i.test(clean)) return 'Alimentación';
-        if (/crepes|mcdonalds|burger|kfc|pizza|restaurante|cafe|starbucks|juan valdez|tostao/i.test(clean)) return 'Alimentación';
-        if (/uber|didi|cabify|picap|taxi|gasolina|peaje|soat|parqueadero|metro|transmilenio/i.test(clean)) return 'Transporte';
-        if (/netflix|spotify|hbo|disney|prime|amazon|cine|juego|xbox|playstation|steam/i.test(clean)) return 'Entretenimiento';
-        if (/arriendo|agua|luz|gas|internet|claro|tigo|movistar|administracion/i.test(clean)) return 'Vivienda y Servicios';
-        if (/farmatodo|cruz verde|drogueria|medico|eps|gym|smartfit|bodytech/i.test(clean)) return 'Salud';
-        if (/zara|hm|ropa|zapatos|falabella|miniso/i.test(clean)) return 'Compras';
-        if (/banco|cuota|interes|manejo|seguro vida/i.test(clean)) return 'Cuotas / Intereses';
+        if (/\b(d1|ara|olimpica|jumbo|exito|carulla|makro|alkosto|mercado|supermercado|minimercado|tienda|fruver|carniceria|verdur\w*)\b/i.test(clean)) return 'Alimentaci\u00f3n';
+        if (/\b(crepes|mcdonalds|burger|kfc|pizza\w*|restaurante\w*|cafe\w*|cafeteria|starbucks|juan\s+valdez|tostao|oma|panaderia|pasteleri\w*|reposteri\w*|desayuno\w*|almuerzo\w*|cena\w*|corrientazo\w*|onces|merienda|comida\w*|tamal\w*|empanad\w*|arepa\w*|bunuelo\w*|pandebono\w*|lechona|bandeja|asadero|pollo\w*|hamburgues\w*|perro\s+caliente|salchipap\w*|sanduche|sandwich|sushi|taco\w*|burrito\w*|helad\w*|postre\w*|gaseosa\w*|jugo\w*|bebida\w*|domicilio\w*|rappi|didifood)\b/i.test(clean)) return 'Alimentaci\u00f3n';
+        if (/\b(uber|didi|cabify|indrive|picap|taxi\w*|gasolina|combustible|eds|terpel|primax|biomax|texaco|peaje\w*|soat|tecnomecanica|parqueadero\w*|parking|metro|transmilenio|sitp|mio|pasaje\w*|bus|flota)\b/i.test(clean)) return 'Transporte';
+        if (/\b(netflix|spotify|hbo|max|disney|prime|amazon|youtube|apple\s*tv|crunchyroll|cine\w*|cinecolombia|cinemark|procinal|juego\w*|xbox|playstation|psn|nintendo|steam|concierto|boleta\w*|bar|cerveza\w*|licor\w*)\b/i.test(clean)) return 'Entretenimiento';
+        if (/\b(arriendo|alquiler|hipoteca|agua|acueducto|luz|energia|codensa|enel|epm|gas|vanti|internet|claro|tigo|movistar|wom|etb|administracion|aseo)\b/i.test(clean)) return 'Vivienda y Servicios';
+        if (/\b(farmatodo|cruz\s+verde|drogueria\w*|farmacia\w*|pasteur|colsubsidio|locatel|medico\w*|consulta|odontolog\w*|eps|prepagada|medicamento\w*|vitamina\w*|examen\w*|laboratorio|gym|gimnasio|smartfit|bodytech)\b/i.test(clean)) return 'Salud';
+        if (/\b(zara|h&m|hm|bershka|pull|stradivarius|arturo\s+calle|koaj|gef|punto\s+blanco|offcorss|adidas|nike|puma|ropa|zapatos|tenis|falabella|homecenter|miniso|dollarcity|mercadolibre|aliexpress|temu|shein)\b/i.test(clean)) return 'Compras';
+        if (/\b(banco|cuota|interes\w*|manejo|seguro\s+vida|4x1000|gmf|comision\s+bancaria)\b/i.test(clean)) return 'Cuotas / Intereses';
     }
-    
-    // Reglas Regex para Ingresos
+
     if (type === 'income') {
-                    if (/nomina|salario|quincena|pago|sueldo/i.test(clean)) return 'Salario / Nómina';
-                    if (/dividendo|accion|bvc|etf/i.test(clean)) return 'Rendimientos';
-                    if (/rendimiento|interes|inversion/i.test(clean)) return 'Rendimientos';
-                    if (/prima/i.test(clean)) return 'Prima de Servicios';
-                }
-    
+        if (/\b(nomina|salario|quincena|pago\s+nomina|sueldo|honorario\w*)\b/i.test(clean)) return 'Salario / N\u00f3mina';
+        if (/\b(dividendo\w*|accion\w*|bvc|etf)\b/i.test(clean)) return 'Rendimientos';
+        if (/\b(rendimiento\w*|interes\w*|inversion\w*|cdt)\b/i.test(clean)) return 'Rendimientos';
+        if (/\b(prima)\b/i.test(clean)) return 'Prima de Servicios';
+    }
+
     return null;
 };
 
@@ -1573,6 +1576,9 @@ const getAllUsedTags = () => {
 
 // --- 5. LÓGICA FINANCIERA, CUENTAS, BOLSILLOS Y PRESUPUESTOS ---
 const getAccountObj = (id) => {
+    if (String(id) === '__PAYROLL_DEDUCTION__') {
+                return { id: '__PAYROLL_DEDUCTION__', name: 'Descuento de N\u00F3mina (Colilla)', category: 'asset', isVirtualPayroll: true, excludeFromLiquidity: true };
+            }
     const acc = financeData.customAccounts.find(a => String(a.id) === String(id));
     if (acc) return acc;
     const pocket = financeData.pockets.find(p => String(p.id) === String(id));
@@ -2811,29 +2817,41 @@ const getMonthlyFlow = (targetMonthId, includePending = false, flowOpts = null) 
         if (effectiveFlowMonthId !== targetMonthId) return;
 
         if (t.type === 'transfer') {
-            if (isTxClosed(t)) {
-                const realized = round2(t.realizedIncomeAmt || 0);
-                if (realized > 0) inc = round2(inc + realized);
-            }
-            if (includePending || isTxClosed(t)) {
-                const trVal = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
-                if (isTransferCountedAsFlowExpense(t)) {
-                    exp = round2(exp + trVal);
-                } else if (isTransferCountedAsFlowIncome(t)) {
-                    inc = round2(inc + trVal);
-                } else if (useCardPaymentCashMode && t.toAccount) {
-                    const toAccObj = getAccountObj(t.toAccount);
-                    const fromAccObj = getAccountObj(t.account);
-                    if (toAccObj?.category === 'credit_card' && fromAccObj?.category === 'asset') {
-                        exp = round2(exp + trVal + round2(t.extraCharges || 0));
+                if (isTxClosed(t)) {
+                    const realized = round2(t.realizedIncomeAmt || 0);
+                    if (realized > 0) inc = round2(inc + realized);
+                }
+                if (includePending || isTxClosed(t)) {
+                    const isPendTr = t.status === 'pending';
+                    const pendEx = isPendTr ? round2(t.extraCharges || 0) : 0;
+                    const trVal = isPendTr
+                        ? ((pendEx > 0 && round2(t.amount) > 0) ? round2(t.amount) : round2(t.budgetedAmount || t.amount))
+                        : round2(t.amount);
+                    const isRealOrigin = String(t.account || '') !== '__PAYROLL_DEDUCTION__' && !String(t.account || '').startsWith('CxC_');
+                    if (isTransferCountedAsFlowExpense(t)) {
+                        exp = round2(exp + trVal + pendEx);
+                    } else if (isTransferCountedAsFlowIncome(t)) {
+                        inc = round2(inc + trVal);
+                    } else if (useCardPaymentCashMode && t.toAccount) {
+                        const toAccObj = getAccountObj(t.toAccount);
+                        const fromAccObj = getAccountObj(t.account);
+                        if (toAccObj?.category === 'credit_card' && fromAccObj?.category === 'asset' && !fromAccObj.isVirtualPayroll) {
+                            exp = round2(exp + trVal + round2(t.extraCharges || 0));
+                        } else if (isPendTr && pendEx > 0 && isRealOrigin) {
+                            exp = round2(exp + pendEx);
+                        }
+                    } else if (isPendTr && pendEx > 0 && isRealOrigin) {
+                        exp = round2(exp + pendEx);
                     }
                 }
+                return;
             }
-            return;
-        }
 
-        if (includePending || isTxClosed(t)) {
-            const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+            if (includePending || isTxClosed(t)) {
+                const pendSur = (t.status === 'pending' && t.type === 'expense') ? round2(t.surchargeAmount || 0) : 0;
+                const val = t.status === 'pending'
+                    ? ((pendSur > 0 && round2(t.amount) > 0) ? round2(round2(t.amount) + pendSur) : round2(t.budgetedAmount || t.amount))
+                    : round2(t.amount);
             if (t.type === 'income') {
                 if (isCreditSaleTx(t) || String(t.account || '').startsWith('CxC_')) return;
                 if (typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
@@ -3224,20 +3242,20 @@ const LumenSettlement = (() => {
 globalThis.LumenSettlement = LumenSettlement;
 
 const getAccountMonthlyInflows = (accountId, monthId, includePending = false) => {
-    if (!accountId || !monthId) return 0;
-    let totalInflow = 0;
-    financeData.transactions.forEach(t => {
-        if (!t.isDeleted && getTxMonthId(t) === monthId && !t.isAdjustment && (includePending || isTxClosed(t))) {
-            const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
-            if (t.type === 'income' && t.account === accountId) {
-                totalInflow = round2(totalInflow + val);
-            } else if (t.type === 'transfer' && t.toAccount === accountId) {
-                totalInflow = round2(totalInflow + val);
-            }
-        }
-    });
-    return totalInflow;
-};
+                if (!accountId || !monthId || String(accountId) === '__PAYROLL_DEDUCTION__') return 0;
+                let totalInflow = 0;
+                financeData.transactions.forEach(t => {
+                    if (!t.isDeleted && getTxMonthId(t) === monthId && !t.isAdjustment && (includePending || isTxClosed(t))) {
+                        const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
+                        if (t.type === 'income' && t.account === accountId) {
+                            totalInflow = round2(totalInflow + val);
+                        } else if (t.type === 'transfer' && t.toAccount === accountId && String(t.account || '') !== '__PAYROLL_DEDUCTION__') {
+                            totalInflow = round2(totalInflow + val);
+                        }
+                    }
+                });
+                return totalInflow;
+            };
 
 // --- 8. GENERADOR DE RECORDATORIOS iOS (.ICS VCALENDAR SANITIZADO) ---
 const generateICSBlob = (title, description, dateObj) => {

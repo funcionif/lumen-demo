@@ -1054,14 +1054,16 @@ document.getElementById('btn-asset-sell')?.addEventListener('click', () => {
                 });
             }
             const now = new Date();
+            const sellTxId = typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime()) : now.getTime();
+            const sellCatName = (financeData.categories?.income || []).find(c => /otros\s+ingresos/i.test(stripLeadingEmoji(c.name)))?.name || 'Otros Ingresos';
+            const destAccObj = typeof getAccountObj === 'function' ? getAccountObj(dest) : null;
+            if (destAccObj?.category === 'pocket' && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(dest, val);
+            }
             financeData.transactions.push({
-                id: now.getTime(),
-                monthId: getMonthId(now),
-                type: 'income',
-                status: 'closed',
-                account: dest,
-                description: `Venta Activo: ${a.name}`,
-                amount: val,
+                id: sellTxId, monthId: getMonthId(now), type: 'income', status: 'closed',
+                account: dest, category: sellCatName, subcategory: 'General',
+                description: `Venta Activo: ${a.name}`, amount: val,
                 date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
                 isAdjustment: false
             });
@@ -1101,15 +1103,34 @@ document.getElementById('btn-asset-expense')?.addEventListener('click', () => {
             }
             const customDesc = descVal ? `${descVal} (${a.name})` : `Gasto Activo: ${a.name}`;
 
-            financeData.transactions.push({ 
-                id: now.getTime(), monthId: getMonthId(now), type: 'expense', status: 'closed', 
-                account: src, category: catName, subcategory: subName, 
-                description: customDesc, amount: val, 
-                date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`, 
+            const expTxId = typeof window.allocUniqueTxId === 'function' ? window.allocUniqueTxId(now.getTime()) : now.getTime();
+            const srcAccObj = typeof getAccountObj === 'function' ? getAccountObj(src) : null;
+            const isCreditSrc = Boolean(srcAccObj && (srcAccObj.category === 'credit_card' || srcAccObj.debtType === 'revolving'));
+            if (srcAccObj?.category === 'pocket' && typeof adjustPocketBalance === 'function') {
+                adjustPocketBalance(src, -val);
+            }
+            const assetExpTx = {
+                id: expTxId, monthId: getMonthId(now), type: 'expense', status: 'closed',
+                account: src, category: catName, subcategory: subName,
+                description: customDesc, amount: val,
+                date: `${now.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
                 isAdjustment: false,
                 linkedAssetId: a.id,
-                assetExpenseApplied: val
-            });
+                assetExpenseApplied: val,
+                ...(isCreditSrc ? {
+                    installments: 1,
+                    paidInstallments: 0,
+                    rate: 0,
+                    rateType: 'monthly',
+                    zeroInterest: true,
+                    monthlyQuota: val,
+                    totalWithInterest: val
+                } : {})
+            };
+            financeData.transactions.push(assetExpTx);
+            if (typeof window.ensureGmfTaxForClosedTx === 'function') {
+                window.ensureGmfTaxForClosedTx(assetExpTx, { dateObj: now, dateLabel: assetExpTx.date });
+            }
             localStorage.setItem('myFinances', JSON.stringify(financeData)); 
             updateDashboard(); 
             renderAssetsBreakdown(); 

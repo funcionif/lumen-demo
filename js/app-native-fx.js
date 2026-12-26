@@ -295,7 +295,8 @@ document.addEventListener('lumen:tx-modal-close', () => {
 // ==========================================
 (() => {
     const ALLOWED_WIDGET_ACTIONS = new Set([
-        'expense', 'income', 'transfer', 'lumi', 'notifications', 'projection', 'widget_settings'
+        'expense', 'income', 'transfer', 'lumi',
+        'lumi_voice', 'notifications', 'projection', 'widget_settings'
     ]);
     const OPTIN_STORAGE_KEY = 'lumen_android_home_widgets_optin';
     let queuedWidgetAction = null;
@@ -395,7 +396,7 @@ document.addEventListener('lumen:tx-modal-close', () => {
             window.openOmniModal({ type: 'transfer' });
         } else if (action === 'lumi' && typeof window.openLumenAssistant === 'function') {
             window.openLumenAssistant();
-        } else if (action === 'notifications') {
+        } else if (action === 'lumi_voice') { if (typeof window.triggerLumiVoiceFromEcosystem === 'function') window.triggerLumiVoiceFromEcosystem(); else window.openLumenAssistant?.(); } else if (action === 'notifications') {
         const allowRecurring = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('recurring');
         if (!allowRecurring) {
             if (typeof window.openNotificationsCenter === 'function') window.openNotificationsCenter();
@@ -1823,19 +1824,34 @@ const initModalCardCascades = () => {
     }
 
     if (!document.body?.dataset?.inputFocusFlagBound) {
-        document.body.dataset.inputFocusFlagBound = '1';
-        const isEditable = (el) => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'));
-        document.addEventListener('focusin', (ev) => {
-            if (isEditable(ev.target)) document.body?.classList.add('has-input-focus');
-        }, true);
-        document.addEventListener('focusout', () => {
-            requestAnimationFrame(() => {
-                if (!isEditable(document.activeElement)) {
-                    document.body?.classList.remove('has-input-focus');
-                }
-            });
-        }, true);
-    }
+                document.body.dataset.inputFocusFlagBound = '1';
+                const isEditable = (el) => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'));
+                const isIosTouch = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+                document.addEventListener('focusin', (ev) => {
+                    if (isEditable(ev.target)) document.body?.classList.add('has-input-focus');
+                }, true);
+                document.addEventListener('focusout', (ev) => {
+                    const cameFromModal = Boolean(ev.target?.closest?.('.modal'));
+                    requestAnimationFrame(() => {
+                        if (!isEditable(document.activeElement)) {
+                            document.body?.classList.remove('has-input-focus');
+                            if (isIosTouch && (cameFromModal || document.body?.classList.contains('has-open-modal'))) {
+                                setTimeout(() => {
+                                    if (!isEditable(document.activeElement) && (window.scrollY || 0) !== 0) {
+                                        window.scrollTo(0, 0);
+                                    }
+                                }, 85);
+                            }
+                        }
+                    });
+                }, true);
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'hidden' && isIosTouch && isEditable(document.activeElement) && document.activeElement?.closest?.('.modal')) {
+                        try { document.activeElement.blur(); } catch (_) {}
+                        if ((window.scrollY || 0) !== 0) window.scrollTo(0, 0);
+                    }
+                });
+            }
 };
 
     if (document.readyState === 'loading') {
@@ -2964,6 +2980,7 @@ document.addEventListener('click', (e) => {
     let nativeBgEnteredAt = 0;
     let nativeBgLockTimer = null;
     let nativeFileGraceUntil = 0;
+window.__extendNativeBridgeGraceWindow = (ms = 45000) => { nativeFileGraceUntil = Math.max(nativeFileGraceUntil, Date.now() + (Number(ms) || 45000)); };
 
     document.addEventListener('click', (ev) => {
         const trg = ev.target;

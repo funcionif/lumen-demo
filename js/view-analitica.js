@@ -1049,23 +1049,36 @@ window.renderAnalyticsTagsCard = () => {
     }
 
     const activeMonthId = getMonthId(viewDate);
-    const tagStats = {};
-    financeData.transactions.forEach(t => {
-        if (t.isDeleted || t.isAdjustment || (t.isSharedTrip && t.paidBy === 'companion') || !Array.isArray(t.tags) || t.tags.length === 0) return;
-        if (analyticsTagsScope === 'month' && getTxMonthId(t) !== activeMonthId) return;
+            const tagStats = {};
+            const isClosedFn = typeof isTxClosed === 'function' ? isTxClosed : ((x) => x.status !== 'pending');
+            financeData.transactions.forEach(t => {
+                if (!t || t.isDeleted || t.isAdjustment || !isClosedFn(t) || (t.isSharedTrip && t.paidBy === 'companion') || !Array.isArray(t.tags) || t.tags.length === 0) return;
+                if (t.type === 'income' && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return;
+                if (t.type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+                const effMId = (t.type === 'income' && !t.isRefund && typeof getTxBudgetMonthId === 'function')
+                    ? getTxBudgetMonthId(t)
+                    : getTxMonthId(t);
+                if (analyticsTagsScope === 'month' && effMId !== activeMonthId) return;
 
-        const amt = round2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount);
-        t.tags.forEach(rawTag => {
-            const tg = String(rawTag).toLowerCase().trim();
-            if (!tg) return;
-            if (!tagStats[tg]) tagStats[tg] = { tag: tg, inc: 0, exp: 0, count: 0 };
-            tagStats[tg].count++;
-            if (t.type === 'income') tagStats[tg].inc = round2(tagStats[tg].inc + amt);
-            else if (t.type === 'expense') tagStats[tg].exp = round2(tagStats[tg].exp + amt);
-        });
-    });
+                const amt = round2(t.amount || 0);
+                const isRef = t.type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t);
+                const realizedTrInc = t.type === 'transfer' ? round2(t.realizedIncomeAmt || 0) : 0;
+                t.tags.forEach(rawTag => {
+                    const tg = String(rawTag).toLowerCase().trim();
+                    if (!tg) return;
+                    if (!tagStats[tg]) tagStats[tg] = { tag: tg, inc: 0, rawExp: 0, ref: 0, exp: 0, count: 0 };
+                    tagStats[tg].count++;
+                    if (isRef) tagStats[tg].ref = round2(tagStats[tg].ref + amt);
+                    else if (t.type === 'income') tagStats[tg].inc = round2(tagStats[tg].inc + amt);
+                    else if (t.type === 'expense') tagStats[tg].rawExp = round2(tagStats[tg].rawExp + amt);
+                    else if (realizedTrInc > 0) tagStats[tg].inc = round2(tagStats[tg].inc + realizedTrInc);
+                });
+            });
 
-    const list = Object.values(tagStats).sort((a, b) => (b.count - a.count) || ((b.exp + b.inc) - (a.exp + a.inc)));
+            const list = Object.values(tagStats).map(item => {
+                item.exp = Math.max(0, round2(item.rawExp - item.ref));
+                return item;
+            }).sort((a, b) => (b.count - a.count) || ((b.exp + b.inc + b.ref) - (a.exp + a.inc + a.ref)));
 if (list.length === 0) {
     const emptyMsg = analyticsTagsScope === 'month'
         ? 'No hay movimientos etiquetados en este mes. Toca <b>Mes Actual</b> para ver el histórico.'
@@ -1077,14 +1090,16 @@ if (list.length === 0) {
 const esc = window.escapeHtml || ((s) => String(s ?? ''));
 const escA = window.escapeAttr || esc;
 const buildTagRowHtml = (item) => {
-    let rightHtml = '';
-    if (item.inc > 0 && item.exp > 0) {
-        rightHtml = `<span class="positive privacy-sensitive" style="font-size:0.7188rem; font-weight:700;">+${formatCompact(item.inc)}</span> <span style="color:var(--text-muted);">/</span> <span class="negative privacy-sensitive" style="font-size:0.7188rem; font-weight:700;">-${formatCompact(item.exp)}</span>`;
-    } else if (item.inc > 0) {
-        rightHtml = `<strong class="positive privacy-sensitive" style="font-size:0.8125rem;">+${formatMoney(item.inc)}</strong>`;
-    } else {
-        rightHtml = `<strong class="negative privacy-sensitive" style="font-size:0.8125rem;">-${formatMoney(item.exp)}</strong>`;
-    }
+                let rightHtml = '';
+                if (item.inc === 0 && item.rawExp === 0 && item.ref > 0) {
+                    rightHtml = `<strong class="positive privacy-sensitive" style="font-size:0.8125rem;">Reemb. ${formatMoney(item.ref)}</strong>`;
+                } else if (item.inc > 0 && item.exp > 0) {
+                    rightHtml = `<span class="positive privacy-sensitive" style="font-size:0.7188rem; font-weight:700;">+${formatCompact(item.inc)}</span> <span style="color:var(--text-muted);">/</span> <span class="negative privacy-sensitive" style="font-size:0.7188rem; font-weight:700;">-${formatCompact(item.exp)}</span>`;
+                } else if (item.inc > 0) {
+                    rightHtml = `<strong class="positive privacy-sensitive" style="font-size:0.8125rem;">+${formatMoney(item.inc)}</strong>`;
+                } else {
+                    rightHtml = `<strong class="negative privacy-sensitive" style="font-size:0.8125rem;">${item.exp > 0 ? '-' : ''}${formatMoney(item.exp)}</strong>`;
+                }
     return `
         <div class="bs-row" style="padding:8px 6px;" data-lumen-cmd="filterByTxTag" data-lumen-args="${escA(JSON.stringify([item.tag]))}" data-lumen-close="1">
             <div style="min-width:0;">

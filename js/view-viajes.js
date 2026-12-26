@@ -2430,7 +2430,8 @@ window.openTripLeftoverModal = (pocket, remainingBalance, tripName) => {
     modal.classList.remove('hidden');
 };
 let tripUserOverrodeAccount = false;
-let _isApplyingTripAccountDom = false;
+            let _tripAccountPickerInteracted = false;
+            let _isApplyingTripAccountDom = false;
 
 let _txModalTripState = {
     initializedForSession: false,
@@ -2956,16 +2957,22 @@ const applyTripTxDefaults = (force = false) => {
             }
 
             if (String(accSelect.value) !== String(pocket.id)) {
-                accSelect.value = String(pocket.id);
-                accSelect.dispatchEvent(new Event('change'));
-            }
+                    _isApplyingTripAccountDom = true;
+                    try {
+                        accSelect.value = String(pocket.id);
+                        accSelect.dispatchEvent(new Event('change'));
+                    } finally {
+                        queueMicrotask(() => { _isApplyingTripAccountDom = false; });
+                    }
+                }
             _syncAccountBentoTrigger(accSelect, false);
         }
     }
 };
 
 const _initTxModalTripSession = () => {
-    tripUserOverrodeAccount = false;
+                tripUserOverrodeAccount = false;
+                _tripAccountPickerInteracted = false;
     const cfg = _getNormalizedActiveTrip();
     const editId = document.getElementById('edit-id')?.value || '';
     const editedTx = editId ? (financeData?.transactions || []).find((t) => String(t?.id) === String(editId)) : null;
@@ -3018,15 +3025,21 @@ if (tripTxModal) {
     const bindAccountOverride = () => {
         const accSelect = document.getElementById('account') || document.getElementById('trans-account');
         if (accSelect && !accSelect.dataset.tripBound) {
-            accSelect.dataset.tripBound = '1';
-            accSelect.addEventListener('change', (e) => {
-                if (e.isTrusted) {
-                    tripUserOverrodeAccount = true;
-                    if (accSelect.value && accSelect.value !== 'CxC_Gastos_Acompanante') {
-                        _txModalTripState.lastMyAccountId = accSelect.value;
+                accSelect.dataset.tripBound = '1';
+                document.addEventListener('click', (ev) => {
+                    if (tripTxModal.classList.contains('hidden')) return;
+                    if (ev.target?.closest?.('#bento-trigger-account, [data-target-select="account"], [data-lumen-cmd="selectTxAccountFromTip"], [data-apply-rec-id], [data-omni-sub-id]')) {
+                        _tripAccountPickerInteracted = true;
                     }
-                }
-            });
+                }, true);
+                accSelect.addEventListener('change', (e) => {
+                    if (!_isApplyingTripAccountDom && (e.isTrusted || _tripAccountPickerInteracted)) {
+                        tripUserOverrodeAccount = true;
+                        if (accSelect.value && accSelect.value !== 'CxC_Gastos_Acompanante') {
+                            _txModalTripState.lastMyAccountId = accSelect.value;
+                        }
+                    }
+                });
             const selectObserver = new MutationObserver(() => {
                 if (_isApplyingTripAccountDom) return;
                 if (tripTxModal.classList.contains('hidden') || tripUserOverrodeAccount) return;
@@ -3187,7 +3200,11 @@ document.addEventListener('submit', (e) => {
         };
 
         if (snapCtx.editId) {
-            const edited = (financeData.transactions || []).find((t) => String(t?.id) === String(snapCtx.editId));
+                const idMap = window._lumenLastEditedTxIdMap;
+                const lookupEditId = (idMap && String(idMap.oldId) === String(snapCtx.editId) && (Date.now() - Number(idMap.at || 0)) < 2500)
+                    ? String(idMap.newId)
+                    : String(snapCtx.editId);
+                const edited = (financeData.transactions || []).find((t) => String(t?.id) === lookupEditId);
             const matchesCurrentTrip = Boolean(
                 edited &&
                 (typeof doesTxBelongToTrip === 'function'

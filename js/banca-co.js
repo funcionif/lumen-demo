@@ -10,7 +10,7 @@
 // MOTOR DE CUOTA DE MANEJO EN CUENTAS BANCARIAS (AHORROS / CORRIENTE)
 // ==========================================
 const isAccountMgmtFeeEligible = (acc) => {
-    if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || String(acc.id).startsWith('CxC_')) return false;
+                if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || acc.id === '__PAYROLL_DEDUCTION__' || acc.isVirtualPayroll || String(acc.id).startsWith('CxC_')) return false;
     const sub = acc.accountSubType || 'savings';
     return sub === 'savings' || sub === 'checking';
 };
@@ -459,7 +459,7 @@ const getGmfAccountInfo = (acc, customParams = null) => {
     const params = customParams || getTaxParams();
     const uvt = round2(params.uvt || 52374);
 
-    if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || String(acc.id).startsWith('CxC_') || acc.accountSubType === 'cash') {
+    if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || acc.id === '__PAYROLL_DEDUCTION__' || acc.isVirtualPayroll || String(acc.id).startsWith('CxC_') || acc.accountSubType === 'cash') {
         return { applies: false, subType: 'cash', isExempt: true, monthlyCapCop: 0, capUvt: 0, needsSetup: false, label: 'Efectivo (Sin 4x1000)' };
     }
 
@@ -521,15 +521,24 @@ const getTxGmfCalendarMonthId = (t) => {
 };
 
 const getMonthlyGmfUsedOutflows = (accountId, monthId = null, excludeTxId = null) => {
-    const targetCalMonth = (monthId instanceof Date)
-        ? toGmfCalendarMonthId(monthId)
-        : (/^\d{4}-\d{2}$/.test(String(monthId || '')) ? String(monthId) : toGmfCalendarMonthId(currentDate));
-    let used = 0;
-    (financeData.transactions || []).forEach(t => {
-        if (t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee) return;
-        if (t.isSharedTrip && t.paidBy === 'companion') return;
-        if (excludeTxId && String(t.id) === String(excludeTxId)) return;
-        if (getTxGmfCalendarMonthId(t) !== targetCalMonth || !isTxClosed(t)) return;
+                const targetCalMonth = (monthId instanceof Date)
+                    ? toGmfCalendarMonthId(monthId)
+                    : (/^\d{4}-\d{2}$/.test(String(monthId || '')) ? String(monthId) : toGmfCalendarMonthId(currentDate));
+                const exclStr = excludeTxId ? String(excludeTxId) : '';
+                const sameBankTransferIds = new Set();
+                (financeData.transactions || []).forEach(tr => {
+                    if (!tr || tr.isDeleted || tr.type !== 'transfer' || !isTxClosed(tr)) return;
+                    if (tr.isSameBankTransfer || areAccountsSameBankGroup(tr.account, tr.toAccount)) {
+                        sameBankTransferIds.add(String(tr.id));
+                    }
+                });
+                let used = 0;
+                (financeData.transactions || []).forEach(t => {
+                    if (t.isDeleted || t.isAdjustment || t.isGmfTax || t.isAccountMgmtFee) return;
+                    if (t.isSharedTrip && t.paidBy === 'companion') return;
+                    if (exclStr && (String(t.id) === exclStr || String(t.linkedToTransfer || '') === exclStr)) return;
+                    if (t.linkedToTransfer && sameBankTransferIds.has(String(t.linkedToTransfer))) return;
+                    if (getTxGmfCalendarMonthId(t) !== targetCalMonth || !isTxClosed(t)) return;
 
         if (t.type === 'expense' && t.account === accountId) {
             used = round2(used + round2(t.amount));
@@ -775,9 +784,9 @@ const evaluateAccountGmfMaxOutflow = ({
         return { ok: false };
     }
     const acc = getAccountObj(accountId);
-    if (!acc || acc.category !== 'asset' || String(acc.id).startsWith('CxC_')) {
-        return { ok: false };
-    }
+            if (!acc || acc.category !== 'asset' || acc.isVirtualPayroll || String(acc.id) === '__PAYROLL_DEDUCTION__' || String(acc.id).startsWith('CxC_')) {
+                return { ok: false };
+            }
 
     const effDate = (dateObj instanceof Date && !isNaN(dateObj.getTime())) ? dateObj : new Date();
     const currMId = getMonthId(currentDate);

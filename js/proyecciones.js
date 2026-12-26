@@ -222,28 +222,34 @@ const computeCashProjectionData = (horizon = 'eom') => {
     };
 
     // 1. Movimientos pendientes programados
-    financeData.transactions.forEach(t => {
-        if (t.isDeleted || t.status !== 'pending') return;
-        const txDate = typeof getTxEffectiveDateObj === 'function'
-            ? getTxEffectiveDateObj(t, today)
-            : new Date(Number(t.id) || Date.now());
-        const amt = round2(t.budgetedAmount || t.amount);
-        if (t.type === 'income') {
-            pushEvent(txDate, 'income', amt, t.description || 'Ingreso pendiente');
-        } else if (t.type === 'expense') {
-            const acc = getAccountObj(t.account);
-            if (acc.category !== 'credit_card') {
-                pushEvent(txDate, 'expense', amt, t.description || 'Gasto pendiente');
-            }
-        } else if (t.type === 'transfer') {
-            const fromAcc = getAccountObj(t.account);
-            const toAcc = getAccountObj(t.toAccount);
-            const fromLiquid = fromAcc.category === 'asset' && !fromAcc.id.startsWith('CxC_') && fromAcc.excludeFromLiquidity !== true;
-            const toLiquid = toAcc.category === 'asset' && !toAcc.id.startsWith('CxC_') && toAcc.excludeFromLiquidity !== true;
-            if (fromLiquid && !toLiquid) pushEvent(txDate, 'expense', amt, t.description || 'Transferencia');
-            else if (!fromLiquid && toLiquid) pushEvent(txDate, 'income', amt, t.description || 'Ingreso por transferencia');
-        }
-    });
+            financeData.transactions.forEach(t => {
+                if (t.isDeleted || t.status !== 'pending') return;
+                const txDate = typeof getTxEffectiveDateObj === 'function'
+                    ? getTxEffectiveDateObj(t, today)
+                    : new Date(Number(t.id) || Date.now());
+                const basePendAmt = round2(t.budgetedAmount || t.amount);
+                if (t.type === 'income') {
+                    if ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_')) return;
+                    pushEvent(txDate, 'income', basePendAmt, t.description || 'Ingreso pendiente');
+                } else if (t.type === 'expense') {
+                    const acc = getAccountObj(t.account);
+                    const surPend = round2(t.surchargeAmount || 0);
+                    const expGrossAmt = (surPend > 0 && round2(t.amount) > 0) ? round2(round2(t.amount) + surPend) : basePendAmt;
+                    if (acc.category !== 'credit_card' && acc.category !== 'debt' && !acc.isVirtualPayroll && !String(t.account || '').startsWith('CxC_')) {
+                        pushEvent(txDate, 'expense', expGrossAmt, t.description || 'Gasto pendiente');
+                    }
+                } else if (t.type === 'transfer') {
+                    const fromAcc = getAccountObj(t.account);
+                    const toAcc = getAccountObj(t.toAccount);
+                    const fromLiquid = fromAcc.category === 'asset' && !fromAcc.isVirtualPayroll && !fromAcc.id.startsWith('CxC_') && fromAcc.excludeFromLiquidity !== true;
+                    const toLiquid = toAcc.category === 'asset' && !toAcc.isVirtualPayroll && !toAcc.id.startsWith('CxC_') && toAcc.excludeFromLiquidity !== true;
+                    const exPend = round2(t.extraCharges || 0);
+                    const trGrossOut = (exPend > 0 && round2(t.amount) > 0) ? round2(round2(t.amount) + exPend) : basePendAmt;
+                    if (fromLiquid && !toLiquid) pushEvent(txDate, 'expense', trGrossOut, t.description || 'Transferencia');
+                    else if (fromLiquid && toLiquid && exPend > 0) pushEvent(txDate, 'expense', exPend, t.description || 'Cargos transferencia');
+                    else if (!fromLiquid && toLiquid) pushEvent(txDate, 'income', basePendAmt, t.description || 'Ingreso por transferencia');
+                }
+            });
 
     // 2. Nómina, tarjetas y préstamos mes a mes (con saldo decreciente para evitar cobros duplicados a 30d/60d)
     const salCfg = safeJsonParse(localStorage.getItem('myFinancesSalary'), null);
@@ -1489,17 +1495,26 @@ const computeSafeToSpendToday = (monthId, currSnap) => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== monthId || t.isAdjustment) return;
         if (t.type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
         if (t.type === 'expense' && t.status === 'pending') {
-            const pAmt = round2(t.budgetedAmount || t.amount);
-            const acc = getAccountObj(t.account);
-            if (acc.category !== 'credit_card') {
-                pendingExp = round2(pendingExp + pAmt);
+                const surPend = round2(t.surchargeAmount || 0);
+                const pBase = (surPend > 0 && round2(t.amount) > 0) ? round2(t.amount) : round2(t.budgetedAmount || t.amount);
+                const pGross = round2(pBase + surPend);
+                const acc = getAccountObj(t.account);
+                if (acc.category !== 'credit_card' && acc.category !== 'debt' && !acc.isVirtualPayroll) {
+                    pendingExp = round2(pendingExp + pGross);
+                }
+                pendingAllScopeExp = round2(pendingAllScopeExp + pGross);
+                if (t.category && budgetedCatNames.has(t.category)) {
+                    pendingInBudgetedCats = round2(pendingInBudgetedCats + pBase);
+                }
+                if (surPend > 0) {
+                    const finCatObj = (financeData.categories?.expense || []).find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
+                    const finCatKey = finCatObj ? finCatObj.name : 'Cuotas / Intereses';
+                    if (budgetedCatNames.has(finCatKey)) {
+                        pendingInBudgetedCats = round2(pendingInBudgetedCats + surPend);
+                    }
+                }
+                return;
             }
-            pendingAllScopeExp = round2(pendingAllScopeExp + pAmt);
-            if (t.category && budgetedCatNames.has(t.category)) {
-                pendingInBudgetedCats = round2(pendingInBudgetedCats + pAmt);
-            }
-            return;
-        }
         if (!isTxClosed(t)) return;
         if (t.type === 'expense') {
             totalSpentExp = round2(totalSpentExp + round2(t.amount));

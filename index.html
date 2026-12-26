@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.2-r15"></script>
-    <script src="demo-data.js?v=2.3.2-r15"></script>
-    <script src="demo-showcase.js?v=2.3.2-r15"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.2-r15"></script>
-    <script src="security.js?v=2.3.2-r15"></script>
-    <script src="theme.js?v=2.3.2-r15"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/views.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r15">
-    <link rel="stylesheet" href="css/components.css?v=2.3.2-r15">
+    <script src="demo-analytics.js?v=2.3.2-r41"></script>
+    <script src="demo-data.js?v=2.3.2-r41"></script>
+    <script src="demo-showcase.js?v=2.3.2-r41"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.2-r41"></script>
+    <script src="security.js?v=2.3.2-r41"></script>
+    <script src="theme.js?v=2.3.2-r41"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/views.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r41">
+    <link rel="stylesheet" href="css/components.css?v=2.3.2-r41">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -5898,7 +5898,7 @@
                     <span style="font-size:0.6562rem; font-weight:700; color:var(--text-muted);">Ley Colombia</span>
                 </div>
 
-                <form id="salary-config-form" class="data-form" style="display:flex; flex-direction:column; gap:10px;">
+                <form id="salary-config-form" class="data-form" style="display:flex; flex-direction:column; gap:10px;" autocomplete="off">
                     <!-- BLOQUE BENTO 1: CONTRATO Y SALARIO BASE -->
                     <div class="glass-sub-box" style="margin:0; padding:13px 14px; border-radius:16px;">
                         <div style="display:flex; align-items:center; gap:7px; margin-bottom:10px;">
@@ -8596,104 +8596,165 @@
     </div>
 </div>
 
-<!-- MODAL ASISTENTE LUMI -->
-    <div id="lumen-assistant-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lumi-assistant-title" style="z-index: 2900; align-items: flex-end; padding: 0;">
-        <div class="bento-picker-sheet lumi-assistant-sheet" style="max-height: 90dvh; background-color: var(--modal-bg); position: relative; overflow: hidden;">
+<!-- MODAL ASISTENTE LUMI (LUMI B: INTELLIGENCE HUB + DOCK TRIADICO) -->
+    <div id="lumen-assistant-modal" class="modal lumi-c-console lumi-b-hub hidden" data-lumi-view="foco" data-lumi-active-pillar="analizar" role="dialog" aria-modal="true" aria-labelledby="lumi-assistant-title">
+        <div class="bento-picker-sheet lumi-assistant-sheet lumi-c-sheet">
 
-            <!-- Cabecera Limpia -->
-            <div class="bento-picker-header lumi-assistant-header" style="padding: 15px 18px 13px 18px; border-bottom: 1px solid var(--border-color); position: relative; z-index: 1;">
-                <div style="display: flex; align-items: center; gap: 0.625rem; min-width: 0;">
-                    <span class="lumi-icon-container">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+            <!-- Cabecera Intelligence Hub: <- Lumen | [Icono] Lumi [? LOCAL] | [Limpiar] [Ajustes] [ Foco | Hilo ] -->
+            <div class="bento-picker-header lumi-assistant-header lumi-c-topbar">
+                <button type="button" id="close-lumen-assistant-btn" class="lumi-c-back-btn btn-close-modal" aria-label="Volver a Lumen">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                    <span>Lumen</span>
+                </button>
+
+                <div class="lumi-c-status-badge">
+                    <span class="lumi-c-status-emblem" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                     </span>
-                    <div style="min-width: 0;">
-                        <h3 id="lumi-assistant-title" style="margin: 0; font-size: max(16px, 1rem); font-weight: 800; color: var(--text-main); letter-spacing: -0.3px;">Lumi</h3>
-                        <small id="lumi-assistant-subtitle" style="display: block; font-size: 0.7188rem; color: var(--accent-text, var(--accent)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tu copiloto financiero</small>
-                    </div>
+                    <h3 id="lumi-assistant-title" class="lumi-c-brand-title">Lumi</h3>
+                    <span class="lumi-b-local-pill" title="Procesamiento 100 % local en tu dispositivo">
+                        <span class="lumi-b-local-dot" aria-hidden="true"></span>
+                        <span class="lumi-b-local-txt">LOCAL</span>
+                    </span>
+                    <small id="lumi-assistant-subtitle" class="lumi-c-sr-only">Tu copiloto financiero</small>
                 </div>
-                <div class="lumi-header-actions" style="display:flex; align-items:center; gap:6px;">
-                    <button type="button" id="btn-clear-lumi-chat" class="mini-action-btn lumi-clear-btn hidden" title="Limpiar conversación" aria-label="Limpiar conversación">
+
+                <div class="lumi-header-actions lumi-c-top-actions">
+                    <button type="button" id="btn-clear-lumi-chat" class="lumi-c-icon-top-btn lumi-clear-btn hidden" title="Limpiar conversación" aria-label="Limpiar conversación">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        <span>Limpiar</span>
                     </button>
-                    <button type="button" id="btn-lumi-settings" class="mini-action-btn" title="Opciones de Copiloto Lumi" aria-label="Opciones de Copiloto Lumi" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <button type="button" id="btn-lumi-pin-dock" class="lumi-c-icon-top-btn lumi-pc-pin-btn" title="Acoplar panel lateral en escritorio" aria-label="Acoplar panel lateral" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg></button>
+                    <button type="button" id="btn-lumi-settings" class="lumi-c-icon-top-btn" title="Opciones de Copiloto Lumi" aria-label="Opciones de Copiloto Lumi">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     </button>
-                    <button type="button" id="close-lumen-assistant-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
+                    <div class="lumi-c-seg" role="tablist" aria-label="Vista de Lumi">
+                        <button type="button" id="lumi-tab-foco" class="lumi-c-seg-btn is-active" data-lumi-view-btn="foco" role="tab" aria-selected="true">Foco</button>
+                        <button type="button" id="lumi-tab-hilo" class="lumi-c-seg-btn" data-lumi-view-btn="hilo" role="tab" aria-selected="false">Hilo</button>
+                    </div>
                 </div>
             </div>
 
-            <!-- Contenido Desplazable: Bienvenida, Hilo Conversacional y Sugerencias -->
-            <div id="lumen-assistant-scroll" class="bento-picker-scroll lumi-chat-scroll" style="position: relative; z-index: 1; background-color: var(--bg-canvas);">
+            <!-- Lienzo Central Intelligence Hub -->
+            <div id="lumen-assistant-scroll" class="bento-picker-scroll lumi-chat-scroll lumi-c-canvas">
 
-                <!-- Caja de bienvenida / estado inicial -->
-                <div id="lumen-welcome-wrap" style="display:flex; flex-direction:column; gap:0.5rem;">
-                    <div id="lumen-assistant-response" class="lumi-welcome-card">
-                        <strong style="display:block; font-size:0.9375rem; font-weight:800; color:var(--text-main); margin-bottom:0.375rem; letter-spacing:-0.2px;">
-                            ¡Hola! Soy Lumi, tu copiloto financiero.
-                        </strong>
-                        <span style="color:var(--text-muted); display:block; font-size:0.8125rem; line-height:1.48;">
-                            Estoy aquí para ayudarte a tomar decisiones tranquilas con tu plata, sin enredos ni regaños. Puedes preguntarme si te alcanza para un gusto, qué tarjeta te conviene usar hoy, cuánto te deben o en qué se te está yendo el mes.
-                        </span>
-                    </div>
+                <!-- Escenario Foco (Orbital Dual-Arc + Ritmo + Titular + Mosaico 3 Indicadores) -->
+                <div id="lumen-welcome-wrap" class="lumi-c-foco-wrap">
+                    <div id="lumen-assistant-response" class="lumi-c-foco-stage"></div>
                 </div>
 
-                <!-- Hilo Conversacional Multi-Turno (Solo RAM de la sesión) -->
-                <div id="lumen-assistant-thread" class="lumi-chat-thread hidden" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación con Lumi"></div>
+                <!-- Cinta Compacta de Telemetria en Vista Hilo -->
+                <button type="button" id="lumi-b-thread-strip" class="lumi-b-thread-strip hidden" title="Volver al resumen en Foco" aria-label="Resumen financiero activo. Toca para ver en Foco"></button>
 
-                <!-- Lista de Sugerencias Dinámicas (100% Vectorial) -->
-                <div id="lumen-suggestions-wrap">
-                    <small class="lumen-suggestions-title">Prueba preguntarme:</small>
-                    <div class="lumen-suggestions-list">
-                        <button type="button" class="lumen-chip-btn" data-q="¿Me alcanza para comprar algo de 50.000?">
-                            <span class="lumi-chip-icon is-accent">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                            </span>
-                            <span>¿Me alcanza para comprar algo de $ 50.000?</span>
-                        </button>
-                        <button type="button" class="lumen-chip-btn" data-q="¿Con qué tarjeta me conviene pagar hoy?">
-                            <span class="lumi-chip-icon is-accent">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            </span>
-                            <span>¿Con qué tarjeta me conviene pagar hoy?</span>
-                        </button>
+                <!-- Hilo Analitico Multi-Turno (4 Gramaticas Visuales en RAM) -->
+                <div id="lumen-assistant-thread" class="lumi-chat-thread lumi-c-thread hidden" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación con Lumi"></div>
 
-                        <!-- Píldora Dinámica: Simulador y Reporte de Renta Fija -->
-                        <button type="button" id="lumen-cdt-dynamic-chip" class="lumen-chip-btn" data-q="¿Qué diferencia hay entre un CDT y CDAT?">
-                            <span class="lumi-chip-icon is-income">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><circle cx="16.5" cy="14.5" r="2"/></svg>
-                            </span>
-                            <span id="lumen-cdt-dynamic-chip-label">¿Qué diferencia hay entre un CDT y CDAT?</span>
-                        </button>
-
+                <!-- Navegador de 4 Pilares + Pildoras Contextuales Dinamicas -->
+                <div id="lumen-suggestions-wrap" class="lumi-c-pills-wrap">
+                    <small class="lumen-suggestions-title">Capacidades de Lumi</small>
+                    <div id="lumi-b-pillars-bar" class="lumi-b-pillars-bar" role="tablist" aria-label="Capacidades de inteligencia">
+                        <button type="button" class="lumi-b-pillar-tab is-active" data-lumi-pillar="analizar" role="tab" aria-selected="true">Analizar</button>
+                        <button type="button" class="lumi-b-pillar-tab" data-lumi-pillar="simular" role="tab" aria-selected="false">Simular</button>
+                        <button type="button" class="lumi-b-pillar-tab" data-lumi-pillar="planificar" role="tab" aria-selected="false">Planificar</button>
+                        <button type="button" class="lumi-b-pillar-tab" data-lumi-pillar="actuar" role="tab" aria-selected="false">Actuar</button>
+                    </div>
+                    <div class="lumen-suggestions-list lumi-c-pills-list">
                         <button type="button" class="lumen-chip-btn" data-q="¿En qué se me fue la plata este mes?">
-                            <span class="lumi-chip-icon is-danger">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                            </span>
-                            <span>¿En qué se me fue la plata este mes?</span>
+                            <span>¿Cómo voy en gastos?</span>
                         </button>
-                        <button type="button" class="lumen-chip-btn" data-q="¿Cómo va mi mapa de calor este mes?">
-                            <span class="lumi-chip-icon is-alert">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                            </span>
-                            <span>¿Cómo va mi mapa de calor este mes?</span>
+                        <button type="button" id="lumen-cdt-dynamic-chip" class="lumen-chip-btn" data-q="¿Cuál es mi siguiente mejor acción hoy?">
+                            <span id="lumen-cdt-dynamic-chip-label">Mejor acción hoy</span>
+                        </button>
+                        <button type="button" class="lumen-chip-btn" data-q="¿Cómo van mis gastos comparado con el mes pasado?">
+                            <span>Comparar vs. mes ant.</span>
+                        </button>
+                        <button type="button" class="lumen-chip-btn is-extra-chip" data-q="¿Con qué tarjeta me conviene pagar hoy?">
+                            <span>Mejor tarjeta hoy</span>
+                        </button>
+                        <button type="button" class="lumen-chip-btn is-extra-chip" data-q="¿Qué alertas financieras tengo?">
+                            <span>Alertas activas</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Pie Fijo: Compositor de Consulta y Aviso Local -->
-            <div class="lumi-chat-footer" style="position: relative; z-index: 1;">
-                <form id="lumen-assistant-form" class="lumi-chat-form">
-                    <input type="text" id="lumen-assistant-input" autocomplete="off" placeholder="Pregúntale a Lumi..." required aria-label="Pregunta para Lumi">
-                    <button type="submit" class="lumi-send-btn" aria-label="Enviar pregunta a Lumi">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:-2px;" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <!-- Pie Minimalista: Bandeja 2x2 + HUD de Voz + Compositor Plegable + Dock Triadico Circular -->
+            <div class="lumi-chat-footer lumi-c-footer">
+
+                <!-- Bandeja 2x2 alineada con los 4 Pilares (Analizar / Simular / Planificar / Actuar) -->
+                <div id="lumi-c-modules-tray" class="lumi-c-tray hidden" aria-label="Módulos de inteligencia de Lumi">
+                    <div class="lumi-c-tray-head">
+                        <span>CENTRO DE INTELIGENCIA</span>
+                        <button type="button" id="btn-close-lumi-tray" class="lumi-c-mini-close" aria-label="Cerrar bandeja">✕</button>
+                    </div>
+                    <div class="lumi-c-tray-grid">
+                        <button type="button" class="lumi-c-tray-card" data-tray-slot="0" data-q="¿En qué se me fue la plata este mes?">
+                            <small class="lumi-c-tray-lvl">ANALIZAR</small>
+                            <strong class="lumi-c-tray-ttl">Radiografía del mes</strong>
+                            <span class="lumi-c-tray-sub">Rubros y variaciones ↗</span>
+                        </button>
+                        <button type="button" class="lumi-c-tray-card" data-tray-slot="1" data-q="Tengo 2.000.000 disponibles. ¿Me conviene invertirlos en un CDT al 10,5 % E.A. o abonar ese dinero a mi tarjeta de crédito?">
+                            <small class="lumi-c-tray-lvl">SIMULAR</small>
+                            <strong class="lumi-c-tray-ttl">Arbitraje A vs. B</strong>
+                            <span class="lumi-c-tray-sub">Inversión vs. deuda ↗</span>
+                        </button>
+                        <button type="button" class="lumi-c-tray-card" data-tray-slot="2" data-q="¿Cómo voy a cerrar el mes?">
+                            <small class="lumi-c-tray-lvl">PLANIFICAR</small>
+                            <strong class="lumi-c-tray-ttl">Proyección de cierre</strong>
+                            <span class="lumi-c-tray-sub">Flujo y margen libre ↗</span>
+                        </button>
+                        <button type="button" class="lumi-c-tray-card is-act" data-tray-slot="3" data-tray-draft="Registra 45.000 de almuerzo en ">
+                            <small class="lumi-c-tray-lvl">ACTUAR</small>
+                            <strong class="lumi-c-tray-ttl">Preparar registro (+)</strong>
+                            <span class="lumi-c-tray-sub">Borrador prellenado ↗</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HUD de Reconocimiento de Voz Directo (sin levantar teclado) -->
+                <div id="lumi-c-voice-strip" class="lumi-c-voice-hud hidden" role="status" aria-live="polite">
+                    <div class="lumi-c-voice-head">
+                        <span class="lumi-c-voice-status">
+                            <span id="lumi-c-voice-dot" class="lumi-c-voice-dot is-live" aria-hidden="true"></span>
+                            <strong id="lumi-c-voice-state-lbl">ESCUCHANDO EN VIVO...</strong>
+                        </span>
+                        <div class="lumi-c-voice-actions">
+                            <button type="button" id="btn-lumi-voice-to-kbd" class="lumi-c-voice-kbd-link hidden">Abrir teclado</button>
+                            <button type="button" id="btn-lumi-voice-cancel" class="lumi-c-mini-close" aria-label="Cancelar voz">✕</button>
+                        </div>
+                    </div>
+                    <p id="lumi-c-voice-transcript" class="lumi-c-voice-transcript">Habla ahora: ej. “¿Cómo voy en gastos?” o “Registra 45.000 de almuerzo”</p>
+                </div>
+
+                <!-- Compositor Plegable (se despliega al tocar el boton de teclado) -->
+                <form id="lumen-assistant-form" class="lumi-chat-form lumi-c-form hidden">
+                    <button type="button" id="btn-lumi-fold-composer" class="lumi-c-fold-btn" title="Ocultar teclado" aria-label="Ocultar barra de escritura">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <input type="text" id="lumen-assistant-input" autocomplete="off" placeholder="Pregúntale a Lumi..." required aria-label="Pregunta para Lumi" autocapitalize="sentences" spellcheck="true" enterkeyhint="send">
+                    <button type="button" id="btn-lumi-inline-mic" class="lumi-c-fold-btn" title="Hablar por micrófono" aria-label="Hablar por micrófono">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    </button>
+                    <button type="submit" class="lumi-send-btn lumi-c-send-btn" aria-label="Enviar pregunta a Lumi">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
                 </form>
-                <div style="text-align: center; margin-top: 6px; padding: 0 6px;">
-                    <small style="font-size: 0.6562rem; color: color-mix(in srgb, var(--text-muted) 45%, var(--text-main)); line-height: 1.35; display: inline-block;">
-                        Lumi es un asistente inteligente local 100% sin conexión (BETA). Úsalo como guía y verifica tus cifras antes de tomar decisiones importantes.
-                    </small>
+
+                <!-- Dock Triadico Circular: Teclado | Microfono Directo | Modulos 2x2 -->
+                <div id="lumi-c-dock-triad" class="lumi-c-triad">
+                    <button type="button" id="btn-lumi-dock-kbd" class="lumi-c-dock-circle is-side" title="Escribir consulta" aria-label="Escribir consulta">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="6" y1="13" x2="6.01" y2="13"/><line x1="18" y1="13" x2="18.01" y2="13"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                    </button>
+                    <button type="button" id="btn-lumi-dock-mic" class="lumi-c-dock-circle is-main" title="Hablar directamente con Lumi" aria-label="Hablar con Lumi">
+                        <svg class="lumi-c-mic-ico-idle" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+                        <svg class="lumi-c-mic-ico-stop" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>
+                    </button>
+                    <button type="button" id="btn-lumi-dock-grid" class="lumi-c-dock-circle is-side" title="Explorar por nivel" aria-label="Explorar módulos de Lumi">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                    </button>
+                </div>
+
+                <div class="lumi-c-footnote">
+                    <small>Lumi es un asistente inteligente local 100% sin conexión (BETA). Úsalo como guía y verifica tus cifras antes de tomar decisiones importantes.</small>
                 </div>
             </div>
         </div>
@@ -9113,51 +9174,59 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.2-r15"></script>
-    <script src="core.js?v=2.3.2-r15"></script>
-    <script src="js/nomina-co.js?v=2.3.2-r15"></script>
-    <script src="js/creditos.js?v=2.3.2-r15"></script>
-    <script src="js/puntaje-crediticio.js?v=2.3.2-r15"></script>
-    <script src="js/rotativos.js?v=2.3.2-r15"></script>
-    <script src="js/proyecciones.js?v=2.3.2-r15"></script>
-    <script src="js/estadisticas.js?v=2.3.2-r15"></script>
-    <script src="js/recurrentes.js?v=2.3.2-r15"></script>
-    <script src="js/cxc.js?v=2.3.2-r15"></script>
-    <script src="js/viajes.js?v=2.3.2-r15"></script>
-    <script src="js/banca-co.js?v=2.3.2-r15"></script>
-    <script src="js/onboarding.js?v=2.3.2-r15"></script>
-    <script src="js/calculations.js?v=2.3.2-r15"></script>
-    <script src="js/info.js?v=2.3.2-r15"></script>
-    <script src="ui.js?v=2.3.2-r15"></script>
-    <script src="app.js?v=2.3.2-r15"></script>
-    <script src="js/app-auth-modals.js?v=2.3.2-r15"></script>
-    <script src="js/app-dashboard.js?v=2.3.2-r15"></script>
-    <script src="js/app-history.js?v=2.3.2-r15"></script>
-    <script src="js/app-omnimodal.js?v=2.3.2-r15"></script>
-    <script src="js/app-native-fx.js?v=2.3.2-r15"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.2-r15"></script>
-    <script src="js/app-tx-packs.js?v=2.3.2-r15"></script>
-    <script src="js/view-nomina.js?v=2.3.2-r15"></script>
-    <script src="js/view-ahorro.js?v=2.3.2-r15"></script>
-    <script src="js/view-recurrentes.js?v=2.3.2-r15"></script>
-    <script src="js/view-presupuesto.js?v=2.3.2-r15"></script>
-    <script src="js/view-cuentas.js?v=2.3.2-r15"></script>
-    <script src="js/view-simuladores.js?v=2.3.2-r15"></script>
-    <script src="js/view-activos.js?v=2.3.2-r15"></script>
-    <script src="js/view-analitica.js?v=2.3.2-r15"></script>
-    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r15"></script>
-    <script src="modules.js?v=2.3.2-r15"></script>
-    <script src="js/view-viajes.js?v=2.3.2-r15"></script>
-    <script src="js/view-bento-ui.js?v=2.3.2-r15"></script>
-    <script src="js/view-transactions.js?v=2.3.2-r15"></script>
-    <script src="js/view-onboarding.js?v=2.3.2-r15"></script>
-    <script src="js/view-perfil.js?v=2.3.2-r15"></script>
-    <script src="js/telemetry.js?v=2.3.2-r15"></script>
-    <script src="js/assistant.js?v=2.3.2-r15"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.2-r15"></script>
-    <script src="js/jsqr.min.js?v=2.3.2-r15"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r15"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.2-r15"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.2-r15"></script>
+    <script src="js/db.js?v=2.3.2-r41"></script>
+    <script src="core.js?v=2.3.2-r41"></script>
+    <script src="js/nomina-co.js?v=2.3.2-r41"></script>
+    <script src="js/creditos.js?v=2.3.2-r41"></script>
+    <script src="js/puntaje-crediticio.js?v=2.3.2-r41"></script>
+    <script src="js/rotativos.js?v=2.3.2-r41"></script>
+    <script src="js/proyecciones.js?v=2.3.2-r41"></script>
+    <script src="js/estadisticas.js?v=2.3.2-r41"></script>
+    <script src="js/recurrentes.js?v=2.3.2-r41"></script>
+    <script src="js/cxc.js?v=2.3.2-r41"></script>
+    <script src="js/viajes.js?v=2.3.2-r41"></script>
+    <script src="js/banca-co.js?v=2.3.2-r41"></script>
+    <script src="js/onboarding.js?v=2.3.2-r41"></script>
+    <script src="js/calculations.js?v=2.3.2-r41"></script>
+    <script src="js/info.js?v=2.3.2-r41"></script>
+    <script src="ui.js?v=2.3.2-r41"></script>
+    <script src="app.js?v=2.3.2-r41"></script>
+    <script src="js/app-auth-modals.js?v=2.3.2-r41"></script>
+    <script src="js/app-dashboard.js?v=2.3.2-r41"></script>
+    <script src="js/app-history.js?v=2.3.2-r41"></script>
+    <script src="js/app-omnimodal.js?v=2.3.2-r41"></script>
+    <script src="js/app-native-fx.js?v=2.3.2-r41"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.2-r41"></script>
+    <script src="js/app-tx-packs.js?v=2.3.2-r41"></script>
+    <script src="js/view-nomina.js?v=2.3.2-r41"></script>
+    <script src="js/view-ahorro.js?v=2.3.2-r41"></script>
+    <script src="js/view-recurrentes.js?v=2.3.2-r41"></script>
+    <script src="js/view-presupuesto.js?v=2.3.2-r41"></script>
+    <script src="js/view-cuentas.js?v=2.3.2-r41"></script>
+    <script src="js/view-simuladores.js?v=2.3.2-r41"></script>
+    <script src="js/view-activos.js?v=2.3.2-r41"></script>
+    <script src="js/view-analitica.js?v=2.3.2-r41"></script>
+    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r41"></script>
+    <script src="modules.js?v=2.3.2-r41"></script>
+    <script src="js/view-viajes.js?v=2.3.2-r41"></script>
+    <script src="js/view-bento-ui.js?v=2.3.2-r41"></script>
+    <script src="js/view-transactions.js?v=2.3.2-r41"></script>
+    <script src="js/view-onboarding.js?v=2.3.2-r41"></script>
+    <script src="js/view-perfil.js?v=2.3.2-r41"></script>
+    <script src="js/telemetry.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-security.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-nlp.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-memory.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-drafts.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-analytics.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-decisions.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-planner.js?v=2.3.2-r41"></script>
+    <script src="js/assistant.js?v=2.3.2-r41"></script>
+    <script src="js/lumi-evolution.js?v=2.3.2-r41"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.2-r41"></script>
+    <script src="js/jsqr.min.js?v=2.3.2-r41"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r41"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.2-r41"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.2-r41"></script>
 </body>
 </html>

@@ -70,8 +70,15 @@
         return '';
     };
 
-    const getLiveSnapshot = (monthId) => {
-        if (typeof computeBalancesUpTo === 'function') return computeBalancesUpTo(monthId);
+    const getLiveSnapshot = (monthId, dataRef = null, fpOverride = null, refNow = null) => {
+        if (typeof computeBalancesUpTo === 'function') {
+            if (globalThis.LumiMemoryCore?.getCachedSnapshot) {
+                const d = dataRef || (typeof financeData !== 'undefined' ? financeData : null);
+                const cached = globalThis.LumiMemoryCore.getCachedSnapshot(monthId, d, fpOverride, refNow, computeBalancesUpTo);
+                if (cached) return cached;
+            }
+            return computeBalancesUpTo(monthId);
+        }
         return { bals: typeof currentBalances !== 'undefined' ? currentBalances : {}, assetsTotal: 0, liabilitiesTotal: 0 };
     };
 
@@ -142,12 +149,21 @@
     const SPANISH_NUM_WORDS = {
         un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5,
         seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
-        trece: 13, catorce: 14, quince: 15, dieciseis: 16, dieciocho: 18,
-        veinte: 20, veinticinco: 25, treinta: 30, cuarenta: 40, cincuenta: 50,
-        sesenta: 60, setenta: 70, ochenta: 80, noventa: 90,
-        cien: 100, ciento: 100, doscientos: 200, trescientos: 300,
-        cuatrocientos: 400, quinientos: 500, seiscientos: 600,
-        setecientos: 700, ochocientos: 800, novecientos: 900
+        trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17,
+        dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21,
+        veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25,
+        veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29,
+        treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70,
+        ochenta: 80, noventa: 90,
+        cien: 100, ciento: 100,
+        doscientos: 200, doscientas: 200,
+        trescientos: 300, trescientas: 300,
+        cuatrocientos: 400, cuatrocientas: 400,
+        quinientos: 500, quinientas: 500,
+        seiscientos: 600, seiscientas: 600,
+        setecientos: 700, setecientas: 700,
+        ochocientos: 800, ochocientas: 800,
+        novecientos: 900, novecientas: 900
     };
 
     const ENTITY_STOPWORDS = new Set([
@@ -220,6 +236,262 @@
         if (matchedWeight <= 0) return 0;
         const coverage = matchedWeight / sigTokens.length;
         return Math.min(0.98, r2(bestSingle * (0.65 + 0.35 * coverage)));
+    };
+
+    // =========================================================================
+    // CAPA SEMÁNTICA LOCAL, MONTOS HABLADOS Y HUELLA DE FRESCURA (EVOLUCIÓN LUMI)
+    // =========================================================================
+    const LUMI_SPOKEN_UNITS = SPANISH_NUM_WORDS;
+
+    const LUMI_SAFE_PREFIX_MAP = Object.freeze({
+        presup: 'presupuesto', ptto: 'presupuesto', tarj: 'tarjeta',
+        aliment: 'alimentacion', entret: 'entretenimiento', transp: 'transporte',
+        suscrip: 'suscripciones', recurr: 'recurrentes', rendim: 'rendimientos',
+        inter: 'intereses', patrim: 'patrimonio', quinc: 'quincena', certif: 'certificados'
+    });
+
+    const parseSpanishNumberPhrase = (tokens) => {
+        let current = 0;
+        let total = 0;
+        let matched = 0;
+        let hadMillion = false;
+        for (let i = 0; i < tokens.length; i++) {
+            const tk = tokens[i];
+            if (!tk || tk === 'y') continue;
+            if (tk === 'medio' || tk === 'media') {
+                if (total >= 1000000) { total += 500000; matched++; continue; }
+                if (current > 0) { current += 0.5; matched++; continue; }
+            }
+            if (LUMI_SPOKEN_UNITS[tk] !== undefined) {
+                current += LUMI_SPOKEN_UNITS[tk];
+                matched++;
+            } else if (tk === 'mil' || tk === 'luca' || tk === 'lucas') {
+                total += (current === 0 ? 1 : current) * 1000;
+                current = 0;
+                matched++;
+            } else if (tk === 'millon' || tk === 'millones' || tk === 'palo' || tk === 'palos') {
+                total += (current === 0 ? 1 : current) * 1000000;
+                current = 0;
+                hadMillion = true;
+                matched++;
+            } else {
+                break;
+            }
+        }
+        if (hadMillion && current >= 100 && current < 1000) {
+            current *= 1000;
+        }
+        return matched > 0 ? Math.round(total + current) : 0;
+    };
+
+    const SPOKEN_NUM_KEYS_PATTERN = Object.keys(SPANISH_NUM_WORDS).sort((a, b) => b.length - a.length).join('|');
+    const SPOKEN_MONEY_SEQUENCE_RE = new RegExp(
+        `\\b((?:(?:${SPOKEN_NUM_KEYS_PATTERN}|y|medio|media)\\s+)+(?:millones|millon|palos|palo|mil|lucas)(?:\\s+(?:(?:${SPOKEN_NUM_KEYS_PATTERN}|y)\\s*)+)?)\\b`,
+        'gi'
+    );
+
+    const expandSpokenMoneyInText = (text) => {
+        return String(text || '')
+            .replace(/\bmedio\s+(?:millon|palo)\b/gi, '500000')
+            .replace(/\bun\s+(?:millon|palo)\s+y\s+medio\b/gi, '1500000')
+            .replace(/\b(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:palos?|millones?)\b/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1000000)))
+            .replace(/\b(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:lucas?)\b/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1000)))
+            .replace(SPOKEN_MONEY_SEQUENCE_RE, (phrase) => {
+                const trailSpace = /\s$/.test(phrase) ? ' ' : '';
+                const tokens = normalizeText(phrase).split(/\s+/).filter(Boolean);
+                const val = parseSpanishNumberPhrase(tokens);
+                return val >= 1000 ? `${val}${trailSpace}` : phrase;
+            });
+    };
+
+    const prepareEntityExtractionInput = (rawInput, reservedUserTerms = null) => {
+        const deaccented = String(rawInput || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const withMoney = expandSpokenMoneyInText(deaccented);
+        return withMoney.split(/(\s+)/).map((part) => {
+            if (!part.trim() || part.startsWith('#')) return part;
+            const lead = (part.match(/^[¿¡"'(\[{]+/) || [''])[0];
+            const trail = (part.match(/[?!"'.,;:)\]}]+$/) || [''])[0];
+            const core = part.slice(lead.length, part.length - trail.length);
+            const low = core.toLowerCase();
+            if (!low || (reservedUserTerms && reservedUserTerms.has(low))) return part;
+            if (LUMI_SAFE_PREFIX_MAP[low]) return lead + LUMI_SAFE_PREFIX_MAP[low] + trail;
+            return part;
+        }).join('');
+    };
+
+    const preprocessColombianFinancialText = (rawInput, reservedUserTerms = null) => {
+        const rawDeaccented = String(rawInput || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+
+        let deltaSpec = null;
+        const pctMatch = rawDeaccented.match(/\b(reduzco|reducir|bajo|bajar|recorto|recortar|disminuyo|aumento|aumentar|subo|subir)\b[^%]{0,48}?(\d+(?:[.,]\d+)?)\s*%/);
+        if (pctMatch) {
+            const isDown = /^(redu|baj|recort|dismin)/.test(pctMatch[1]);
+            deltaSpec = {
+                direction: isDown ? 'reduce' : 'increase',
+                pct: r2(parseFloat(pctMatch[2].replace(',', '.')) || 0)
+            };
+        }
+
+        const base = normalizeText(rawDeaccented);
+        const expandedMoneyRaw = expandSpokenMoneyInText(rawDeaccented)
+            .replace(/\b(\d{1,3})(?:\.(\d{3}))+\b/g, (m) => m.replace(/\./g, ''));
+        let canonical = normalizeText(expandedMoneyRaw);
+
+        canonical = canonical.split(/\s+/).map((tok) => {
+            if (reservedUserTerms && reservedUserTerms.has(tok)) return tok;
+            return LUMI_SAFE_PREFIX_MAP[tok] || tok;
+        }).join(' ');
+
+        const COLLOQUIAL_REWRITES = [
+            [/\ben\s+que\s+se\s+(?:me\s+)?(?:ha\s+ido|fue|esfumo|va)\s+(?:la\s+plata|el\s+dinero|el\s+sueldo|la\s+quincena)\b/g, 'cuanto gaste gastos del mes'],
+            [/\bque\s+(?:tanto\s+)?(?:dinero|plata)\s+he\s+(?:consumido|desembolsado|quemado|sacado|gastado)\b/g, 'cuanto gaste'],
+            [/\bcuanto\s+(?:he|llevo)\s+(?:desembolsado|consumido|gastado)\b/g, 'cuanto llevo gastado'],
+            [/\bcomo\s+van\s+mis\s+gastos\b/g, 'cuanto llevo gastado gastos del mes'],
+            [/\bcual\s+es\s+mi\s+categoria\s+con\s+mayor\s+gasto\b/g, 'donde mas gaste gastos del mes'],
+            [/\b(?:que\s+pasa\s+si\s+|y\s+si\s+|si\s+)?(?:pago|meto|aporto)\s+\$?\s*(\d+)\s+(?:adicional(?:es)?|extras?)\s+(?:a|en)\b/g, 'abono extra $1 a'],
+            [/\b(?:cuando\s+vencen\s+mis\s+certificados|cuanto\s+recibire\s+al\s+vencimiento)\b/g, 'rendimientos vencimiento cdt'],
+            [/\b(?:estoy\s+(?:alcanzado|colgado|descachado)|no\s+me\s+rinde\s+la\s+plata)\b/g, 'como estan mis finanzas'],
+            [/\b(?:culebras|lo\s+que\s+debo)\b/g, 'cuanto debo en total deudas'],
+            [/\bmeterme\s+en\s+una\s+(?:letra|cuota)\b/g, 'puedo asumir una nueva cuota'],
+            [/\b(?:cuanta\s+(?:plata|harina|liquidez)\s+me\s+queda\s+libre|plata\s+disponible|cuanto\s+dinero\s+me\s+queda\s+disponible)\b/g, 'cuanto me queda disponible libre seguro']
+        ];
+        for (const [pattern, replacement] of COLLOQUIAL_REWRITES) {
+            canonical = canonical.replace(pattern, replacement);
+        }
+
+        const frames = new Set();
+        if (/\b(que\s+pasa\s+si|y\s+si|si\s+(?:ahorro|abono|pago|reduzco|bajo|subo|aumento|recorto)|simul[aeo]|hipotetic|asumir\s+una\s+(?:nueva\s+)?cuota)\b/.test(canonical)) {
+            frames.add('WHAT_IF_SIMULATION');
+        }
+        if (/\b(gast[eao]|gastos|desembols|consum[io]|fue\s+la\s+plata|llevo\s+gastado)\b/.test(canonical)) {
+            frames.add('SPEND_OUTFLOW');
+        }
+        if (/\b(debo|deuda|deudas|tarjetas?|creditos?|prestamos?|cuotas?|intereses?|priorizar|salir\s+de\s+(?:mis\s+)?deudas)\b/.test(canonical)) {
+            frames.add('DEBT_LIABILITY');
+        }
+        if (/\b(compar|respecto\s+a|frente\s+a|aumentaron|subieron|bajaron|(?:mas|menos)\s+que\s+el\s+mes)\b/.test(canonical)) {
+            frames.add('PERIOD_COMPARISON');
+        }
+        if (/\b(en\s+que\s+puedo\s+ahorrar|mejorar\s+mis\s+finanzas|oportunidades|recomienda|priorizar)\b/.test(canonical)) {
+            frames.add('ADVISORY_OPTIMIZATION');
+        }
+        if (/\b(borra|elimina|edita|modifica|transfiere\s+ya|haz\s+el\s+pago|cambia\s+mi\s+saldo)\b/.test(canonical) && !/\b(como\s+(?:se\s+)?(?:borra|elimina|edita|modifica|registra))\b/.test(canonical)) {
+            frames.add('MUTATION_REQUEST');
+        }
+
+        return { literalNormalized: base, canonical, frames, deltaSpec };
+    };
+
+    let lumiEntityCache = { fingerprint: '', reservedTerms: null };
+
+    const computeLumiDataFingerprint = (data) => {
+        if (globalThis.LumiMemoryCore?.computeDataFingerprint) return globalThis.LumiMemoryCore.computeDataFingerprint(data);
+        if (!data || typeof data !== 'object') return 'empty';
+        const accs = Array.isArray(data.customAccounts) ? data.customAccounts : [];
+        const txs = Array.isArray(data.transactions) ? data.transactions : [];
+        const pks = Array.isArray(data.pockets) ? data.pockets : [];
+        const subs = Array.isArray(data.subscriptions) ? data.subscriptions : [];
+        const expCats = Array.isArray(data.categories?.expense) ? data.categories.expense : [];
+
+        let cfgHash = 17;
+        for (let a = 0; a < accs.length; a++) {
+            const acc = accs[a];
+            if (!acc) continue;
+            const rVal = Math.round((parseFloat(acc.rate || acc.debtRate || acc.remuneratedRateEA || 0) || 0) * 1000);
+            const limVal = Math.round(Number(acc.creditLimit || acc.debtMonthlyPayment || 0) || 0);
+            cfgHash = (cfgHash * 31 + String(acc.id || '').length + String(acc.name || '').length + rVal + (limVal % 999983)) % 1000000007;
+        }
+        for (let c = 0; c < expCats.length; c++) {
+            const cat = expCats[c];
+            if (!cat || cat.isArchived) continue;
+            const cLim = Math.round(Number(cat.monthlyLimit || cat.limit || cat.pctOfIncome || 0) || 0);
+            cfgHash = (cfgHash * 31 + cLim) % 1000000007;
+        }
+
+        let activeTxCount = 0;
+        let rollingSum = 0;
+        const consolYears = new Set();
+        if (Array.isArray(data.archivedYears)) {
+            data.archivedYears.forEach((y) => {
+                const yn = parseInt(y, 10);
+                if (yn >= 2000 && yn <= 2100) consolYears.add(yn);
+            });
+        }
+        for (let i = 0; i < txs.length; i++) {
+            const t = txs[i];
+            if (!t || t.isDeleted) continue;
+            activeTxCount++;
+            rollingSum = (rollingSum + Math.round(Number(t.amount) || 0)) % 1000000007;
+            if (t.isAdjustment && t.description) {
+                const mArch = String(t.description).match(/^Saldo Consolidado Cierre\s+(20\d{2})\b/i);
+                if (mArch) consolYears.add(parseInt(mArch[1], 10));
+            }
+        }
+        const archTag = Array.from(consolYears).sort((a, b) => a - b).join(',');
+        return `${accs.length}:${activeTxCount}:${rollingSum}:${cfgHash}:${pks.length}:${archTag}`;
+    };
+
+    const evalSafeFinancialHealth = (monthId, snap, dataRef = null) => {
+        if (typeof calculateFinancialHealth !== 'function') return null;
+        const targetData = dataRef || (typeof financeData !== 'undefined' ? financeData : null);
+        const hadCustomGoals = Boolean(targetData && Object.prototype.hasOwnProperty.call(targetData, 'healthGoals'));
+        const prevGoals = hadCustomGoals ? targetData.healthGoals : undefined;
+        try {
+            if (targetData && typeof targetData === 'object') {
+                const rawG = (prevGoals && typeof prevGoals === 'object') ? prevGoals : {};
+                targetData.healthGoals = {
+                    ...rawG,
+                    margin: Number(rawG.margin) > 0 ? Number(rawG.margin) : (Number(rawG.savings) > 0 ? Number(rawG.savings) : 15),
+                    liquidity: Number(rawG.liquidity) > 0 ? Number(rawG.liquidity) : (Number(rawG.reserve) > 0 ? Number(rawG.reserve) : 3),
+                    debt: Number(rawG.debt) > 0 ? Number(rawG.debt) : 30,
+                    networth: Number(rawG.networth) > 0 ? Number(rawG.networth) : 10
+                };
+            }
+            const h = calculateFinancialHealth(monthId, snap);
+            if (!h || !h.scores) return h;
+            const cleanScore = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0);
+            return {
+                ...h,
+                scores: {
+                    ...h.scores,
+                    flow: cleanScore(h.scores.flow),
+                    liquidity: cleanScore(h.scores.liquidity),
+                    debt: cleanScore(h.scores.debt),
+                    networth: cleanScore(h.scores.networth),
+                    global: cleanScore(h.scores.global)
+                },
+                metrics: {
+                    ...(h.metrics || {}),
+                    monthsReserve: Number.isFinite(Number(h.metrics?.monthsReserve)) ? Number(h.metrics.monthsReserve) : 0
+                }
+            };
+        } finally {
+            if (targetData && typeof targetData === 'object') {
+                if (hadCustomGoals) targetData.healthGoals = prevGoals;
+                else delete targetData.healthGoals;
+            }
+        }
+    };
+
+    const getReservedUserTerms = (data, fp) => {
+        if (lumiEntityCache.fingerprint === fp && lumiEntityCache.reservedTerms) {
+            return lumiEntityCache.reservedTerms;
+        }
+        const terms = new Set();
+        const addTokens = (label) => {
+            normalizeText(String(label || '')).split(/\s+/).forEach((t) => {
+                if (t.length >= 3) terms.add(t);
+            });
+        };
+        (data?.customAccounts || []).forEach((a) => addTokens(a?.name));
+        (data?.pockets || []).forEach((p) => addTokens(p?.name));
+        (data?.categories?.expense || []).forEach((c) => addTokens(c?.name));
+        (data?.categories?.income || []).forEach((c) => addTokens(c?.name));
+        lumiEntityCache = { fingerprint: fp, reservedTerms: terms };
+        return terms;
     };
 
     const extractLumiEntities = (rawText, data = null, refDate = null) => {
@@ -405,6 +677,7 @@
         const monthNamesPattern = Object.keys(MONTHS_ES_MAP).sort((a, b) => b.length - a.length).join('|');
         const monthRegex = new RegExp(`\\b(${monthNamesPattern})(?:\\s+(?:de\\s+|del\\s+)?(20\\d{2}))?\\b`, 'g');
         work = work.replace(monthRegex, (full, mToken, yearStr) => {
+            if (mToken === 'mar' && !yearStr) return full;
             const mIdx = MONTHS_ES_MAP[mToken];
             if (mIdx !== undefined && (!entities.mesOAnio || entities.mesOAnio.isRelative)) {
                 const yr = yearStr ? parseInt(yearStr, 10) : now.getFullYear();
@@ -414,17 +687,17 @@
             return yearStr ? ' __MESANIO__ ' : full;
         });
 
-        // Enmascarar años sueltos (2020-2039) que no lleven $ ni escala monetaria
-        work = work.replace(/(?<![$\d.,])\b(20[2-3]\d)\b(?!\s*(?:k|mil|m|millon|millones|cop|usd|eur)\b)/g, (full, yrStr) => {
+        work = work.replace(/(^|[^$\d.,])\b(20[2-3]\d)\b(?!\s*(?:k|mil|m|millon|millones|cop|usd|eur)\b)/g, (full, prefix, yrStr) => {
             if (!entities.mesOAnio) {
                 const yr = parseInt(yrStr, 10);
                 entities.mesOAnio = { year: yr, monthIndex: null, monthId: null, label: String(yr), isRelative: false, yearInferred: false };
                 entities.confidence.mesOAnio = 0.85;
             }
-            return ' __ANIO__ ';
+            return `${prefix} __ANIO__ `;
         });
 
         // 7. Plazo en días (CDT/CDAT) y Cuotas
+
         const isCdtContext = /\b(?:cdt|cdat|renta\s+fija|certificado)\b/.test(work);
         work = work.replace(/\b(\d{1,4})\s*dias?\b/g, (full, dStr) => {
             const dVal = parseInt(dStr, 10);
@@ -473,35 +746,26 @@
         };
 
         // 8A. Fracciones/palabras: "medio millon", "un millon y medio", "dos millones", "trescientos cincuenta mil"
-        work = work.replace(/\bmedio\s+millon\b/g, (m) => {
+        work = work.replace(/\bmedio\s+(?:millon|palo)\b/g, (m) => {
             pushAmount(500000, 0.98, m);
             return ' __MONTO__ ';
         });
-
-        const wordNumAlt = Object.keys(SPANISH_NUM_WORDS).sort((a, b) => b.length - a.length).join('|');
-        const wordMillionRe = new RegExp(`\\b((?:${wordNumAlt})(?:\\s+(?:y\\s+)?(?:${wordNumAlt}))?)\\s+(millon(?:es)?)(\\s+y\\s+medio)?(?:\\s+((?:${wordNumAlt})(?:\\s+(?:y\\s+)?(?:${wordNumAlt}))?)\\s+mil)?\\b`, 'g');
-        work = work.replace(wordMillionRe, (full, qtyWords, _unit, halfSuffix, extraThousandsWords) => {
-            const base = parseSpanishWordQuantity(qtyWords);
-            if (base > 0) {
-                const extraThousands = extraThousandsWords ? parseSpanishWordQuantity(extraThousandsWords) * 1000 : 0;
-                const total = (base + (halfSuffix ? 0.5 : 0)) * 1000000 + extraThousands;
-                pushAmount(total, 0.96, full);
-                return ' __MONTO__ ';
-            }
-            return full;
+        work = work.replace(/\bun\s+(?:millon|palo)\s+y\s+medio\b/g, (m) => {
+            pushAmount(1500000, 0.98, m);
+            return ' __MONTO__ ';
         });
-
-        const wordThousandRe = new RegExp(`\\b((?:${wordNumAlt})(?:\\s+(?:y\\s+)?(?:${wordNumAlt}))?)\\s+mil\\b`, 'g');
-        work = work.replace(wordThousandRe, (full, qtyWords) => {
-            const base = parseSpanishWordQuantity(qtyWords);
-            if (base > 0) {
-                pushAmount(base * 1000, 0.95, full);
+        work = work.replace(SPOKEN_MONEY_SEQUENCE_RE, (full) => {
+            const tokens = normalizeText(full).split(/\s+/).filter(Boolean);
+            const val = parseSpanishNumberPhrase(tokens);
+            if (val >= 1000) {
+                pushAmount(val, 0.96, full);
                 return ' __MONTO__ ';
             }
             return full;
         });
 
         // 8B. Numéricos con escala: "1.2 millones", "1,2 millones", "350 mil", "50k", "$2m"
+
         work = work.replace(/\$?\s*(\d+(?:[.,]\d+)?)\s*(k|mil|m|millon|millones)\b/g, (full, numStr, unit) => {
             const isThousandsSep = /^\d{1,3}(?:\.\d{3})+$/.test(numStr);
             const numVal = isThousandsSep
@@ -711,15 +975,81 @@
         AMBIGUITY_MARGIN: 12
     });
 
+    const LUMI_CONFIDENCE_LEVEL = Object.freeze({
+        HIGH: 'HIGH_CONFIDENCE',
+        PROBABLE: 'PROBABLE_INTENT',
+        AMBIGUOUS: 'AMBIGUOUS_QUERY',
+        INSUFFICIENT_DATA: 'INSUFFICIENT_DATA',
+        UNSUPPORTED: 'UNSUPPORTED_QUERY',
+        ERROR: 'PROCESSING_ERROR'
+    });
+
     const LUMI_SKILLS = [];
     const registerLumiSkills = (defs) => {
         if (!Array.isArray(defs)) return;
         defs.forEach((skill) => {
             if (!skill || !skill.id || typeof skill.execute !== 'function') return;
             const idx = LUMI_SKILLS.findIndex((s) => s.id === skill.id);
-            if (idx !== -1) LUMI_SKILLS[idx] = skill;
-            else LUMI_SKILLS.push(skill);
+            if (idx !== -1) {
+                const prev = LUMI_SKILLS[idx];
+                if (prev.family && skill.family && prev.family !== skill.family && typeof console !== 'undefined' && console.warn) {
+                    console.warn(`[LumiRegistry] Colision entre familias en ID "${skill.id}": "${prev.label}" (${prev.family}) -> "${skill.label}" (${skill.family})`);
+                }
+                LUMI_SKILLS[idx] = skill;
+            } else {
+                LUMI_SKILLS.push(skill);
+            }
         });
+    };
+
+    const evaluateLumiSemanticBoost = (skill, ctx) => {
+        if (!ctx?.semanticFrames || ctx.semanticFrames.size === 0) return 0;
+        let boost = 0;
+        const fam = String(skill.family || '');
+        if (ctx.semanticFrames.has('SPEND_OUTFLOW') && (fam.includes('gasto') || fam.includes('expenses'))) boost += 10;
+        if (ctx.semanticFrames.has('DEBT_LIABILITY') && (fam.includes('deuda') || fam.includes('tarjetas'))) boost += 10;
+        if (ctx.semanticFrames.has('WHAT_IF_SIMULATION') && (fam.includes('simul') || skill.isSimulator)) boost += 14;
+        const hasSpecificEntity = Boolean(
+            ctx.entities?.cuentaOCard ||
+            ctx.entities?.categoria ||
+            ctx.entities?.personaCxC ||
+            ctx.entities?.etiqueta ||
+            ctx.deltaSpec
+        );
+        if (hasSpecificEntity && Array.isArray(skill.inheritableEntities) && skill.inheritableEntities.length > 0) {
+            boost += 8;
+        }
+        return boost;
+    };
+
+    const classifyLumiEvaluation = (evalResult) => {
+        const { ctx, winner, runnerUp } = evalResult;
+        if (ctx?.semanticFrames?.has('MUTATION_REQUEST')) {
+            return { level: LUMI_CONFIDENCE_LEVEL.UNSUPPORTED, reason: 'mutation_guard' };
+        }
+        if (!winner) {
+            return { level: LUMI_CONFIDENCE_LEVEL.UNSUPPORTED, reason: 'below_threshold' };
+        }
+        const proportionalMargin = Math.max(
+            LUMI_SCORING_CONFIG.AMBIGUITY_MARGIN || 12,
+            Math.round(winner.score * 0.10)
+        );
+        if (runnerUp) {
+            const scoreGap = winner.score - runnerUp.score;
+            const sameFamilyTie = winner.skill.family === runnerUp.skill.family &&
+                winner.entityHits === runnerUp.entityHits &&
+                winner.phraseHits === runnerUp.phraseHits &&
+                (winner.skill.priority || 0) === (runnerUp.skill.priority || 0) &&
+                scoreGap < Math.max(6, Math.round(winner.score * 0.07));
+            const crossFamilyTie = winner.skill.family !== runnerUp.skill.family && scoreGap < proportionalMargin;
+            if (crossFamilyTie || sameFamilyTie) {
+                return { level: LUMI_CONFIDENCE_LEVEL.AMBIGUOUS, reason: sameFamilyTie ? 'intra_family_tie' : 'cross_family_tie' };
+            }
+        }
+        if (winner.score < 52 && winner.phraseHits === 0) {
+            return { level: LUMI_CONFIDENCE_LEVEL.PROBABLE, reason: 'moderate_score' };
+        }
+        return { level: LUMI_CONFIDENCE_LEVEL.HIGH, reason: 'clear_winner' };
     };
 
     const INTRO_GREETING_RE = /^(?:hola|buenos\s+dias|buenas\s+tardes|buenas\s+noches|buenas|hey|saludos|que\s+tal)(?:\s+lumi)?(?:\s+(?:por\s+favor|porfa|dime|cuentame|ayudame|me\s+puedes\s+decir))?\s+/;
@@ -774,7 +1104,10 @@
     };
 
     const buildLumiSkillContext = (rawText, data, now, entitiesOverride = null) => {
-        const raw = String(rawText || '').trim();
+        const rawOriginal = String(rawText || '').trim();
+        const raw = (data && globalThis.LumiPlannerCore?.expandAliasesInText)
+            ? globalThis.LumiPlannerCore.expandAliasesInText(rawOriginal, data)
+            : rawOriginal;
         const qFull = normalizeText(raw);
         const greetInfo = stripIntroGreeting(qFull);
         const q = greetInfo.query;
@@ -783,15 +1116,42 @@
             ? now
             : (typeof currentDate !== 'undefined' ? new Date(currentDate) : new Date());
         const monthId = typeof getMonthId === 'function' ? getMonthId(refNow) : refNow.toISOString().slice(0, 7);
-        const entities = entitiesOverride || extractLumiEntities(raw, data, refNow);
+
+        const dataFingerprint = computeLumiDataFingerprint(data);
+        const reservedTerms = getReservedUserTerms(data, dataFingerprint);
+        const rawWithoutGreeting = greetInfo.hadGreeting ? q : raw;
+        const sem = preprocessColombianFinancialText(rawWithoutGreeting, reservedTerms);
+        const canonicalQ = sem.canonical || q;
+        const canonicalTokens = canonicalQ ? canonicalQ.split(/\s+/).filter(Boolean) : qTokens;
+
+        let entities = entitiesOverride;
+        if (!entities) {
+            const exclInfo = globalThis.LumiNlpCore?.extractExclusionClauses
+                ? globalThis.LumiNlpCore.extractExclusionClauses(raw, data)
+                : { mainText: raw, hasExclusions: false, exclusions: null };
+            const textForEntities = exclInfo.hasExclusions ? exclInfo.mainText : raw;
+            const entityReady = prepareEntityExtractionInput(textForEntities, reservedTerms);
+            entities = extractLumiEntities(entityReady, data, refNow);
+            entities.raw = raw;
+            if (exclInfo.hasExclusions) {
+                entities.exclusions = exclInfo.exclusions;
+                entities.confidence.exclusions = 0.95;
+            }
+        }
+
         const targetMonthId = (entities?.mesOAnio?.monthId) ? entities.mesOAnio.monthId : monthId;
-        const snap = getLiveSnapshot(targetMonthId);
+        const snap = getLiveSnapshot(targetMonthId, data, dataFingerprint, refNow);
         const firstName = esc(getUserFirstName());
         return {
             raw,
             q,
+            canonicalQ,
             qFull,
             qTokens,
+            canonicalTokens,
+            semanticFrames: sem.frames,
+            deltaSpec: sem.deltaSpec,
+            dataFingerprint,
             isPureGreeting: greetInfo.isPureGreeting,
             hadGreeting: greetInfo.hadGreeting,
             data,
@@ -825,18 +1185,21 @@
         let score = 0;
         let phraseHits = 0;
         let entityHits = 0;
-        const q = ctx.q;
+        const qLit = ctx.q;
+        const qCan = ctx.canonicalQ || qLit;
         const qTokens = ctx.qTokens;
+        const canTokens = ctx.canonicalTokens || qTokens;
 
         if (typeof skill.precondition === 'function' && !skill.precondition(ctx)) {
             return { skill, score: -999, phraseHits: 0, entityHits: 0 };
         }
 
-        // 1. Frases y patrones de alta señal
         let bestPhraseBonus = 0;
         if (Array.isArray(skill.phrases)) {
             for (const p of skill.phrases) {
-                const matched = (p instanceof RegExp) ? p.test(q) : q.includes(normalizeText(p));
+                const matched = (p instanceof RegExp)
+                    ? (p.test(qLit) || (qCan !== qLit && p.test(qCan)))
+                    : (qLit.includes(normalizeText(p)) || (qCan !== qLit && qCan.includes(normalizeText(p))));
                 if (matched) {
                     phraseHits++;
                     bestPhraseBonus = Math.max(bestPhraseBonus, skill.phraseWeight || LUMI_SCORING_CONFIG.PHRASE_WEIGHT);
@@ -845,12 +1208,14 @@
         }
         score += bestPhraseBonus;
 
-        // 2. Palabras clave y sinónimos (exactos y con tolerancia leve a errores de escritura)
         let exactHits = 0;
         let fuzzyHits = 0;
         if (Array.isArray(skill.keywords)) {
             for (const kw of skill.keywords) {
-                const hit = matchKeywordWithTypo(q, qTokens, kw);
+                let hit = matchKeywordWithTypo(qLit, qTokens, kw);
+                if (hit === 'none' && qCan !== qLit) {
+                    hit = matchKeywordWithTypo(qCan, canTokens, kw);
+                }
                 if (hit === 'exact') exactHits += 1;
                 else if (hit === 'fuzzy') fuzzyHits += 1;
             }
@@ -861,7 +1226,6 @@
             score += Math.min(52, 40 + (fuzzyHits - 1) * 10);
         }
 
-        // 3. Refuerzo por entidades relevantes
         if (typeof skill.entityBoost === 'function') {
             const eb = Number(skill.entityBoost(ctx.entities, ctx)) || 0;
             if (eb > 0) {
@@ -879,14 +1243,13 @@
             });
         }
 
-        // 4. Bonus personalizado de la habilidad (ej. reglas combinadas específicas)
         if (typeof skill.customScore === 'function') {
             score += Number(skill.customScore(ctx)) || 0;
         }
+        score += evaluateLumiSemanticBoost(skill, ctx);
 
-        // 5. Continuidad de contexto multi-turno (si aplica)
         if (sessionCtx && sessionCtx.activeIntent === skill.id && skill.supportsFollowUp) {
-            const isElliptic = /^(?:y\b|ahora\b|ponle\b|cambiale\b|con\s+|a\s+\d|en\s+)/.test(q) || qTokens.length <= 4;
+            const isElliptic = /^(?:y\b|ahora\b|ponle\b|cambiale\b|con\s+|a\s+\d|en\s+|el\s+mes\s+pasado\b)/.test(qLit) || qTokens.length <= 4;
             const hasInheritable = Array.isArray(skill.inheritableEntities) && skill.inheritableEntities.some((ek) => {
                 const v = ctx.entities?.[ek];
                 return typeof v === 'number' ? v > 0 : Boolean(v);
@@ -896,15 +1259,17 @@
             }
         }
 
-        // 6. Penalizaciones por contradicción
         if (Array.isArray(skill.penalties)) {
             for (const pen of skill.penalties) {
+                if (skill.id === 'H-47' && pen === 'mes pasado' && !ctx.semanticFrames?.has('PERIOD_COMPARISON')) {
+                    continue;
+                }
                 let hit = false;
                 if (typeof pen === 'function') hit = Boolean(pen(ctx));
-                else if (pen instanceof RegExp) hit = pen.test(q);
-                else if (typeof pen === 'string') hit = q.includes(normalizeText(pen));
+                else if (pen instanceof RegExp) hit = pen.test(qLit);
+                else if (typeof pen === 'string') hit = qLit.includes(normalizeText(pen));
                 else if (pen && pen.test) {
-                    hit = (pen.test instanceof RegExp) ? pen.test.test(q) : (typeof pen.test === 'function' ? Boolean(pen.test(ctx)) : q.includes(normalizeText(pen.test)));
+                    hit = (pen.test instanceof RegExp) ? pen.test.test(qLit) : (typeof pen.test === 'function' ? Boolean(pen.test(ctx)) : qLit.includes(normalizeText(pen.test)));
                 }
                 if (hit) {
                     const w = (pen && typeof pen === 'object' && !(pen instanceof RegExp) && pen.weight) ? pen.weight : LUMI_SCORING_CONFIG.PENALTY_WEIGHT;
@@ -930,18 +1295,15 @@
 
         const winner = scored[0] || null;
         const runnerUp = scored[1] || null;
-        const ambiguous = Boolean(
-            winner &&
-            runnerUp &&
-            winner.skill.family !== runnerUp.skill.family &&
-            (winner.score - runnerUp.score) < LUMI_SCORING_CONFIG.AMBIGUITY_MARGIN
-        );
+        const confidence = classifyLumiEvaluation({ ctx, winner, runnerUp });
+        const ambiguous = confidence.level === LUMI_CONFIDENCE_LEVEL.AMBIGUOUS;
 
         return {
             ctx,
             winner,
             runnerUp,
             ambiguous,
+            confidence,
             candidates: scored.slice(0, 4)
         };
     };
@@ -949,6 +1311,7 @@
     // ============================================================
     // HABILIDAD LUMI: DETECCIÓN, CONSULTA Y SIMULACIÓN DE CDT / CDAT
     // ============================================================
+
     function handleLumiCDTIntent(rawText) {
         const q = String(rawText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (!/\b(cdt|cdat|renta fija|certificado de deposito|certificados de deposito|rendimiento|rendimientos)\b/.test(q)) return null;
@@ -961,7 +1324,7 @@
         if (/\b(liquidar|vencio|vencido|pasar|transferir|cuenta principal|retirar)\b/.test(q)) {
             return {
                 title: 'Cómo liquidar tu CDT vencido',
-                answer: `<span style="color:var(--info);">${SVG.info}</span> Para que tus saldos y topes tributarios cuadren exactos, usa el botón <b>Liquidar</b> directo del módulo:<br><br>1. Abre <b>Menú lateral › Ahorro › CDT y CDAT</b>.<br>2. Toca <b>Liquidar</b> en el título vencido.<br>3. Elige tu cuenta bancaria destino y confirma el monto neto total recibido.<br><br>Lumen abonará tu capital recuperado como ajuste (sin inflar tus ingresos del mes ni tu tope DIAN) y registrará únicamente la ganancia neta en <b>Rendimientos</b>.${renderTip('Así tu flujo del mes refleja la ganancia real y el capital vuelve limpio a tu disponible diario.')}`
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Para que tus saldos y topes tributarios cuadren exactos, usa el botón <b>Liquidar</b> directo del módulo:<br><br>1. Abre <b>Menú lateral › Ahorro › CDT y CDAT</b>.<br>2. Toca <b>Liquidar</b> en el título vencido.<br>3. Elige tu cuenta bancaria destino y confirma el monto neto total recibido.<br><br>Lumen abonará tu capital recuperado como ajuste (sin inflar tus ingresos del mes ni tu tope DIAN) y registrará únicamente la ganancia neta en <b>Rendimientos</b>.${renderTip('Así tu flujo del mes refleja la ganancia real y el capital vuelve limpio a tu disponible diario.')}`
             };
         }
 
@@ -1027,9 +1390,9 @@
             id: 'H-01',
             label: 'Qué puede hacer Lumi',
             family: 'soporte',
-            phrases: ['que puedes hacer', 'que sabes hacer', 'en que me puedes ayudar', 'en que me ayudas', 'para que sirves', 'tus funciones', 'tus habilidades', 'como funcionas', 'como te uso', 'quien eres'],
+            phrases: ['que puedes hacer', 'que sabes hacer', 'en que me puedes ayudar', 'en que me ayudas', 'para que sirves', 'tus funciones', 'tus habilidades', 'como funcionas', 'como te uso', 'quien eres', 'que puedes decirme', 'que me puedes decir', 'que cosas puedes decirme', 'que te puedo preguntar', 'de que te puedo preguntar', 'que cosas te puedo preguntar', 'que informacion me puedes dar', 'que informacion tienes', 'que datos me puedes dar', 'que puedes analizar', 'que funciones tienes', 'que comandos tienes', 'que comandos existen', 'dime que sabes', 'que temas manejas', 'que mas puedes hacer', 'en que puedes ayudarme', 'ejemplos de preguntas', 'que sabes responder'],
             keywords: ['ayuda', 'funciones', 'capacidades'],
-            penalties: [/\b(deuda|tarjeta|cdt|bolsillo|nomina|presupuesto|4x1000|renta)\b/],
+            penalties: [(ctx) => /\b(deudas?|tarjetas?|cdts?|cdats?|bolsillos?|nomina|presupuestos?|4x1000|gmf|renta|dian|gastos?|ingresos?|cuentas?|saldos?|prestamos?|patrimonio|activos?|bienes|casa|carro|vehiculos?|inmuebles?|divisas?|dolar(?:es)?|usd|euros?|eur|puntaje|score|salario|sueldo|ahorros?|suscripciones?|alertas?|viajes?|compras?|reforma|flujo|calendario|liquidez|cxc|visa|mastercard|bancolombia|nequi|daviplata|addi|sistecredito)\b/.test(String(ctx?.canonicalQ || ctx?.q || ''))],
             minThreshold: 40,
             execute: (ctx) => ({
                 title: ctx.firstName ? `${ctx.firstName}, esto es todo lo que puedo hacer por ti` : 'Esto es todo lo que puedo hacer por ti',
@@ -1119,7 +1482,7 @@
             minThreshold: 40,
             execute: () => ({
                 title: 'Cómo reparar tus saldos',
-                answer: `<span style="color:var(--info);">${SVG.info}</span> Si notas que tus saldos están desajustados, puedes reconstruirlos usando la herramienta de mantenimiento:<br><br>1. Toca tu avatar arriba a la derecha (<b>Mi Perfil</b>).<br>2. Entra a <b>Seguridad y PIN</b>.<br>3. Busca el bloque <b>Sincronización y Recálculo</b>.<br>4. Presiona <b>Realizar Mantenimiento</b>.<br><br>Eso reconstruirá tus saldos leyendo tu historial completo.`
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Si notas que tus saldos están desajustados, puedes reconstruirlos usando la herramienta de mantenimiento:<br><br>1. Toca tu avatar arriba a la derecha (<b>Mi Perfil</b>).<br>2. Entra a <b>Seguridad y PIN</b>.<br>3. Busca el bloque <b>Sincronización y Recálculo</b>.<br>4. Presiona <b>Realizar Mantenimiento</b>.<br><br>Eso reconstruirá tus saldos leyendo tu historial completo.`
             })
         },
         // H-08: Soporte papelera
@@ -1353,7 +1716,7 @@
 
                 return {
                     title: 'Tu pulso financiero de hoy',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${ctx.nameTag}así está tu caja real cruzando saldos, agenda y próximos 30 días:${pulseLeadBlock}` +
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> ${ctx.nameTag}así está tu caja real cruzando saldos, agenda y próximos 30 días:${pulseLeadBlock}` +
                         `${pulseLeadBlock ? '' : '<br><br>'}• <b>Liquidez en cuentas:</b> ${fmt(liquid)}${reserved > 0 ? ` <small style="color:var(--text-muted);">(${fmt(reserved)} ya reservados este ciclo)</small>` : ''}<br>` +
                         `• <b>Libre Seguro Hoy:</b> <strong style="color:${safeVal > 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(safeVal)}</strong>${marginNote}<br>` +
                         `${upcomingLine}${valleyLine}${renderTip(tipText)}`,
@@ -1430,7 +1793,7 @@
                             : '';
                         return {
                             title: `Simulación de Abono: ${safeTargetName}`,
-                            answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${ctx.nameTag}si abonas <b>${fmt(extAmt)}</b> a capital hoy en <b>${safeTargetName}</b>:<br><br>• <b>Nuevo saldo:</b> Baja de ${fmt(bal)} a <strong style="color:var(--positive);">${fmt(sim.newBalance)}</strong>.<br>• <b>Reduciendo plazo:</b> ${termLine}${quotaLine}${renderTip('Al pagar en la entidad, solicita abono a capital con reducción de plazo para maximizar el ahorro en intereses.')}`
+                            answer: `<span style="color:var(--accent);">${SVG.chart}</span> ${ctx.nameTag}si abonas <b>${fmt(extAmt)}</b> a capital hoy en <b>${safeTargetName}</b>:<br><br>• <b>Nuevo saldo:</b> Baja de ${fmt(bal)} a <strong style="color:var(--positive);">${fmt(sim.newBalance)}</strong>.<br>• <b>Reduciendo plazo:</b> ${termLine}${quotaLine}${renderTip('Al pagar en la entidad, solicita abono a capital con reducción de plazo para maximizar el ahorro en intereses.')}`
                         };
                     }
                 }
@@ -1446,7 +1809,7 @@
 
                 return {
                     title: `Simulación de Abono: ${safeTargetName}`,
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${ctx.nameTag}si abonas <b>${fmt(extAmt)}</b> a capital hoy en <b>${safeTargetName}</b>:<br><br>• <b>Nuevo saldo:</b> Baja de ${fmt(bal)} a <strong style="color:var(--positive);">${fmt(newBal)}</strong>.<br>• <b>Impacto en cuota (${plural(remQ, 'cuota restante', 'cuotas restantes')}):</b> Tu cuota bajaría aprox. <strong style="color:var(--positive);">${fmt(quotaDrop)} al mes</strong> y ahorrarías <strong style="color:var(--positive);">${fmt(intSavedQuota)}</strong> en intereses.${renderTip('Si mantienes tu cuota original pidiendo reducción de plazo, el ahorro en intereses será todavía mayor.')}`
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> ${ctx.nameTag}si abonas <b>${fmt(extAmt)}</b> a capital hoy en <b>${safeTargetName}</b>:<br><br>• <b>Nuevo saldo:</b> Baja de ${fmt(bal)} a <strong style="color:var(--positive);">${fmt(newBal)}</strong>.<br>• <b>Impacto en cuota (${plural(remQ, 'cuota restante', 'cuotas restantes')}):</b> Tu cuota bajaría aprox. <strong style="color:var(--positive);">${fmt(quotaDrop)} al mes</strong> y ahorrarías <strong style="color:var(--positive);">${fmt(intSavedQuota)}</strong> en intereses.${renderTip('Si mantienes tu cuota original pidiendo reducción de plazo, el ahorro en intereses será todavía mayor.')}`
                 };
             }
         },
@@ -1880,7 +2243,7 @@
                     const sortedList = allItems.sort((a, b) => a.day - b.day).map((i) => i.entry).join('<br>') || '• Sin pagos fijos programados este mes.';
                     return {
                         title: 'Tu Plan de Pagos Mensual',
-                        answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${ctx.nameTag}con tu nómina <b>mensual</b> (día ${payDayMonthly}):<br><br>${netMonthly > 0 ? `<b>Ingreso neto mensual:</b> ${fmt(netMonthly)}<br><br>` : ''}<b>Compromisos del mes:</b><br>${sortedList}<br><br>Total compromisos: <b>${fmt(totalMonthSum)}</b>${netMonthly > 0 ? `<br>Saldo libre del mes: <strong style="color:${monthFree >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(monthFree)}</strong>` : ''}${renderTip(netMonthly <= 0 ? 'Configura tu salario en Perfil › Nómina y Liquidación para calcular tu saldo libre.' : 'Aparta primero el total de compromisos y protege tu saldo libre.')}`
+                        answer: `<span style="color:var(--accent);">${SVG.chart}</span> ${ctx.nameTag}con tu nómina <b>mensual</b> (día ${payDayMonthly}):<br><br>${netMonthly > 0 ? `<b>Ingreso neto mensual:</b> ${fmt(netMonthly)}<br><br>` : ''}<b>Compromisos del mes:</b><br>${sortedList}<br><br>Total compromisos: <b>${fmt(totalMonthSum)}</b>${netMonthly > 0 ? `<br>Saldo libre del mes: <strong style="color:${monthFree >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(monthFree)}</strong>` : ''}${renderTip(netMonthly <= 0 ? 'Configura tu salario en Perfil › Nómina y Liquidación para calcular tu saldo libre.' : 'Aparta primero el total de compromisos y protege tu saldo libre.')}`
                     };
                 }
 
@@ -1890,7 +2253,7 @@
                 const q2Free = r2(q2Income - q2Sum);
                 return {
                     title: 'Tu Plan de Pagos por Quincena (1Q / 2Q)',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${ctx.nameTag}así te recomiendo distribuir tus compromisos:<br><br><b>Quincena 1 (1Q • Día ${d1}):</b>${q1Income > 0 ? ` Ingreso est. ${fmt(q1Income)}` : ''}<br>${q1Items.join('<br>') || '• Sin pagos fijos programados.'}<br>Total 1Q: <b>${fmt(q1Sum)}</b>${q1Income > 0 ? ` • Libre: <strong style="color:${q1Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q1Free)}</strong>` : ''}<br><br><b>Quincena 2 (2Q • Día ${d2}):</b>${q2Income > 0 ? ` Ingreso est. ${fmt(q2Income)}` : ''}<br>${q2Items.join('<br>') || '• Sin pagos fijos programados.'}<br>Total 2Q: <b>${fmt(q2Sum)}</b>${q2Income > 0 ? ` • Libre: <strong style="color:${q2Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q2Free)}</strong>` : ''}${renderTip('Este reparto protege tus fechas de corte y evita recargos por mora.')}`
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> ${ctx.nameTag}así te recomiendo distribuir tus compromisos:<br><br><b>Quincena 1 (1Q • Día ${d1}):</b>${q1Income > 0 ? ` Ingreso est. ${fmt(q1Income)}` : ''}<br>${q1Items.join('<br>') || '• Sin pagos fijos programados.'}<br>Total 1Q: <b>${fmt(q1Sum)}</b>${q1Income > 0 ? ` • Libre: <strong style="color:${q1Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q1Free)}</strong>` : ''}<br><br><b>Quincena 2 (2Q • Día ${d2}):</b>${q2Income > 0 ? ` Ingreso est. ${fmt(q2Income)}` : ''}<br>${q2Items.join('<br>') || '• Sin pagos fijos programados.'}<br>Total 2Q: <b>${fmt(q2Sum)}</b>${q2Income > 0 ? ` • Libre: <strong style="color:${q2Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q2Free)}</strong>` : ''}${renderTip('Este reparto protege tus fechas de corte y evita recargos por mora.')}`
                 };
             }
         },
@@ -2070,7 +2433,7 @@
                 const monthsCovered = (totalReserve / monthExp).toFixed(1).replace('.', ',');
                 return {
                     title: 'Tu Colchón de Emergencia',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> Si hoy dejaras de recibir ingresos, con tus <b>${fmt(totalReserve)}</b> actuales (cuentas + bolsillos) y tu ritmo de gasto de ${fmt(monthExp)}/mes, cubrirías tus gastos durante <b>${monthsCovered} meses</b>.${renderTip('Un buen colchón de emergencia cubre entre 3 y 6 meses de gastos básicos, evitando endeudarte ante un imprevisto.')}`
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> Si hoy dejaras de recibir ingresos, con tus <b>${fmt(totalReserve)}</b> actuales (cuentas + bolsillos) y tu ritmo de gasto de ${fmt(monthExp)}/mes, cubrirías tus gastos durante <b>${monthsCovered} meses</b>.${renderTip('Un buen colchón de emergencia cubre entre 3 y 6 meses de gastos básicos, evitando endeudarte ante un imprevisto.')}`
                 };
             }
         },
@@ -2501,7 +2864,7 @@
                 'que me baja el puntaje', 'datacredito', 'central de riesgo', 'centrales de riesgo'
             ],
             keywords: ['puntaje', 'score', 'crediticio', 'datacredito'],
-            penalties: ['salud financiera', 'puntaje de salud'],
+            penalties: ['salud financiera', 'puntaje de salud', 'puntaje financiero'],
             minThreshold: 38,
             execute: (ctx) => {
                 if (typeof evaluateEstimatedCreditScore !== 'function') {
@@ -2778,7 +3141,7 @@
                 const pWants = 100 - pNeeds;
                 return {
                     title: 'Tu Proporción de Gasto (Regla 50/30/20)',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> Esta regla sugiere dividir tus ingresos en 50% necesidades básicas, 30% gustos y 20% ahorro/deudas.<br><br>De lo gastado en este periodo (<b>${fmt(total)}</b>):<br>• <b>Gastos fijos / esenciales:</b> ${pNeeds}% (${fmt(needs)})<br>• <b>Gastos variables / gustos:</b> ${pWants}% (${fmt(wants)})${renderTip('Si tus gastos fijos pesan demasiado, queda poco margen para ahorrar con holgura.')}`
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> Esta regla sugiere dividir tus ingresos en 50% necesidades básicas, 30% gustos y 20% ahorro/deudas.<br><br>De lo gastado en este periodo (<b>${fmt(total)}</b>):<br>• <b>Gastos fijos / esenciales:</b> ${pNeeds}% (${fmt(needs)})<br>• <b>Gastos variables / gustos:</b> ${pWants}% (${fmt(wants)})${renderTip('Si tus gastos fijos pesan demasiado, queda poco margen para ahorrar con holgura.')}`
                 };
             }
         },
@@ -2954,1720 +3317,12 @@
         }
     ]);
 
-    window.askLumi = function (rawQuestion) {
-        const raw = String(rawQuestion || '').trim();
-        const q = normalizeText(raw);
-        const data = typeof financeData !== 'undefined' ? financeData : safeParseLocal('myFinances', null);
-        const firstName = esc(getUserFirstName());
-        const nameTag = firstName ? `${firstName}, ` : '';
-
-        const isGreeting = !q || /^(hola|buenos dias|buenas tardes|buenas noches|hey|saludos)\b/.test(q);
-        const isCapabilitiesQuery = /\b(que puedes hacer|que sabes hacer|en que me puedes ayudar|en que me ayudas|para que sirves|que haces|tus funciones|tus habilidades|como funcionas|como te uso|quien eres|ayuda)\b/.test(q);
-
-        if (isCapabilitiesQuery) {
-            return {
-                title: firstName ? `${firstName}, esto es todo lo que puedo hacer por ti` : 'Esto es todo lo que puedo hacer por ti',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Analizo tus datos reales de Lumen 100% sin conexión para ayudarte con:<br><br>` +
-                    `• <b>Tu día a día:</b> Darte tu briefing del día, calcular tu <i>Libre Seguro Hoy</i>, proyectar cómo vas a cerrar el mes o decirte si te alcanza para una compra.<br>` +
-                    `• <b>Tarjetas y deudas:</b> Decirte qué tarjeta te conviene usar hoy según su fecha de corte, simular compras a cuotas, calcular abonos extra a capital o armar tu plan Avalancha / Bola de Nieve.<br>` +
-                    `• <b>Ahorro e inversión:</b> Revisar tus bolsillos, medir tu colchón de emergencia y simular o consultar tus <b>CDT y CDAT</b>.<br>` +
-                    `• <b>Nómina e impuestos (Colombia):</b> Proyectar tu prima, cesantías, retefuente, simular un bono y guiarte con la exención del <b>4x1000</b>.<br>` +
-                    `• <b>Diagnósticos y rastreo:</b> Detectar gastos hormiga, revisar tus suscripciones, comparar este mes contra el anterior o sumar los movimientos de cualquier <b>#etiqueta</b>.<br>` +
-                    `• <b>Soporte en Lumen:</b> Guiarte paso a paso para liquidar un CDT vencido, recuperar algo de la Papelera, recalcular saldos o manejar el Modo Viaje.` +
-                    renderTip('Escribe tu pregunta con tus propias palabras o toca cualquiera de las sugerencias de abajo.')
-            };
-        }
-
-        if (isGreeting) {
-            return {
-                title: firstName ? `Hola de nuevo, ${firstName}` : 'Hola, soy Lumi',
-                answer: `Soy tu copiloto financiero dentro de Lumen. Traduzco tus números a explicaciones claras para que tomes buenas decisiones sin enredos.<br><br>Puedes preguntarme cosas como:<br>• <i>"¿Qué puedes hacer?"</i><br>• <i>"Dame mi briefing del día"</i><br>• <i>"¿Cómo voy a cerrar el mes?"</i><br>• <i>"¿Qué pasa si abono 1 millón a mi tarjeta?"</i><br>• <i>"¿Tengo gasto hormiga?"</i>`
-            };
-        }
-
-        if (!data || !Array.isArray(data.customAccounts)) {
-            return {
-                title: 'Aún estamos empezando',
-                answer: 'Todavía no tienes cuentas creadas en Lumen. Registra tu primera cuenta o saldo inicial en el inicio y empezamos a analizar tus números juntos.'
-            };
-        }
-
-        const now = typeof currentDate !== 'undefined' ? new Date(currentDate) : new Date();
-        const monthId = typeof getMonthId === 'function' ? getMonthId(now) : now.toISOString().slice(0, 7);
-        const snap = getLiveSnapshot(monthId);
-        const balances = snap.bals || {};
-        const entities = extractLumiEntities(raw, data, now);
-        const extAmt = entities.monto || 0;
-
-        const getDebtMonthlyRateDec = (acc) => {
-            if (!acc) return 0;
-            const isCard = acc.category === 'credit_card';
-            const rawR = parseFloat(isCard ? acc.rate : acc.debtRate) || 0;
-            const rawT = String(isCard ? (acc.rateType || 'monthly') : (acc.debtRateType || 'monthly')).toLowerCase();
-            if (rawR <= 0) return 0;
-            return (rawT === 'annual' || rawT === 'ea')
-                ? (Math.pow(1 + rawR / 100, 1 / 12) - 1)
-                : (rawR / 100);
-        };
-
-        const getCycleProgress = (targetMonthId, refDt) => {
-            const [cy, cm] = String(targetMonthId || '').split('-').map(Number);
-            const sDay = typeof getMonthStartDay === 'function' ? getMonthStartDay() : 1;
-            const cycleStart = sDay > 1 ? new Date(cy, cm - 2, sDay, 0, 0, 0, 0) : new Date(cy, cm - 1, 1, 0, 0, 0, 0);
-            const cycleEnd = sDay > 1 ? new Date(cy, cm - 1, sDay - 1, 23, 59, 59, 999) : new Date(cy, cm, 0, 23, 59, 59, 999);
-            const cleanRef = new Date(refDt.getFullYear(), refDt.getMonth(), refDt.getDate(), 12, 0, 0, 0);
-            const totalDays = Math.max(1, Math.round((new Date(cycleEnd.getFullYear(), cycleEnd.getMonth(), cycleEnd.getDate()) - cycleStart) / 86400000) + 1);
-            const rawElapsed = Math.floor((cleanRef - cycleStart) / 86400000) + 1;
-            const elapsedDays = Math.max(1, Math.min(totalDays, rawElapsed));
-            const remainingDays = Math.max(0, totalDays - elapsedDays);
-            const elapsedPct = Math.min(100, Math.max(1, Math.round((elapsedDays / totalDays) * 100)));
-            return { cycleStart, cycleEnd, totalDays, elapsedDays, remainingDays, elapsedPct, sDay };
-        };
-
-        if (q.includes('que es avalancha') || q.includes('que es el metodo avalancha') || (q.includes('metodo avalancha') && !q.includes('plan'))) {
-            return {
-                title: '¿Qué es el Método Avalancha?',
-                answer: `Es la estrategia matemática más barata para salir de deudas:<br><br>1. Pagas el mínimo obligatorio en todas tus deudas.<br>2. Todo el dinero extra que consigas lo abonas a la deuda con la <b>tasa de interés más alta</b>.<br>3. Cuando la apagas, pasas todo ese dinero a la segunda más cara.${renderTip('Es ideal si quieres pagarle la menor cantidad posible de intereses a los bancos.')}`
-            };
-        }
-        if (q.includes('que es bola de nieve') || q.includes('que es el metodo bola') || (q.includes('metodo bola') && !q.includes('plan'))) {
-            return {
-                title: '¿Qué es el Método Bola de Nieve?',
-                answer: `Es una estrategia pensada para darte motivación rápida:<br><br>1. Ordenas tus deudas de la <b>más pequeña a la más grande</b> (sin mirar intereses).<br>2. Atacas con todo la deuda más chiquita para cancelarla pronto.<br>3. Al eliminarla, sumas esa cuota liberada a la siguiente deuda.${renderTip('Ver cómo desaparecen deudas rápido te da impulso y libera flujo de caja mensual.')}`
-            };
-        }
-        if (q.includes('como creo un bolsillo') || q.includes('crear bolsillo') || q.includes('crear un bolsillo')) {
-            return {
-                title: 'Paso a paso: Crear un Bolsillo',
-                answer: `1. Abre el menú lateral principal.<br>2. Entra a <b>Bolsillos de Ahorro</b>.<br>3. Toca <b>+ Crear mi primer bolsillo</b>, ponle un nombre (ej. <i>Emergencias</i>) y una meta opcional.<br>4. Abona dinero desde tus cuentas cuando quieras protegerlo.${renderTip('La plata que metas en un bolsillo no sumará en tu disponible para gastar hoy.')}`
-            };
-        }
-        if (q.includes('que es patrimonio neto') || q.includes('que es el patrimonio neto') || q.includes('formula patrimonio')) {
-            return {
-                title: '¿Qué es el Patrimonio Neto?',
-                answer: `Es el termómetro real de tu riqueza: <b>Todo lo que tienes (cuentas, ahorros, inversiones, bienes) MENOS todo lo que debes (tarjetas y créditos).</b><br><br>Ganar un buen sueldo no siempre significa tener patrimonio si todo se va en deudas; el patrimonio crece cuando ahorras o pagas capital de tus créditos.`
-            };
-        }
-
-        // ==========================================
-        // BLOQUE 0: REGLAS Y SOPORTE DE LUMEN
-        // ==========================================
-
-        if (q.includes('descuadre') || q.includes('no cuadran') || q.includes('suma mal') || q.includes('saldos mal') || q.includes('matematica') || q.includes('recalcular')) {
-            return {
-                title: 'Cómo reparar tus saldos',
-                answer: `<span style="color:var(--info);">${SVG.info}</span> Si notas que tus saldos están desajustados por un error temporal, puedes reconstruirlos usando la herramienta de mantenimiento. Sigue estos pasos:<br><br>1. Toca el avatar o inicial arriba a la derecha (Mi Perfil).<br>2. Entra a <b>Seguridad y PIN</b>.<br>3. Busca el bloque azul <b>Sincronización y Recálculo</b>.<br>4. Presiona <b>Realizar Mantenimiento</b>.<br><br>Eso forzará a Lumen a leer todo tu historial y corregir las cuentas.`
-            };
-        }
-
-        if (/\b(papelera|borre por error|restaurar movimiento)\b/.test(q) || /\b(recuperar|elimine|borre)\b/.test(q) && /\b(movimiento|gasto|ingreso|registro|transaccion|error)\b/.test(q)) {
-            return {
-                title: 'Recuperar movimientos eliminados',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> No te preocupes, no tienes que volver a registrar eso a mano. Lumen tiene una papelera.<br><br>1. Abre el <b>Menú principal</b> (las tres rayitas arriba a la izquierda).<br>2. Baja hasta Sistema y Ayuda, y toca <b>Papelera</b>.<br>3. Busca el movimiento que borraste y presiona "Restaurar".`
-            };
-        }
-
-        if (q.includes('donde se guarda') || q.includes('privacidad') || q.includes('copia de seguridad') || q.includes('backup') || q.includes('cambiar de celular') || q.includes('otro dispositivo')) {
-            return {
-                title: 'Privacidad y Copias de Seguridad',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Lumen es 100% <b>Local-First</b>. No usa servidores externos ni nubes; todo vive únicamente en la memoria interna de este dispositivo.<br><br><span style="color:var(--negative);">${SVG.warn}</span> <b>Importante:</b> Si cambias de teléfono o borras los datos del sitio/app sin respaldo, <b>perderás tu información</b>.<br><br>Ve a <b>Perfil > Copia de Seguridad</b> y exporta tu archivo cifrado <code>.lumen</code> para llevar tus datos protegidos.`
-            };
-        }
-
-        if (/\b(pin|huella|face id|touch id|biometria|clave maestra|desbloqueo automatico)\b/.test(q)) {
-            return {
-                title: 'Seguridad, Bóveda Cifrada y Biometría',
-                answer: `Protege Lumen desde <b>Perfil > Seguridad y PIN</b>:<br><br>• <b>PIN o Clave Maestra:</b> Cifra tus datos locales con AES-256-GCM.<br>• <b>Desbloqueo Automático:</b> Entra al instante al completar tu PIN.<br>• <b>Biometría:</b> Integra Face ID, Touch ID o huella nativa de tu dispositivo.`
-            };
-        }
-
-        // 0. Habilidad Dedicada: CDT / CDAT
-        const cdtResponse = handleLumiCDTIntent(raw);
-        if (cdtResponse) return cdtResponse;
-
-        // ==========================================
-        // BLOQUE 1: RASTREADOR DE ETIQUETAS (#TAGS) Y BRIEFING
-        // ==========================================
-
-        const tagMatch = raw.match(/#([a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]+)/);
-        if (tagMatch) {
-            const tag = tagMatch[1].toLowerCase();
-            const safeTag = esc(tag);
-            const taggedTxs = (data.transactions || []).filter(t =>
-                !t.isDeleted && !t.isAdjustment && !isCompanionTx(t) &&
-                (String(t.description || '').toLowerCase().includes(`#${tag}`) ||
-                 (Array.isArray(t.tags) && t.tags.some(tg => String(tg).toLowerCase().replace(/^#/, '') === tag)))
-            );
-
-            if (taggedTxs.length === 0) {
-                return {
-                    title: `Sin registros para #${safeTag}`,
-                    answer: `No encontré movimientos etiquetados con <b>#${safeTag}</b> en tu historial.${renderTip(`Cuando registres un gasto o ingreso, escribe #${safeTag} en la descripción para que yo pueda agrupar todos los costos de ese proyecto o evento.`)}`
-                };
-            }
-
-            let totExp = 0, totInc = 0, totPendingCxc = 0;
-            taggedTxs.forEach(t => {
-                const effAmt = t.status === 'pending' ? r2(t.budgetedAmount || t.amount) : r2(t.amount);
-                if (t.type === 'expense') {
-                    if (!t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
-                        totExp = r2(totExp + effAmt);
-                    }
-                } else if (t.type === 'income') {
-                    if ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_')) {
-                        totPendingCxc = r2(totPendingCxc + effAmt);
-                    } else {
-                        totInc = r2(totInc + effAmt);
-                    }
-                } else if (t.type === 'transfer' && t.status !== 'pending' && r2(t.realizedIncomeAmt || 0) > 0) {
-                    totInc = r2(totInc + r2(t.realizedIncomeAmt));
-                }
-            });
-
-            const netCost = r2(totExp - totInc);
-            const movCountLabel = taggedTxs.length === 1
-                ? '1 movimiento marcado'
-                : `${taggedTxs.length} movimientos marcados`;
-            const pendingCxcLine = totPendingCxc > 0
-                ? `• <b>Ventas por cobrar etiquetadas:</b> <b>${fmt(totPendingCxc)}</b><br>`
-                : '';
-
-            return {
-                title: `Balance de etiqueta #${safeTag}`,
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Encontré <b>${movCountLabel}</b> con <b>#${safeTag}</b>:<br><br>• <b>Total que ha salido:</b> <strong style="color:var(--negative);">${fmt(totExp)}</strong><br>• <b>Ingresos o cobros recibidos:</b> <strong style="color:var(--positive);">${fmt(totInc)}</strong><br>${pendingCxcLine}• <b>Costo real neto:</b> <b>${fmt(netCost)}</b>${renderTip('El costo neto resta cualquier dinero o cobro efectivo que ya haya entrado bajo esta misma etiqueta.')}`
-            };
-        }
-
-        if (q.includes('briefing') || q.includes('resumen del dia') || q.includes('panorama general') || q.includes('estado general')) {
-            let liquid = 0;
-            data.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_') && !a.excludeFromLiquidity).forEach(a => { liquid = r2(liquid + r2(balances[a.id] || 0)); });
-            const safe = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(monthId, snap) : null;
-            const safeVal = safe ? safe.safeToSpend : liquid;
-            const pending = (data.transactions || []).filter(t => !t.isDeleted && !isCompanionTx(t) && txMonthId(t) === monthId && t.status === 'pending');
-            const totPend = r2(pending.reduce((s, t) => s + r2(t.budgetedAmount || t.amount), 0));
-            const hm = typeof computeCalendarHeatmapData === 'function' ? computeCalendarHeatmapData(now, 'variable') : null;
-
-            return {
-                title: `Tu resumen financiero de hoy`,
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${nameTag}aquí tienes una foto clara de cómo están tus cuentas hoy:<br><br>• <b>Plata disponible en cuentas:</b> <b>${fmt(liquid)}</b><br>• <b>Plata libre segura para gastar hoy:</b> <strong style="color:${safeVal >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(safeVal)}</strong><br>• <b>Recibos o pagos pendientes del mes:</b> ${pending.length} (suman ${fmt(totPend)})<br>• <b>Días sin gastos variables este mes:</b> ${hm ? `${hm.zeroSpendDays} días` : 'N/A'}${renderTip('La "plata libre segura" ya descuenta tus pagos pendientes y presupuestos, para que gastes sin descuadrarte.')}`
-            };
-        }
-
-        // ==========================================
-        // BLOQUE 2: SIMULADORES Y PROYECCIONES
-        // ==========================================
-
-        if (
-            (q.includes('abono') || q.includes('pago extra') || q.includes('abonar') || q.includes('abonaria') || q.includes('pago adicional') || q.includes('inyecto')) &&
-            (extAmt > 0 || q.includes('deuda') || q.includes('tarjeta') || q.includes('tc') || q.includes('credito'))
-        ) {
-            if (!extAmt) {
-                return {
-                    title: 'Dime el valor del abono',
-                    answer: 'Cuéntame cuánto dinero extra quieres abonar (por ejemplo: <i>"¿Qué pasa si abono 1 millón a mi tarjeta?"</i>) y te muestro cuánto tiempo e intereses te ahorras.'
-                };
-            }
-
-            let debts = data.customAccounts.filter(a => (a.category === 'debt' || a.category === 'credit_card') && r2(balances[a.id] || 0) > 0);
-            if (debts.length === 0) {
-                return { title: 'Sin deudas activas', answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Excelente noticia! No tienes saldos pendientes en tarjetas ni préstamos para abonar.` };
-            }
-
-            const ignoreWords = new Set(['tc', 'de', 'la', 'el', 'banco', 'tarjeta', 'credito', 'cuenta', 'prestamo']);
-            const namedMatch = debts.find(a => {
-                const words = normalizeText(cleanRawLabel(a.name)).split(/\s+/).filter(w => w.length >= 2 && !ignoreWords.has(w));
-                return words.some(w => q.includes(w));
-            });
-
-            if (namedMatch) {
-                debts = [namedMatch];
-            } else if ((q.includes('tarjeta') || q.includes('tc')) && !q.includes('deuda')) {
-                const onlyCards = debts.filter(a => a.category === 'credit_card');
-                if (onlyCards.length > 0) debts = onlyCards;
-            }
-
-            const target = debts.sort((a, b) => getDebtMonthlyRateDec(b) - getDebtMonthlyRateDec(a) || r2(balances[b.id] || 0) - r2(balances[a.id] || 0))[0];
-            const bal = r2(balances[target.id]);
-            const newBal = r2(bal - extAmt);
-
-            if (newBal <= 0) {
-                return {
-                    title: '¡Liquidas la deuda por completo!',
-                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Con ese abono de <b>${fmt(extAmt)}</b> apagas por completo el saldo de <b>${cleanLabel(target.name)}</b> (que estaba en ${fmt(bal)}) y todavía te sobran <strong style="color:var(--positive);">${fmt(Math.abs(newBal))}</strong>.${renderTip('Al dejarla en ceros, liberas esa cuota mensual para usarla en tus ahorros o en otra meta.')}`
-                };
-            }
-
-            const normMonthlyRate = getDebtMonthlyRateDec(target);
-            const rawConfiguredRate = parseFloat(target.category === 'credit_card' ? target.rate : target.debtRate);
-            const monthlyRate = normMonthlyRate > 0 ? normMonthlyRate : (rawConfiguredRate === 0 ? 0 : 0.021);
-
-            const estObj = target.category === 'credit_card' && typeof calculateCardMinPaymentEstimate === 'function'
-                ? calculateCardMinPaymentEstimate(target, bal, now)
-                : null;
-            const debtQObj = target.category === 'debt' && typeof getDebtMonthlyQuotaBreakdown === 'function'
-                ? getDebtMonthlyQuotaBreakdown(target, bal)
-                : null;
-            const basePay = Math.max(
-                r2(estObj?.totalMinPayment || debtQObj?.totalQuota || target.debtMonthlyPayment || 0),
-                r2(bal * monthlyRate + bal * 0.04)
-            );
-
-            const runPayoff = (principal, extraMonthly) => {
-                let p = principal, months = 0, totalInt = 0;
-                while (p > 0.5 && months < 120) {
-                    const interest = r2(p * monthlyRate);
-                    totalInt = r2(totalInt + interest);
-                    const pay = Math.min(p + interest, basePay + extraMonthly);
-                    p = r2(p + interest - pay);
-                    months++;
-                }
-                return { months, totalInt };
-            };
-
-            const currentPlan = runPayoff(bal, 0);
-            const oneTimePlan = runPayoff(newBal, 0);
-            const recurringPlan = runPayoff(newBal, extAmt);
-
-            const monthsSaved = Math.max(0, currentPlan.months - oneTimePlan.months);
-            const interestSaved = Math.max(0, r2(currentPlan.totalInt - oneTimePlan.totalInt));
-
-            return {
-                title: `Plan de Abono: ${cleanLabel(target.name)}`,
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${nameTag}si inyectas <b>${fmt(extAmt)}</b> directos a capital hoy en <b>${cleanLabel(target.name)}</b> (la que más intereses te cobra):<br><br>• <b>Tu saldo baja al instante:</b> Pasa de ${fmt(bal)} a <strong style="color:var(--positive);">${fmt(newBal)}</strong>.<br>• <b>Si haces este abono una sola vez:</b> Terminas de pagar <b>${monthsSaved} mes(es) antes</b> (${oneTimePlan.months} vs. ${currentPlan.months} meses) y te ahorras aprox. <strong style="color:var(--positive);">${fmt(interestSaved)}</strong> en intereses.<br>• <b>Si repites este abono todos los meses:</b> Sales por completo de esta deuda en apenas <b>${recurringPlan.months} mes(es)</b>.${renderTip('Al pagar en el banco, pide "abono a capital con reducción de plazo": así mantienes tu cuota y eliminas meses llenos de intereses.')}`
-            };
-        }
-
-        if ((q.includes('cuotas') || q.includes('diferir') || q.includes('difiero')) && (q.includes('comprar') || q.includes('compro') || q.includes('pagar') || q.includes('pago') || extAmt > 0)) {
-            if (!extAmt) return { title: 'Dime el monto de la compra', answer: 'Cuéntame cuánto vale lo que quieres comprar (ej. <i>"¿Cuánto pago si difiero 600.000 a 6 cuotas?"</i>) y hacemos las cuentas.' };
-            const qMatch = raw.match(/(\d+)\s*cuotas?/i);
-            const months = qMatch ? Math.max(1, parseInt(qMatch[1], 10)) : 6;
-
-            if (months === 1) {
-                return {
-                    title: 'Compra a 1 cuota (sin intereses)',
-                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Si lo pasas a <b>1 sola cuota</b> y pagas el total antes de la fecha límite, pagas exactamente <b>${fmt(extAmt)}</b> sin regalarle un peso en intereses al banco.`
-                };
-            }
-
-            const allCards = (data.customAccounts || []).filter(a => a.category === 'credit_card');
-            const ignoreCardWords = new Set(['tc', 'de', 'la', 'el', 'banco', 'tarjeta', 'credito', 'cuotas', 'diferir']);
-            const namedCard = allCards.find(c =>
-                normalizeText(cleanRawLabel(c.name)).split(/\s+/).filter(w => w.length >= 2 && !ignoreCardWords.has(w)).some(w => q.includes(w))
-            );
-            const refCard = namedCard || allCards.find(c => c.isDefault) || allCards.find(c => parseFloat(c.rate) > 0) || allCards[0] || null;
-            const zeroIntMax = parseInt(refCard?.zeroInterestMax, 10) || 0;
-            const isCardZeroInt = Boolean(refCard && zeroIntMax > 0 && months <= zeroIntMax);
-
-            if (isCardZeroInt) {
-                const quotaZero = r2(extAmt / months);
-                return {
-                    title: `Simulación a ${months} cuotas (0% interés)`,
-                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Con tu tarjeta <b>${cleanLabel(refCard.name)}</b> (0% interés hasta ${zeroIntMax} cuotas), diferir <b>${fmt(extAmt)}</b> a <b>${months} cuotas</b> te queda en:<br><br>• <b>Cuota mensual:</b> <b>${fmt(quotaZero)}</b><br>• <b>Total a pagar:</b> ${fmt(extAmt)} (<b>$ 0</b> en intereses).`
-                };
-            }
-
-            const cardRate = parseFloat(refCard?.rate || 0);
-            const cardRateType = String(refCard?.rateType || 'monthly').toLowerCase() === 'annual' ? 'annual' : 'monthly';
-            const useCardRate = Boolean(refCard && cardRate > 0);
-            const amort = (typeof calculateAmortization === 'function')
-                ? calculateAmortization(extAmt, months, useCardRate ? cardRate : 2.2, useCardRate ? cardRateType : 'monthly')
-                : null;
-            const monthlyRate = amort
-                ? amort.monthlyRate
-                : (useCardRate
-                    ? (cardRateType === 'annual' ? Math.pow(1 + cardRate / 100, 1 / 12) - 1 : cardRate / 100)
-                    : 0.022);
-            const quota = amort ? amort.payment : r2((extAmt * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -months)));
-            const totalPaid = amort ? amort.totalWithInterest : r2(quota * months);
-            const interestPaid = amort ? amort.totalInterest : r2(totalPaid - extAmt);
-            const ratePctLabel = (monthlyRate * 100).toFixed(2).replace('.', ',');
-            const rateSourceLabel = useCardRate
-                ? `con la tasa de tu <b>${cleanLabel(refCard.name)}</b>: ${ratePctLabel}% mensual`
-                : `tasa promedio de referencia del 2,20% mensual`;
-
-            return {
-                title: `Simulación a ${months} cuotas`,
-                answer: `<span style="color:var(--warning) ;">${SVG.card}</span> Si difieres <b>${fmt(extAmt)}</b> a <b>${months} cuotas</b> (${rateSourceLabel}):<br><br>• <b>Pagarías cada mes:</b> <b>${fmt(quota)}</b> aprox.<br>• <b>Total real al terminar:</b> ${fmt(totalPaid)}<br>• <b>Costo extra por financiar:</b> <strong style="color:var(--negative);">${fmt(interestPaid)}</strong> de más sobre el precio original.${renderTip('Si puedes pagarlo a 1 cuota o aprovechar una promoción sin interés, te quedas con esos intereses en tu bolsillo.')}`
-            };
-        }
-
-        if (q.includes('cerrar el mes') || q.includes('cierro el mes') || q.includes('fin de mes') || q.includes('proyeccion del mes') || q.includes('terminar el mes')) {
-            const cycProg = getCycleProgress(monthId, now);
-            const elapsed = cycProg.elapsedDays;
-            const remainingDays = cycProg.remainingDays;
-
-            const baseFlow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : null;
-            let inc = baseFlow ? r2(baseFlow.inc) : 0;
-            let exp = baseFlow ? r2(baseFlow.exp) : 0;
-            let pend = 0;
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId) return;
-                if (t.status === 'pending') {
-                    if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) {
-                        pend = r2(pend + r2(t.budgetedAmount || t.amount));
-                    }
-                    return;
-                }
-                if (baseFlow) return;
-                if (isRefundTx(t)) {
-                    exp = r2(exp - r2(t.amount));
-                } else if (t.type === 'transfer') {
-                    if (r2(t.realizedIncomeAmt || 0) > 0) inc = r2(inc + r2(t.realizedIncomeAmt));
-                } else if (t.type === 'income') {
-                    if (!String(t.account || '').startsWith('CxC_')) inc = r2(inc + r2(t.amount));
-                } else if (t.type === 'expense') {
-                    if (!t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) exp = r2(exp + r2(t.amount));
-                }
-            });
-            exp = Math.max(0, exp);
-            const dailyBurn = exp / elapsed;
-            const projectedVarSpend = r2(dailyBurn * remainingDays);
-            const projectedTotalExp = r2(exp + pend + projectedVarSpend);
-            const projectedNet = r2(inc - projectedTotalExp);
-
-            const closingMsg = projectedNet >= 0
-                ? `Si mantienes este paso, lograrías cerrar el mes con un saldo a favor de <strong style="color:var(--positive);">${fmt(projectedNet)}</strong>.`
-                : `Si sigues gastando a este mismo ritmo, podrías terminar el mes con un faltante de <strong style="color:var(--negative);">${fmt(Math.abs(projectedNet))}</strong>.`;
-
-            return {
-                title: 'Proyección de cierre de mes',
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> Hoy llevas un ritmo promedio de <b>${fmt(r2(dailyBurn))} por día</b>. Si sigues así durante los <b>${remainingDays} días</b> que faltan:<br><br>• <b>Lo que ya gastaste:</b> ${fmt(exp)}<br>• <b>Recibos pendientes por pagar:</b> ${fmt(pend)}<br>• <b>Lo que gastarías los días restantes:</b> ${fmt(projectedVarSpend)}<br><br>${closingMsg}${renderTip('Bajar un poco los gastos variables esta semana mejora de inmediato este resultado final.')}`
-            };
-        }
-
-        if ((q.includes('bono') || q.includes('bonificacion')) && (q.includes('recibo') || q.includes('simular') || q.includes('llega') || q.includes('queda') || extAmt > 0)) {
-            if (!extAmt) return { title: 'Falta el monto', answer: 'Cuéntame de cuánto es el bono (ej. <i>"Si recibo un bono de 2 millones"</i>) para calcular cuánto te llega libre.' };
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            if (!salaryConf || typeof simulateExtraBonus !== 'function') return { title: 'Falta configurar tu nómina', answer: 'Configura tu salario en <b>Perfil > Mi Salario y Proyecciones</b> para calcular los descuentos exactos de un bono.' };
-            const res = simulateExtraBonus(salaryConf, extAmt, 'non_salary');
-            return {
-                title: 'Simulador de Bono Extra',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Si recibes un bono no salarial de <b>${fmt(extAmt)}</b>, te llegarían libres a tu cuenta <strong style="color:var(--positive);">${fmt(res.netBonus)}</strong> (se descontarían ${fmt(res.totalDeductions)}).${renderTip('En Colombia, cuando los bonos no salariales superan el 40% de tu ingreso total del mes, la ley exige aportar salud y pensión sobre ese excedente.')}`
-            };
-        }
-
-        if (q.includes('me alcanza') || q.includes('puedo comprar') || q.includes('puedo gastar') || q.includes('me puedo gastar')) {
-            if (!extAmt) return { title: 'Dime el valor para hacer cuentas', answer: 'Cuéntame cuánto cuesta lo que quieres comprar (ej. <i>"¿Me alcanza para 80 mil?"</i>) y reviso tu plata libre real.' };
-            let liquid = 0;
-            data.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_') && !a.excludeFromLiquidity).forEach(a => { liquid = r2(liquid + r2(balances[a.id] || 0)); });
-            if (liquid <= 0) {
-                return {
-                    title: 'Hoy toca cuidar la caja',
-                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> ${nameTag}tus cuentas líquidas suman <b>${fmt(liquid)}</b>. Hoy no es buen momento para sacar <b>${fmt(extAmt)}</b> de tu bolsillo; mejor espera tu próximo ingreso.`
-                };
-            }
-            if (liquid - extAmt < 0) {
-                return {
-                    title: 'Todavía no nos alcanza',
-                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> Ese gusto cuesta <b>${fmt(extAmt)}</b> y hoy tienes <b>${fmt(liquid)}</b> disponibles en tus cuentas. Te faltarían <strong style="color:var(--negative);">${fmt(Math.abs(liquid - extAmt))}</strong>.`
-                };
-            }
-            const safeInfo = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(monthId, snap) : null;
-            if (safeInfo && extAmt > safeInfo.safeToSpend && safeInfo.safeToSpend >= 0) {
-                return {
-                    title: 'Alcanza, pero aprieta el mes',
-                    answer: `<span style="color:var(--warning);">${SVG.info}</span> En tus cuentas tienes <b>${fmt(liquid)}</b>, así que el dinero está; pero si apartamos tus recibos pendientes y presupuestos del mes, tu <b>plata libre segura</b> hoy es de <b>${fmt(safeInfo.safeToSpend)}</b>.${renderTip('Puedes comprarlo sin quedar en rojo, pero tendrás que recortar otro gasto esta semana para compensar.')}`
-                };
-            }
-            return {
-                title: 'Luz verde para ese gusto',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Vas con tranquilidad! Tienes <b>${fmt(liquid)}</b> disponibles y, después de pagar esos <b>${fmt(extAmt)}</b>, todavía te quedan <strong style="color:var(--positive);">${fmt(liquid - extAmt)}</strong> en tus cuentas. Disfrútalo sin culpa.`
-            };
-        }
-
-        // ==========================================
-        // BLOQUE 3: NÓMINA, IMPUESTOS Y 4X1000
-        // ==========================================
-
-        if (q.includes('quincena') || q.includes('1q') || q.includes('2q') || q.includes('saldito') || (q.includes('plan') && (q.includes('quincenal') || q.includes('pagos del mes')))) {
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            const savedFreq = String(salaryConf?.frequency || '').toLowerCase().trim();
-            const isExplicitMonthly = savedFreq === 'monthly' || savedFreq === 'mensual' || salaryConf?.isBiweekly === false;
-            const isExplicitBiweekly = savedFreq === 'biweekly' || savedFreq === 'quincenal' || savedFreq === 'semi-monthly' || salaryConf?.isBiweekly === true;
-
-            let netMonthly = 0;
-            let d1 = 15, d2 = 30, payDayMonthly = 30;
-            const rawDays = String(salaryConf?.payDays || salaryConf?.paymentDays || '');
-            const nums = (rawDays.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 31);
-            const isMonthly = isExplicitMonthly || (!isExplicitBiweekly && nums.length === 1);
-
-            if (nums.length >= 2) { d1 = Math.min(nums[0], nums[1]); d2 = Math.max(nums[0], nums[1]); }
-            if (nums.length === 1) payDayMonthly = nums[0];
-
-            const pStatusChat = (salaryConf && typeof getPayrollMonthStatus === 'function')
-                ? getPayrollMonthStatus(monthId, salaryConf)
-                : null;
-            if (pStatusChat && pStatusChat.hasSalary) {
-                netMonthly = pStatusChat.netAfterAdvances;
-                if (pStatusChat.isBiweekly) {
-                    if (pStatusChat.d1) d1 = pStatusChat.d1;
-                    if (pStatusChat.d2) d2 = pStatusChat.d2;
-                } else if (pStatusChat.d1) {
-                    payDayMonthly = pStatusChat.d1;
-                }
-            } else if (salaryConf && typeof calculateLaborMetrics === 'function') {
-                const m = calculateLaborMetrics(salaryConf, now);
-                netMonthly = r2(m?.net || 0);
-            }
-
-            if (netMonthly <= 0) {
-                const payrollTxs = (data.transactions || [])
-                    .filter(t => !t.isDeleted && t.type === 'income' && /salario|n[oó]mina|quincena/i.test(`${t.category || ''} ${t.description || ''}`))
-                    .slice(-2);
-                if (payrollTxs.length > 0) {
-                    const avgTx = r2(payrollTxs.reduce((s, t) => s + r2(t.amount || 0), 0) / payrollTxs.length);
-                    netMonthly = isMonthly ? avgTx : r2(avgTx * 2);
-                }
-            }
-
-            const classifyToQ = (dayNum) => {
-                const day = Math.max(1, Math.min(31, Number(dayNum) || 1));
-                return (day >= d1 && day < d2) ? '1Q' : '2Q';
-            };
-
-            const q1Items = [], q2Items = [], allItems = [];
-            let q1Sum = 0, q2Sum = 0;
-
-            const pushItem = (targetQ, label, day, amt) => {
-                if (amt <= 0) return;
-                const entry = `• <b>${cleanLabel(label)}</b> (día ${day}): ${fmt(amt)}`;
-                allItems.push({ day, entry });
-                if (targetQ === '1Q') { q1Items.push(entry); q1Sum = r2(q1Sum + amt); }
-                else { q2Items.push(entry); q2Sum = r2(q2Sum + amt); }
-            };
-
-            const [planY, planM] = monthId.split('-').map(Number);
-            const maxPlanDays = new Date(planY, planM, 0).getDate();
-
-            (data.subscriptions || []).filter(s => s.status === 'active').forEach(sub => {
-                if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, monthId)) return;
-                const nextDate = String(sub.nextBillingDate || '');
-                const isDueThisMonth = typeof isRecurringDueInMonth === 'function'
-                    ? (isRecurringDueInMonth(sub, monthId) || sub.cycle === 'monthly' || sub.cycle === 'weekly')
-                    : (!nextDate || nextDate.startsWith(monthId) || sub.cycle === 'monthly' || sub.cycle === 'weekly');
-                if (!isDueThisMonth) return;
-                const day = nextDate ? Number(nextDate.split('-')[2]) : 1;
-                const rawAmt = typeof getRecurringAmountInCOP === 'function'
-                    ? getRecurringAmountInCOP(sub)
-                    : r2(sub.amount || 0);
-                const subAmt = sub.cycle === 'weekly' ? r2(rawAmt * 4) : rawAmt;
-                pushItem(classifyToQ(day), sub.name, day, subAmt);
-            });
-
-            (data.transactions || []).filter(t => !t.isDeleted && !isCompanionTx(t) && t.type === 'expense' && t.status === 'pending' && txMonthId(t) === monthId).forEach(tx => {
-                const effDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(tx, now) : new Date(tx.id);
-                const day = effDt.getDate();
-                pushItem(classifyToQ(day), tx.description || tx.category || 'Pago programado', day, r2(tx.budgetedAmount || tx.amount || 0));
-            });
-
-            data.customAccounts.filter(a => a.category === 'credit_card' && a.paymentDay).forEach(c => {
-                const bal = r2(balances[c.id] || 0);
-                if (bal > 0) {
-                    const pDay = Math.max(1, Math.min(31, Number(c.paymentDay) || 30));
-                    const dueDt = new Date(planY, planM - 1, Math.min(pDay, maxPlanDays), 12, 0, 0);
-                    const cycSt = typeof getLiabilityDueCycleState === 'function'
-                        ? getLiabilityDueCycleState(c, bal, dueDt, now)
-                        : null;
-                    if (cycSt && cycSt.isPaid) return;
-                    const remQ = cycSt
-                        ? r2(cycSt.remainingQuota || 0)
-                        : r2((typeof calculateCardMinPaymentEstimate === 'function' ? calculateCardMinPaymentEstimate(c, bal, now).totalMinPayment : 0) || 0);
-                    pushItem(classifyToQ(pDay), `TC ${cleanLabel(c.name)}`, pDay, remQ);
-                }
-            });
-
-            data.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
-                const bal = r2(balances[d.id] || 0);
-                if (bal > 0) {
-                    const payDay = Number(d.paymentDay) || d2;
-                    if (d.paymentDay && typeof getLiabilityDueCycleState === 'function') {
-                        const dueDt = new Date(planY, planM - 1, Math.min(payDay, maxPlanDays), 12, 0, 0);
-                        const cycSt = getLiabilityDueCycleState(d, bal, dueDt, now);
-                        if (cycSt.isPaid) return;
-                        pushItem(classifyToQ(payDay), d.name, payDay, r2(cycSt.remainingQuota || 0));
-                    } else {
-                        const qInfo = typeof getDebtMonthlyQuotaBreakdown === 'function' ? getDebtMonthlyQuotaBreakdown(d, bal) : { totalQuota: r2(d.debtMonthlyPayment || 0) };
-                        pushItem(classifyToQ(payDay), d.name, payDay, r2(qInfo.totalQuota || 0));
-                    }
-                }
-            });
-
-            if (isMonthly) {
-                const totalMonthSum = r2(q1Sum + q2Sum);
-                const monthFree = r2(netMonthly - totalMonthSum);
-                const sortedList = allItems.sort((a, b) => a.day - b.day).map(i => i.entry).join('<br>') || '• Sin pagos fijos programados este mes.';
-                const tipText = netMonthly <= 0
-                    ? 'Configura tu salario en Perfil > Nómina y Liquidación para calcular tu neto libre mensual.'
-                    : (monthFree < 0
-                        ? `Tus compromisos superan tu ingreso neto mensual por ${fmt(Math.abs(monthFree))}. Revisa qué pagos variables puedes recortar.`
-                        : `Aparta ${fmt(totalMonthSum)} para tus compromisos del mes y mantén intactos tus ${fmt(monthFree)} de saldo libre.`);
-
-                return {
-                    title: 'Tu Plan de Pagos Mensual',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${nameTag}como tienes configurada tu nómina <b>mensual</b> (día ${payDayMonthly}), aquí tienes el resumen completo sin dividir en quincenas:<br><br>` +
-                        `${netMonthly > 0 ? `<b>Ingreso neto mensual:</b> ${fmt(netMonthly)}<br><br>` : ''}` +
-                        `<b>Compromisos del mes:</b><br>${sortedList}<br><br>` +
-                        `Total compromisos: <b>${fmt(totalMonthSum)}</b>` +
-                        `${netMonthly > 0 ? `<br>Saldito libre del mes: <strong style="color:${monthFree >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(monthFree)}</strong>` : ''}` +
-                        renderTip(tipText)
-                };
-            }
-
-            const q1Income = (pStatusChat && pStatusChat.hasSalary && pStatusChat.isBiweekly)
-                ? r2(pStatusChat.effNet1Q)
-                : r2(netMonthly / 2);
-            const q2Income = (pStatusChat && pStatusChat.hasSalary && pStatusChat.isBiweekly)
-                ? r2(pStatusChat.effNet2Q)
-                : r2(netMonthly - q1Income);
-            const q1Free = r2(q1Income - q1Sum);
-            const q2Free = r2(q2Income - q2Sum);
-            const q1Block = q1Items.length > 0 ? q1Items.join('<br>') : '• Sin pagos fijos programados en esta quincena.';
-            const q2Block = q2Items.length > 0 ? q2Items.join('<br>') : '• Sin pagos fijos programados en esta quincena.';
-
-            let tipText = 'Este reparto protege tus fechas de corte y evita recargos por mora.';
-            if (netMonthly <= 0) {
-                tipText = 'Configura tu salario en Perfil > Nómina y Liquidación para calcular exactamente cuánto saldito libre te queda en cada quincena.';
-            } else if (q1Free < 0 || q2Free < 0) {
-                tipText = 'Una de tus quincenas queda apretada; mueve los pagos flexibles (como suscripciones o abonos) hacia la quincena con mayor saldo libre.';
-            } else {
-                tipText = `Aparta ${fmt(q1Sum)} en tu 1Q y ${fmt(q2Sum)} en tu 2Q: así cubres todo el mes sin tocar tu saldito libre.`;
-            }
-
-            return {
-                title: 'Tu Plan de Pagos por Quincena (1Q / 2Q)',
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> ${nameTag}así te recomiendo distribuir tus compromisos para mantener saldito libre y cuidar tus fechas de corte:<br><br>` +
-                    `<b>Quincena 1 (1Q • Día ${d1}):</b>${q1Income > 0 ? ` Ingreso est. ${fmt(q1Income)}` : ''}<br>${q1Block}<br>` +
-                    `Total compromisos 1Q: <b>${fmt(q1Sum)}</b>${q1Income > 0 ? ` • Saldito libre: <strong style="color:${q1Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q1Free)}</strong>` : ''}<br><br>` +
-                    `<b>Quincena 2 (2Q • Día ${d2}):</b>${q2Income > 0 ? ` Ingreso est. ${fmt(q2Income)}` : ''}<br>${q2Block}<br>` +
-                    `Total compromisos 2Q: <b>${fmt(q2Sum)}</b>${q2Income > 0 ? ` • Saldito libre: <strong style="color:${q2Free >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(q2Free)}</strong>` : ''}` +
-                    renderTip(tipText)
-            };
-        }
-
-        if (q.includes('retefuente') || q.includes('retencion') || q.includes('renta exenta') || q.includes('impuesto')) {
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            if (!salaryConf || typeof calculateLaborMetrics !== 'function') return { title: 'Nómina sin configurar', answer: 'Configura tu salario en <b>Perfil > Mi Salario y Proyecciones</b> para calcular tu retención.' };
-            const m = calculateLaborMetrics(salaryConf, now);
-            return {
-                title: 'Análisis de Retefuente',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Según tu salario configurado, cada mes te descuentan aprox. <strong style="color:var(--negative);">${fmt(m.ret || 0)}</strong> por Retención en la Fuente (un adelanto de tu impuesto de renta).<br><br>Por ley, el <b>25% de tu ingreso</b> ya es Renta Exenta (hasta el tope anual de 790 UVT).${renderTip('Puedes bajar ese descuento mensual ahorrando en una cuenta AFC (para vivienda) o en un Fondo Voluntario de Pensión (FPV).')}`
-            };
-        }
-
-        if (/\b(prima|primas|prima de junio|prima de diciembre|prima de mitad de ano)\b/.test(q)) {
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            if (!salaryConf || typeof calculateLaborMetrics !== 'function') return { title: 'Sin datos de nómina', answer: 'Configura tu sueldo en <b>Perfil > Mi Salario y Proyecciones</b>.' };
-            const m = calculateLaborMetrics(salaryConf, now);
-            const isJun = now.getMonth() <= 5;
-            const primaVal = isJun ? m.halfPrimaJunNeta : m.halfPrimaDecNeta;
-            return {
-                title: `Proyección Prima de ${isJun ? 'Junio' : 'Diciembre'}`,
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> Tu próxima prima (el pago extra semestral de ley) te llegará libre por aproximadamente <strong style="color:var(--positive);">${fmt(primaVal)}</strong>.${renderTip('Una regla sencilla para aprovecharla: usa la mitad para bajar deudas o subir tus ahorros, y disfruta la otra mitad sin culpa.')}`
-            };
-        }
-
-        if (/\bvacaciones\b/.test(q) && !/\b(modo viaje|viaje|acompanante)\b/.test(q)) {
-            const rawSal = safeParseLocal('myFinancesSalary', null);
-            if (rawSal && typeof calculateLaborMetrics === 'function') {
-                const compDays = r2(rawSal.vacDaysCompensated ?? rawSal.vacDaysComp ?? 0);
-                const salaryConf = {
-                    ...rawSal,
-                    _combinedVacDays: true,
-                    vacDaysComp: compDays,
-                    vacDaysTaken: r2((rawSal.vacDaysTaken || 0) + compDays)
-                };
-                const m = calculateLaborMetrics(salaryConf, now);
-                return {
-                    title: 'Tus Vacaciones Acumuladas',
-                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Según tu fecha de inicio y salario configurado:<br><br>• <b>Días pendientes disponibles:</b> <b>${r2(m.vacDaysPending || 0)} días hábiles</b><br>• <b>Equivalente en liquidación hoy:</b> <strong style="color:var(--positive);">${fmt(m.liqVacaciones || 0)}</strong>${renderTip('En Colombia causas 15 días hábiles de vacaciones por cada año trabajado (calculados sobre tu salario básico).')}`
-                };
-            }
-        }
-
-        if (q.includes('cesantias') || q.includes('intereses de cesantias')) {
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            if (!salaryConf || typeof calculateLaborMetrics !== 'function') return { title: 'Sin datos de nómina', answer: 'Configura tu sueldo en <b>Perfil > Mi Salario y Proyecciones</b>.' };
-            const m = calculateLaborMetrics(salaryConf, now);
-            const annualCes = r2(m.projCesantiasBase || m.cesantiasBase || 0);
-            const annualInt = r2(annualCes * 0.12);
-            return {
-                title: 'Tus Cesantías e Intereses',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Al año completo tu empresa consigna a tu fondo aprox. <b>${fmt(annualCes)}</b> (acumulado a hoy: <b>${fmt(m.liqCesantias || 0)}</b>).<br><br>Además, en enero te deben pagar directamente unos <b>${fmt(annualInt)}</b> por intereses de cesantías (12% anual).`
-            };
-        }
-
-        if (q.includes('liquidacion') || q.includes('liquidar')) {
-            const rawSal = safeParseLocal('myFinancesSalary', null);
-            if (!rawSal || typeof calculateLaborMetrics !== 'function') return { title: 'Sin datos de nómina', answer: 'Configura tu salario y fecha de ingreso en <b>Perfil > Mi Salario y Proyecciones</b> para calcular tu liquidación.' };
-            const compDays = r2(rawSal.vacDaysCompensated ?? rawSal.vacDaysComp ?? 0);
-            const salaryConf = {
-                ...rawSal,
-                _combinedVacDays: true,
-                vacDaysComp: compDays,
-                vacDaysTaken: r2((rawSal.vacDaysTaken || 0) + compDays)
-            };
-            const m = calculateLaborMetrics(salaryConf, now);
-            const totalLiq = r2((m.liqPrima || 0) + (m.liqCesantias || 0) + (m.liqIntereses || 0) + (m.liqVacaciones || 0));
-            return {
-                title: 'Tu Liquidación Causada a Hoy',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> Si hoy cerraras contrato, tus prestaciones proporcionales acumuladas suman <strong style="color:var(--positive);">${fmt(totalLiq)}</strong>:<br><br>` +
-                    `• <b>Prima proporcional (${m.daysSemester}d):</b> ${fmt(m.liqPrima || 0)}<br>` +
-                    `• <b>Cesantías (${m.daysYear}d):</b> ${fmt(m.liqCesantias || 0)}<br>` +
-                    `• <b>Intereses de cesantías:</b> ${fmt(m.liqIntereses || 0)}<br>` +
-                    `• <b>Vacaciones pendientes (${r2(m.vacDaysPending || 0)}d):</b> ${fmt(m.liqVacaciones || 0)}` +
-                    renderTip('Este valor excluye el sueldo de los días trabajados del mes actual y posibles indemnizaciones.')
-            };
-        }
-
-        if (q.includes('nomina') || q.includes('sueldo') || q.includes('salario') || q.includes('cuanto gano')) {
-            const salaryConf = safeParseLocal('myFinancesSalary', null);
-            if (!salaryConf || typeof calculateLaborMetrics !== 'function') return { title: 'Sin datos de nómina', answer: 'Configura tu salario en <b>Perfil > Mi Salario y Proyecciones</b>.' };
-            const m = calculateLaborMetrics(salaryConf, now);
-            const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(monthId, salaryConf, m) : null;
-            const totalDevengado = r2((m.basic || 0) + (m.nonSalary || 0) + (m.effectiveTransport || 0));
-            const totalDeductions = Math.max(0, r2(totalDevengado - (m.net || 0)));
-            const advLine = (pSt && pSt.advancesTotal > 0)
-                ? `<br>• <b>Anticipos de este mes:</b> <span style="color:var(--negative);">-${fmt(pSt.advancesTotal)}</span> → <b>Restante por recibir:</b> <strong style="color:var(--positive);">${fmt(pSt.netAfterAdvances)}</strong>`
-                : '';
-            return {
-                title: 'Tu Resumen de Nómina',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> • <b>Total devengado (antes de descuentos):</b> ${fmt(totalDevengado)}<br>• <b>Descuentos de ley y libranzas:</b> -${fmt(totalDeductions)}<br>• <b>Salario neto base mensual:</b> <strong style="color:var(--positive);">${fmt(m.net)}</strong>${advLine}${renderTip('Organiza siempre tu presupuesto mensual usando tu salario neto, nunca el bruto.')}`
-            };
-        }
-
-        if (q.includes('4x1000') || q.includes('4 x 1000') || q.includes('gravamen') || q.includes('gmf')) {
-            const bankAccs = data.customAccounts.filter(a => a.category === 'asset' && a.id !== 'Efectivo' && !a.id.startsWith('CxC_') && a.accountSubType !== 'cash');
-            const uvtVal = r2((typeof getTaxParams === 'function' ? getTaxParams().uvt : 52374) || 52374);
-            const cap350 = r2(350 * uvtVal);
-            const cap65 = r2(65 * uvtVal);
-            const exemptAcc = bankAccs.find(a => a.gmfExempt);
-            let exemptLine = '';
-            if (exemptAcc && typeof getGmfAccountInfo === 'function' && typeof getMonthlyGmfUsedOutflows === 'function') {
-                const info = getGmfAccountInfo(exemptAcc);
-                const used = getMonthlyGmfUsedOutflows(exemptAcc.id, monthId);
-                const remCap = Math.max(0, r2((info.monthlyCapCop || cap350) - used));
-                exemptLine = `<br><br>• <b>Tu cuenta exenta activa:</b> <b>${cleanLabel(exemptAcc.name)}</b> (te quedan <strong style="color:var(--positive);">${fmt(remCap)}</strong> libres de 4x1000 este mes).`;
-            }
-            return {
-                title: 'Cómo evitar pagar el 4x1000',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> El 4x1000 te cobra $4 por cada $1.000 que mueves (0,4%). Actualmente tienes <b>${bankAccs.length} cuenta(s) financiera(s)</b> registradas.<br><br>En Colombia puedes marcar <b>1 cuenta de ahorros</b> exenta hasta <b>350 UVT/mes</b> (${fmt(cap350)}), y billeteras de bajo monto tienen exención propia hasta <b>65 UVT/mes</b> (${fmt(cap65)}).${exemptLine}${renderTip('Concentra tus pagos grandes y transferencias en tu cuenta exenta para no regalar ese 0,4%.')}`
-            };
-        }
-        // ==========================================
-        // BLOQUE 4: AHORROS, INVERSIONES, FONDO EMERGENCIA Y LIQUIDEZ
-        // ==========================================
-
-        if (q.includes('fondo de emergencia') || q.includes('emergencia') || q.includes('supervivencia') || q.includes('cuantos meses puedo vivir')) {
-            let liquid = 0;
-            data.customAccounts.filter(a => a.category === 'asset' && !a.id.startsWith('CxC_') && !a.excludeFromLiquidity).forEach(a => { liquid = r2(liquid + r2(balances[a.id] || 0)); });
-            const pocketSum = r2((data.pockets || []).reduce((s, p) => s + r2((p.principal || 0) + (p.yields || 0)), 0));
-            const totalReserve = r2(Math.max(0, liquid) + pocketSum);
-
-            let monthExp = 0;
-            if (typeof getMonthlyFlow === 'function') {
-                monthExp = getMonthlyFlow(monthId, false).exp;
-            } else {
-                (data.transactions || []).forEach(t => {
-                    if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || t.status === 'pending' || txMonthId(t) !== monthId) return;
-                    if (isRefundTx(t)) monthExp = r2(monthExp - r2(t.amount));
-                    else if (t.type === 'expense') monthExp = r2(monthExp + r2(t.amount));
-                });
-                monthExp = Math.max(0, monthExp);
-            }
-
-            if (monthExp <= 0) {
-                return { title: 'Tu Fondo de Emergencia', answer: `Hoy tienes <b>${fmt(totalReserve)}</b> disponibles entre tus cuentas positivas y bolsillos. Registra tus gastos del mes para calcular cuántos meses de tranquilidad te cubre ese respaldo.` };
-            }
-
-            const monthsCovered = (totalReserve / monthExp).toFixed(1);
-            return {
-                title: 'Tu Colchón de Emergencia',
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> Si hoy dejaras de recibir ingresos, con tus <b>${fmt(totalReserve)}</b> actuales (cuentas + bolsillos) y tu ritmo de gasto de ${fmt(monthExp)}/mes, podrías cubrir tus gastos durante <b>${monthsCovered} meses</b>.${renderTip('Un buen colchón de emergencia cubre entre 3 y 6 meses de gastos básicos, evitando que tengas que endeudarte ante un imprevisto.')}`
-            };
-        }
-
-        if (q.includes('donde tengo mi plata') || q.includes('mis cuentas') || q.includes('en cada cuenta') || q.includes('liquidez')) {
-            const assets = data.customAccounts
-                .filter(a => a.category === 'asset' && !a.id.startsWith('CxC_'))
-                .map(a => ({ name: cleanLabel(a.name), bal: r2(balances[a.id] || 0) }))
-                .sort((a, b) => b.bal - a.bal);
-
-            if (assets.length === 0) return { title: 'Sin cuentas', answer: 'No tienes cuentas de activo registradas.' };
-
-            const list = assets.map(a => `• <b>${a.name}</b>: <strong style="color:${a.bal >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(a.bal)}</strong>`).join('<br>');
-            const overdraft = assets.find(a => a.bal < 0);
-            const warnNote = overdraft
-                ? renderTip(`Ojo: Tu cuenta ${overdraft.name} tiene saldo negativo (${fmt(overdraft.bal)}), lo que resta plata disponible al total de tu billetera.`)
-                : renderTip('Esta es tu plata líquida: dinero que tienes a la mano para usar o transferir de inmediato.');
-
-            return { title: 'Dónde está tu plata hoy', answer: `<span style="color:var(--accent);">${SVG.info}</span> Así está repartido tu dinero entre tus cuentas:<br><br>${list}${warnNote}` };
-        }
-
-        if (q.includes('bolsillo') || q.includes('ahorr') || q.includes('metas') || q.includes('alcancia') || q.includes('guardado')) {
-            const pockets = data.pockets || [];
-            let cdtInfo = { cantidadActivos: 0, capitalTotal: 0, rendimientoCausadoTotal: 0 };
-            if (typeof getCDTPortfolioInsights === 'function') cdtInfo = getCDTPortfolioInsights();
-
-            let totalPockets = 0, pocketList = '';
-            pockets.forEach(p => {
-                const s = r2((p.principal || 0) + (p.yields || 0));
-                if (s > 0) {
-                    totalPockets = r2(totalPockets + s);
-                    const goal = r2(p.goal || p.goalAmount || 0);
-                    const goalText = goal > 0 ? ` de ${fmt(goal)} (${Math.min(100, Math.round((s / goal) * 100))}%)` : '';
-                    pocketList += `• <b>${cleanLabel(p.name)}</b>: ${fmt(s)}${goalText}<br>`;
-                }
-            });
-
-            let totalInv = cdtInfo.capitalTotal + cdtInfo.rendimientoCausadoTotal;
-            const grandTotal = r2(totalPockets + totalInv);
-
-            if (grandTotal === 0) {
-                return {
-                    title: 'Ahorros en $0',
-                    answer: `Tus bolsillos e inversiones están en <b>$ 0,00</b> en este momento.${renderTip('Separar aunque sea un monto pequeño apenas recibes ingresos evita que te lo gastes sin darte cuenta.')}`
-                };
-            }
-
-            let answerHtml = `<span style="color:var(--positive);">${SVG.ok}</span> ${nameTag}llevas <strong style="color:var(--positive);">${fmt(grandTotal)}</strong> guardados en total`;
-            if (totalPockets > 0) answerHtml += `:<br><br><b>En tus bolsillos (${fmt(totalPockets)}):</b><br>${pocketList}`;
-            else answerHtml += `.`;
-            if (totalInv > 0) answerHtml += `<br><b>En inversiones / CDTs:</b> ${fmt(totalInv)} adicionales generando rendimientos.`;
-            answerHtml += renderTip('El dinero en bolsillos está protegido: Lumen no lo cuenta como plata de bolsillo para gastos diarios.');
-
-            return { title: 'Tus Ahorros Protegidos', answer: answerHtml };
-        }
-
-        // ==========================================
-        // BLOQUE 5: DEUDAS, TARJETAS, BNPL Y COBROS
-        // ==========================================
-
-        const isBridgeHelpTop = /\b(prestar|preste|prestando|prestamo\s+de)\s+(?:(?:mi|una|la|el|un|su)\s+)?(?:cupo\s+de\s+)?(tarjeta|tc|cupo|addi|sistecredito|credito)\b/.test(q)
-            || q.includes('cupo prestado')
-            || q.includes('tarjeta prestada')
-            || q.includes('addi prestado');
-
-        if (isBridgeHelpTop) {
-            const summary = typeof getAllActiveReceivablesSummary === 'function'
-                ? getAllActiveReceivablesSummary(snap, now)
-                : null;
-            const activeBridges = summary ? summary.items.filter(it => it.bridgeInfo?.hasActiveBridge) : [];
-            const activeBlock = activeBridges.length > 0
-                ? `<br><br><b>Cupos o tarjetas prestadas vigentes (${activeBridges.length}):</b><br>` + activeBridges.map(it => {
-                    const b = it.bridgeInfo;
-                    const modeLbl = b.defaultRepaymentMode === 'direct_to_lender' ? 'Paga directo' : 'Te transfiere';
-                    const waiveLbl = b.anyWaiveInterest ? ' • Solo capital' : '';
-                    const riskTag = b.isUrgentCreditRisk ? ` • <b style="color:var(--negative);">Verifica pago pronto</b>` : '';
-                    return `• <b>${esc(it.name)}</b> (${esc(b.primaryLiabilityName)}): ${fmt(it.balance)} <small style="color:var(--text-muted);">(${esc(b.installmentsProgressLabel)} • Próx.: ${fmt(b.suggestedCollectAmount)} • ${modeLbl}${waiveLbl}${riskTag})</small>`;
-                }).join('<br>')
-                : '';
-
-            return {
-                title: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Puedes registrarlo por dos vías conectadas (Patrimonio Neto $0 y $0 gasto personal):<br><br>• <b>Desde A Favor (Por Cobrar):</b> abre <b>+ Registrar Deuda a Favor</b> y en <i>¿De dónde salió el dinero?</i> elige tu <b>Cupo Rotativo / BNPL</b>, <b>Tarjeta de Crédito</b> o <b>Préstamo</b>. Ahí defines cuotas, fianza, si paga directo o te transfiere y (en TC con intereses) si cobras <b>solo el capital</b>.<br>• <b>Desde el botón +:</b> registra el gasto con tu Tarjeta o Cupo, activa <b>Compartido</b> y toca <b>100%</b>.${activeBlock}${renderTip('Ojo con la DIAN: prestar una Tarjeta de Crédito suma a tu tope de Consumos TC (1.400 UVT) aunque te paguen directo; y si te pasan la plata a tu cuenta bancaria, suma a tu tope de Consignaciones.')}`
-            };
-        }
-
-        if (q.includes('addi') || q.includes('sistecredito') || q.includes('bnpl') || q.includes('microcredito')) {
-            const bnplAccs = data.customAccounts.filter(a => /addi|sistecredito|kueski|su\+|lulo/i.test(a.name));
-            const bnplTxs = (data.transactions || []).filter(t => !t.isDeleted && !isCompanionTx(t) && txMonthId(t) === monthId && /addi|sistecredito/i.test(`${t.description} ${t.category} ${t.account}`));
-
-            let msg = '';
-            if (bnplAccs.length > 0) {
-                msg += bnplAccs.map(a => `• <b>${cleanLabel(a.name)}</b>: Saldo pendiente de <b>${fmt(Math.abs(r2(balances[a.id] || 0)))}</b>`).join('<br>') + '<br><br>';
-            }
-            if (bnplTxs.length > 0) {
-                const sumTx = r2(bnplTxs.reduce((s, t) => s + r2(t.amount), 0));
-                const movLbl = bnplTxs.length === 1 ? '1 movimiento asociado' : `${bnplTxs.length} movimientos asociados`;
-                msg += `Este mes registras <b>${movLbl}</b> por <b>${fmt(sumTx)}</b>.`;
-            }
-            if (!msg) return { title: 'Sin registros en Cupos / BNPL', answer: 'No encontré cuentas ni compras activas en cupos rotativos o BNPL en este periodo.' };
-            return {
-                title: 'Radar de compras a cuotas sin tarjeta',
-                answer: `<span style="color:var(--accent);">${SVG.card}</span> ${msg}${renderTip('Aunque estas plataformas dividen compras pequeñas, juntar varias al tiempo puede apretar tu flujo quincenal.')}`
-            };
-        }
-
-        if (q.includes('cuando corta') || q.includes('proximo corte') || q.includes('fecha de pago') || q.includes('cuando pago tarjeta') || q.includes('vencimiento')) {
-            const cards = data.customAccounts.filter(a => a.category === 'credit_card');
-            if (cards.length === 0) return { title: 'Sin tarjetas', answer: 'No tienes tarjetas de crédito registradas.' };
-
-            const cleanNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const y = cleanNow.getFullYear();
-            const m = cleanNow.getMonth();
-            const daysInCurr = new Date(y, m + 1, 0).getDate();
-            const list = cards.map(c => {
-                const cut = Math.max(1, Math.min(31, Number(c.cutoffDay) || 1));
-                const pay = Math.max(1, Math.min(31, Number(c.paymentDay || c.payDay) || 15));
-                const cutThisM = Math.min(cut, daysInCurr);
-                const nextCut = cleanNow.getDate() <= cutThisM
-                    ? new Date(y, m, cutThisM)
-                    : new Date(y, m + 1, Math.min(cut, new Date(y, m + 2, 0).getDate()));
-                const daysToCut = Math.max(0, Math.round((nextCut - cleanNow) / 86400000));
-                const whenTxt = daysToCut === 0 ? 'hoy' : `en ${daysToCut} día${daysToCut === 1 ? '' : 's'}`;
-                return `• <b>${cleanLabel(c.name)}</b>: Corta el día <b>${cut}</b> (${whenTxt}) y tu fecha límite de pago es el <b>${pay}</b>.`;
-            }).join('<br>');
-
-            return {
-                title: 'Calendario de Cortes y Pagos',
-                answer: `<span style="color:var(--accent);">${SVG.card}</span> Estas son las fechas clave de tus tarjetas:<br><br>${list}<br><br><b>¿Qué significa cada fecha?</b> El <b>corte</b> es el día que el banco cierra la cuenta del mes; la <b>fecha de pago</b> es tu plazo máximo para pagar sin mora.${renderTip('Si compras justo al día siguiente del corte, ganas hasta 45 días para pagar sin intereses (a 1 cuota).')}`
-            };
-        }
-
-        if (q.includes('termino de pagar') || q.includes('termino pagar') || q.includes('ultima cuota') || q.includes('liquido este mes') || q.includes('libero este mes')) {
-            const cards = data.customAccounts.filter(a => a.category === 'credit_card');
-            const debts = data.customAccounts.filter(a => a.category === 'debt');
-            const fullFinishing = [], lastQuotas = [], debtsFinishing = [];
-
-            cards.forEach(c => {
-                const bal = r2(balances[c.id] || 0);
-                if (bal <= 0) return;
-                const pend = typeof getPendingCardPurchases === 'function' ? getPendingCardPurchases(c.id) : [];
-                const est = typeof calculateCardMinPaymentEstimate === 'function' ? calculateCardMinPaymentEstimate(c, bal, now) : { deferredQuota: 0, initialQuotaApplied: 0 };
-                if (bal <= r2(est.deferredQuota + est.initialQuotaApplied) + 1) {
-                    fullFinishing.push(`• <b>${cleanLabel(c.name)}</b>: queda completamente en ceros pagando <b>${fmt(bal)}</b>.`);
-                } else {
-                    const last = pend.filter(p => p.remainingInstallments === 1);
-                    if (last.length > 0) {
-                        const sumL = r2(last.reduce((s, p) => s + p.nextQuota, 0));
-                        lastQuotas.push(`• <b>${cleanLabel(c.name)}</b>: terminas ${last.length} compra(s) por <b>${fmt(sumL)}</b>.`);
-                    }
-                }
-            });
-
-            debts.forEach(d => {
-                const bal = r2(balances[d.id] || 0);
-                if (bal <= 0) return;
-                if (d.debtType !== 'revolving' && Math.max(0, (d.debtTotalQuotes || 1) - (d.debtPaidQuotes || 0)) === 1) {
-                    debtsFinishing.push(`• <b>${cleanLabel(d.name)}</b>: última cuota por <b>${fmt(bal)}</b>.`);
-                }
-                if (typeof getPendingRevolvingPurchases === 'function') {
-                    const lastRev = getPendingRevolvingPurchases(d.id).filter(p => p.remainingInstallments === 1);
-                    if (lastRev.length > 0) {
-                        const sumR = r2(lastRev.reduce((s, p) => s + p.nextQuota, 0));
-                        lastQuotas.push(`• <b>${cleanLabel(d.name)}</b>: terminas ${lastRev.length} compra(s) por <b>${fmt(sumR)}</b>.`);
-                    }
-                }
-            });
-
-            if (fullFinishing.length === 0 && lastQuotas.length === 0 && debtsFinishing.length === 0) {
-                return {
-                    title: 'Ninguna obligación cierra en $0 este mes',
-                    answer: `<span style="color:var(--accent);">${SVG.card}</span> ${nameTag}revisé tus cuotas activas y ninguna termina por completo este mes con el pago normal.`
-                };
-            }
-
-            let parts = [];
-            if (fullFinishing.length > 0) parts.push(`<b>Tarjetas que dejas en $0:</b><br>${fullFinishing.join('<br>')}`);
-            if (lastQuotas.length > 0) parts.push(`<b>Compras en su última cuota:</b><br>${lastQuotas.join('<br>')}`);
-            if (debtsFinishing.length > 0) parts.push(`<b>Créditos en su última cuota:</b><br>${debtsFinishing.join('<br>')}`);
-
-            return {
-                title: 'Lo que terminas de pagar este mes',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Buenas noticias! Al pagar estas cuotas este mes, liberas ese dinero para los meses siguientes:<br><br>${parts.join('<br><br>')}`
-            };
-        }
-
-        if (q.includes('con que tarjeta') || q.includes('tarjeta me conviene') || q.includes('mejor tarjeta') || ((q.includes('que tarjeta') || q.includes('cual tarjeta')) && (q.includes('pago') || q.includes('pagar') || q.includes('usar') || q.includes('comprar')))) {
-            if (typeof evaluateBestCreditCardForPurchase === 'function') {
-                const evalRes = evaluateBestCreditCardForPurchase(extAmt, 1, now);
-                if (!evalRes.bestCard) return { title: 'Sin tarjetas', answer: 'No tienes tarjetas de crédito registradas.' };
-                const best = evalRes.bestCard;
-                if (!best.hasEnoughCredit && extAmt > 0) {
-                    return {
-                        title: 'Cupo insuficiente',
-                        answer: `<span style="color:var(--negative);">${SVG.warn}</span> Ninguna tarjeta cubre <b>${fmt(extAmt)}</b>. La de mayor cupo libre es <b>${cleanLabel(best.name)}</b> (${fmt(best.available)}).`
-                    };
-                }
-
-                const detailBullets = (best.reasons || [])
-                    .map(r => `• ${esc(String(r || '').replace(/\(corte en (\d+)d\)/i, '(tu próximo corte es en $1 días)'))}`)
-                    .join('<br>');
-                const cupoLine = (typeof best.available === 'number' && best.available > 0)
-                    ? `<br>• <b>Cupo libre:</b> Tienes <strong style="color:var(--positive);">${fmt(best.available)}</strong> disponibles.`
-                    : '';
-
-                const safeBestName = cleanLabel(best.name);
-                const safePayDate = esc(best.payDateStr);
-                return {
-                    title: `Mejor opción hoy: ${safeBestName}`,
-                    answer: `<span style="color:var(--accent);">${SVG.card}</span> ${nameTag}si vas a pagar con tarjeta hoy${extAmt > 0 ? ` por <b>${fmt(extAmt)}</b>` : ''}, tu mejor jugada es <b>${safeBestName}</b> porque es la que más tiempo te da antes de tener que pagarla:<br><br>${detailBullets}${cupoLine}<br><br><b>¿Por qué te conviene?</b> Como su fecha de corte aún está lejos, lo que compres hoy no entra en el cobro inmediato, sino hasta el extracto del próximo ciclo (${safePayDate}).${renderTip(`Si la pasas a 1 sola cuota y pagas antes del ${safePayDate}, usas el dinero del banco sin pagar un solo peso de interés.`)}`
-                };
-            }
-        }
-
-        if (q.includes('plan de salida') || q.includes('salir de deuda') || q.includes('estrategia') || q.includes('pagar mis deudas') || q.includes('avalancha') || q.includes('bola de nieve')) {
-            const debts = data.customAccounts.filter(a => (a.category === 'debt' || a.category === 'credit_card') && r2(balances[a.id] || 0) > 0);
-            if (debts.length === 0) return { title: '¡Libre de deudas!', answer: `<span style="color:var(--positive);">${SVG.ok}</span> No tienes saldos pendientes en tarjetas ni créditos. ¡Disfruta esa tranquilidad!` };
-            const totalDebt = r2(debts.reduce((s, d) => s + Math.abs(r2(balances[d.id] || 0)), 0));
-            const avalanche = [...debts].sort((a, b) => getDebtMonthlyRateDec(b) - getDebtMonthlyRateDec(a) || Math.abs(r2(balances[b.id] || 0)) - Math.abs(r2(balances[a.id] || 0)))[0];
-            const snowball = [...debts].sort((a, b) => Math.abs(r2(balances[a.id] || 0)) - Math.abs(r2(balances[b.id] || 0)))[0];
-
-            return {
-                title: 'Tu Plan Estratégico de Deudas',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Tienes <b>${fmt(totalDebt)}</b> en deuda total. Te propongo dos caminos probados para salir de ellas (pagando el mínimo en todas y poniendo cualquier extra en una sola):<br><br>• <b>Camino 1 — Avalancha (Ahorras más plata):</b> Ataca primero <b>${cleanLabel(avalanche.name)}</b> porque es la que más intereses te cobra.<br>• <b>Camino 2 — Bola de Nieve (Ves resultados rápido):</b> Liquida primero <b>${cleanLabel(snowball.name)}</b> porque tiene el saldo más pequeño (${fmt(Math.abs(r2(balances[snowball.id] || 0)))}).${renderTip('Abre Plan Salida de Deudas en el menú lateral para simular cuánto abonar y ver tu fecha exacta de libertad.')}`
-            };
-        }
-
-        if (q.includes('me debe') || q.includes('por cobrar') || q.includes('me deben') || q.includes('deudas a favor') || q.includes('dinero a favor') || q.includes('incobrable') || q.includes('condonar')) {
-            const isWriteOffQuery = q.includes('incobrable') || q.includes('condonar');
-            const summary = typeof getAllActiveReceivablesSummary === 'function'
-                ? getAllActiveReceivablesSummary(snap, now)
-                : null;
-
-            if (isWriteOffQuery && (!summary || summary.activeCount === 0)) {
-                return {
-                    title: 'Cómo condonar una deuda incobrable',
-                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Actualmente no tienes saldos pendientes en <b>A Favor (Por Cobrar)</b>.<br><br>Cuando una deuda no se vaya a recuperar, entra a <b>Menú lateral › Deudas y Cobros › A Favor (Por Cobrar)</b> y toca <b>Condonar</b>: el saldo quedará en $ 0,00 sin fingir entradas en tus bancos ni alterar tus topes DIAN.`
-                };
-            }
-
-            const activeItems = summary
-                ? summary.items
-                : data.customAccounts
-                    .filter(a => a.id.startsWith('CxC_') && r2(balances[a.id] || 0) > 0)
-                    .map(a => ({
-                        id: a.id,
-                        name: cleanRawLabel(a.name).replace(/^Me debe:\s*/i, ''),
-                        balance: r2(balances[a.id] || 0),
-                        originSubtitle: 'Por cobrar',
-                        dueInfo: { hasDueDate: false, label: '', tone: 'muted' }
-                    }));
-
-            if (activeItems.length === 0) {
-                return {
-                    title: 'A paz y salvo',
-                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Nadie te debe plata pendiente en este momento dentro de Lumen.`
-                };
-            }
-
-            const ignoreDebtorTokens = new Set(['quien', 'cuanto', 'me', 'debe', 'deben', 'por', 'cobrar', 'plata', 'dinero', 'favor', 'deuda', 'deudas']);
-            const matchedDebtor = activeItems.find(it => {
-                const tokens = normalizeText(it.name).split(/\s+/).filter(w => w.length >= 3 && !ignoreDebtorTokens.has(w));
-                return tokens.some(w => q.includes(w));
-            });
-
-            if (matchedDebtor && !q.includes('quien me debe') && !q.includes('quienes me deben')) {
-                const dueExtra = matchedDebtor.dueInfo?.hasDueDate
-                    ? `<br>• <b>Estado de fecha:</b> ${esc(matchedDebtor.dueInfo.label)}`
-                    : '';
-                let bridgeExtra = '';
-                if (matchedDebtor.bridgeInfo?.hasActiveBridge) {
-                    const b = matchedDebtor.bridgeInfo;
-                    const intNote = b.anyWaiveInterest && b.nextBankInterestTotal > 0
-                        ? ` (solo capital; tú asumes ~${fmt(b.nextBankInterestTotal)} de interés en TC)`
-                        : (b.nextDebtorInterestTotal > 0 ? ` (incluye ${fmt(b.nextDebtorInterestTotal)} de interés est.)` : '');
-                    bridgeExtra = `<br>• <b>Próximo pago en ${esc(b.primaryLiabilityName)}:</b> ${fmt(b.suggestedCollectAmount)}${intNote}`;
-                    if (b.isUrgentCreditRisk) {
-                        bridgeExtra += `<br>• <b style="color:var(--negative);">Escudo DataCrédito:</b> vence muy pronto a tu nombre; confirma que realice el pago.`;
-                    }
-                }
-                return {
-                    title: `Saldo por cobrar: ${esc(matchedDebtor.name)}`,
-                    answer: `<span style="color:var(--positive);">${SVG.info}</span> <b>${esc(matchedDebtor.name)}</b> tiene un saldo pendiente contigo de <strong style="color:var(--positive);">${fmt(matchedDebtor.balance)}</strong>:<br><br>• <b>Origen:</b> ${esc(matchedDebtor.originSubtitle)}${bridgeExtra}${dueExtra}${renderTip('Al tocar Cobrar puedes elegir si pagó directo a la entidad (sin tocar tus bancos ni Consignaciones DIAN) o si te transfirió a tu cuenta.')}`
-                };
-            }
-
-            const totalRecv = summary ? summary.totalReceivable : r2(activeItems.reduce((s, it) => s + it.balance, 0));
-            const listHtml = activeItems.map(it => {
-                let dueTag = '';
-                if (it.dueInfo?.hasDueDate) {
-                    const dueColor = it.dueInfo.tone === 'danger'
-                        ? 'var(--negative)'
-                        : (it.dueInfo.tone === 'warn' ? '#d97706' : 'var(--text-muted)');
-                    dueTag = ` • <span style="color:${dueColor}; font-weight:700;">${esc(it.dueInfo.label)}</span>`;
-                }
-                return `• <b>${esc(it.name)}</b>: ${fmt(it.balance)} <small style="color:var(--text-muted);">(${esc(it.originSubtitle)}${dueTag})</small>`;
-            }).join('<br>');
-
-            const pureLoans = summary ? Math.max(0, r2((summary.totalPendingLoans || 0) - (summary.totalPendingBridge || 0))) : 0;
-            const bridgeTotal = summary ? r2(summary.totalPendingBridge || 0) : 0;
-            const salesTotal = summary ? r2(summary.totalPendingSales || 0) : 0;
-            const compParts = [];
-            if (salesTotal > 0.01) compParts.push(`• <b>Ventas al cobro:</b> ${fmt(salesTotal)} (suman a tus ingresos al cobrar)`);
-            if (bridgeTotal > 0.01) compParts.push(`• <b>Cupos / Tarjetas prestadas:</b> ${fmt(bridgeTotal)} (respaldan pasivos a tu nombre)`);
-            if (pureLoans > 0.01) compParts.push(`• <b>Préstamos propios / Compartidos:</b> ${fmt(pureLoans)} (recuperan liquidez)`);
-            const compositionHtml = compParts.length > 1
-                ? `<br>${compParts.join('<br>')}<br>`
-                : (salesTotal > 0.01
-                    ? `<br><small style="color:var(--text-muted);">Corresponden a ventas o servicios causados en tu Patrimonio; sumarán a tus ingresos reales del mes cuando registres el cobro.</small><br>`
-                    : '');
-
-            const tipMsg = isWriteOffQuery
-                ? 'Para cerrar una deuda que no recuperarás sin afectar tus bancos, entra a A Favor (Por Cobrar) y toca el botón Condonar en la tarjeta del deudor.'
-                : (bridgeTotal > 0.01
-                    ? 'En cupos o tarjetas prestadas, toca Cobrar para registrar en 1 toque si la persona pagó directo a la entidad o si el dinero entró a tu cuenta.'
-                    : 'En A Favor (Por Cobrar) tienes botones de 1 toque para Cobrar (total o parcial), enviar un recordatorio natural o Condonar saldos incobrables.');
-
-            return {
-                title: 'Plata tuya por cobrar',
-                answer: `<span style="color:var(--positive);">${SVG.info}</span> Tienes <strong style="color:var(--positive);">${fmt(totalRecv)}</strong> pendientes por cobrar:<br>${compositionHtml}<br>${listHtml}${renderTip(tipMsg)}`
-            };
-        }
-
-        // ==========================================
-        // BLOQUE 6: DIAGNÓSTICOS DE GASTOS, PATRIMONIO Y COMPORTAMIENTO
-        // ==========================================
-
-        if (q.includes('hormiga') || q.includes('gastos pequenos') || q.includes('gastos chiquitos')) {
-            const antThreshold = 35000;
-            let antCount = 0;
-            let totalAnt = 0;
-            let topItemLine = '';
-
-            if (typeof computeAntExpensesAndSubHikes === 'function') {
-                const antData = computeAntExpensesAndSubHikes(monthId, antThreshold);
-                antCount = antData.antCount;
-                totalAnt = antData.totalAntSpend;
-                if (antData.topAntItems && antData.topAntItems.length > 0) {
-                    const top = antData.topAntItems[0];
-                    topItemLine = `<br>• <b>Más frecuente:</b> <b>${esc(top.label)}</b> (${top.count}x • ${fmt(top.total)}).`;
-                }
-            } else {
-                const antTxs = (data.transactions || []).filter(t =>
-                    !t.isDeleted && !t.isAdjustment && !t.isTripIsolated && !isCompanionTx(t) &&
-                    txMonthId(t) === monthId && t.type === 'expense' && t.status !== 'pending' &&
-                    !(typeof isTxFixedExpense === 'function' && isTxFixedExpense(t)) &&
-                    r2(t.amount) > 0 && r2(t.amount) <= antThreshold
-                );
-                antCount = antTxs.length;
-                totalAnt = r2(antTxs.reduce((s, t) => s + r2(t.amount), 0));
-            }
-
-            if (antCount === 0) {
-                return { title: 'Cero gasto hormiga', answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Excelente control! No tienes gastos variables pequeños (de ${fmt(antThreshold)} o menos) registrados este mes.` };
-            }
-
-            return {
-                title: 'Radar de Gasto Hormiga',
-                answer: `<span style="color:var(--warning);">${SVG.warn}</span> Los gastos hormiga son compras variables pequeñas del día a día (sin contar gastos fijos) que parecen inofensivas pero suman bastante.<br><br>Este mes llevas <b>${antCount} compras</b> de ${fmt(antThreshold)} o menos, que juntas ya suman <strong style="color:var(--negative);">${fmt(totalAnt)}</strong> (${fmt(r2(totalAnt * 12))} proyectados al año).${topItemLine}${renderTip(`Si recortas a la mitad esos antojos diarios, liberarías ${fmt(r2(totalAnt / 2))} al mes para tus metas.`)}`
-            };
-        }
-
-        if (q.includes('mes pasado') || q.includes('mes anterior') || q.includes('compare') || q.includes('comparado')) {
-            const [currY, currM] = monthId.split('-').map(Number);
-            const prevY = currM === 1 ? currY - 1 : currY;
-            const prevM = currM === 1 ? 12 : currM - 1;
-            const prevMonthId = `${prevY}-${String(prevM).padStart(2, '0')}`;
-            const currProg = getCycleProgress(monthId, now);
-            const prevProg = getCycleProgress(prevMonthId, now);
-            const elapsedDays = currProg.elapsedDays;
-
-            let currSpent = 0, prevSpent = 0;
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || t.status === 'pending') return;
-                const txM = txMonthId(t);
-                if (txM !== monthId && txM !== prevMonthId) return;
-                const effDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, now) : new Date(t.id);
-                const cleanTxDt = new Date(effDt.getFullYear(), effDt.getMonth(), effDt.getDate());
-                const refStart = txM === monthId ? currProg.cycleStart : prevProg.cycleStart;
-                const dayOffset = Math.floor((cleanTxDt - refStart) / 86400000) + 1;
-                if (dayOffset < 1 || dayOffset > elapsedDays) return;
-                const amt = r2(t.amount);
-                if (t.type === 'expense') {
-                    if (txM === monthId) currSpent = r2(currSpent + amt);
-                    else prevSpent = r2(prevSpent + amt);
-                } else if (isRefundTx(t)) {
-                    if (txM === monthId) currSpent = r2(currSpent - amt);
-                    else prevSpent = r2(prevSpent - amt);
-                }
-            });
-            currSpent = Math.max(0, currSpent);
-            prevSpent = Math.max(0, prevSpent);
-
-            const diff = r2(currSpent - prevSpent);
-            if (prevSpent === 0) {
-                return { title: 'Sin historial previo', answer: `No hay gastos registrados en los primeros ${elapsedDays} días del ciclo anterior para hacer una comparación justa.` };
-            }
-
-            const statusText = diff <= 0
-                ? `<span style="color:var(--positive);">${SVG.ok}</span> ¡Vas por buen camino! Has gastado <b>${fmt(Math.abs(diff))} menos</b> que en el mismo tramo del ciclo pasado.`
-                : `<span style="color:var(--warning);">${SVG.warn}</span> En este ciclo llevas <b>${fmt(diff)} más</b> gastados que en el mismo tramo del ciclo pasado.`;
-
-            const rangeLabel = currProg.sDay > 1 ? `primeros ${elapsedDays} días` : `del 1 al ${elapsedDays}`;
-            return {
-                title: `Comparativo (${rangeLabel})`,
-                answer: `${statusText}<br><br>• <b>Ciclo actual (${rangeLabel}):</b> ${fmt(currSpent)}<br>• <b>Ciclo anterior (${rangeLabel}):</b> ${fmt(prevSpent)}${renderTip('Comparar exactamente la misma cantidad de días transcurridos evita engañarnos por diferencias de calendario.')}`
-            };
-        }
-
-        if (q.includes('50 30 20') || q.includes('50/30/20') || q.includes('regla') || q.includes('distribucion de gastos')) {
-            const fixedIds = new Set();
-            (data.categories?.expense || []).forEach(c => { if (c.isFixed) fixedIds.add(cleanLabel(c.name)); });
-            const isFixedCatOrSub = (catName, subName) => {
-                if (typeof isTxFixedExpense === 'function') return isTxFixedExpense({ category: catName, subcategory: subName });
-                return fixedIds.has(cleanLabel(catName || ''));
-            };
-
-            let needs = 0, wants = 0;
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId || t.status === 'pending') return;
-                const amt = r2(t.amount);
-                if (t.type === 'expense') {
-                    if (isFixedCatOrSub(t.category, t.subcategory)) needs = r2(needs + amt);
-                    else wants = r2(wants + amt);
-                } else if (isRefundTx(t)) {
-                    if (t.refundCategory && isFixedCatOrSub(t.refundCategory, t.refundSubcategory)) needs = r2(needs - amt);
-                    else wants = r2(wants - amt);
-                }
-            });
-            needs = Math.max(0, needs);
-            wants = Math.max(0, wants);
-            const total = r2(needs + wants);
-
-            if (total === 0) return { title: 'Sin gastos aún', answer: 'Registra tus gastos del mes para mostrarte cómo se reparten según la regla 50/30/20.' };
-
-            const pNeeds = Math.round((needs / total) * 100);
-            const pWants = 100 - pNeeds;
-            return {
-                title: 'Tu Proporción de Gasto (Regla 50/30/20)',
-                answer: `<span style="color:var(--chart);">${SVG.chart}</span> Esta regla sugiere dividir tus ingresos así: 50% en necesidades básicas, 30% en gustos y 20% en ahorro/deudas.<br><br>De lo que has gastado este mes (<b>${fmt(total)}</b>):<br>• <b>Gastos fijos / esenciales:</b> ${pNeeds}% (${fmt(needs)})<br>• <b>Gastos variables / gustos:</b> ${pWants}% (${fmt(wants)})${renderTip('Si tus gastos fijos pesan demasiado, queda poco margen para ahorrar con holgura.')}`
-            };
-        }
-
-        if (q.includes('dia de la semana') || q.includes('que dia gasto mas') || q.includes('fines de semana')) {
-            const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-            const totals = [0, 0, 0, 0, 0, 0, 0];
-
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId || t.type !== 'expense' || t.status === 'pending') return;
-                const effDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, now) : new Date(t.id);
-                totals[effDt.getDay()] = r2(totals[effDt.getDay()] + r2(t.amount));
-            });
-
-            const maxVal = Math.max(...totals);
-            if (maxVal === 0) return { title: 'Sin datos', answer: 'Aún no hay gastos registrados este mes.' };
-            const peakIdx = totals.indexOf(maxVal);
-
-            return {
-                title: 'Tu día más gastador de la semana',
-                answer: `<span style="color:var(--accent);">${SVG.flame}</span> Revisando tus hábitos de este mes, los <b>${dayNames[peakIdx]}</b> son el día en que más dinero sale de tu cuenta: suman <strong style="color:var(--negative);">${fmt(maxVal)}</strong>.${renderTip('Saber cuál es tu día más vulnerable te permite ponerte un tope antes de salir ese día.')}`
-            };
-        }
-
-        if (q.includes('comercios') || q.includes('donde compro') || q.includes('mas veces') || q.includes('repetitivos')) {
-            const byDesc = {};
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId || t.type !== 'expense' || t.status === 'pending') return;
-                const key = cleanLabel(t.description || t.category || 'Varios');
-                if (!byDesc[key]) byDesc[key] = { count: 0, sum: 0 };
-                byDesc[key].count += 1;
-                byDesc[key].sum = r2(byDesc[key].sum + r2(t.amount));
-            });
-
-            const top3 = Object.entries(byDesc).sort((a, b) => b[1].sum - a[1].sum).slice(0, 3);
-            if (top3.length === 0) return { title: 'Sin movimientos', answer: 'No hay gastos registrados este mes.' };
-
-            const list = top3.map(([name, info]) => `• <b>${name}</b>: ${info.count} vez/veces (${fmt(info.sum)})`).join('<br>');
-            return {
-                title: 'Tus 3 destinos principales del mes',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Estos son los 3 conceptos o comercios donde más se ha concentrado tu dinero:<br><br>${list}${renderTip('Identificar tus compras más repetitivas es la forma más rápida de encontrar dónde ahorrar sin sacrificar calidad de vida.')}`
-            };
-        }
-
-        if (q.includes('tasa de ahorro') || q.includes('porcentaje de ahorro') || q.includes('cuanto ahorro al mes')) {
-            const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : null;
-            let inc = flow ? flow.inc : 0;
-            let exp = flow ? flow.exp : 0;
-            if (!flow) {
-                (data.transactions || []).forEach(t => {
-                    if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId || t.status === 'pending') return;
-                    if (isRefundTx(t)) { exp = r2(exp - r2(t.amount)); return; }
-                    if (t.type === 'income') inc = r2(inc + r2(t.amount));
-                    if (t.type === 'expense') exp = r2(exp + r2(t.amount));
-                });
-                exp = Math.max(0, exp);
-            }
-            if (inc <= 0) return { title: 'Sin ingresos registrados', answer: 'Registra tus ingresos de este mes para calcular qué porcentaje logras conservar.' };
-            const saved = r2(inc - exp);
-            const rate = Math.round((saved / inc) * 100);
-            return {
-                title: 'Tu Tasa de Ahorro del Mes',
-                answer: `<span style="color:${rate >= 20 ? 'var(--positive)' : 'var(--warning)'};">${SVG.chart}</span> La tasa de ahorro mide cuántos pesos de cada $100 que ganas se quedan contigo.<br><br>Este mes estás reteniendo el <b>${rate}%</b> de tus ingresos (<b>${fmt(saved)}</b> libres de ${fmt(inc)} que entraron).${renderTip(rate >= 20 ? '¡Excelente! Estás por encima del 20% recomendado para construir tranquilidad financiera.' : 'Intenta acercarte poco a poco al 20% automatizando un pequeño traslado a tus bolsillos apenas te paguen.')}`
-            };
-        }
-
-        // ==========================================
-        // BLOQUE 7: PATRIMONIO, VIAJES, PRESUPUESTO Y BUSCADOR
-        // ==========================================
-
-        if (q.includes('patrimonio') || q.includes('balance') || q.includes('riqueza') || q.includes('activos y pasivos')) {
-            const cdtVal = typeof getCDTPortfolioInsights === 'function' ? r2(getCDTPortfolioInsights(now).valorActualTotal || 0) : 0;
-            const visibleFA = snap.visibleFixedAssetsTotal !== undefined ? snap.visibleFixedAssetsTotal : (snap.fixedAssetsTotal || 0);
-            const assetsBalance = r2((snap.assetsTotal || 0) + (snap.cxcTotal || 0) + visibleFA + (snap.pocketsTotal || 0));
-            const liab = r2(snap.liabilitiesTotal || 0);
-            const nwBalance = snap.netWorth !== undefined ? r2(snap.netWorth) : r2(assetsBalance - liab);
-            const nwWithCdt = r2(nwBalance + cdtVal);
-            const cdtLine = cdtVal > 0
-                ? `<br>• <b>Portafolio CDT / CDAT (aparte del balance):</b> <span style="color:var(--positive);">+${fmt(cdtVal)}</span> → Total con CDTs: <b>${fmt(nwWithCdt)}</b>`
-                : '';
-            const explainNote = nwWithCdt >= 0
-                ? 'Como es positivo, lo que posees supera lo que debes.'
-                : 'Que hoy sea negativo es normal si tienes créditos o tarjetas grandes; cada cuota que pagas lo va subiendo.';
-            return {
-                title: 'Tu Hoja de Balance (Patrimonio Neto)',
-                answer: `<span style="color:var(--accent);">${SVG.chart}</span> Si hoy vendieras todo lo que tienes y pagaras todas tus deudas, tu Patrimonio Neto en Hoja de Balance es <b>${fmt(nwBalance)}</b>.<br><br>• <b>Activos en Balance (cuentas, bolsillos y bienes):</b> <span style="color:var(--positive);">${fmt(assetsBalance)}</span><br>• <b>Pasivos (tarjetas y créditos):</b> <span style="color:var(--negative);">${fmt(liab)}</span>${cdtLine}<br><br>${explainNote}`
-            };
-        }
-
-        if (q.includes('activos fijos') || q.includes('mis bienes') || q.includes('carro') || q.includes('casa')) {
-            const fa = (data.fixedAssets || []).filter(f => f.status === 'active');
-            if (fa.length === 0) return { title: 'Sin bienes registrados', answer: 'No tienes activos fijos (como vehículo, vivienda o equipos de valor) registrados en Lumen.' };
-            let val = 0, purch = 0;
-            fa.forEach(a => { val = r2(val + r2(a.currentValue || 0)); purch = r2(purch + r2(a.purchaseValue || 0)); });
-            const diff = r2(val - purch);
-            const diffLabel = diff >= 0 ? `una valorización de +${fmt(diff)}` : `una depreciación por uso de ${fmt(diff)}`;
-            return {
-                title: 'Tus Activos Fijos',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> Tus <b>${fa.length} bienes</b> tienen un valor comercial estimado hoy de <b>${fmt(val)}</b> (presentan ${diffLabel} frente a su valor de compra).`
-            };
-        }
-
-        if (q.includes('recurrente') || q.includes('suscripcion') || q.includes('gastos fijos') || q.includes('pagos fijos') || q.includes('netflix') || q.includes('spotify') || q.includes('icloud')) {
-            const subs = (data.subscriptions || []).filter(s => s.status === 'active');
-            if (subs.length === 0) return { title: 'Sin pagos recurrentes activos', answer: 'No tienes pagos recurrentes ni gastos fijos activos en Lumen. Puedes crearlos desde el menú <b>Recurrentes</b> o vinculando una subcategoría en <b>Presupuesto</b>.' };
-
-            let m = 0;
-            let unlinkedNonMonthly = 0;
-            const mismatchedSubcats = [];
-
-            subs.forEach(s => {
-                const eq = typeof getRecurringMonthlyEquiv === 'function' ? getRecurringMonthlyEquiv(s) : r2(s.amount);
-                m = r2(m + eq);
-                const c = s.cycle || 'monthly';
-                const sSub = s.subcategory || 'General';
-                if (c !== 'monthly' && c !== 'weekly' && !s.reserveInBudget) {
-                    unlinkedNonMonthly++;
-                }
-                if (s.category && sSub !== 'General') {
-                    const catObj = (data.categories?.expense || []).find(cat => cat.name === s.category);
-                    const subObj = catObj?.subcategories?.find(sub => sub.name === sSub);
-                    if (subObj && (subObj.limit || 0) > 0 && Math.abs((subObj.limit || 0) - eq) > 500 && c === 'monthly') {
-                        mismatchedSubcats.push(cleanLabel(sSub));
-                    }
-                }
-            });
-
-            let netIncomeRef = 0;
-            const sal = safeParseLocal('myFinancesSalary', null);
-            if (sal && Number(sal.basicSalary) > 0 && typeof calculateLaborMetrics === 'function') {
-                netIncomeRef = r2(calculateLaborMetrics(sal, now).net || 0);
-            }
-            if (netIncomeRef <= 0) {
-                netIncomeRef = typeof getMonthlyFlow === 'function'
-                    ? getMonthlyFlow(monthId, false).inc
-                    : r2((data.transactions || [])
-                        .filter(t => !t.isDeleted && !isCompanionTx(t) && !isRefundTx(t) && t.type === 'income' && !t.isAdjustment && t.status !== 'pending' && txMonthId(t) === monthId)
-                        .reduce((s, t) => s + r2(t.amount), 0));
-            }
-
-            const ratioLine = netIncomeRef > 0
-                ? `<br><br>Representan el <b>${((m / netIncomeRef) * 100).toFixed(1)}%</b> de tu ingreso neto mensual${(m / netIncomeRef) > 0.35 ? ' <span style="color:var(--negative); font-weight:700;">(carga fija alta, ideal mantenerla bajo el 35%)</span>' : ' <span style="color:var(--positive); font-weight:700;">(nivel saludable)</span>'}.`
-                : '';
-
-            let alertsExtra = '';
-            if (mismatchedSubcats.length > 0) {
-                const subVerb = mismatchedSubcats.length === 1 ? 'alinearla' : 'alinearlas';
-                alertsExtra += `<br><br>Detecté <b>${plural(mismatchedSubcats.length, 'subcategoría', 'subcategorías')}</b> con límite distinto al valor de su recurrente (${mismatchedSubcats.slice(0, 3).join(', ')}). Activa <i>Sincronizar con Presupuesto</i> para ${subVerb}.`;
-            }
-            if (unlinkedNonMonthly > 0) {
-                alertsExtra += `<br><br>Tienes <b>${plural(unlinkedNonMonthly, 'cobro periódico', 'cobros periódicos')}</b> sin provisionar mes a mes en Presupuesto.`;
-            }
-
-            const recVerb = subs.length === 1 ? 'equivale' : 'equivalen';
-            return {
-                title: 'Diagnóstico de Pagos Recurrentes',
-                answer: `<span style="color:var(--warning);">${SVG.warn}</span> Tienes <b>${plural(subs.length, 'pago recurrente activo', 'pagos recurrentes activos')}</b> que ${recVerb} a <strong style="color:var(--negative);">${fmt(m)} al mes</strong> (<b>${fmt(r2(m * 12))}</b> al año).${ratioLine}${alertsExtra}${renderTip('Vincula cada pago recurrente a su subcategoría de Presupuesto para evitar doble conteo en tu Libre Seguro Hoy y registrar el pago desde cualquiera de los dos lados.')}`
-            };
-        }
-
-        if (q.includes('falta pagar') || q.includes('pendientes') || q.includes('por pagar')) {
-            const pend = (data.transactions || []).filter(t => !t.isDeleted && !isCompanionTx(t) && txMonthId(t) === monthId && t.status === 'pending');
-            if (pend.length === 0) return { title: 'Todo al día', answer: `<span style="color:var(--positive);">${SVG.ok}</span> No tienes recibos ni pagos pendientes registrados este mes.` };
-            const tp = r2(pend.reduce((s, t) => s + r2(t.budgetedAmount || t.amount), 0));
-            const list = pend.slice(0, 4).map(t => `• <b>${cleanLabel(t.description || t.category)}</b>: ${fmt(r2(t.budgetedAmount || t.amount))}`).join('<br>') +
-                (pend.length > 4 ? `<br>• <i>… y ${pend.length - 4} compromiso(s) más</i>` : '');
-            return {
-                title: 'Radar de Pagos Pendientes',
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> Aún te faltan <b>${pend.length} compromiso(s)</b> por pagar este mes, que suman <strong style="color:var(--negative);">${fmt(tp)}</strong>:<br><br>${list}${renderTip('Ten presente este valor antes de hacer compras grandes: es dinero que ya tiene dueño.')}`
-            };
-        }
-
-        if (q.includes('en que se me fue') || q.includes('fugas') || q.includes('mas gaste') || q.includes('gaste mas')) {
-            const byCat = {};
-            let totalRefunds = 0;
-            let rawTot = 0;
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || t.status === 'pending' || txMonthId(t) !== monthId) return;
-                const a = r2(t.amount);
-                if (t.type === 'expense') {
-                    const c = cleanLabel(t.category || 'Otros');
-                    byCat[c] = r2((byCat[c] || 0) + a);
-                    rawTot = r2(rawTot + a);
-                } else if (isRefundTx(t)) {
-                    totalRefunds = r2(totalRefunds + a);
-                    if (t.refundCategory) {
-                        const rc = cleanLabel(t.refundCategory);
-                        byCat[rc] = Math.max(0, r2((byCat[rc] || 0) - a));
-                    }
-                }
-            });
-            const tot = Math.max(0, r2(rawTot - totalRefunds));
-            const sorted = Object.entries(byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-            if (tot <= 0 || sorted.length === 0) return { title: 'Mes en ceros', answer: 'Aún no tienes gastos reales registrados este mes.' };
-            const top = sorted[0];
-            const second = sorted[1];
-            const secondLine = second ? `<br>• <b>Segundo lugar:</b> <b>${second[0]}</b> con ${fmt(second[1])} (${Math.round((second[1] / tot) * 100)}%).` : '';
-            return {
-                title: 'En qué se te ha ido el mes',
-                answer: `<span style="color:var(--negative);">${SVG.warn}</span> De los <b>${fmt(tot)}</b> que llevas gastados este mes, tu mayor salida ha sido:<br><br>• <b>Primer lugar:</b> <b>${top[0]}</b> con <strong style="color:var(--negative);">${fmt(top[1])}</strong> (${Math.round((top[1] / tot) * 100)}% de tus gastos).${secondLine}${renderTip(`Bajarle un 15% o 20% a ${top[0]} en lo que queda del mes te dará un respiro inmediato.`)}`
-            };
-        }
-
-        if (q.includes('como voy') || q.includes('velocidad') || q.includes('presupuesto') || q.includes('cuanto me queda')) {
-            const [yrStr, mStr] = monthId.split('-');
-            const yr = parseInt(yrStr, 10) || now.getFullYear();
-            const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || (now.getMonth() + 1)) - 1));
-            const monthElapsedPct = getCycleProgress(monthId, now).elapsedPct;
-
-            let totalLim = 0, totalSpent = 0, totalRefunds = 0;
-            const categoryLimits = {};
-            const categorySpent = {};
-
-            (data.categories?.expense || []).forEach(c => {
-                if (typeof getCategoryLimitForMonth === 'function') {
-                    const lim = getCategoryLimitForMonth(c, mIdx, yr);
-                    totalLim = r2(totalLim + lim);
-                    if (lim > 0) categoryLimits[cleanLabel(c.name)] = lim;
-                }
-            });
-
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || t.isTripIsolated || isCompanionTx(t) || txMonthId(t) !== monthId || t.isAdjustment || t.status === 'pending') return;
-                const amt = r2(t.amount);
-                if (t.type === 'expense') {
-                    totalSpent = r2(totalSpent + amt);
-                    const catName = cleanLabel(t.category || 'Otros');
-                    categorySpent[catName] = r2((categorySpent[catName] || 0) + amt);
-                } else if (isRefundTx(t)) {
-                    totalRefunds = r2(totalRefunds + amt);
-                    if (t.refundCategory) {
-                        const refCat = cleanLabel(t.refundCategory);
-                        categorySpent[refCat] = Math.max(0, r2((categorySpent[refCat] || 0) - amt));
-                    }
-                }
-            });
-            totalSpent = Math.max(0, r2(totalSpent - totalRefunds));
-
-            if (totalLim <= 0) {
-                return {
-                    title: 'Sin topes definidos',
-                    answer: `<span style="color:var(--info);">${SVG.info}</span> Llevas gastados <b>${fmt(totalSpent)}</b> en el mes (vamos al <b>${monthElapsedPct}%</b> del calendario). Define límites en la pestaña de Presupuesto para que pueda medir tu velocidad.`
-                };
-            }
-
-            const rem = r2(totalLim - totalSpent);
-            const pctUsed = Math.round((totalSpent / totalLim) * 100);
-
-            let worstOffender = null;
-            let maxOverspend = 0;
-            for (const cat in categorySpent) {
-                if (categoryLimits[cat]) {
-                    const over = categorySpent[cat] - categoryLimits[cat];
-                    if (over > maxOverspend) {
-                        maxOverspend = over;
-                        worstOffender = cat;
-                    }
-                }
-            }
-
-            if (rem < 0) {
-                const offenderText = worstOffender ? ` Gran parte de esta desviación vino de <b>${worstOffender}</b>, donde superaste el límite por ${fmt(maxOverspend)}.` : '';
-                return {
-                    title: 'Presupuesto superado',
-                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> ${nameTag}te pasaste por <strong style="color:var(--negative);">${fmt(Math.abs(rem))}</strong> sobre tu plan global de <b>${fmt(totalLim)}</b> (ya gastaste el ${pctUsed}% y apenas vamos por el ${monthElapsedPct}% del mes).<br><br>${offenderText}${renderTip('Para no afectar tu flujo de caja, recorta en salidas y domicilios esta semana y evalúa si ese presupuesto necesita ajustarse el próximo mes.')}`
-                };
-            }
-
-            if (pctUsed > monthElapsedPct + 10) {
-                return {
-                    title: 'Tu ritmo de gasto va alto',
-                    answer: `<span style="color:var(--warning);">${SVG.warn}</span> Vamos al <b>${monthElapsedPct}%</b> del mes, pero ya te consumiste el <b>${pctUsed}%</b> de tu presupuesto (gastaste <b>${fmt(totalSpent)}</b> de ${fmt(totalLim)}).<br><br>Todavía te quedan <strong style="color:var(--positive);">${fmt(rem)}</strong> disponibles, pero toca bajar el ritmo si quieres llegar con holgura a fin de mes.`
-                };
-            }
-
-            return {
-                title: 'Presupuesto bajo control',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Vas a excelente ritmo! Vamos al <b>${monthElapsedPct}%</b> del mes y has consumido el <b>${pctUsed}%</b> de tu presupuesto (<b>${fmt(totalSpent)}</b> de ${fmt(totalLim)}).<br><br>Te quedan <strong style="color:var(--positive);">${fmt(rem)}</strong> disponibles para cerrar el mes con tranquilidad.`
-            };
-        }
-
-        if (q.includes('mapa de calor') || q.includes('ritmo') || q.includes('peor dia') || q.includes('dias sin gastar')) {
-            if (typeof computeCalendarHeatmapData === 'function') {
-                const hm = computeCalendarHeatmapData(now, 'variable');
-                const activeDays = hm.days.filter(d => d.daySpend > 0).sort((a, b) => b.daySpend - a.daySpend);
-                if (activeDays.length === 0) {
-                    return {
-                        title: 'Mapa de calor en verde',
-                        answer: `<span style="color:var(--positive);">${SVG.ok}</span> ¡Racha impecable! Llevas <b>${hm.zeroSpendDays} días</b> en este mes sin hacer gastos variables.`
-                    };
-                }
-                const worst = activeDays[0];
-                return {
-                    title: 'Tu Mapa de Calor del Mes',
-                    answer: `<span style="color:var(--accent);">${SVG.flame}</span> El mapa de calor mide qué días abres la billetera y qué días logras dejarla quieta:<br><br>• <b>Días de cero gasto variable:</b> <strong style="color:var(--positive);">${hm.zeroSpendDays} días</strong><br>• <b>Promedio cuando compras:</b> ${fmt(hm.avgDailySpend)} por día activo<br>• <b>Tu día más intenso:</b> El <b>${worst.day}</b> del mes, con <strong style="color:var(--negative);">${fmt(worst.daySpend)}</strong>${renderTip('Sumar 2 o 3 días seguidos de cero gasto a la semana es el hábito más efectivo para hacer rendir el sueldo.')}`
-                };
-            }
-        }
-
-        if (q.includes('viaje') || q.includes('vacaciones') || q.includes('acompanante')) {
-            const trip = data.tripMode || {};
-            if (!trip.active || !trip.name) {
-                return {
-                    title: 'Modo Viaje Inactivo',
-                    answer: `No tienes un viaje activo en este momento.${renderTip('Cuando salgas de vacaciones, activa el Modo Viaje en el menú lateral para que esos gastos no descuadren tus estadísticas normales de casa.')}`
-                };
-            }
-            const slug = trip.tag || (typeof getTripTagSlug === 'function' ? getTripTagSlug(trip.name) : 'viaje');
-            const st = typeof computeActiveTripStats === 'function'
-                ? computeActiveTripStats()
-                : { spent: 0, budget: r2(trip.budget || 0), remaining: 0 };
-
-            let sharedNote = '';
-            if (trip.isShared) {
-                let myShare = 0, compShare = 0;
-                (data.transactions || []).forEach(t => {
-                    if (!t.isDeleted && t.type === 'expense' && !t.isAdjustment && t.isSharedTrip) {
-                        const belongs = (Array.isArray(t.tags) && t.tags.includes(slug)) || t.tripName === trip.name;
-                        if (belongs) {
-                            const amt = r2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount);
-                            if (t.paidBy === 'companion') compShare = r2(compShare + amt);
-                            else myShare = r2(myShare + amt);
-                        }
-                    }
-                });
-                const totalShared = r2(myShare + compShare);
-                const half = r2(totalShared / 2);
-                const compLabel = cleanLabel(trip.companionName || 'tu acompañante');
-                if (totalShared > 0) {
-                    if (myShare > half) {
-                        sharedNote = `<br>• <b>Cruce 50/50:</b> <b>${compLabel}</b> te debe <strong style="color:var(--positive);">${fmt(r2(myShare - half))}</strong>`;
-                    } else if (compShare > half) {
-                        sharedNote = `<br>• <b>Cruce 50/50:</b> Le debes <strong style="color:var(--negative);">${fmt(r2(compShare - half))}</strong> a <b>${compLabel}</b>`;
-                    } else {
-                        sharedNote = `<br>• <b>Cruce 50/50:</b> Están a paz y salvo con <b>${compLabel}</b> (${fmt(half)} c/u)`;
-                    }
-                }
-            }
-
-            const isolationNote = trip.isolateBudget !== false
-                ? 'Tus gastos de este viaje están aislados del presupuesto mensual:'
-                : 'Este viaje está sumando dentro de tu presupuesto mensual normal:';
-            const remLine = st.budget > 0
-                ? `<br>• <b>${st.remaining >= 0 ? 'Disponible del tope' : 'Excedido del tope'}:</b> <strong style="color:${st.remaining >= 0 ? 'var(--positive)' : 'var(--negative)'};">${fmt(Math.abs(st.remaining))}</strong>`
-                : '';
-
-            return {
-                title: `Viaje: ${cleanLabel(trip.name)}`,
-                answer: `<span style="color:var(--accent);">${SVG.info}</span> ${isolationNote}<br><br>• <b>Gastado en #${esc(slug)}:</b> ${fmt(st.spent)}${st.budget > 0 ? ` de ${fmt(st.budget)}` : ''}${remLine}${sharedNote}`
-            };
-        }
-
-        if (q.includes('ingresos este mes') || q.includes('cuanto ha entrado') || q.includes('ganancias')) {
-            const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : null;
-            let inc = flow ? flow.inc : 0;
-            let exp = flow ? flow.exp : 0;
-            let realizedCxcMonth = 0;
-
-            (data.transactions || []).forEach(t => {
-                if (t.isDeleted || isCompanionTx(t) || t.isTripIsolated || txMonthId(t) !== monthId || t.isAdjustment || t.status === 'pending') return;
-                if (t.type === 'transfer' && r2(t.realizedIncomeAmt || 0) > 0) {
-                    realizedCxcMonth = r2(realizedCxcMonth + r2(t.realizedIncomeAmt));
-                    if (!flow) inc = r2(inc + r2(t.realizedIncomeAmt));
-                    return;
-                }
-                if (flow) return;
-                if (isRefundTx(t)) { exp = r2(exp - r2(t.amount)); return; }
-                if (t.type === 'income' && !String(t.account || '').startsWith('CxC_')) inc = r2(inc + r2(t.amount));
-                if (t.type === 'expense' && !t.isCxcWriteOff && !String(t.account || '').startsWith('CxC_')) exp = r2(exp + r2(t.amount));
-            });
-            if (!flow) exp = Math.max(0, exp);
-
-            const recvSummary = typeof getAllActiveReceivablesSummary === 'function'
-                ? getAllActiveReceivablesSummary(snap, now)
-                : null;
-            const pendingSales = r2(recvSummary?.totalPendingSales || 0);
-            const realizedNote = realizedCxcMonth > 0
-                ? `<br>• <b>Cobros de ventas a favor este mes:</b> ${fmt(realizedCxcMonth)} (ya incluidos arriba).`
-                : '';
-            const uncollectedNote = pendingSales > 0
-                ? `<br>• <b>Ventas pendientes por cobrar:</b> ${fmt(pendingSales)} (sumarán cuando te paguen).`
-                : '';
-            const remainingInc = r2(inc - exp);
-
-            return {
-                title: 'Ingresos del Mes',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> Este mes han entrado efectivamente <strong style="color:var(--positive);">${fmt(inc)}</strong> a tus cuentas.${realizedNote}${uncollectedNote}<br><br>Descontando lo que ya gastaste (${fmt(exp)}), te quedan <b>${fmt(remainingInc)}</b> de los ingresos realizados de este mes.`
-            };
-        }
-
-        if (q.includes('tarjeta') || q.includes('corte') || q.includes('cupo')) {
-            const cards = data.customAccounts.filter(a => a.category === 'credit_card');
-            if (cards.length === 0) return { title: 'Sin tarjetas', answer: 'No tienes tarjetas de crédito registradas.' };
-            const ans = cards.map(c => {
-                const bal = r2(balances[c.id] || 0);
-                const cutTxt = c.cutoffDay ? `corta el día ${c.cutoffDay}` : 'sin día de corte';
-                return bal > 0
-                    ? `• <b>${cleanLabel(c.name)}</b>: Debes <strong style="color:var(--negative);">${fmt(bal)}</strong> (${cutTxt}).`
-                    : `• <b>${cleanLabel(c.name)}</b>: En ceros (${cutTxt}).`;
-            }).join('<br>');
-            return {
-                title: 'Panorama de tus Tarjetas',
-                answer: `<span style="color:var(--accent);">${SVG.card}</span> Así están tus tarjetas de crédito hoy:<br><br>${ans}${renderTip('Si pagas el total del extracto antes de la fecha límite, evitas los intereses rotativos (los más caros del mercado).')}`
-            };
-        }
-
-        if (q.includes('salud financiera') || q.includes('capacidad') || q.includes('endeudarme') || q.includes('puedo endeudar') || q.includes('calificacion')) {
-            if (typeof calculateBorrowingCapacity !== 'function') {
-                return {
-                    title: 'Salud Financiera',
-                    answer: `Para medir exactamente qué porcentaje de tu sueldo va a deudas, configura tu salario en <b>Perfil > Mi Salario y Proyecciones</b>.${renderTip('La regla saludable es que tus cuotas de deuda mensuales no superen el 30% de lo que ganas libre.')}`
-                };
-            }
-            const cap = calculateBorrowingCapacity(monthId);
-            if (!cap || cap.baseIncome <= 0) {
-                return {
-                    title: 'Salud Financiera',
-                    answer: `Para medir exactamente qué porcentaje de tu ingreso va a deudas, configura tu salario en <b>Perfil > Mi Salario y Proyecciones</b> o registra tus ingresos del mes.${renderTip('La regla saludable es que tus cuotas de deuda mensuales no superen el 30% de lo que ganas libre.')}`
-                };
-            }
-            const usagePct = Math.round(cap.usedPct || 0);
-            const healthy = usagePct <= (cap.maxPct || 30);
-            return {
-                title: 'Tu Capacidad de Endeudamiento',
-                answer: `<span style="color:${healthy ? 'var(--positive)' : 'var(--warning)'};">${SVG.chart}</span> De tu ingreso base mensual (${fmt(cap.baseIncome)}), tus cuotas actuales de deuda comprometen aprox. <b>${fmt(cap.committedMonthly)}</b> (el <b>${usagePct}%</b>).<br><br>${healthy ? `Estás dentro del rango saludable (menos del ${cap.maxPct || 30}%).` : `Ya superaste el tope saludable del ${cap.maxPct || 30}% de tu ingreso.`}${renderTip(healthy ? 'Aunque tienes margen, endéudate solo si la cuota cabe cómoda en tu presupuesto.' : 'Evita adquirir nuevos créditos hasta bajar el saldo de tus tarjetas actuales.')}`
-            };
-        }
-
-        // 40-44. Educación y Guías Paso a Paso
-        if (q.includes('libre seguro') || q.includes('safe to spend')) {
-            const safe = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(monthId, snap) : null;
-            return {
-                title: '¿Qué es Libre Seguro Hoy?',
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> Es la cifra más honesta de tu bolsillo${safe ? `: hoy es <b>${fmt(safe.safeToSpend)}</b>` : ''}.<br><br>Toma el dinero real de tus cuentas y le resta tus recibos pendientes del mes y lo que falta de tu presupuesto, para mostrarte cuánto puedes gastar hoy sin descuadrarte.`
-            };
-        }
-
-        // 45-49. Buscador Forense Avanzado
-        if (extAmt >= 1000 || q.length > 3) {
-            let found = (data.transactions || []).filter(t => !t.isDeleted && (!t.isAdjustment || t.isCxcWriteOff) && !isCompanionTx(t));
-            const tol = extAmt >= 1000 ? Math.min(1000, Math.max(50, r2(extAmt * 0.05))) : 0;
-            found = extAmt >= 1000
-                ? found.filter(t => Math.abs(r2(t.amount) - extAmt) <= tol)
-                : found.filter(t => normalizeText(t.description || '').includes(q) || normalizeText(t.category || '').includes(q));
-
-            if (found.length > 0) {
-                found.sort((a, b) => b.id - a.id);
-                const recent = found[0];
-                const totalFound = r2(found.reduce((s, t) => s + r2(t.amount), 0));
-                const isRecentCreditSale = typeof isCreditSaleTx === 'function' && isCreditSaleTx(recent);
-                const isRecentCxcCol = recent.type === 'transfer' && String(recent.account || '').startsWith('CxC_') && r2(recent.realizedIncomeAmt || 0) > 0;
-                const typeLabel = recent.isCxcWriteOff
-                    ? 'una condonación por cobrar'
-                    : (isRecentCreditSale
-                        ? 'una venta por cobrar'
-                        : (isRecentCxcCol
-                            ? 'un cobro a favor'
-                            : (recent.type === 'income' ? 'un ingreso' : (recent.type === 'transfer' ? 'una transferencia' : 'un gasto'))));
-                const catLabel = cleanLabel(
-                    isRecentCxcCol
-                        ? (recent.realizedCategory || 'Cobro a favor')
-                        : (recent.category || (recent.type === 'transfer' ? 'Transferencia' : 'Movimiento'))
-                );
-                const safeDate = esc(recent.date || '');
-                const msg = extAmt > 0
-                    ? `Encontré ${typeLabel} cercano a <b>${fmt(extAmt)}</b> el <b>${safeDate}</b> en <b>${catLabel}</b> ("${cleanLabel(recent.description)}") por <b>${fmt(recent.amount)}</b>.`
-                    : `El último registro sobre "<b>${cleanLabel(raw)}</b>" fue ${typeLabel} el <b>${safeDate}</b> por <b>${fmt(recent.amount)}</b> en <b>${catLabel}</b>.`;
-                const multiNote = found.length > 1 ? renderTip(`En total encontré ${found.length} movimientos coincidentes en tu historial que suman ${fmt(totalFound)}.`) : '';
-                return { title: 'Esto encontré en tu historial', answer: `<span style="color:var(--accent);">${SVG.info}</span> ${msg}${multiNote}` };
-            }
-        }
-
-        // FALLBACK
-        return {
-            title: 'No encontré ese dato exacto',
-            answer: `No vi movimientos o conceptos exactos con ese nombre. Prueba preguntándome:<br><br>• <i>"Dame mi briefing del día"</i><br>• <i>"¿Cómo voy a cerrar el mes?"</i><br>• <i>"¿Qué pasa si abono 1 millón a mi tarjeta?"</i><br>• <i>"¿Tengo gasto hormiga?"</i><br>• <i>"¿Cuánto tengo ahorrado?"</i>`
-        };
-    };
 // Blindaje Anti-XSS y guarda de sesion sobre todas las respuestas de Lumi
-    const rawAskLumi = window.askLumi;
-    const ALLOWED_LUMI_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'SMALL', 'SPAN', 'DIV', 'P', 'BR', 'UL', 'OL', 'LI', 'CODE']);
-    const ALLOWED_LUMI_SVG_TAGS = new Set(['SVG', 'PATH', 'CIRCLE', 'LINE', 'POLYLINE', 'RECT', 'POLYGON']);
-    const ALLOWED_LUMI_SVG_ATTRS = new Set(['width', 'height', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'cx', 'cy', 'r', 'x', 'y', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'points', 'aria-hidden']);
-
-    const DROP_LUMI_CONTENT_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'MATH', 'TEMPLATE', 'FOREIGNOBJECT', 'ANIMATE', 'ANIMATEMOTION', 'ANIMATETRANSFORM', 'SET', 'USE', 'IMAGE', 'FEIMAGE']);
-const UNSAFE_LUMI_STYLE_RE = /(?:\\|\/\*|url\s*\(|@import|expression\s*\(|javascript:|vbscript:|data:|behavior:|-moz-binding|position\s*:\s*(?:fixed|absolute|sticky)|z-index\s*:|inset\s*:|transform\s*:|margin(?:-(?:top|right|bottom|left))?\s*:\s*-|pointer-events\s*:|opacity\s*:\s*0(?![0-9.])|visibility\s*:)/i;
-const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidden|app-bg-shield|lumen-ready|side-drawer|bottom-nav|fab-btn|fab-menu|fab-option|bento-select-trigger|drawer-accordion-trigger|btn-danger|delete-[^\s]*|remove-[^\s]*)(?:\s|$)/i;
-
-    const escapeLumiFallback = (val) => {
-        if (typeof esc === 'function') return esc(val);
-        return String(val ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-};
-
     const sanitizeLumiFragment = (rawHtml) => {
-        if (!rawHtml) return '';
-        if (typeof DOMParser === 'undefined') {
-            return escapeLumiFallback(rawHtml);
+        if (globalThis.LumiSecurityCore?.sanitizeFragment) {
+            return globalThis.LumiSecurityCore.sanitizeFragment(rawHtml);
         }
-        const rawStr = String(rawHtml);
-        const preScrubbed = /<[a-z!/]/i.test(rawStr)
-            ? rawStr.replace(/([\s/"'])on([a-z0-9_-]+\s*=)/gi, '$1data-lumi-blocked-$2')
-            : rawStr;
-        const doc = new DOMParser().parseFromString(`<div>${preScrubbed}</div>`, 'text/html');
-        const root = doc.body.firstElementChild;
-        if (!root) return '';
-
-        const cleanElement = (el) => {
-            const children = Array.from(el.childNodes);
-            for (const node of children) {
-                if (node.nodeType === 8) {
-                    node.remove();
-                    continue;
-                }
-                if (node.nodeType === 1) {
-                    const tag = node.tagName.toUpperCase();
-                    if (DROP_LUMI_CONTENT_TAGS.has(tag)) {
-                        node.remove();
-                        continue;
-                    }
-                    const isSvgTag = ALLOWED_LUMI_SVG_TAGS.has(tag);
-                    if (!ALLOWED_LUMI_TAGS.has(tag) && !isSvgTag) {
-                        const textReplacement = doc.createTextNode(node.textContent || '');
-                        node.replaceWith(textReplacement);
-                        continue;
-                    }
-                    const attrs = Array.from(node.attributes);
-                    for (const attr of attrs) {
-                        const name = attr.name.toLowerCase();
-                        const val = String(attr.value || '');
-                        if (name === 'style' && val.length <= 400 && !UNSAFE_LUMI_STYLE_RE.test(val)) {
-                            continue;
-                        }
-                        if (name === 'class' && val.length <= 120 && !BLOCKED_LUMI_CLASS_RE.test(val)) {
-                            continue;
-                        }
-                        if (isSvgTag && ALLOWED_LUMI_SVG_ATTRS.has(name) && val.length <= 400 && !/[<>]/.test(val)) {
-                            continue;
-                        }
-                        node.removeAttribute(attr.name);
-                    }
-                    cleanElement(node);
-                }
-            }
-        };
-
-        cleanElement(root);
-        return root.innerHTML;
+        return typeof esc === 'function' ? esc(rawHtml) : String(rawHtml ?? '');
     };
 
     // ============================================================
@@ -4690,11 +3345,96 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         lastActivityAt: 0
     };
 
+    const createEmptyConversationalAnchors = () => ({
+        dataFingerprint: '',
+        subjectFamily: null,
+        primaryAccountId: null,
+        mostExpensiveDebtId: null,
+        smallestDebtId: null,
+        focusedCategory: null,
+        parentTotalAmount: null,
+        parentMonthId: null,
+        activeScenario: null,
+        shownInsightTopics: new Set()
+    });
+
+    let lumiAnchors = createEmptyConversationalAnchors();
+
+    const resetLumiConversationalAnchors = () => {
+        lumiAnchors = createEmptyConversationalAnchors();
+    };
+
     const resetLumiContextOnly = () => {
         lumiMemory.activeIntent = null;
         lumiMemory.activeFamily = null;
         lumiMemory.slots = {};
         lumiMemory.pendingDisambiguation = null;
+        resetLumiConversationalAnchors();
+        globalThis.LumiMemoryCore?.clearAll?.();
+        globalThis.LumiDraftCore?.clearDrafts?.();
+        globalThis.LumiPlannerCore?.clearPendingAliases?.();
+    };
+
+    const syncLumiMemoryWithDataState = (data, currentFp) => {
+        if (!lumiAnchors.dataFingerprint) {
+            lumiAnchors.dataFingerprint = currentFp;
+            return;
+        }
+        if (lumiAnchors.dataFingerprint !== currentFp) {
+            const validAccIds = new Set([
+                ...(data?.customAccounts || []).map((a) => String(a.id)),
+                ...(data?.pockets || []).map((p) => String(p.id))
+            ]);
+            if (lumiMemory?.slots?.cuentaOCard && !validAccIds.has(String(lumiMemory.slots.cuentaOCard.id))) {
+                delete lumiMemory.slots.cuentaOCard;
+            }
+            if (lumiAnchors.primaryAccountId && !validAccIds.has(String(lumiAnchors.primaryAccountId))) {
+                lumiAnchors.primaryAccountId = null;
+            }
+            lumiAnchors.mostExpensiveDebtId = null;
+            lumiAnchors.smallestDebtId = null;
+            lumiAnchors.parentTotalAmount = null;
+            lumiAnchors.dataFingerprint = currentFp;
+        }
+    };
+
+    const resolveAnaphoricEntities = (rawNorm, currentEntities, data) => {
+        const resolved = {
+            ...(currentEntities || {}),
+            confidence: { ...(currentEntities?.confidence || {}) },
+            ambiguities: { ...(currentEntities?.ambiguities || {}) }
+        };
+        const accounts = Array.isArray(data?.customAccounts) ? data.customAccounts : [];
+
+        if (!resolved.cuentaOCard) {
+            let targetId = null;
+            if (/\b(la\s+mas\s+(?:costosa|cara)|la\s+de\s+(?:mas|mayor)\s+(?:interes|intereses|tasa))\b/.test(rawNorm)) {
+                targetId = lumiAnchors.mostExpensiveDebtId;
+            } else if (/\b(la\s+mas\s+(?:pequena|bajita)|la\s+de\s+menor\s+saldo)\b/.test(rawNorm)) {
+                targetId = lumiAnchors.smallestDebtId;
+            } else if (/\b(esa\s+(?:tarjeta|cuenta|deuda|obligacion)|ahi\s+mismo|a\s+esa)\b/.test(rawNorm)) {
+                targetId = lumiAnchors.primaryAccountId || lumiMemory?.slots?.cuentaOCard?.id || null;
+            }
+            if (targetId) {
+                const found = accounts.find((a) => String(a.id) === String(targetId));
+                if (found) {
+                    resolved.cuentaOCard = {
+                        id: found.id,
+                        name: cleanRawLabel(found.name),
+                        category: found.category,
+                        viaAnaphora: true
+                    };
+                    resolved.confidence.cuentaOCard = 0.92;
+                }
+            }
+        }
+
+        if (!resolved.categoria && /\b(esa\s+categoria|ese\s+rubro)\b/.test(rawNorm) && lumiAnchors.focusedCategory?.name) {
+            resolved.categoria = { ...lumiAnchors.focusedCategory };
+            resolved.confidence.categoria = 0.9;
+        }
+
+        return resolved;
     };
 
     const clearLumiSession = () => {
@@ -4774,8 +3514,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             const hasFresh = hasEntityValue(key, freshEntities[key]);
             const hasPrev = hasEntityValue(key, prevSlots[key]);
             if (hasFresh) {
-                if (hasPrev) modifiedKeys.push(key);
-                else modifiedKeys.push(key);
+                modifiedKeys.push(key);
             } else if (hasPrev) {
                 merged[key] = cloneEntityValue(prevSlots[key]);
                 merged.confidence[key] = 0.85;
@@ -4783,7 +3522,6 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             }
         });
 
-        // Resolución de contradicciones explícitas entre turno actual y entidades heredadas
         if (freshEntities.sinInteres === true || freshEntities.cuotas === 1) {
             merged.tasa = null;
         }
@@ -4834,7 +3572,6 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             }) || null;
         }
 
-        // Si el usuario no eligió ninguna opción, soltar la desambiguación y procesar normalmente
         lumiMemory.pendingDisambiguation = null;
         if (!chosen) return null;
 
@@ -4870,22 +3607,871 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         return null;
     };
 
-    const buildQuickOptionsFromResult = (result) => {
-        if (!result?.needsDisambiguation || !Array.isArray(result.needsDisambiguation.options)) return [];
-        const { kind, options } = result.needsDisambiguation;
-        return options.slice(0, 4).map((opt, idx) => {
-            const label = String(opt.label || opt.name || `Opción ${idx + 1}`).trim();
-            return {
-                label,
-                query: kind === 'intent' ? String(idx + 1) : label
-            };
+    const isArchivedHistoricalMonth = (targetMonthOrYear, dataFp, data = null) => {
+        const rawStr = String(targetMonthOrYear || '').trim();
+        const mYear = rawStr.match(/^(20\d{2})(?:-\d{2})?$/);
+        if (!mYear) return false;
+        const targetYear = parseInt(mYear[1], 10);
+        const parts = String(dataFp || '').split(':');
+        const archPart = parts[5] || '';
+        if (!archPart) return false;
+        const archivedSet = new Set(
+            archPart.split(',').map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n) && n > 0)
+        );
+        if (archivedSet.size === 0) return false;
+
+        // Si existe Saldo Consolidado Cierre YYYY activo para ese ano, el detalle vive en IndexedDB
+        // (incluso si archiveYearData conservo compras a cuotas abiertas de ese ano en localStorage).
+        if (archivedSet.has(targetYear)) return true;
+
+        const maxArchived = Math.max(...archivedSet);
+        if (targetYear < maxArchived) {
+            const txs = Array.isArray(data?.transactions) ? data.transactions : [];
+            const hasRestoredCashflow = txs.some((t) =>
+                t && !t.isDeleted && !t.isAdjustment && !(Number(t.installments) > 1) && txMonthId(t).startsWith(`${targetYear}-`)
+            );
+            return !hasRestoredCashflow;
+        }
+        return false;
+    };
+
+    const getPreviousMonthIdShared = (monthIdStr) => {
+        const [y, m] = String(monthIdStr || '').split('-').map(Number);
+        if (!y || !m) return monthIdStr;
+        const prev = new Date(y, m - 2, 1);
+        return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const computeMonthTotalBudgetLimit = (data, targetMonthId) => {
+        const [yrStr, mStr] = String(targetMonthId || '').split('-');
+        const yr = parseInt(yrStr, 10) || new Date().getFullYear();
+        const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
+        if (typeof getEffectiveMonthlyBudgetCap === 'function') {
+            const eff = Number(getEffectiveMonthlyBudgetCap(targetMonthId));
+            if (Number.isFinite(eff) && eff > 0) return r2(eff);
+        }
+        let sum = 0;
+        (data?.categories?.expense || []).forEach((c) => {
+            if (!c || c.isArchived) return;
+            if (typeof getCategoryLimitForMonth === 'function') {
+                sum = r2(sum + r2(getCategoryLimitForMonth(c, mIdx, yr) || 0));
+            }
         });
+        return sum;
+    };
+
+    const computeNetExpensesByCategoryForMonth = (data, targetMonthId, exclusions = null, fp = null) => {
+        if (globalThis.LumiMemoryCore?.getMonthlyExpenseBreakdown) {
+            return globalThis.LumiMemoryCore.getMonthlyExpenseBreakdown(data, targetMonthId, fp, exclusions);
+        }
+        const byCat = new Map();
+        let rawTot = 0;
+        let refundsTot = 0;
+        (data?.transactions || []).forEach((t) => {
+            if (!t || t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || t.status === 'pending') return;
+            if (txMonthId(t) !== targetMonthId) return;
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+            const amt = r2(t.amount);
+            if (t.type === 'expense') {
+                const rawName = String(t.category || 'Otros');
+                const clean = cleanRawLabel(rawName);
+                const cur = byCat.get(clean) || { rawName, cleanName: clean, spent: 0 };
+                cur.spent = r2(cur.spent + amt);
+                byCat.set(clean, cur);
+                rawTot = r2(rawTot + amt);
+            } else if (isRefundTx(t)) {
+                refundsTot = r2(refundsTot + amt);
+                if (t.refundCategory) {
+                    const rc = cleanRawLabel(t.refundCategory);
+                    if (byCat.has(rc)) {
+                        const cur = byCat.get(rc);
+                        cur.spent = Math.max(0, r2(cur.spent - amt));
+                    }
+                }
+            }
+        });
+        return {
+            totalNet: Math.max(0, r2(rawTot - refundsTot)),
+            items: Array.from(byCat.values()).filter((x) => x.spent > 0).sort((a, b) => b.spent - a.spent)
+        };
+    };
+
+    const refreshConversationalDebtAnchors = (ctx, cardsOnly = false) => {
+        const liabs = (ctx.data?.customAccounts || []).filter((a) => {
+            const matchType = cardsOnly ? a.category === 'credit_card' : (a.category === 'credit_card' || a.category === 'debt');
+            return matchType && r2(ctx.balances?.[a.id] || 0) > 0;
+        });
+        if (liabs.length === 0) return;
+        const byRate = [...liabs].sort((a, b) =>
+            getDebtMonthlyRateDecShared(b) - getDebtMonthlyRateDecShared(a) ||
+            Math.abs(ctx.balances[b.id] || 0) - Math.abs(ctx.balances[a.id] || 0)
+        );
+        const bySmall = [...liabs].sort((a, b) => Math.abs(ctx.balances[a.id] || 0) - Math.abs(ctx.balances[b.id] || 0));
+        lumiAnchors.mostExpensiveDebtId = byRate[0]?.id || null;
+        lumiAnchors.smallestDebtId = bySmall[0]?.id || null;
+        if (liabs.length === 1) lumiAnchors.primaryAccountId = liabs[0].id;
+    };
+
+    const tryResolveCopilotReasoning = (ctx, sessionCtx) => {
+        const q = ctx.canonicalQ || ctx.q;
+        const curMonthId = ctx.monthId;
+        const reqMonthId = ctx.targetMonthId || curMonthId;
+
+        const archProbe = ctx.entities?.mesOAnio?.monthId || (ctx.entities?.mesOAnio?.year ? String(ctx.entities.mesOAnio.year) : "");
+        if (archProbe && isArchivedHistoricalMonth(archProbe, ctx.dataFingerprint, ctx.data)) {
+            return {
+                title: `Periodo archivado (${esc(ctx.entities.mesOAnio.label)})`,
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Los movimientos detallados de <b>${esc(ctx.entities.mesOAnio.label)}</b> están consolidados en tu archivo histórico comprimido de Lumen. Para no entregarte una cifra incompleta en cero, revísalos desde el historial de movimientos.`,
+                intentId: 'H-ARCHIVE-GUARD',
+                confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA,
+                actions: [{ cmd: 'openHistoryFilterFlow', args: ['all'], label: 'Abrir historial', icon: 'receipt', variant: 'primary' }]
+            };
+        }
+
+        if (lumiAnchors.activeScenario && ctx.qTokens.length <= 9 && /\b(?:como\s+quedaria\s+(?:mi\s+|el\s+)?presupuesto|cuanto\s+(?:tendria|acumularia|reuniria)\s+en\s+(?:un\s+ano|12\s+meses|seis\s+meses|6\s+meses)|en\s+(?:un\s+ano|12\s+meses)\s+cuanto\s+(?:tendria|ahorraria))\b/.test(q)) {
+            const sc = lumiAnchors.activeScenario;
+            if (/presupuesto/.test(q)) {
+                const totalLim = computeMonthTotalBudgetLimit(ctx.data, sc.monthId || curMonthId);
+                const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(sc.monthId || curMonthId, false) : { exp: sc.baseSpend || 0 };
+                const curTotalExp = r2(flow.exp || sc.baseSpend || 0);
+                const newTotalExp = Math.max(0, r2(curTotalExp - (sc.monthlyDelta || 0)));
+                if (totalLim <= 0) {
+                    return {
+                        title: 'Impacto del escenario en tu gasto mensual',
+                        answer: `<span style="color:var(--accent);">${SVG.info}</span> <b>[Simulación hipotética]</b> Tu gasto total del periodo pasaría de <b>${fmt(curTotalExp)}</b> a <b>${fmt(newTotalExp)}</b>. Define límites en la pestaña Presupuesto si quieres medir además el porcentaje de cupo libre.`,
+                        intentId: 'H-SIM-FOLLOWUP',
+                        copilotMeta: { family: 'simulacion', inheritableEntities: ['categoria', 'mesOAnio'] },
+                        actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'sliders', variant: 'primary' }]
+                    };
+                }
+                const oldPct = Math.round((curTotalExp / totalLim) * 100);
+                const newPct = Math.round((newTotalExp / totalLim) * 100);
+                const rem = r2(totalLim - newTotalExp);
+                return {
+                    title: 'Tu presupuesto bajo este escenario',
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Simulación hipotética — no modifica tus registros]</b><br>Frente a tu presupuesto del mes (${fmt(totalLim)}), la ejecución pasaría del <b>${oldPct}%</b> al <b>${newPct}%</b> (${rem >= 0 ? `dejándote <strong style="color:var(--positive);">${fmt(rem)}</strong> de cupo disponible` : `reduciendo el sobregiro a <strong style="color:var(--negative);">${fmt(Math.abs(rem))}</strong>`}).`,
+                    intentId: 'H-SIM-FOLLOWUP',
+                    copilotMeta: { family: 'simulacion', inheritableEntities: ['categoria', 'mesOAnio'] },
+                    actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'sliders', variant: 'primary' }]
+                };
+            }
+            const horizonMonths = /seis|6/.test(q) ? 6 : 12;
+            const monthlySave = Math.max(0, r2(sc.monthlyDelta || sc.monthlyContribution || 0));
+            if (monthlySave > 0) {
+                const principal = r2(monthlySave * horizonMonths);
+                const remSummary = typeof getRemuneratedPortfolioSummary === 'function' ? getRemuneratedPortfolioSummary(ctx.balances) : null;
+                let yieldNote = '';
+                if (remSummary && remSummary.avgRateEA > 0) {
+                    const mRate = Math.pow(1 + remSummary.avgRateEA / 100, 1 / 12) - 1;
+                    let fv = 0;
+                    for (let i = 0; i < horizonMonths; i++) fv = (fv + monthlySave) * (1 + mRate);
+                    const estGain = Math.max(0, r2(fv - principal));
+                    if (estGain >= 1000) {
+                        yieldNote = `<br>• En tu cuenta remunerada actual (<b>${String(r2(remSummary.avgRateEA)).replace('.', ',')}% E.A.</b> prom.): sumarías aprox. <strong style="color:var(--positive);">+${fmt(estGain)}</strong> brutos en rendimientos.`;
+                    }
+                }
+                return {
+                    title: `Proyección a ${horizonMonths} meses del escenario`,
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Simulación hipotética]</b> Manteniendo ese ahorro de <b>${fmt(monthlySave)}/mes</b> durante <b>${horizonMonths} meses</b>:<br><br>• Capital acumulado puro: <strong style="color:var(--positive);">${fmt(principal)}</strong>${yieldNote}`,
+                    intentId: 'H-SIM-FOLLOWUP',
+                    copilotMeta: { family: 'simulacion', inheritableEntities: ['monto'] },
+                    actions: [{ cmd: 'openSavingsCalcFlow', args: [], label: 'Calculadora ahorro', icon: 'trending-up', variant: 'primary' }]
+                };
+            }
+        }
+
+        if (/\b(cual\s+(?:tarjeta\s+|deuda\s+)?(?:tiene|cobra|paga)\s+(?:mas|mayor)\s+(?:interes|intereses|tasa)|deuda\s+mas\s+(?:costosa|cara)|que\s+(?:tarjeta|deuda)\s+deberia\s+priorizar)\b/.test(q)) {
+            const filterCardsOnly = /\btarjetas?\b/.test(q) || ((sessionCtx?.activeIntent === 'H-52' || lumiAnchors.subjectFamily === 'credit_card') && !/\b(prestamos?|deudas?|creditos?)\b/.test(q));
+            const liabs = (ctx.data?.customAccounts || []).filter((a) => {
+                const isTarget = filterCardsOnly ? a.category === 'credit_card' : (a.category === 'credit_card' || a.category === 'debt');
+                return isTarget && r2(ctx.balances?.[a.id] || 0) > 0;
+            });
+            if (liabs.length === 0) {
+                return {
+                    title: 'Sin obligaciones con saldo pendiente',
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Actualmente no registras ${filterCardsOnly ? 'tarjetas de crédito' : 'tarjetas ni préstamos'} con saldo pendiente.`,
+                    intentId: 'H-DEBT-COSTLIEST',
+                    copilotMeta: { family: filterCardsOnly ? 'tarjetas' : 'deudas', inheritableEntities: ['cuentaOCard'] }
+                };
+            }
+            const withRates = liabs.filter((a) => getDebtMonthlyRateDecShared(a) > 0);
+            if (withRates.length === 0) {
+                return {
+                    title: 'Falta configurar la tasa de interés',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Tienes <b>${plural(liabs.length, 'obligación activa', 'obligaciones activas')}</b>, pero aún no tienen tasa (% E.A. o % M.V.) registrada. Edita el producto en tus cuentas para calcular con exactitud cuál tiene mayor costo financiero.`,
+                    intentId: 'H-DEBT-COSTLIEST',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA,
+                    copilotMeta: { family: filterCardsOnly ? 'tarjetas' : 'deudas', inheritableEntities: ['cuentaOCard'] },
+                    actions: [{ cmd: filterCardsOnly ? 'openCardsOverviewFlow' : 'openDebtsOverviewFlow', args: [], label: filterCardsOnly ? 'Ver tarjetas' : 'Ver deudas', icon: 'card', variant: 'primary' }]
+                };
+            }
+            refreshConversationalDebtAnchors(ctx, filterCardsOnly);
+            const sorted = [...withRates].sort((a, b) => getDebtMonthlyRateDecShared(b) - getDebtMonthlyRateDecShared(a));
+            const top = sorted[0];
+            const isCard = top.category === 'credit_card';
+            const rawRate = isCard ? top.rate : top.debtRate;
+            const rawType = String(isCard ? (top.rateType || 'monthly') : (top.debtRateType || 'monthly')).toLowerCase();
+            const rateLabel = `${String(r2(rawRate)).replace('.', ',')}% ${(rawType === 'annual' || rawType === 'ea') ? 'E.A.' : 'M.V.'}`;
+            const topBal = Math.abs(r2(ctx.balances[top.id] || 0));
+            const estMonthlyInt = r2(topBal * getDebtMonthlyRateDecShared(top));
+
+            lumiAnchors.subjectFamily = filterCardsOnly ? 'credit_card' : 'debt';
+            lumiAnchors.primaryAccountId = top.id;
+            lumiAnchors.mostExpensiveDebtId = top.id;
+
+            const topName = cleanLabel(top.name);
+            return {
+                title: `Mayor costo financiero: ${topName}`,
+                answer: `<span style="color:var(--accent);">${SVG.card}</span> <b>[Cálculo sobre tus registros]</b> La obligación que más intereses genera por peso adeudado es <b>${topName}</b>:<br><br>• <b>Tasa configurada:</b> ${esc(rateLabel)}<br>• <b>Saldo actual:</b> <strong style="color:var(--negative);">${fmt(topBal)}</strong><br>• <b>Interés mensual estimado sobre saldo:</b> ${fmt(estMonthlyInt)}/mes${renderTip('Bajo el método Avalancha, destinar cualquier abono extra a esta obligación es lo que más intereses te ahorra.')}`,
+                intentId: 'H-DEBT-COSTLIEST',
+                copilotMeta: { family: filterCardsOnly ? 'tarjetas' : 'deudas', inheritableEntities: ['cuentaOCard'] },
+                quickOptions: ['¿Y si abono $ 300.000 a la más costosa?', '¿Cuánto tiempo tardaría en salir de mis deudas?'],
+                actions: [
+                    { cmd: 'openDebtPlannerFlow', args: [], label: 'Plan de deudas', icon: 'scale', variant: 'primary' },
+                    { cmd: filterCardsOnly ? 'openCardsOverviewFlow' : 'openDebtsOverviewFlow', args: [], label: filterCardsOnly ? 'Ver tarjetas' : 'Ver deudas', icon: 'card', variant: 'secondary' }
+                ]
+            };
+        }
+
+        if (/\b(cuanto\s+(?:estoy\s+pagando|pago|se\s+me\s+va)\s+en\s+intereses)\b/.test(q) && !/\b(gano|rentan|remunerad|cdt)\b/.test(q)) {
+            const liabs = (ctx.data?.customAccounts || []).filter((a) => (a.category === 'credit_card' || a.category === 'debt') && r2(ctx.balances?.[a.id] || 0) > 0);
+            if (liabs.length === 0) {
+                return {
+                    title: 'Sin carga de intereses activa',
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> No tienes deudas ni tarjetas con saldo pendiente generando intereses.`,
+                    intentId: 'H-DEBT-INTEREST-PAID'
+                };
+            }
+            let estMonthlyBurn = 0;
+            let unconfiguredCount = 0;
+            const breakdown = [];
+            liabs.forEach((a) => {
+                const bal = Math.abs(r2(ctx.balances[a.id] || 0));
+                const mRate = getDebtMonthlyRateDecShared(a);
+                if (mRate <= 0) { unconfiguredCount++; return; }
+                const mInt = r2(bal * mRate);
+                if (mInt > 0) {
+                    estMonthlyBurn = r2(estMonthlyBurn + mInt);
+                    breakdown.push({ name: cleanLabel(a.name), mInt });
+                }
+            });
+            breakdown.sort((a, b) => b.mInt - a.mInt);
+            const topRows = breakdown.slice(0, 3).map((b) => `• <b>${b.name}</b>: ~${fmt(b.mInt)}/mes`).join('<br>');
+            const missingNote = unconfiguredCount > 0 ? `<br><br><i>Nota: ${plural(unconfiguredCount, 'obligación activa no tiene', 'obligaciones activas no tienen')} tasa registrada (o está a 0%), por lo que no suma intereses aquí.</i>` : '';
+            return {
+                title: 'Carga mensual estimada en intereses',
+                answer: `<span style="color:#d97706;">${SVG.info}</span> <b>[Cálculo sobre saldos y tasas actuales]</b> Tus obligaciones con tasa activa generan alrededor de <strong style="color:var(--negative);">${fmt(estMonthlyBurn)}/mes</strong> en intereses corrientes (${fmt(r2(estMonthlyBurn * 12))} proyectados a 12 meses a saldo constante):${topRows ? `<br><br>${topRows}` : ''}${missingNote}`,
+                intentId: 'H-DEBT-INTEREST-PAID',
+                copilotMeta: { family: 'deudas', inheritableEntities: ['cuentaOCard'] },
+                quickOptions: ['¿Cuál es mi deuda más costosa?', '¿Cuánto tiempo tardaría en salir de mis deudas?'],
+                actions: [{ cmd: 'openDebtPlannerFlow', args: [], label: 'Reducir intereses', icon: 'scale', variant: 'primary' }]
+            };
+        }
+
+        if (/\b(cuanto\s+(?:tiempo\s+)?(?:tardaria|demoraria|me\s+falta)\s+(?:en|para)\s+(?:salir\s+de\s+(?:mis\s+)?deudas|pagar\s+(?:mis\s+)?deudas)|cuando\s+saldria\s+de\s+deudas)\b/.test(q)) {
+            if (typeof computeDebtPlannerSimulation !== 'function') return null;
+            const extra = ctx.extAmt > 0 ? r2(ctx.extAmt) : 0;
+            const sim = computeDebtPlannerSimulation({ monthId: curMonthId, strategy: 'avalanche', extraMonthly: extra, primaMode: 'none' });
+            if (!sim || !Array.isArray(sim.activeDebts) || sim.activeDebts.length === 0) {
+                return {
+                    title: 'Libre de deudas registradas',
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> No tienes préstamos ni tarjetas con saldo pendiente en este momento.`,
+                    intentId: 'H-DEBT-FREEDOM'
+                };
+            }
+            const res = sim.optRes;
+            if (!res || res.isUnpayable) {
+                return {
+                    title: 'Atención: cuotas por debajo del interés mensual',
+                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> <b>[Proyección de amortización]</b> Con los pagos mínimos actuales, al menos una obligación genera más intereses y cargos mensuales que lo abonado, impidiendo amortizar el capital. Abre el Planificador de Deudas o evalúa una compra de cartera.`,
+                    intentId: 'H-DEBT-FREEDOM',
+                    actions: [{ cmd: 'openDebtPlannerFlow', args: [], label: 'Abrir planificador', icon: 'scale', variant: 'primary' }]
+                };
+            }
+            const years = Math.floor(res.months / 12);
+            const remM = res.months % 12;
+            const spanTxt = years > 0
+                ? `${plural(years, 'año', 'años')}${remM > 0 ? ` y ${plural(remM, 'mes', 'meses')}` : ''}`
+                : plural(res.months, 'mes', 'meses');
+            const extraNote = extra > 0 ? ` sumando un abono extra de <b>${fmt(extra)}/mes</b>` : ' manteniendo tus cuotas actuales y redirigiendo cupos liberados (efecto Avalancha)';
+            lumiAnchors.subjectFamily = 'debt';
+            refreshConversationalDebtAnchors(ctx, false);
+            return {
+                title: `Horizonte estimado: ${spanTxt}`,
+                answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Proyección matemática Avalancha]</b> Para tus <b>${plural(sim.activeDebts.length, 'obligación activa', 'obligaciones activas')}</b>${extraNote}:<br><br>• <b>Tiempo estimado:</b> <b>${spanTxt}</b> (${res.months} meses)<br>• <b>Intereses y cargos proyectados:</b> <strong style="color:var(--negative);">${fmt(res.interest)}</strong>`,
+                intentId: 'H-DEBT-FREEDOM',
+                copilotMeta: { family: 'deudas', inheritableEntities: ['monto'] },
+                quickOptions: ['¿Cuál es mi deuda más costosa?', '¿Y si abono $ 200.000 a la más costosa?'],
+                actions: [{ cmd: 'openDebtPlannerFlow', args: [], label: 'Plan de deudas', icon: 'scale', variant: 'primary' }]
+            };
+        }
+
+        const asksDebtPayments = /\bcuanto\s+(?:pague|abone)\s+(?:a\s+|en\s+)?(?:mis\s+)?(?:tarjetas?|deudas?|creditos?|prestamos?)\b/.test(q) ||
+            ((lumiAnchors.subjectFamily === 'credit_card' || lumiAnchors.subjectFamily === 'debt') &&
+             /^(?:y\s+)?cuanto\s+(?:les\s+|le\s+)?(?:pague|abone)\b/.test(q) &&
+             !ctx.entities?.categoria);
+        if (asksDebtPayments) {
+            const cardsOnly = /\btarjetas?\b/.test(q) || (lumiAnchors.subjectFamily === 'credit_card' && !/\b(deudas?|prestamos?)\b/.test(q));
+            const liabMap = new Map();
+            (ctx.data?.customAccounts || []).forEach((a) => {
+                if (cardsOnly ? a.category === 'credit_card' : (a.category === 'credit_card' || a.category === 'debt')) {
+                    liabMap.set(String(a.id), cleanLabel(a.name));
+                }
+            });
+            const specificAcc = ctx.entities?.cuentaOCard && liabMap.has(String(ctx.entities.cuentaOCard.id))
+                ? String(ctx.entities.cuentaOCard.id)
+                : null;
+            let totalPaid = 0;
+            const byDest = new Map();
+            (ctx.data?.transactions || []).forEach((t) => {
+                if (!t || t.isDeleted || t.isAdjustment || t.status === 'pending' || txMonthId(t) !== reqMonthId) return;
+                if (t.type === 'transfer' && liabMap.has(String(t.toAccount))) {
+                    if (specificAcc && String(t.toAccount) !== specificAcc) return;
+                    const amt = r2(t.amount);
+                    totalPaid = r2(totalPaid + amt);
+                    const nm = liabMap.get(String(t.toAccount));
+                    byDest.set(nm, r2((byDest.get(nm) || 0) + amt));
+                }
+            });
+            const periodLbl = ctx.entities?.mesOAnio?.label ? esc(ctx.entities.mesOAnio.label) : esc(reqMonthId);
+            if (totalPaid <= 0) {
+                return {
+                    title: `Sin abonos registrados (${periodLbl})`,
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> No encontré transferencias de pago cerradas hacia ${specificAcc ? `<b>${liabMap.get(specificAcc)}</b>` : (cardsOnly ? 'tus tarjetas de crédito' : 'tus obligaciones')} en <b>${periodLbl}</b>.`,
+                    intentId: 'H-DEBT-LAST-PAYMENTS',
+                    copilotMeta: { family: cardsOnly ? 'tarjetas' : 'deudas', inheritableEntities: ['cuentaOCard', 'mesOAnio'] }
+                };
+            }
+            const lines = Array.from(byDest.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4)
+                .map(([nm, val]) => `• <b>${nm}</b>: ${fmt(val)}`).join('<br>');
+            return {
+                title: `Pagos a ${cardsOnly ? 'tarjetas' : 'obligaciones'} (${periodLbl})`,
+                answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Datos reales]</b> Durante <b>${periodLbl}</b> destinaste <b>${fmt(totalPaid)}</b> al pago de ${cardsOnly ? 'tarjetas' : 'obligaciones'}:${byDest.size > 1 ? `<br><br>${lines}` : ''}`,
+                intentId: 'H-DEBT-LAST-PAYMENTS',
+                copilotMeta: { family: cardsOnly ? 'tarjetas' : 'deudas', inheritableEntities: ['cuentaOCard', 'mesOAnio'] }
+            };
+        }
+
+        if (/\b(como\s+(?:estan|van|andan)\s+mis\s+finanzas|diagnostico\s+(?:de\s+mis\s+finanzas|financiero)|estoy\s+gastando\s+mas\s+de\s+lo\s+que\s+(?:gano|recibo|me\s+entra))\b/.test(q)) {
+            const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(reqMonthId, false) : { inc: 0, exp: 0, net: 0 };
+            const inc = r2(flow.inc || 0);
+            const exp = r2(flow.exp || 0);
+            const net = r2(inc - exp);
+            const safe = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(curMonthId, ctx.snap) : null;
+            const health = evalSafeFinancialHealth(curMonthId, ctx.snap, ctx.data);
+            const nw = r2(ctx.snap?.netWorth || 0);
+            const asksOverspend = /gastando\s+mas\s+de\s+lo\s+que/.test(q);
+
+            if (inc <= 0 && exp <= 0 && getLiquidAssetsTotal(ctx.data, ctx.balances) <= 0) {
+                return {
+                    title: 'Aún faltan movimientos para tu diagnóstico',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Todavía no registras ingresos ni gastos cerrados en <b>${esc(reqMonthId)}</b>. Registra tu saldo o ingreso principal para evaluar tu balance con datos reales.`,
+                    intentId: 'H-FIN-OVERVIEW',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA,
+                    actions: [{ cmd: 'openQuickTxFlow', args: ['income'], label: 'Registrar ingreso', icon: 'layers', variant: 'primary' }]
+                };
+            }
+
+            const verdictLine = net >= 0
+                ? (inc > 0
+                    ? `Tus gastos (${fmt(exp)}) están <b>por debajo</b> de tus ingresos realizados (${fmt(inc)}), dejando un superávit parcial de <strong style="color:var(--positive);">${fmt(net)}</strong> (${Math.round((net / inc) * 100)}% de margen).`
+                    : 'No registras gastos por encima de tus entradas en este corte.')
+                : `En este corte tus gastos (<strong style="color:var(--negative);">${fmt(exp)}</strong>) superan tus ingresos asentados (${fmt(inc)}) por <strong style="color:var(--negative);">${fmt(Math.abs(net))}</strong>.`;
+
+            const safeLine = safe ? `<br>• <b>Libre Seguro Hoy:</b> <strong style="color:${safe.safeToSpend > 0 ? 'var(--positive)' : '#d97706'};">${fmt(safe.safeToSpend)}</strong>` : '';
+            const healthLine = (health && !health.isNeutral) ? `<br>• <b>Salud Financiera:</b> <b>${health.scores.global}/100</b>` : '';
+            return {
+                title: asksOverspend ? (net >= 0 ? 'Vas en superávit este periodo' : 'Gastos por encima de ingresos asentados') : 'Diagnóstico de tus finanzas',
+                answer: `<span style="color:${net >= 0 ? 'var(--positive)' : 'var(--negative)'};">${net >= 0 ? SVG.ok : SVG.warn}</span> <b>[Datos reales — ${esc(reqMonthId)}]</b> ${verdictLine}<br><br>• <b>Patrimonio Neto actual:</b> <b>${fmt(nw)}</b>${safeLine}${healthLine}`,
+                intentId: 'H-FIN-OVERVIEW',
+                copilotMeta: { family: 'resumen', inheritableEntities: ['mesOAnio'] },
+                quickOptions: ['¿En qué puedo ahorrar?', '¿Qué presupuesto está próximo a agotarse?'],
+                actions: [
+                    { cmd: 'openHealthFlow', args: [], label: 'Salud financiera', icon: 'heart-pulse', variant: 'primary' },
+                    { cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'sliders', variant: 'secondary' }
+                ]
+            };
+        }
+
+        if (/\b(que\s+(?:gastos|categorias|rubros)\s+(?:aumentaron|subieron|crecieron)|en\s+que\s+gaste\s+mas\s+que\s+el\s+mes\s+pasado)\b/.test(q)) {
+            const prevMonthId = getPreviousMonthIdShared(reqMonthId);
+            if (isArchivedHistoricalMonth(prevMonthId, ctx.dataFingerprint, ctx.data)) return null;
+            const currBreak = computeNetExpensesByCategoryForMonth(ctx.data, reqMonthId);
+            const prevBreak = computeNetExpensesByCategoryForMonth(ctx.data, prevMonthId);
+            if (prevBreak.totalNet <= 0) {
+                return {
+                    title: 'Sin base del mes anterior para comparar',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> No hay gastos cerrados registrados en <b>${esc(prevMonthId)}</b> para calcular variaciones por categoría frente a <b>${esc(reqMonthId)}</b>.`,
+                    intentId: 'H-SPEND-COMPARE',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA
+                };
+            }
+            const prevMap = new Map(prevBreak.items.map((i) => [i.cleanName, i.spent]));
+            const increases = [];
+            currBreak.items.forEach((it) => {
+                const prevVal = prevMap.get(it.cleanName) || 0;
+                const diff = r2(it.spent - prevVal);
+                if (diff >= 5000) {
+                    const pct = prevVal > 0 ? Math.round((diff / prevVal) * 100) : null;
+                    increases.push({ cleanName: it.cleanName, rawName: it.rawName, curr: it.spent, prev: prevVal, diff, pct });
+                }
+            });
+            increases.sort((a, b) => b.diff - a.diff);
+            if (increases.length === 0) {
+                return {
+                    title: 'Ninguna categoría supera al mes anterior',
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Hasta hoy ningún rubro en <b>${esc(reqMonthId)}</b> supera lo gastado en <b>${esc(prevMonthId)}</b> (total actual: ${fmt(currBreak.totalNet)} vs. ${fmt(prevBreak.totalNet)} el mes previo).`,
+                    intentId: 'H-SPEND-COMPARE'
+                };
+            }
+            lumiAnchors.focusedCategory = { name: increases[0].rawName, cleanName: increases[0].cleanName, type: 'expense' };
+            const cycleNote = reqMonthId === curMonthId
+                ? ` <i>(corte al ${getCycleProgressShared(curMonthId, ctx.now).elapsedPct}% del ciclo actual)</i>`
+                : '';
+            const rows = increases.slice(0, 4).map((inc) =>
+                `• <b>${esc(inc.cleanName)}</b>: <strong style="color:var(--negative);">+${fmt(inc.diff)}</strong> (${fmt(inc.prev)} → ${fmt(inc.curr)}${inc.pct !== null ? `, +${inc.pct}%` : ', nuevo este mes'})`
+            ).join('<br>');
+            return {
+                title: `Categorías con mayor incremento (${esc(reqMonthId)})`,
+                answer: `<span style="color:#d97706;">${SVG.chart}</span> <b>[Comparativo sobre datos reales]</b> Frente a <b>${esc(prevMonthId)}</b>${cycleNote}, estos rubros registran aumento:<br><br>${rows}`,
+                intentId: 'H-SPEND-COMPARE',
+                copilotMeta: { family: 'presupuesto_gasto', inheritableEntities: ['mesOAnio'] },
+                quickOptions: [`¿Qué pasa si reduzco ${increases[0].cleanName} un 15 %?`, '¿Cómo voy con mi presupuesto?']
+            };
+        }
+
+        if (/\b(que\s+presupuesto\s+esta\s+(?:proximo\s+a\s+agotarse|por\s+(?:agotarse|acabarse)|al\s+limite|en\s+rojo)|categorias?\s+(?:por\s+agotarse|cerca\s+del\s+tope))\b/.test(q)) {
+            const [yrStr, mStr] = reqMonthId.split('-');
+            const yr = parseInt(yrStr, 10) || ctx.now.getFullYear();
+            const mIdx = Math.max(0, Math.min(11, (parseInt(mStr, 10) || 1) - 1));
+            const spendMap = new Map(computeNetExpensesByCategoryForMonth(ctx.data, reqMonthId).items.map((x) => [x.cleanName, x.spent]));
+            const alerts = [];
+            (ctx.data?.categories?.expense || []).forEach((c) => {
+                if (!c || c.isArchived || typeof getCategoryLimitForMonth !== 'function') return;
+                const lim = r2(getCategoryLimitForMonth(c, mIdx, yr) || 0);
+                if (lim <= 0) return;
+                const cl = cleanRawLabel(c.name);
+                const sp = r2(spendMap.get(cl) || 0);
+                const pct = Math.round((sp / lim) * 100);
+                if (pct >= 75) alerts.push({ rawName: c.name, cleanName: cl, lim, sp, rem: r2(lim - sp), pct });
+            });
+            alerts.sort((a, b) => b.pct - a.pct);
+            if (alerts.length === 0) {
+                return {
+                    title: 'Sin presupuestos cerca del límite',
+                    answer: `<span style="color:var(--positive);">${SVG.ok}</span> Ninguna categoría con tope asignado supera el <b>75%</b> de ejecución en <b>${esc(reqMonthId)}</b>.`,
+                    intentId: 'H-BUDGET-NEAR-LIMIT'
+                };
+            }
+            lumiAnchors.focusedCategory = { name: alerts[0].rawName, cleanName: alerts[0].cleanName, type: 'expense' };
+            const lines = alerts.slice(0, 4).map((a) =>
+                a.rem >= 0
+                    ? `• <b>${esc(a.cleanName)}</b>: <b>${a.pct}%</b> usado (quedan <strong style="color:#d97706;">${fmt(a.rem)}</strong> de ${fmt(a.lim)})`
+                    : `• <b>${esc(a.cleanName)}</b>: <strong style="color:var(--negative);">${a.pct}% excedido</strong> (+${fmt(Math.abs(a.rem))} sobre ${fmt(a.lim)})`
+            ).join('<br>');
+            return {
+                title: 'Presupuestos próximos al límite o excedidos',
+                answer: `<span style="color:#d97706;">${SVG.warn}</span> <b>[Datos reales — ${esc(reqMonthId)}]</b> Revisa especialmente estos rubros:<br><br>${lines}`,
+                intentId: 'H-BUDGET-NEAR-LIMIT',
+                copilotMeta: { family: 'presupuesto_gasto', inheritableEntities: ['categoria', 'mesOAnio'] },
+                actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ajustar presupuesto', icon: 'sliders', variant: 'primary' }]
+            };
+        }
+
+        if (/\b(que\s+pasa\s+si\s+(?:aumento|subo|amplio)\s+(?:mi\s+|el\s+)?presupuesto)\b/.test(q) && ctx.entities?.categoria) {
+            const cat = ctx.entities.categoria;
+            const info = typeof getRemainingBudgetForSelection === 'function'
+                ? getRemainingBudgetForSelection('expense', cat.name, 'General', reqMonthId)
+                : null;
+            const safe = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(curMonthId, ctx.snap) : null;
+            const curLim = r2(info?.totalLimit || 0);
+            const delta = ctx.extAmt > 0
+                ? r2(ctx.extAmt)
+                : (ctx.deltaSpec?.pct > 0 && curLim > 0 ? r2(curLim * (ctx.deltaSpec.pct / 100)) : 0);
+            if (delta <= 0) {
+                return {
+                    title: `Simular aumento en ${esc(cat.cleanName)}`,
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Actualmente el tope de <b>${esc(cat.cleanName)}</b> es <b>${fmt(curLim)}</b> (gastado: ${fmt(info?.spent || 0)}). Indícame en cuánto deseas simular el aumento (ej. <i>"¿Qué pasa si aumento mi presupuesto de ${esc(cat.cleanName)} en $ 150.000?"</i>) para calcular cómo impacta tu Libre Seguro Hoy.`,
+                    intentId: 'H-SIM-BUDGET-UP',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA
+                };
+            }
+            const newLim = r2(curLim + delta);
+            const safeBefore = safe ? r2(safe.safeToSpend) : null;
+            const safeAfter = safeBefore !== null ? Math.max(0, r2(safeBefore - delta)) : null;
+            return {
+                title: `Simulación de tope en ${esc(cat.cleanName)}`,
+                answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Simulación hipotética — no modifica tu presupuesto]</b><br>Si amplías <b>${esc(cat.cleanName)}</b> en <b>+${fmt(delta)}</b>:<br><br>• <b>Nuevo tope mensual:</b> ${fmt(curLim)} → <b>${fmt(newLim)}</b>${safeBefore !== null ? `<br>• <b>Efecto en Libre Seguro Hoy:</b> reservar ese cupo adicional ajusta tu disponible libre de ${fmt(safeBefore)} a <strong style="color:${safeBefore >= delta ? 'var(--positive)' : '#d97706'};">${fmt(safeAfter)}</strong>.` : ''}`,
+                intentId: 'H-SIM-BUDGET-UP',
+                copilotMeta: { family: 'simulacion', inheritableEntities: ['categoria', 'monto'] },
+                actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ir a presupuesto', icon: 'sliders', variant: 'primary' }]
+            };
+        }
+
+        if (/\b(en\s+que\s+puedo\s+ahorrar|donde\s+puedo\s+(?:ahorrar|recortar\s+gastos))\b/.test(q)) {
+            const leaks = typeof evaluateExpenseLeaks90d === 'function' ? evaluateExpenseLeaks90d({ monthId: curMonthId }) : null;
+            const breakCurr = computeNetExpensesByCategoryForMonth(ctx.data, curMonthId);
+            const lines = [];
+            if (leaks && Array.isArray(leaks.actionableItems) && leaks.actionableItems.length > 0) {
+                leaks.actionableItems.slice(0, 3).forEach((it) => {
+                    const lbl = esc(it.title || it.label || 'Fuga detectada');
+                    const saveM = r2(it.freeableMonthly || it.monthlyAmount || 0);
+                    if (saveM > 0) lines.push(`• <b>${lbl}</b>: potencial liberable de <strong style="color:var(--positive);">~${fmt(saveM)}/mes</strong>`);
+                });
+            }
+            if (lines.length === 0 && breakCurr.items.length > 0) {
+                breakCurr.items.slice(0, 2).forEach((cat) => {
+                    const cut15 = r2(cat.spent * 0.15);
+                    lines.push(`• <b>${esc(cat.cleanName)}</b> (${fmt(cat.spent)} este mes): un ajuste del 15% liberaría <strong style="color:var(--positive);">${fmt(cut15)}/mes</strong>`);
+                });
+                lumiAnchors.focusedCategory = { name: breakCurr.items[0].rawName, cleanName: breakCurr.items[0].cleanName, type: 'expense' };
+            }
+            if (lines.length === 0) {
+                return {
+                    title: 'Sin suficientes gastos para detectar recortes',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Registra tus gastos cotidianos durante algunos días para identificar fugas reales (gasto hormiga, comisiones, suscripciones o rubros variables).`,
+                    intentId: 'H-SAVINGS-OPPORTUNITY',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA
+                };
+            }
+            return {
+                title: 'Oportunidades concretas de ahorro',
+                answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Análisis sobre tu historial real]</b> Aquí están las fuentes más claras para liberar flujo mensual:<br><br>${lines.join('<br>')}`,
+                intentId: 'H-SAVINGS-OPPORTUNITY',
+                copilotMeta: { family: 'presupuesto_gasto', inheritableEntities: ['categoria'] },
+                quickOptions: ['¿Qué pasa si reduzco mis gastos un 15 %?', '¿Qué gastos aumentaron respecto al mes pasado?'],
+                actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'sliders', variant: 'primary' }]
+            };
+        }
+
+        const horizonSaveMatch = q.match(/\bcuanto\s+podria\s+ahorrar\s+(?:en|durante)\s+(?:los\s+)?proximos\s+(\d+|seis|doce|tres)\s+meses\b/);
+        if (horizonSaveMatch || /\bcuanto\s+podria\s+ahorrar\s+(?:en|durante)\s+un\s+ano\b/.test(q)) {
+            const wordMap = { tres: 3, seis: 6, doce: 12 };
+            const rawN = horizonSaveMatch ? horizonSaveMatch[1] : '12';
+            const nMonths = Math.max(1, Math.min(60, wordMap[rawN] || parseInt(rawN, 10) || 6));
+            const [sy, sm] = curMonthId.split('-').map(Number);
+            const targetDt = new Date(sy, (sm - 1) + nMonths, 1);
+            const futureMonthId = `${targetDt.getFullYear()}-${String(targetDt.getMonth() + 1).padStart(2, '0')}`;
+            const simLiq = typeof simulateFutureLiquidity === 'function' ? simulateFutureLiquidity(curMonthId, futureMonthId, 0) : null;
+            const goal = typeof evaluateMonthlySavingsGoal === 'function' ? evaluateMonthlySavingsGoal(curMonthId) : null;
+            const flowNow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(curMonthId, false) : { inc: 0, exp: 0 };
+            const histNetMonthly = simLiq && Number.isFinite(simLiq.avgNet) && (simLiq.avgInc > 0 || simLiq.avgExp > 0)
+                ? r2(simLiq.avgNet)
+                : r2((flowNow.inc || 0) - (flowNow.exp || 0));
+
+            if (histNetMonthly <= 0 && (!goal || !goal.configured)) {
+                return {
+                    title: `Proyección de ahorro a ${nMonths} meses`,
+                    answer: `<span style="color:#d97706;">${SVG.info}</span> <b>[Proyección basada en comportamiento histórico]</b> Con tus registros actuales tu margen neto mensual estimado es <b>${fmt(histNetMonthly)}</b>. Configura tu salario/ingresos o define una Meta de Ahorro en Presupuesto para proyectar un excedente positivo.`,
+                    intentId: 'H-SAVINGS-PROJECTION',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA,
+                    actions: [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Definir meta', icon: 'sliders', variant: 'primary' }]
+                };
+            }
+            const projHist = Math.max(0, r2(histNetMonthly * nMonths));
+            const goalLine = (goal && goal.configured && goal.targetAmount > 0)
+                ? `<br>• <b>Cumpliendo tu meta configurada (${fmt(goal.targetAmount)}/mes):</b> reunirías <strong style="color:var(--positive);">${fmt(r2(goal.targetAmount * nMonths))}</strong>.`
+                : '';
+            return {
+                title: `Ahorro estimado en ${nMonths} meses`,
+                answer: `<span style="color:var(--positive);">${SVG.chart}</span> <b>[Proyección basada en comportamiento histórico]</b> A partir de tu flujo proyectado de ingresos y gastos:<br><br>• <b>Al ritmo neto estimado (${fmt(Math.max(0, histNetMonthly))}/mes):</b> acumularías aprox. <strong style="color:var(--positive);">${fmt(projHist)}</strong> en ${nMonths} meses.${goalLine}`,
+                intentId: 'H-SAVINGS-PROJECTION',
+                copilotMeta: { family: 'ahorro', inheritableEntities: [] },
+                quickOptions: ['¿En qué puedo ahorrar?', '¿Cuánto me rentan mis cuentas remuneradas?']
+            };
+        }
+
+        if (ctx.deltaSpec && ctx.deltaSpec.pct > 0 && (/\b(gastos?|presupuesto|categorias?|ahorro)\b/.test(q) || Boolean(ctx.entities?.categoria))) {
+            const catObj = ctx.entities?.categoria || null;
+            const catClean = catObj?.cleanName || null;
+            const monthBreak = computeNetExpensesByCategoryForMonth(ctx.data, reqMonthId);
+            const matchedCat = catClean
+                ? monthBreak.items.find((x) => normalizeText(x.cleanName) === normalizeText(catClean))
+                : null;
+            const baseSpend = catClean ? r2(matchedCat?.spent || 0) : r2(monthBreak.totalNet);
+
+            if (baseSpend <= 0) {
+                const scopeTxt = catClean ? `en <b>${esc(catClean)}</b>` : 'cerrados';
+                return {
+                    title: 'Sin base de gasto para simular',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> No encontré gastos ${scopeTxt} en <b>${esc(reqMonthId)}</b> sobre los cuales simular ese <b>${esc(String(ctx.deltaSpec.pct))}%</b>.`,
+                    intentId: 'H-SIM-PCT',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA
+                };
+            }
+            const factor = ctx.deltaSpec.pct / 100;
+            const monthlyDelta = r2(baseSpend * factor);
+            const projectedSpend = ctx.deltaSpec.direction === 'reduce'
+                ? Math.max(0, r2(baseSpend - monthlyDelta))
+                : r2(baseSpend + monthlyDelta);
+            const annualImpact = r2(monthlyDelta * 12);
+
+            if (catObj) lumiAnchors.focusedCategory = { ...catObj };
+            lumiAnchors.activeScenario = {
+                kind: 'expense_pct_delta',
+                category: catClean,
+                direction: ctx.deltaSpec.direction,
+                pct: ctx.deltaSpec.pct,
+                baseSpend,
+                monthlyDelta: ctx.deltaSpec.direction === 'reduce' ? monthlyDelta : -monthlyDelta,
+                projectedSpend,
+                monthId: reqMonthId
+            };
+            globalThis.LumiMemoryCore?.pushScenarioLayer?.({
+                kind: 'expense_pct_delta',
+                label: `${ctx.deltaSpec.direction === 'reduce' ? 'Reducir' : 'Aumentar'} ${catClean || 'gastos'} ${ctx.deltaSpec.pct}%`,
+                category: catClean,
+                monthlyDelta: ctx.deltaSpec.direction === 'reduce' ? monthlyDelta : -monthlyDelta,
+                monthId: reqMonthId,
+                horizonMonths: 12
+            }, false);
+
+            const scopeLabel = catClean ? ` en <b>${esc(catClean)}</b>` : ' en tus gastos del mes';
+            const effectLine = ctx.deltaSpec.direction === 'reduce'
+                ? `Ahorro mensual liberado: <strong style="color:var(--positive);">${fmt(monthlyDelta)}/mes</strong>`
+                : `Mayor salida mensual: <strong style="color:var(--negative);">+${fmt(monthlyDelta)}/mes</strong>`;
+            return {
+                title: `Simulación hipotética (${ctx.deltaSpec.direction === 'reduce' ? '-' : '+'}${ctx.deltaSpec.pct}%)`,
+                answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Simulación hipotética — no modifica tus registros]</b><br>Partiendo de tu gasto real de <b>${fmt(baseSpend)}</b>${scopeLabel}:<br><br>• <b>Nuevo gasto mensual simulado:</b> ${fmt(projectedSpend)}<br>• <b>${effectLine}</b><br>• <b>Efecto acumulado en 12 meses:</b> <b>${fmt(annualImpact)}</b>`,
+                intentId: 'H-SIM-PCT',
+                copilotMeta: { family: 'simulacion', inheritableEntities: ['categoria', 'mesOAnio'] },
+                quickOptions: ['¿Y cómo quedaría mi presupuesto?', '¿Cuánto tendría en un año?']
+            };
+        }
+
+        if (/\b(?:que\s+pasa\s+si\s+ahorro|si\s+ahorro|ahorrando)\b/.test(q) && ctx.extAmt > 0 && /\b(mensuales?|al\s+mes|cada\s+mes|quincenales?)\b/.test(q)) {
+            const isBiweekly = /quincenal/.test(q);
+            const monthlyContribution = isBiweekly ? r2(ctx.extAmt * 2) : r2(ctx.extAmt);
+            const sixMonths = r2(monthlyContribution * 6);
+            const oneYear = r2(monthlyContribution * 12);
+            const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(curMonthId, false) : null;
+            const netMargin = (flow && (flow.inc > 0 || flow.exp > 0)) ? r2((flow.inc || 0) - (flow.exp || 0)) : null;
+
+            lumiAnchors.activeScenario = {
+                kind: 'periodic_savings',
+                monthlyDelta: monthlyContribution,
+                monthlyContribution
+            };
+            globalThis.LumiMemoryCore?.pushScenarioLayer?.({
+                kind: 'periodic_savings',
+                label: `Ahorro mensual de $ ${Math.round(monthlyContribution).toLocaleString('es-CO')}`,
+                monthlyDelta: monthlyContribution,
+                monthId: curMonthId,
+                horizonMonths: 12
+            }, false);
+
+            const feasibilityNote = netMargin !== null
+                ? (netMargin >= monthlyContribution
+                    ? `<br><br><b>Contraste con tus datos reales:</b> Este mes tu margen neto va en <strong style="color:var(--positive);">${fmt(netMargin)}</strong>, por lo que el aporte cabe dentro de tu flujo actual.`
+                    : `<br><br><b>Contraste con tus datos reales:</b> Tu flujo neto actual del mes es <b>${fmt(netMargin)}</b>; para sostener ${fmt(monthlyContribution)}/mes convendría ajustar unos <b>${fmt(Math.max(0, r2(monthlyContribution - Math.max(0, netMargin))))}</b> en gastos variables.`)
+                : '';
+
+            return {
+                title: 'Simulación de ahorro constante',
+                answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Simulación hipotética — sin alterar saldos]</b> Aportando <b>${fmt(monthlyContribution)}/mes</b>:<br><br>• <b>En 6 meses:</b> <strong style="color:var(--positive);">${fmt(sixMonths)}</strong><br>• <b>En 12 meses:</b> <strong style="color:var(--positive);">${fmt(oneYear)}</strong>${feasibilityNote}`,
+                intentId: 'H-SIM-SAVINGS',
+                copilotMeta: { family: 'simulacion', inheritableEntities: ['monto'] },
+                quickOptions: ['¿Cuánto tendría en un año?', '¿En qué puedo ahorrar?'],
+                actions: [{ cmd: 'openSavingsCalcFlow', args: [], label: 'Calculadora ahorro', icon: 'trending-up', variant: 'primary' }]
+            };
+        }
+
+        if (/\b(asumir\s+una\s+(?:nueva\s+)?cuota|puedo\s+pagar\s+una\s+cuota|aguanto\s+una\s+cuota|me\s+alcanza\s+para\s+una\s+cuota)\b/.test(q) && ctx.extAmt > 0) {
+            const quota = r2(ctx.extAmt);
+            const detCap = typeof computeDetailedBorrowingCapacity === 'function'
+                ? computeDetailedBorrowingCapacity(curMonthId)
+                : (typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(curMonthId) : null);
+            const safeToday = typeof computeSafeToSpendToday === 'function' ? computeSafeToSpendToday(curMonthId, ctx.snap) : null;
+
+            if (!detCap || !(Number(detCap.baseIncome) > 0)) {
+                return {
+                    title: 'Falta conocer tus ingresos base',
+                    answer: `<span style="color:var(--accent);">${SVG.info}</span> Para validar con precisión si puedes asumir una cuota recurrente de <b>${fmt(quota)}/mes</b>, registra tus ingresos del mes o configura tu salario en <b>Perfil › Mi Salario y Proyecciones</b>.`,
+                    intentId: 'H-SIM-QUOTA-FIT',
+                    confidenceLevel: LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA,
+                    actions: [{ cmd: 'openHealthFlow', args: [], label: 'Salud financiera', icon: 'heart-pulse', variant: 'primary' }]
+                };
+            }
+            const healthyAvail = r2(Number(detCap.availableMonthlyCapacity || 0));
+            const realSafeQuota = detCap.realSafeQuota !== undefined ? r2(Number(detCap.realSafeQuota)) : healthyAvail;
+            const fitsHealthy = quota <= healthyAvail;
+            const fitsCashflow = detCap.freeCashFlow !== undefined ? quota <= r2(detCap.freeCashFlow) : fitsHealthy;
+            const ok = fitsHealthy && fitsCashflow;
+            const newUsedPct = r2(((Number(detCap.committedMonthly || 0) + quota) / detCap.baseIncome) * 100);
+            const safeNow = safeToday ? r2(safeToday.safeToSpend) : null;
+
+            return {
+                title: ok ? 'Cuota viable dentro de tu margen sano' : 'Cuota exigente para tu capacidad actual',
+                answer: `<span style="color:${ok ? 'var(--positive)' : 'var(--negative)'};">${ok ? SVG.ok : SVG.warn}</span> <b>[Simulación contra tu capacidad real — sin crear deudas]</b> Evaluando una obligación nueva de <b>${fmt(quota)}/mes</b>:<br><br>• <b>Margen de cuota saludable (${detCap.maxPct || 30}% de ${fmt(detCap.baseIncome)}):</b> <b>${fmt(Math.max(0, healthyAvail))}/mes</b> disponibles<br>• <b>Endeudamiento proyectado:</b> ${String(r2(detCap.usedPct || 0)).replace('.', ',')}% → <strong style="color:${ok ? 'var(--positive)' : 'var(--negative)'};">${String(newUsedPct).replace('.', ',')}%</strong>${safeNow !== null ? `<br>• <b>Libre Seguro Hoy actual:</b> ${fmt(safeNow)}` : ''}<br><br>${ok ? 'La cuota cabe dentro de tu tope prudente de endeudamiento y de tu flujo libre tras gastos fijos.' : `Excede tu cupo prudente por <strong style="color:var(--negative);">${fmt(Math.max(0, r2(quota - Math.max(0, realSafeQuota))))}/mes</strong>; asumirla comprimiría tu margen de liquidez.`}`,
+                intentId: 'H-SIM-QUOTA-FIT',
+                copilotMeta: { family: 'simulacion', inheritableEntities: ['monto'] },
+                actions: [
+                    { cmd: 'openHealthFlow', args: [], label: 'Salud financiera', icon: 'heart-pulse', variant: 'primary' },
+                    { cmd: 'openCreditSimulatorModal', args: [], label: 'Simular crédito', icon: 'calculator', variant: 'secondary' }
+                ]
+            };
+        }
+
+        if (lumiAnchors.subjectFamily === 'cdt' && /\b(cuando\s+vencen|vencimiento|cuanto\s+recibire)\b/.test(q)) {
+            const cdtSkill = LUMI_SKILLS.find((s) => s.id === 'H-11');
+            if (cdtSkill) {
+                const out = cdtSkill.execute(ctx);
+                if (out) return { ...out, intentId: 'H-11' };
+            }
+        }
+
+        return null;
+    };
+
+    const updateConversationalAnchorsAfterTurn = (result, ctx) => {
+        if (!result || result.needsDisambiguation) return result;
+        const id = String(result.intentId || '');
+        if (!id || id === 'H-01' || id === 'H-02' || id === 'H-56') return result;
+
+        if (!id.startsWith('H-SIM-') && !id.startsWith('H-SCENARIO-') && id !== 'H-14' && id !== 'H-15') {
+            lumiAnchors.activeScenario = null;
+        }
+
+        if (id === 'H-47') {
+            lumiAnchors.subjectFamily = 'expense_category';
+            const monthBreak = computeNetExpensesByCategoryForMonth(ctx.data, ctx.targetMonthId);
+            if (!ctx.entities?.categoria) {
+                lumiAnchors.parentTotalAmount = monthBreak.totalNet;
+                lumiAnchors.parentMonthId = ctx.targetMonthId;
+                if (monthBreak.items[0]) {
+                    lumiAnchors.focusedCategory = {
+                        name: monthBreak.items[0].rawName,
+                        cleanName: monthBreak.items[0].cleanName,
+                        type: 'expense'
+                    };
+                }
+            } else {
+                lumiAnchors.focusedCategory = { ...ctx.entities.categoria };
+                if (lumiAnchors.parentTotalAmount > 0 && lumiAnchors.parentMonthId === ctx.targetMonthId) {
+                    const catEntry = monthBreak.items.find((x) => normalizeText(x.cleanName) === normalizeText(ctx.entities.categoria.cleanName));
+                    if (catEntry && catEntry.spent > 0) {
+                        const sharePct = Math.round((catEntry.spent / lumiAnchors.parentTotalAmount) * 100);
+                        const shareNote = `<div style="margin-top:8px; font-size:0.7812rem; color:var(--text-muted);">De tu gasto total del periodo (<b>${fmt(lumiAnchors.parentTotalAmount)}</b>), este rubro representa el <b>${sharePct}%</b>.</div>`;
+                        return { ...result, answer: `${result.answer}${shareNote}` };
+                    }
+                }
+            }
+        } else if (id === 'H-48') {
+            lumiAnchors.subjectFamily = 'budget';
+            if (ctx.entities?.categoria) lumiAnchors.focusedCategory = { ...ctx.entities.categoria };
+        } else if (id === 'H-52') {
+            lumiAnchors.subjectFamily = 'credit_card';
+            refreshConversationalDebtAnchors(ctx, true);
+            if (ctx.entities?.cuentaOCard?.id) lumiAnchors.primaryAccountId = ctx.entities.cuentaOCard.id;
+        } else if (id === 'H-DEBT-TOTAL' || id === 'H-31' || id === 'H-14' || id === 'H-35' || id === 'H-64') {
+            lumiAnchors.subjectFamily = 'debt';
+            refreshConversationalDebtAnchors(ctx, false);
+            if (ctx.entities?.cuentaOCard?.id) lumiAnchors.primaryAccountId = ctx.entities.cuentaOCard.id;
+        } else if (id === 'H-11') {
+            lumiAnchors.subjectFamily = 'cdt';
+        }
+        return result;
+    };
+
+    const appendContextualMicroInsight = (result, ctx) => {
+        if (!result || !result.answer || result.needsDisambiguation) return result;
+        if (result.confidenceLevel === LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA) return result;
+        const intent = String(result.intentId || '');
+        if (!intent || intent === 'H-01' || intent === 'H-02' || intent === 'H-56') return result;
+
+        if ((intent === 'H-47' || intent === 'H-48') && ctx.targetMonthId === ctx.monthId && !lumiAnchors.shownInsightTopics.has('budget_rebalance') && !globalThis.LumiMemoryCore?.hasCheckedInsightForFp?.('budget_rebalance', ctx.dataFingerprint)) {
+            globalThis.LumiMemoryCore?.markInsightCheckedForFp?.('budget_rebalance', ctx.dataFingerprint);
+            const reb = typeof getMonthlyBudgetRebalanceCandidates === 'function' ? getMonthlyBudgetRebalanceCandidates(ctx.monthId) : null;
+            if (reb && reb.overBudgetCats?.length > 0 && reb.donorCats?.length > 0) {
+                lumiAnchors.shownInsightTopics.add('budget_rebalance');
+                const over = reb.overBudgetCats[0];
+                const donor = reb.donorCats[0];
+                const note = `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-color); font-size:0.7812rem; color:var(--text-muted);"><b>Oportunidad detectada:</b> <b>${esc(over.label)}</b> supera su tope por ${fmt(over.overrun)}, mientras <b>${esc(donor.label)}</b> conserva ${fmt(donor.surplus)} libres para rebalancear este mes.</div>`;
+                return { ...result, answer: `${result.answer}${note}` };
+            }
+        }
+
+        if ((intent === 'H-52' || intent === 'H-DEBT-TOTAL') && !lumiAnchors.shownInsightTopics.has('upcoming_due') && !globalThis.LumiMemoryCore?.hasCheckedInsightForFp?.('upcoming_due', ctx.dataFingerprint)) {
+            globalThis.LumiMemoryCore?.markInsightCheckedForFp?.('upcoming_due', ctx.dataFingerprint);
+            if (typeof computeUpcoming7DaysCommitments === 'function') {
+                const upcoming = computeUpcoming7DaysCommitments(ctx.now);
+                const items = Array.isArray(upcoming) ? upcoming : (Array.isArray(upcoming?.items) ? upcoming.items : []);
+                const firstName = items[0] ? (items[0].title || items[0].name || items[0].label || '') : '';
+                if (firstName) {
+                    lumiAnchors.shownInsightTopics.add('upcoming_due');
+                    const note = `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-color); font-size:0.7812rem; color:var(--text-muted);"><b>Radar de vencimientos:</b> Tienes próximo el compromiso <b>${cleanLabel(firstName)}</b> dentro de los siguientes 7 días.</div>`;
+                    return { ...result, answer: `${result.answer}${note}` };
+                }
+            }
+        }
+
+        if (intent === 'H-44' && !lumiAnchors.shownInsightTopics.has('asset_obligation')) {
+            if (typeof getAllUpcomingAssetObligations === 'function') {
+                const obs = getAllUpcomingAssetObligations(30, ctx.now);
+                if (Array.isArray(obs) && obs.length > 0 && obs[0]?.assetName) {
+                    lumiAnchors.shownInsightTopics.add('asset_obligation');
+                    const first = obs[0];
+                    const obLabel = cleanLabel(first.obligation?.name || first.obligation?.type || 'Obligación anual');
+                    const note = `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-color); font-size:0.7812rem; color:var(--text-muted);"><b>Agenda patrimonial:</b> <b>${obLabel}</b> de <b>${cleanLabel(first.assetName)}</b> vence en <b>${plural(Math.max(0, first.metrics.daysToDue), 'día', 'días')}</b>.</div>`;
+                    return { ...result, answer: `${result.answer}${note}` };
+                }
+            }
+        }
+
+        return result;
+    };
+
+    const buildReadOnlyMutationGuardResponse = (ctx) => {
+        const isDeleteOrEdit = /\b(borra|elimina|edita|modifica|cambia)\b/.test(ctx.canonicalQ || ctx.q);
+        return {
+            title: isDeleteOrEdit ? 'Edición protegida por confirmación' : 'Registro protegido por confirmación',
+            answer: `<span style="color:var(--accent);">${SVG.info}</span> Por seguridad de tus datos financieros, Lumi consulta, analiza y simula localmente, pero no modifica, transfiere ni elimina registros sin tu confirmación explícita en el formulario oficial de Lumen.`,
+            intentId: 'H-GUARD-READONLY',
+            confidenceLevel: LUMI_CONFIDENCE_LEVEL.UNSUPPORTED,
+            actions: isDeleteOrEdit
+                ? [{ cmd: 'openHistoryFilterFlow', args: ['all'], label: 'Ir a movimientos', icon: 'receipt', variant: 'primary' }]
+                : [{ cmd: 'openQuickTxFlow', args: ['expense'], label: 'Abrir registro (+)', icon: 'layers', variant: 'primary' }]
+        };
+    };
+
+    const buildQuickOptionsFromResult = (result) => {
+        if (result?.needsDisambiguation && Array.isArray(result.needsDisambiguation.options)) {
+            const { kind, options } = result.needsDisambiguation;
+            return options.slice(0, 4).map((opt, idx) => {
+                const label = String(opt.label || opt.name || `Opción ${idx + 1}`).trim();
+                return {
+                    label,
+                    query: kind === 'intent' ? String(idx + 1) : label
+                };
+            });
+        }
+        if (Array.isArray(result?.quickOptions) && result.quickOptions.length > 0) {
+            return result.quickOptions
+                .map((item) => {
+                    if (typeof item === 'string') {
+                        const clean = item.replace(/[<>]/g, '').trim();
+                        return clean ? { label: clean.slice(0, 64), query: clean.slice(0, 160) } : null;
+                    }
+                    if (item && typeof item === 'object') {
+                        const lbl = String(item.label || item.query || '').replace(/[<>]/g, '').trim();
+                        const qry = String(item.query || item.label || '').replace(/[<>]/g, '').trim();
+                        return (lbl && qry) ? { label: lbl.slice(0, 64), query: qry.slice(0, 160) } : null;
+                    }
+                    return null;
+                })
+                .filter(Boolean)
+                .slice(0, 3);
+        }
+        return [];
     };
 
     const LUMI_SAFE_ACTION_CMDS = new Set([
         'openNotificationsCenter',
         'openCashProjectionFlow',
         'openQuickTxFlow',
+        'openAccountsOverviewFlow',
+        'openLumiDraftTxFlow',
+        'confirmLumiAliasFlow',
         'openCardsOverviewFlow',
         'openDebtsOverviewFlow',
         'openDebtPlannerFlow',
@@ -5215,9 +4801,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
     });
 
     const LUMI_ALWAYS_ESSENTIAL_IDS = new Set([
+        'H-HOWTO-GUIDE',
         'H-01', 'H-02', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10',
         'H-16', 'H-18', 'H-27', 'H-28', 'H-29', 'H-42', 'H-47', 'H-48', 'H-51', 'H-52',
-        'H-53', 'H-54', 'H-56', 'H-DEBT-TOTAL'
+        'H-53', 'H-54', 'H-56', 'H-66', 'H-DEBT-TOTAL', 'H-DRAFT-READY', 'H-DRAFT-INCOMPLETE', 'H-DRAFT-DISAMBIG', 'H-RCA-EXPENSE', 'H-SMART-ALERTS', 'H-TREND-3M', 'H-CAL-BEST-DAY', 'H-CAL-WEEKLY-PATTERN', 'H-CAL-GOAL-ETA', 'H-GOAL-PLAN', 'H-EDU-CONTEXT', 'H-MULTI-ORCH', 'H-ALIAS-CONFIRM', 'H-ALIAS-LIST', 'H-ALIAS-INVALID', 'H-ALIAS-LOCKED'
     ]);
 
     const resolveRequiredModeForSkill = (skillId, skillObj = null) => {
@@ -5288,6 +4875,15 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
 
         if (rawResult.intentId === 'H-01') {
             return buildModeAwareCapabilitiesResult(activeMode) || rawResult;
+        }
+
+        const PHASE5_EXPERT_LABELS = {
+            'H-TAX-COMPARE-26-27': 'Comparativo Salarial y Tributario 2026 vs. 2027',
+            'H-FX-PORTFOLIO': 'Cuentas Multidivisa (USD/EUR) y Sensibilidad Cambiaria',
+            'H-CREDIT-SCORE-SIM': 'Simulador de Perfil Crediticio (150–950)'
+        };
+        if (PHASE5_EXPERT_LABELS[rawResult.intentId] && activeRank < 3) {
+            return buildLumiModeGraduationBridge('expert', { id: rawResult.intentId, label: PHASE5_EXPERT_LABELS[rawResult.intentId] }, safeInput);
         }
 
         // Si hay desambiguación de intención donde todas las opciones requieren un modo superior, puentear directo
@@ -5364,6 +4960,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 lumiMemory.activeIntent = 'H-55';
                 lumiMemory.activeFamily = 'buscador';
                 lumiMemory.slots = {};
+            } else if (resolvedId && rawResult?.copilotMeta) {
+                lumiMemory.activeIntent = resolvedId;
+                lumiMemory.activeFamily = rawResult.copilotMeta.family || null;
+                lumiMemory.slots = extractSlotsForSkill(rawResult.entities, rawResult.copilotMeta.inheritableEntities || []);
             }
         }
 
@@ -5540,13 +5140,19 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
     const findMatchingMerchantInData = (ctx) => {
         const qNorm = ctx.q || '';
         if (!qNorm || qNorm.length < 3) return '';
-        const seen = new Map();
-        (ctx.data?.transactions || []).forEach((t) => {
-            if (!t || t.isDeleted || !t.merchant) return;
-            const rawM = String(t.merchant).trim();
-            const normM = normalizeText(rawM);
-            if (normM.length >= 3 && !seen.has(normM)) seen.set(normM, rawM);
-        });
+        let seen = globalThis.LumiMemoryCore?.getMerchantIndex
+            ? globalThis.LumiMemoryCore.getMerchantIndex(ctx.data, ctx.dataFingerprint)
+            : null;
+        if (!seen) {
+            seen = new Map();
+            (ctx.data?.transactions || []).forEach((t) => {
+                if (!t || t.isDeleted || !t.merchant) return;
+                const rawM = String(t.merchant).trim();
+                const normM = normalizeText(rawM);
+                if (normM.length >= 3 && !seen.has(normM)) seen.set(normM, rawM);
+            });
+        }
+        if (seen.size === 0) return '';
         let bestRaw = '';
         let bestLen = 0;
         seen.forEach((rawM, normM) => {
@@ -5731,7 +5337,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             }
         },
         {
-            id: 'H-64',
+            id: 'H-66',
             family: 'support',
             label: 'Lumen en PC, atajos de teclado y comprobantes',
             priority: 68,
@@ -5746,9 +5352,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 'foto de recibo',
                 'foto de factura',
                 'paquete compartido',
-                'lumen pack'
-            ],
+                'lumen pack', 'adjuntar recibo', 'adjuntar un recibo', 'adjunto un recibo', 'adjunto recibo', 'adjuntar un comprobante', 'adjunto un comprobante', 'adjuntar factura', 'adjuntar una factura', 'adjunto una factura', 'subir recibo', 'subir comprobante'],
             keywords: ['computador', 'pc', 'hotspot', 'qr', 'atajos', 'comprobante', 'recibo'],
+            penalties: ['cuanto recibo', 'cuanta plata recibo', 'cuanto dinero recibo', 'recibo este mes', 'recibo al mes'],
             execute: (ctx) => {
                 if (/\b(recibo|comprobante|factura|foto)\b/.test(ctx.q)) {
                     return {
@@ -5847,73 +5453,428 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         return null;
     };
 
-    const ELLIPTIC_FOLLOWUP_RE = /^(?:y\b|ahora\b|ponle\b|cambiale\b|con\s+|a\s+\d|en\s+|para\s+|sin\s+|de\s+contado\b|si\s+la\s+pago\b|si\s+lo\s+pago\b)/;
+    const ELLIPTIC_FOLLOWUP_RE = /^(?:y\b|ahora\b|ponle\b|cambiale\b|con\s+|a\s+\d|en\s+|para\s+|sin\s+|de\s+contado\b|si\s+la\s+pago\b|si\s+lo\s+pago\b|el\s+mes\s+pasado\b|este\s+mes\b|cuanto\s+fue\s+en\b)/;
 
-    const dispatchLumiQuery = (rawQuestion, sessionCtx = null, entitiesOverride = null) => {
+    const buildProvenanceAuditResponse = () => {
+        const prov = globalThis.LumiMemoryCore?.getLastProvenance?.() || null;
+        if (!prov) {
+            return {
+                title: 'Sin cálculo previo en esta sesión',
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> Todavía no he realizado un cálculo financiero en esta conversación. Hazme una consulta sobre tus gastos, deudas o presupuestos y luego puedes preguntarme cómo obtuve el resultado.`,
+                intentId: 'H-PROVENANCE-AUDIT'
+            };
+        }
+        const srcTxt = prov.sourceFunctions.length > 0 ? prov.sourceFunctions.map((f) => `<code>${esc(f)}</code>`).join(', ') : '<code>LumiEngine</code>';
+        const filterLine = prov.filters.length > 0 ? `<br>• <b>Filtros aplicados:</b> ${esc(prov.filters.join(', '))}` : '';
+        const exclLine = prov.exclusions.length > 0 ? `<br>• <b>Exclusiones aplicadas:</b> ${esc(prov.exclusions.join(', '))}` : '';
+        const assumpLine = prov.assumptions.length > 0 ? `<br>• <b>Supuestos y reglas:</b> ${esc(prov.assumptions.join(' '))}` : '';
+        const limLine = prov.limitations.length > 0 ? `<br>• <b>Limitaciones:</b> ${esc(prov.limitations.join(' '))}` : '';
+        return {
+            title: 'Procedencia del cálculo anterior',
+            answer: `<span style="color:var(--accent);">${SVG.info}</span> Auditoría de tu consulta previa (<b>${esc(prov.title || prov.intentId)}</b>):<br><br>• <b>Clasificación:</b> ${esc(prov.epistemicClass)}<br>• <b>Motor / función fuente:</b> ${srcTxt}<br>• <b>Periodo evaluado:</b> ${esc(prov.period || 'Actual')}${filterLine}${exclLine}${assumpLine}${limLine}`,
+            intentId: 'H-PROVENANCE-AUDIT'
+        };
+    };
+
+    const inferDefaultProvenance = (rawOut, ctx) => {
+        const id = String(rawOut?.intentId || '');
+        if (!id || id === 'H-01' || id === 'H-02' || id === 'H-56' || id === 'H-PROVENANCE-AUDIT') return null;
+        if (rawOut.provenance && typeof rawOut.provenance === 'object') {
+            return { intentId: id, title: rawOut.title || id, ...rawOut.provenance };
+        }
+        let epistemicClass = 'Datos reales registrados';
+        if (id.startsWith('H-SIM-') || id === 'H-14' || id === 'H-15') epistemicClass = 'Supuestos hipotéticos (simulación)';
+        else if (id === 'H-DEBT-FREEDOM' || id === 'H-SAVINGS-PROJECTION' || id === 'H-16') epistemicClass = 'Proyección matemática';
+        else if (rawOut.confidenceLevel === LUMI_CONFIDENCE_LEVEL.INSUFFICIENT_DATA) epistemicClass = 'Datos insuficientes';
+
+        const filters = [];
+        if (ctx?.entities?.categoria?.cleanName) filters.push('Categoría: ' + ctx.entities.categoria.cleanName);
+        if (ctx?.entities?.cuentaOCard?.name) filters.push('Cuenta/Tarjeta: ' + ctx.entities.cuentaOCard.name);
+        if (ctx?.entities?.etiqueta) filters.push('#' + ctx.entities.etiqueta);
+
+        return {
+            intentId: id,
+            title: String(rawOut.title || id),
+            epistemicClass,
+            sourceFunctions: [id],
+            period: ctx?.entities?.mesOAnio?.label || ctx?.targetMonthId || ctx?.monthId || '',
+            filters,
+            exclusions: Array.isArray(ctx?.entities?.exclusions?.labels) ? ctx.entities.exclusions.labels : [],
+            assumptions: epistemicClass.includes('hipot') ? ['Simulación en RAM sin modificar cuentas ni movimientos.'] : ['Cifras leídas directamente de tu bóveda local en Lumen.'],
+            limitations: []
+        };
+    };
+
+    const finalizeCopilotTurn = (rawOut, ctx) => {
+        if (!rawOut) return rawOut;
+        const withAnchors = updateConversationalAnchorsAfterTurn(rawOut, ctx);
+        const enriched = appendContextualMicroInsight(withAnchors, ctx);
+        const prov = inferDefaultProvenance(enriched, ctx);
+        if (prov && globalThis.LumiMemoryCore?.recordProvenance) {
+            globalThis.LumiMemoryCore.recordProvenance(prov);
+        }
+        return enriched;
+    };
+
+    const HOWTO_INTERROGATIVE_RE = /^(?:(?:y|entonces|ahora|pero)\s+)?(?:(?:por\s+favor|porfa|me\s+(?:explicas|dices|indicas|muestras|ensenas|puedes\s+(?:decir|explicar|indicar))|explicame|dime|indica(?:me)?|cuentame|sabes|ayudame(?:\s+a\s+saber)?|quisiera\s+saber|quiero\s+saber)\s+)?(?:como|donde|en\s+que\s+(?:parte|opcion|menu|seccion)|de\s+que\s+(?:forma|manera)|pasos\s+para|que\s+pasos|cual\s+es\s+la\s+forma\s+de)\b/;
+    const HOWTO_DEFER_SPECIALIZED_RE = /\b(?:bolsillos?|cajitas?|papelera|recuper\w*|restaur\w*|por\s+error|donde\s+se\s+guarda\w*|adjunt\w*|respaldo|backup|copia\s+de\s+seguridad|cambiar\s+de\s+celular|pin|huella|biometr\w*|face\s*id|touch\s*id|clave\s+maestra|boveda|recalcul\w*|no\s+cuadran|descuadre|avalancha|bola\s+de\s+nieve|prestar|prestarle|prestada|prestado|lumen\s+en\s+pc|\bpc\b|computador|hotspot|atajos|comprobantes?|fotos?|imagen|lumen\s*pack|paquete\s+compartido|puntaje|score|datacredito|central(?:es)?\s+de\s+riesgo|alias|salir\s+de\s+deudas?|plan\s+de\s+(?:salida|pago|ahorro))\b/;
+    const HOWTO_EDIT_DELETE_VERB_RE = /\b(?:borro|borrar(?:lo|la|los|las)?|borra|elimino|eliminar(?:lo|la|los|las)?|elimina|quito|quitar(?:lo|la|los|las)?|edito|editar(?:lo|la|los|las)?|edita|modifico|modificar(?:lo|la|los|las)?|modifica|corrijo|corregir(?:lo|la|los|las)?|corrige|anulo|anular(?:lo|la)?|me\s+equivoqu[eo])\b|\bcambio\s+(?:un|una|el|la|este|ese|mi|mis)\s+(?:ingreso|gasto|compra|movimiento|transferencia|registro|transaccion)\b/;
+    const HOWTO_EDIT_CLITIC_RE = /\b(?:(?:lo|la|los|las)\s+(?:borro|elimino|quito|edito|modifico|corrijo|anulo)|se\s+(?:borran?|eliminan?|editan?|modifican?|corrigen?|anulan?)|(?:borrar|eliminar|quitar|editar|modificar|corregir|anular)(?:lo|la|los|las)|me\s+equivoqu[eo])\b/;
+    const HOWTO_DIRECT_CREATE_VERB_RE = /\b(?:se\s+(?:registran?|agregan?|anotan?|apuntan?|crean?|anaden?|meten?|cargan?|configuran?|incluyen?)|registro|registrar|registra|agrego|agregar|agrega|anoto|anotar|anota|apunto|apuntar|apunta|creo|crear|crea|anado|anadir|anade|meto|meter|cargo|cargar|configuro|configurar|configura|pongo|poner|incluyo|incluir|reporto|reportar)\b/;
+    const HOWTO_INGRESAR_VERB_RE = /\b(?:se\s+ingresan?|ingresar(?:lo|la|los|las)?)\b|\b(?:como|donde|parte|opcion|menu|seccion|forma|manera)\s+(?:(?:yo|le|puedo|podria)\s+)?ingreso\b/;
+    const HOWTO_HACER_RECORD_RE = /\b(?:hago|hacer)\s+(?:un|una|el|la|otro|otra|nuevo|nueva)\s+(?:registro|movimiento|transaccion|transferencia|presupuesto|reembolso|devolucion|abono|ingreso|gasto)\b/;
+    const HOWTO_SUBIR_RECORD_RE = /\bsubo\s+(?:un|una|mi|mis|el|la|los|las)\s+(?:gastos?|compras?|ingresos?|movimientos?|transferencias?)\b/;
+    const HOWTO_ELLIPTIC_LEAD_RE = /^(?:y\s+|o\s+(?:un|una|otro|otra|el|la|los|las|si\b|para\b)|si\s+(?:es|fuera|quiero|necesito)\b|para\s+(?:un|una|otro|otra|el|la|los|las|registrar|ingresar|agregar|anotar|crear|borrar\w*|eliminar\w*|editar\w*|modificar\w*|corregir\w*)\b)/;
+    const HOWTO_ELLIPTIC_POSSESSIVE_BLOCK_RE = /^(?:y\s+|o\s+)?(?:mis|mi)\s+(?!sueldos?\b|salarios?\b|nomina\b|quincenas?\b|primas?\b)/;
+    const HOWTO_ELLIPTIC_ANALYTICAL_BLOCK_RE = /\b(?:cuanto|cuanta|cuantos|cuantas|cual|cuales|quien|quienes|por\s+que|cuando\s+(?:corta|cortan|vence|vencen)|que\s+(?:dia|fecha|semana|alertas|pasa|tarjeta\s+me\s+conviene)|este\s+mes|mes\s+pasado|mes\s+anterior|hoy|ayer|anoche|acumulado|disponible|libre\s+seguro|resumen|saldos?|totales?|total\s+de|gaste|recibi|entro|debo|tengo|llevo|quedan?|alcanza|\d{4})\b/;
+
+    const getImmediatePrevHowToState = (sessionCtx) => {
+        const turns = Array.isArray(lumiMemory?.turns) ? lumiMemory.turns : [];
+        if (turns.length > 0) {
+            const lastLumi = turns[turns.length - 1];
+            if (!lastLumi || (lastLumi.ts && (Date.now() - lastLumi.ts) > LUMI_MEMORY_TTL_MS)) {
+                return { active: false, mode: null };
+            }
+            const lastId = String(lastLumi.intentId || '');
+            const lastTitle = String(lastLumi.title || '');
+            if (lastId === 'H-HOWTO-GUIDE') {
+                return { active: true, mode: /Editar o eliminar/i.test(lastTitle) ? 'edit_delete' : 'create' };
+            }
+            if (lastId === 'H-05' || lastId === 'H-30') {
+                return { active: true, mode: 'create' };
+            }
+            if ((lastId === 'H-66' || lastId === 'H-64') && /Comprobantes|Paquete Compartido|Lumen en PC/i.test(lastTitle)) {
+                return { active: true, mode: 'create' };
+            }
+            return { active: false, mode: null };
+        }
+        const sId = String(sessionCtx?.activeIntent || '');
+        if (sId === 'H-HOWTO-GUIDE' || sId === 'H-05') {
+            return { active: true, mode: 'create' };
+        }
+        return { active: false, mode: null };
+    };
+
+    const tryResolveHowToGuide = (ctx, sessionCtx = null) => {
+        const q = String(ctx?.q || '').trim();
+        if (!q || q.length < 4) return null;
+
+        const prevHowTo = getImmediatePrevHowToState(sessionCtx);
+        const isExplicitInterrogative = HOWTO_INTERROGATIVE_RE.test(q) || /\b(?:como\s+(?:puedo|podria|hago\s+para|se)|donde\s+(?:puedo|se))\s+/.test(q);
+        const hasExplicitEdit = HOWTO_EDIT_DELETE_VERB_RE.test(q);
+        const hasIngresarVerb = HOWTO_INGRESAR_VERB_RE.test(q);
+        const hasExplicitCreate = hasIngresarVerb || HOWTO_DIRECT_CREATE_VERB_RE.test(q) || HOWTO_HACER_RECORD_RE.test(q) || HOWTO_SUBIR_RECORD_RE.test(q);
+
+        let isEllipticHowTo = false;
+        if (!isExplicitInterrogative && prevHowTo.active) {
+            const qToks = q.split(/\s+/).filter(Boolean);
+            const hasAmount = (Number(ctx?.extAmt) > 0) || (Number(ctx?.entities?.monto) > 0);
+            const hasPeriodEntity = Boolean(ctx?.entities?.mesOAnio || ctx?.entities?.horizonteTemporal);
+            if (
+                qToks.length >= 2 &&
+                qToks.length <= 9 &&
+                !hasAmount &&
+                !hasPeriodEntity &&
+                HOWTO_ELLIPTIC_LEAD_RE.test(q) &&
+                !HOWTO_ELLIPTIC_POSSESSIVE_BLOCK_RE.test(q) &&
+                (hasExplicitCreate || hasExplicitEdit || !HOWTO_ELLIPTIC_ANALYTICAL_BLOCK_RE.test(q))
+            ) {
+                isEllipticHowTo = true;
+            }
+        }
+
+        if (!isExplicitInterrogative && !isEllipticHowTo) return null;
+
+        // Delegacion directa de objetivos especializados cuando la repregunta es eliptica (sin verbo)
+        if (isEllipticHowTo && !hasExplicitEdit) {
+            if (/\b(?:bolsillos?|cajitas?)\b/.test(q)) {
+                const h05 = LUMI_SKILLS.find((s) => s.id === 'H-05');
+                if (h05) return { ...h05.execute(ctx), intentId: 'H-05' };
+            }
+            if (/\b(?:prestada|prestado|prestar(?:le)?)\b/.test(q)) {
+                const h30 = LUMI_SKILLS.find((s) => s.id === 'H-30');
+                if (h30) return { ...h30.execute(ctx), intentId: 'H-30' };
+            }
+            if (/\b(?:recibos?|comprobantes?|facturas?|fotos?)\b/.test(q)) {
+                const h66 = LUMI_SKILLS.find((s) => s.id === 'H-66' || (s.id === 'H-64' && (s.family === 'support' || s.family === 'soporte')));
+                if (h66) return { ...h66.execute(ctx), intentId: h66.id };
+            }
+        }
+
+        if (HOWTO_DEFER_SPECIALIZED_RE.test(q)) return null;
+
+        const isEditOrDelete = hasExplicitEdit || (isEllipticHowTo && prevHowTo.mode === 'edit_delete' && !hasExplicitCreate);
+        const isCreate = hasExplicitCreate || (isEllipticHowTo && prevHowTo.mode === 'create' && !hasExplicitEdit);
+        if (!isEditOrDelete && !isCreate) return null;
+
+        const buildGuide = (title, stepsHtml, tipTxt, actions) => {
+            try {
+                globalThis.LumiMemoryCore?.recordProvenance?.({
+                    intentId: 'H-HOWTO-GUIDE',
+                    title,
+                    epistemicClass: 'Gu\u00eda operativa de Lumen',
+                    sourceFunctions: ['tryResolveHowToGuide'],
+                    period: 'Uso de la aplicaci\u00f3n',
+                    assumptions: [],
+                    limitations: ['Lumi explica el flujo o prepara borradores, pero no guarda ni modifica datos sin tu confirmaci\u00f3n.']
+                });
+            } catch (_e) {}
+            return {
+                title,
+                answer: `<span style="color:var(--accent);">${SVG.info}</span> ${stepsHtml}${tipTxt ? renderTip(tipTxt) : ''}`,
+                intentId: 'H-HOWTO-GUIDE',
+                copilotMeta: { family: 'soporte_howto', inheritableEntities: [] },
+                actions: Array.isArray(actions) ? actions : []
+            };
+        };
+
+        const hasDomainTargetForEdit = /\b(?:ingresos?|gastos?|compras?|movimientos?|transferencias?|transaccion(?:es)?|registros?|pagos?|cuentas?|tarjetas?|suscripcion(?:es)?|presupuestos?|prestamos?|deudas?|cdts?|cdats?)\b/.test(q);
+        const hasContextualCliticEdit = prevHowTo.active && HOWTO_EDIT_CLITIC_RE.test(q);
+        if (isEditOrDelete && (hasDomainTargetForEdit || hasContextualCliticEdit)) {
+            return buildGuide(
+                'Paso a paso: Editar o eliminar un movimiento',
+                '1. Abre la pesta\u00f1a <b>Movimientos</b> en la barra inferior.<br>2. Busca y toca el registro que deseas ajustar para abrir su detalle.<br>3. Pulsa <b>Editar</b> para corregir cualquier campo o <b>Enviar a papelera</b> para eliminarlo (si borras algo por accidente, puedes restaurarlo desde la Papelera).',
+                'Por seguridad de tus datos, Lumi no edita ni borra movimientos por su cuenta.',
+                [{ cmd: 'openHistoryFilterFlow', args: ['all'], label: 'Ir a movimientos', icon: 'list', variant: 'primary' }]
+            );
+        }
+
+        if (!isCreate) return null;
+
+        let qTarget = q;
+        if (hasIngresarVerb) {
+            qTarget = qTarget.replace(HOWTO_INGRESAR_VERB_RE, ' __HOWTO_VERB__ ');
+        }
+        qTarget = qTarget.replace(/\b(?:como|donde|puedo|podria|para|se|y)\s+(?:(?:yo|le)\s+)?registr(?:o|ar|a|an)\b/, ' __HOWTO_VERB__ ');
+
+        if (/\b(?:reembolsos?|devolucion(?:es)?|cashback|reintegros?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un reembolso o devoluci\u00f3n',
+                '1. Toca el bot\u00f3n <b>+</b> y elige la pesta\u00f1a <b>Ingreso</b>.<br>2. Ingresa el monto y la cuenta donde recibiste el dinero.<br>3. Activa la opci\u00f3n <b>Reembolso / Devoluci\u00f3n</b> y elige la <b>categor\u00eda de gasto</b> que deseas compensar.<br>4. Pulsa <b>Guardar</b> para sumar el saldo a tu cuenta y descontar el gasto neto sin inflar tus ingresos del mes.',
+                'As\u00ed mantienes exactos tanto tu presupuesto mensual como tu acumulado de ingresos brutos.',
+                [{ cmd: 'openQuickTxFlow', args: ['income'], label: 'Abrir ingreso (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:transferencias?|traslados?|traspasos?)\b/.test(qTarget) || /\b(?:pago|pagar|abono|abonar)\s+(?:de\s+|a\s+|el\s+|la\s+|un\s+|una\s+)*(?:mi\s+|la\s+|una\s+|un\s+)?(?:tarjeta|tc|cuota|deuda|prestamo|credito)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar una transferencia o pago',
+                '1. Toca el bot\u00f3n <b>+</b> y selecciona <b>Transferencia</b>.<br>2. Elige la <b>Cuenta Origen</b> (de donde sale el dinero) y la <b>Cuenta Destino</b> (otra cuenta, bolsillo, tarjeta de cr\u00e9dito o pr\u00e9stamo).<br>3. Ingresa el monto (si es abono a tarjeta o deuda, elige cuota normal, abono a capital o pago total) y pulsa <b>Guardar</b>.',
+                'Tambi\u00e9n puedes escribirme aqu\u00ed: "Registra una transferencia de 300.000 de Bancolombia a Nequi" y te abro el borrador prellenado.',
+                [{ cmd: 'openQuickTxFlow', args: ['transfer'], label: 'Abrir transferencia (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:suscripcion(?:es)?|recurrentes?|(?:gastos?|pagos?|cobros?)\s+fijos?|mensualidad(?:es)?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar una suscripci\u00f3n o pago recurrente',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) y entra a <b>Recurrentes y Suscripciones</b>.<br>2. Toca <b>Agregar</b>, define el nombre, monto, frecuencia (mensual, anual, etc.), cuenta y fecha del pr\u00f3ximo cobro.<br>3. Activa <i>Sincronizar con Presupuesto</i> si deseas reservar ese valor cada periodo y guarda.',
+                'Si usas Modo Esencial, activa Modo Intermedio o Experto en el pie del men\u00fa lateral para ver el m\u00f3dulo de Recurrentes.',
+                [{ cmd: 'openSubscriptionsFlow', args: [], label: 'Ir a recurrentes', icon: 'calendar', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:me\s+deben?|por\s+cobrar|cuentas?\s+por\s+cobrar)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un dinero que te deben',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) y entra a <b>Cuentas por Cobrar (Me debe)</b>.<br>2. Crea el registro de la persona o registra la salida desde tu cuenta hacia su cuenta por cobrar.<br>3. Cuando te paguen, reg\u00edstralo como una <b>Transferencia</b> desde esa cuenta <i>Me debe</i> hacia tu banco.',
+                'As\u00ed recuperas tu liquidez sin contarlo dos veces como un ingreso nuevo.',
+                [{ cmd: 'openReceivablesModal', args: [], label: 'Cuentas por cobrar', icon: 'layers', variant: 'primary' }]
+            );
+        }
+
+        const hasIncomeNoun = /\b(?:ingresos?|sueldos?|salarios?|nomina|honorarios|quincenas?|primas?|dividendos?|bonos?|entradas?\s+de\s+dinero)\b/.test(qTarget);
+        const hasExpenseNoun = /\b(?:gastos?|compras?|egresos?|mercado|salidas?\s+de\s+dinero)\b/.test(qTarget);
+        if (hasIncomeNoun && hasExpenseNoun) {
+            return buildGuide(
+                'Paso a paso: Registrar un movimiento en Lumen',
+                '1. Toca el bot\u00f3n <b>+</b> en la barra inferior.<br>2. Elige el tipo de movimiento: <b>Gasto</b>, <b>Ingreso</b> o <b>Transferencia</b>.<br>3. Completa el monto, la cuenta y la categor\u00eda, revisa los datos y pulsa <b>Guardar</b>.',
+                'Tambi\u00e9n puedes dictarme o escribirme aqu\u00ed (ej. "Registra 45.000 de almuerzo en D1 con la Visa") para abrir el borrador prellenado.',
+                [{ cmd: 'openQuickTxFlow', args: ['expense'], label: 'Abrir registro (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        if (hasIncomeNoun) {
+            return buildGuide(
+                'Paso a paso: Registrar un ingreso',
+                '1. Toca el bot\u00f3n <b>+</b> en la barra principal y elige <b>Ingreso</b>.<br>2. Escribe el <b>monto</b>, selecciona la <b>Cuenta Destino</b> y la <b>categor\u00eda</b> (por ejemplo, <i>Salario / N\u00f3mina</i> u <i>Honorarios / Ventas</i>).<br>3. Verifica la fecha, agrega una descripci\u00f3n o <b>#etiqueta</b> opcional y pulsa <b>Guardar</b>.',
+                'Atajo desde Lumi: escr\u00edbeme o d\u00edctame "Registra un ingreso de 2.000.000 por salario en Bancolombia" y te preparar\u00e9 el borrador listo para confirmar.',
+                [{ cmd: 'openQuickTxFlow', args: ['income'], label: 'Registrar ingreso (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        if (hasExpenseNoun) {
+            return buildGuide(
+                'Paso a paso: Registrar un gasto',
+                '1. Toca el bot\u00f3n <b>+</b> y selecciona <b>Gasto</b>.<br>2. Ingresa el <b>monto</b>, elige la <b>Cuenta o Tarjeta</b> (si pagas con tarjeta de cr\u00e9dito puedes indicar el n\u00famero de <b>cuotas</b>) y selecciona la <b>categor\u00eda</b>.<br>3. Opcionalmente a\u00f1ade el comercio o una <b>#etiqueta</b> y pulsa <b>Guardar</b>.',
+                'Atajo desde Lumi: escr\u00edbeme o d\u00edctame "Registra 45.000 de almuerzo en D1 con la Visa" y te abro el formulario prellenado.',
+                [{ cmd: 'openQuickTxFlow', args: ['expense'], label: 'Registrar gasto (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:presupuestos?|topes?|categorias?|subcategorias?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Configurar tu presupuesto',
+                '1. Abre la pesta\u00f1a <b>Presupuesto</b> en la barra inferior.<br>2. Crea o selecciona una <b>categor\u00eda</b> (y sus subcategor\u00edas si quieres mayor detalle).<br>3. Define un tope mensual en pesos o como <b>porcentaje de tus ingresos</b> y guarda los cambios.',
+                'Desde esa misma vista tambi\u00e9n puedes fijar tu Meta de Ahorro del Mes.',
+                [{ cmd: 'openBudgetFlow', args: ['overview'], label: 'Ir a presupuesto', icon: 'sliders', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:cdts?|cdats?|certificados?\s+de\s+deposito)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un CDT o CDAT',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) y entra a <b>Inversiones CDT / CDAT</b>.<br>2. Toca <b>Nuevo CDT</b>, ingresa entidad, capital, tasa <b>% E.A.</b>, plazo en d\u00edas, fecha de apertura y retenci\u00f3n en la fuente.<br>3. Guarda para seguir los rendimientos causados y su fecha de vencimiento.',
+                'El portafolio de CDT / CDAT est\u00e1 disponible en Modo Experto desde el pie del men\u00fa lateral.',
+                [{ cmd: 'openCdtPortfolioFlow', args: [], label: 'Ir a CDT / CDAT', icon: 'trending-up', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:activos?\s+fijos?|patrimonio\s+fijo|bienes|inmuebles?|vehiculos?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un activo fijo o bien',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) y entra a <b>Activos Fijos y Bienes</b>.<br>2. Toca <b>Agregar bien</b>, elige el tipo (inmueble, veh\u00edculo, tecnolog\u00eda, inversi\u00f3n, etc.) e indica su valor de compra y valor comercial estimado.<br>3. Opcionalmente configura obligaciones anuales como predial o SOAT y guarda.',
+                'Este m\u00f3dulo suma tus bienes al Patrimonio Neto sin mezclarlos con tu liquidez disponible para gastar hoy.',
+                [{ cmd: 'openAssetsFlow', args: [], label: 'Ir a activos fijos', icon: 'layers', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:tarjetas?|tc)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar una tarjeta de cr\u00e9dito',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) o tu resumen de cuentas y entra a <b>Tarjetas de Cr\u00e9dito</b>.<br>2. Toca <b>Agregar tarjeta</b> e indica nombre, cupo total, tasa de inter\u00e9s, <b>d\u00eda de corte</b> y <b>d\u00eda l\u00edmite de pago</b>.<br>3. Guarda para controlar tu cupo disponible, cuotas y pr\u00f3ximos vencimientos.',
+                'Con las fechas de corte y pago configuradas puedo recomendarte qu\u00e9 d\u00eda te conviene m\u00e1s usar cada tarjeta.',
+                [{ cmd: 'openCardsOverviewFlow', args: [], label: 'Ir a tarjetas', icon: 'card', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:prestamos?|deudas?|creditos?|libranzas?|addi|sistecredito|cupos?\s+rotativos?|obligacion(?:es)?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un pr\u00e9stamo o deuda',
+                '1. Abre el men\u00fa lateral (<b>\u2261</b>) y entra a <b>Deudas y Pr\u00e9stamos</b>.<br>2. Toca <b>Agregar</b>, elige si es cr\u00e9dito de cuota fija o cupo rotativo (ej. Addi / Sistecr\u00e9dito) e ingresa saldo, tasa y plazo.<br>3. Si se descuenta directo de tu colilla, activa la opci\u00f3n de <b>Libranza / Descuento de n\u00f3mina</b> y guarda.',
+                'Luego, cada vez que pagues una cuota desde tu banco, reg\u00edstrala como Transferencia hacia esa deuda.',
+                [{ cmd: 'openDebtsOverviewFlow', args: [], label: 'Ir a deudas', icon: 'layers', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:cuentas?|bancos?|nequi|daviplata|billeteras?|efectivo)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Crear o configurar una cuenta',
+                '1. Entra a <b>Cuentas</b> desde el tablero principal o el men\u00fa lateral (<b>\u2261</b>).<br>2. Toca <b>Agregar cuenta</b>, escribe el nombre (ej. Bancolombia, Nequi, Efectivo), su saldo inicial y la moneda (<b>COP, USD o EUR</b>).<br>3. Marca si es tu cuenta exenta del <b>4\u00d71000</b> o activa su tasa <b>% E.A.</b> si es una cuenta remunerada, y guarda.',
+                'Agrupar cuentas de la misma entidad permite aplicar la exenci\u00f3n intra-banco del 4\u00d71000 en transferencias.',
+                [{ cmd: 'openAccountsOverviewFlow', args: [], label: 'Ir a cuentas', icon: 'layers', variant: 'primary' }]
+            );
+        }
+
+        if (/\b(?:movimientos?|transaccion(?:es)?|registros?|operacion(?:es)?)\b/.test(qTarget)) {
+            return buildGuide(
+                'Paso a paso: Registrar un movimiento en Lumen',
+                '1. Toca el bot\u00f3n <b>+</b> en la barra inferior.<br>2. Elige el tipo de movimiento: <b>Gasto</b>, <b>Ingreso</b> o <b>Transferencia</b>.<br>3. Completa el monto, la cuenta y la categor\u00eda, revisa los datos y pulsa <b>Guardar</b>.',
+                'Tambi\u00e9n puedes dictarme o escribirme aqu\u00ed (ej. "Registra 45.000 de almuerzo en D1 con la Visa") para abrir el borrador prellenado.',
+                [{ cmd: 'openQuickTxFlow', args: ['expense'], label: 'Abrir registro (+)', icon: 'plus', variant: 'primary' }]
+            );
+        }
+
+        return null;
+    };
+
+    const dispatchLumiQuery = (rawQuestion, sessionCtx = null, entitiesOverride = null, isSubQuery = false) => {
         const raw = String(rawQuestion || '').trim();
         const data = typeof financeData !== 'undefined' ? financeData : safeParseLocal('myFinances', null);
         const now = typeof currentDate !== 'undefined' ? new Date(currentDate) : new Date();
 
-        // 1. Si hay una desambiguación pendiente de turno previo, intentar resolverla primero
-        if (!entitiesOverride && lumiMemory.pendingDisambiguation) {
+        if (!isSubQuery && !entitiesOverride && lumiMemory.pendingDisambiguation) {
             const resolvedDisamb = tryResolvePendingDisambiguation(raw, data, now);
             if (resolvedDisamb) return resolvedDisamb;
         }
 
-        const preCtx = buildLumiSkillContext(raw, data, now, entitiesOverride);
-
-        if (preCtx.isPureGreeting) {
-            const greetSkill = LUMI_SKILLS.find((s) => s.id === 'H-02');
-            return greetSkill ? { ...greetSkill.execute(preCtx), intentId: 'H-02', entities: preCtx.entities } : buildSmartFallback(preCtx);
+        const baseCtx = buildLumiSkillContext(raw, data, now, entitiesOverride);
+        syncLumiMemoryWithDataState(data, baseCtx.dataFingerprint);
+        if (!baseCtx.isPureGreeting && !entitiesOverride) {
+            if (typeof globalThis.LumiEvolution?.tryResolveEvolutionQuery === "function") {
+                const evoRes = globalThis.LumiEvolution.tryResolveEvolutionQuery(baseCtx.raw || raw, data, now);
+                if (evoRes) { const t = { ...evoRes, entities: baseCtx.entities }; return typeof finalizeCopilotTurn === "function" ? finalizeCopilotTurn(t, baseCtx) : t; }
+            }
+            if (globalThis.LumiDraftCore?.tryBuildDraftResponse) {
+                const earlyDraft = globalThis.LumiDraftCore.tryBuildDraftResponse(baseCtx, typeof SVG !== "undefined" ? SVG : { info: "", ok: "" });
+                if (earlyDraft) return { ...earlyDraft, entities: baseCtx.entities };
+            }
         }
 
-        // 2. Detección y resolución de repregunta multi-turno con herencia selectiva
-        const activeSkill = (sessionCtx && sessionCtx.activeIntent)
-            ? LUMI_SKILLS.find((s) => s.id === sessionCtx.activeIntent && s.supportsFollowUp)
-            : null;
+        if (baseCtx.isPureGreeting) {
+            const greetSkill = LUMI_SKILLS.find((s) => s.id === 'H-02');
+            return greetSkill ? { ...greetSkill.execute(baseCtx), intentId: 'H-02', entities: baseCtx.entities } : buildSmartFallback(baseCtx);
+        }
 
-        if (activeSkill && !entitiesOverride && data && Array.isArray(data.customAccounts)) {
-            const inheritableList = Array.isArray(activeSkill.inheritableEntities) ? activeSkill.inheritableEntities : [];
-            const hasFreshInheritable = inheritableList.some((k) => hasEntityValue(k, preCtx.entities[k]));
-            const isElliptic = ELLIPTIC_FOLLOWUP_RE.test(preCtx.q) || preCtx.qTokens.length <= 5;
+        if (!isSubQuery && globalThis.LumiPlannerCore?.tryResolveAliasCommand) {
+            const aliasOut = globalThis.LumiPlannerCore.tryResolveAliasCommand(baseCtx, SVG);
+            if (aliasOut) {
+                return finalizeCopilotTurn({ ...aliasOut, entities: baseCtx.entities }, baseCtx);
+            }
+        }
 
-            if (hasFreshInheritable && isElliptic) {
-                const rawCheck = evaluateLumiIntent(raw, data, now, null, preCtx.entities);
-                const isCardHelperCollision = activeSkill.id === 'H-15' && rawCheck.winner?.skill.id === 'H-52' && Boolean(preCtx.entities?.cuentaOCard || preCtx.entities?.ambiguities?.cuentaOCard);
-                const strongNewIntent = Boolean(
-                    rawCheck.winner &&
-                    rawCheck.winner.skill.id !== activeSkill.id &&
-                    !isCardHelperCollision &&
-                    (
-                        rawCheck.winner.score >= 55 ||
-                        (rawCheck.phraseHits > 0 && rawCheck.winner.skill.family !== activeSkill.family) ||
-                        (rawCheck.winner.skill.family !== activeSkill.family && rawCheck.winner.score >= 42 && preCtx.qTokens.length >= 5)
-                    )
-                );
+        const howToOut = tryResolveHowToGuide(baseCtx, sessionCtx);
+        if (howToOut) {
+            return { ...howToOut, entities: baseCtx.entities };
+        }
 
-                if (!strongNewIntent) {
-                    const { merged, inheritedKeys, modifiedKeys } = mergeFollowUpEntities(preCtx.entities, sessionCtx.slots || {}, activeSkill);
-                    const mergedCtx = buildLumiSkillContext(raw, data, now, merged);
-                    const out = activeSkill.execute(mergedCtx);
-                    if (out) {
-                        const ctxBanner = buildFollowUpContextBanner(merged, inheritedKeys, modifiedKeys);
-                        return {
-                            ...out,
-                            answer: `${ctxBanner}${out.answer}`,
-                            intentId: activeSkill.id,
-                            entities: merged,
-                            inheritedKeys,
-                            modifiedKeys
-                        };
+        if (baseCtx.semanticFrames?.has('MUTATION_REQUEST')) {
+            return { ...buildReadOnlyMutationGuardResponse(baseCtx), entities: baseCtx.entities };
+        }
+
+        if (globalThis.LumiNlpCore?.isProvenanceQuery?.(baseCtx.q)) {
+            return { ...buildProvenanceAuditResponse(), entities: baseCtx.entities };
+        }
+
+        if (data && Array.isArray(data.customAccounts) && globalThis.LumiDraftCore?.tryBuildDraftResponse) {
+            const draftOut = globalThis.LumiDraftCore.tryBuildDraftResponse(baseCtx, SVG);
+            if (draftOut) {
+                return finalizeCopilotTurn({ ...draftOut, entities: baseCtx.entities }, baseCtx);
+            }
+        }
+
+        if (!isSubQuery && data && Array.isArray(data.customAccounts) && globalThis.LumiPlannerCore?.splitMultiIntentClauses) {
+            const subClauses = globalThis.LumiPlannerCore.splitMultiIntentClauses(raw);
+            if (subClauses.length >= 2) {
+                const subResults = [];
+                const seenIntent = new Set();
+                const tStartOrch = Date.now();
+                for (const cl of subClauses) {
+                    if ((Date.now() - tStartOrch) > 180) break;
+                    const subRes = dispatchLumiQuery(cl, sessionCtx, null, true);
+                    if (!subRes || !subRes.answer || subRes.needsDisambiguation || subRes.intentId === 'H-FALLBACK' || subRes.intentId === 'H-02' || subRes.title === 'No pude completar esa consulta') continue;
+                    const idKey = subRes.intentId || subRes.title;
+                    if (seenIntent.has(idKey)) continue;
+                    seenIntent.add(idKey);
+                    subResults.push({ clause: cl, res: subRes });
+                }
+                if (subResults.length >= 2) {
+                    const mergedOut = globalThis.LumiPlannerCore.buildMultiIntentConsolidatedResponse(subResults, SVG);
+                    if (mergedOut) {
+                        return finalizeCopilotTurn({ ...mergedOut, entities: baseCtx.entities }, baseCtx);
                     }
                 }
             }
         }
 
-        const evalRes = evaluateLumiIntent(raw, data, now, sessionCtx, preCtx.entities);
-        const supportOrEdu = new Set(['H-01', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10', 'H-64']);
-        if (evalRes.winner && supportOrEdu.has(evalRes.winner.skill.id) && evalRes.winner.score >= 48) {
-            return { ...evalRes.winner.skill.execute(evalRes.ctx), intentId: evalRes.winner.skill.id, entities: evalRes.ctx.entities };
+        if (globalThis.LumiPlannerCore?.tryResolveEducationalQuery) {
+            const eduOut = globalThis.LumiPlannerCore.tryResolveEducationalQuery(baseCtx, SVG);
+            if (eduOut) {
+                return finalizeCopilotTurn({ ...eduOut, entities: baseCtx.entities }, baseCtx);
+            }
+        }
+
+        const anaphoricEntities = entitiesOverride
+            ? baseCtx.entities
+            : resolveAnaphoricEntities(baseCtx.canonicalQ || baseCtx.q, baseCtx.entities, data);
+        const preCtx = (anaphoricEntities !== baseCtx.entities)
+            ? buildLumiSkillContext(raw, data, now, anaphoricEntities)
+            : baseCtx;
+
+        const evalSupportProbe = evaluateLumiIntent(raw, data, now, sessionCtx, preCtx.entities);
+        const supportOrEdu = new Set(['H-01', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10', 'H-66']);
+        if (evalSupportProbe.winner && supportOrEdu.has(evalSupportProbe.winner.skill.id) && evalSupportProbe.winner.score >= 48) {
+            return { ...evalSupportProbe.winner.skill.execute(evalSupportProbe.ctx), intentId: evalSupportProbe.winner.skill.id, entities: evalSupportProbe.ctx.entities };
         }
 
         if (!data || !Array.isArray(data.customAccounts)) {
@@ -5925,11 +5886,84 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             };
         }
 
-        const compoundRes = tryExecuteCompoundQuery(raw, data, now, sessionCtx, preCtx.entities);
-        if (compoundRes) {
-            return { ...compoundRes, entities: preCtx.entities };
+        if (globalThis.LumiPlannerCore?.tryResolveGoalPlan) {
+            const goalOut = globalThis.LumiPlannerCore.tryResolveGoalPlan(preCtx, SVG);
+            if (goalOut) {
+                return finalizeCopilotTurn({ ...goalOut, entities: preCtx.entities }, preCtx);
+            }
         }
 
+        if (globalThis.LumiDecisionsCore?.tryResolveDecisionQuery) {
+            const decRes = globalThis.LumiDecisionsCore.tryResolveDecisionQuery(preCtx, sessionCtx, SVG);
+            if (decRes) {
+                return finalizeCopilotTurn({ ...decRes, entities: preCtx.entities }, preCtx);
+            }
+        }
+
+        if (globalThis.LumiAnalyticsCore?.tryResolveAnalyticsQuery) {
+            const anaRes = globalThis.LumiAnalyticsCore.tryResolveAnalyticsQuery(preCtx, sessionCtx, SVG);
+            if (anaRes) {
+                return finalizeCopilotTurn({ ...anaRes, entities: preCtx.entities }, preCtx);
+            }
+        }
+
+        const copilotRes = tryResolveCopilotReasoning(preCtx, sessionCtx);
+        if (copilotRes) {
+            return finalizeCopilotTurn({ ...copilotRes, entities: preCtx.entities }, preCtx);
+        }
+
+        const activeSkill = (sessionCtx && sessionCtx.activeIntent)
+            ? LUMI_SKILLS.find((s) => s.id === sessionCtx.activeIntent && s.supportsFollowUp)
+            : null;
+
+        if (activeSkill && !entitiesOverride) {
+            const inheritableList = Array.isArray(activeSkill.inheritableEntities) ? activeSkill.inheritableEntities : [];
+            const hasFreshInheritable = inheritableList.some((k) => hasEntityValue(k, preCtx.entities[k]));
+            const isElliptic = ELLIPTIC_FOLLOWUP_RE.test(preCtx.q) || preCtx.qTokens.length <= 5;
+
+            if (hasFreshInheritable && isElliptic) {
+                const rawCheck = evaluateLumiIntent(raw, data, now, null, preCtx.entities);
+                const isCardHelperCollision = activeSkill.id === 'H-15' && rawCheck.winner?.skill.id === 'H-52' && Boolean(preCtx.entities?.cuentaOCard || preCtx.entities?.ambiguities?.cuentaOCard);
+                const isPeriodFilterOnSpendOrIncome = (activeSkill.id === 'H-47' || activeSkill.id === 'H-48' || activeSkill.id === 'H-51') &&
+                    rawCheck.winner?.skill.id === 'H-38' &&
+                    !preCtx.semanticFrames?.has('PERIOD_COMPARISON');
+                const strongNewIntent = Boolean(
+                    rawCheck.winner &&
+                    rawCheck.winner.skill.id !== activeSkill.id &&
+                    !isCardHelperCollision &&
+                    !isPeriodFilterOnSpendOrIncome &&
+                    (
+                        rawCheck.winner.score >= 58 ||
+                        (rawCheck.winner.phraseHits > 0 && rawCheck.winner.skill.family !== activeSkill.family) ||
+                        (rawCheck.winner.skill.family !== activeSkill.family && rawCheck.winner.score >= 44 && preCtx.qTokens.length >= 5)
+                    )
+                );
+
+                if (!strongNewIntent) {
+                    const { merged, inheritedKeys, modifiedKeys } = mergeFollowUpEntities(preCtx.entities, sessionCtx.slots || {}, activeSkill);
+                    const mergedCtx = buildLumiSkillContext(raw, data, now, merged);
+                    const out = activeSkill.execute(mergedCtx);
+                    if (out) {
+                        const ctxBanner = buildFollowUpContextBanner(merged, inheritedKeys, modifiedKeys);
+                        return finalizeCopilotTurn({
+                            ...out,
+                            answer: `${ctxBanner}${out.answer}`,
+                            intentId: activeSkill.id,
+                            entities: merged,
+                            inheritedKeys,
+                            modifiedKeys
+                        }, mergedCtx);
+                    }
+                }
+            }
+        }
+
+        const compoundRes = tryExecuteCompoundQuery(raw, data, now, sessionCtx, preCtx.entities);
+        if (compoundRes) {
+            return finalizeCopilotTurn({ ...compoundRes, entities: preCtx.entities }, preCtx);
+        }
+
+        const evalRes = evalSupportProbe;
         if (evalRes.ambiguous) {
             return { ...buildDisambiguationResponse(evalRes.winner, evalRes.runnerUp, evalRes.ctx), entities: evalRes.ctx.entities };
         }
@@ -5937,7 +5971,13 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         if (evalRes.winner) {
             const out = evalRes.winner.skill.execute(evalRes.ctx);
             if (out) {
-                return { ...out, intentId: evalRes.winner.skill.id, score: evalRes.winner.score, entities: evalRes.ctx.entities };
+                return finalizeCopilotTurn({
+                    ...out,
+                    intentId: evalRes.winner.skill.id,
+                    score: evalRes.winner.score,
+                    confidenceLevel: evalRes.confidence?.level || LUMI_CONFIDENCE_LEVEL.HIGH,
+                    entities: evalRes.ctx.entities
+                }, evalRes.ctx);
             }
         }
 
@@ -5985,15 +6025,19 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 title: cleanTitle,
                 answer: cleanAnswer,
                 intentId: result.intentId || null,
+                ...(Array.isArray(result?.subIntents) ? { subIntents: [...result.subIntents] } : {}),
                 gatedByMode: result.gatedByMode || null,
                 quickOptions,
                 actions,
                 epoch: lumiSessionEpoch
             };
         } catch (err) {
+            if (typeof console !== 'undefined' && console.warn) {
+                console.warn('[LumiEngine] Excepcion controlada en consulta:', err?.name || 'Error', err?.message || '');
+            }
             return {
                 title: 'No pude completar esa consulta',
-                answer: sanitizeLumiFragment('Ocurrió un inconveniente al leer ese dato en este momento. Intenta reformular tu pregunta o verifica tus registros en Lumen.'),
+                answer: sanitizeLumiFragment('Ocurrió un inconveniente al procesar ese cálculo local. Intenta reformular tu pregunta o verifica tus registros en Lumen.'),
                 intentId: null,
                 quickOptions: [],
                 actions: [],
@@ -6002,8 +6046,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         }
     };
 
-    if (typeof rawAskLumi === 'function') {
-        window.askLumi = runSafeAskLumi;
+    window.askLumi = runSafeAskLumi;
 
     // Habilidades oficiales Reforma Tributaria 2027 (Ley de Rescate Económico) y Dividendos
     registerLumiSkills([
@@ -6103,7 +6146,6 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             }
         }
     ]);
-    }
 
     const runSafeExtractEntities = (rawText) => {
         if (window.LumenSecurity?.isVaultLocked?.()) return null;
@@ -6163,7 +6205,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 if (res.status === 'insufficient_history') {
                     return {
                         title: 'Aún construyendo tu línea base (90 días)',
-                        answer: `<span style="color:var(--info);">${SVG.info}</span> ${ctx.nameTag}todavía tienes historial reciente en Lumen (necesito al menos 2 meses de gastos cerrados dentro de los últimos 90 días para medir aceleraciones reales sin darte falsas alarmas).${renderTip('A medida que registres tus movimientos, detectaré automáticamente alzas silenciosas en suscripciones, categorías aceleradas y picos de micro-gastos.')}`,
+                        answer: `<span style="color:var(--accent);">${SVG.info}</span> ${ctx.nameTag}todavía tienes historial reciente en Lumen (necesito al menos 2 meses de gastos cerrados dentro de los últimos 90 días para medir aceleraciones reales sin darte falsas alarmas).${renderTip('A medida que registres tus movimientos, detectaré automáticamente alzas silenciosas en suscripciones, categorías aceleradas y picos de micro-gastos.')}`,
                         actions: [
                             { cmd: 'openHistoryFilterFlow', args: ['expense'], label: 'Ver gastos', icon: 'receipt', variant: 'primary' },
                             { cmd: 'openSubscriptionsFlow', args: [], label: 'Ver recurrentes', icon: 'repeat', variant: 'secondary' }
@@ -6518,7 +6560,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                     const cSpent = r2(categorySpent[cKey] || 0);
                     const cLim = r2(categoryLimits[cKey] || 0);
                     if (cLim <= 0) {
-                        return { title: `Presupuesto: ${cKey}`, answer: `<span style="color:var(--info);">${SVG.info}</span> En <b>${cKey}</b> llevas gastados <b>${fmt(cSpent)}</b> y aún no tienes un tope mensual asignado.` };
+                        return { title: `Presupuesto: ${cKey}`, answer: `<span style="color:var(--accent);">${SVG.info}</span> En <b>${cKey}</b> llevas gastados <b>${fmt(cSpent)}</b> y aún no tienes un tope mensual asignado.` };
                     }
                     const cRem = r2(cLim - cSpent);
                     const cPct = Math.round((cSpent / cLim) * 100);
@@ -6529,7 +6571,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 }
 
                 if (totalLim <= 0) {
-                    return { title: 'Sin topes definidos', answer: `<span style="color:var(--info);">${SVG.info}</span> Llevas gastados <b>${fmt(totalSpent)}</b> en este periodo (vamos al <b>${monthElapsedPct}%</b> del ciclo). Define límites en la pestaña <b>Presup.</b> para medir tu velocidad.` };
+                    return { title: 'Sin topes definidos', answer: `<span style="color:var(--accent);">${SVG.info}</span> Llevas gastados <b>${fmt(totalSpent)}</b> en este periodo (vamos al <b>${monthElapsedPct}%</b> del ciclo). Define límites en la pestaña <b>Presup.</b> para medir tu velocidad.` };
                 }
                 const rem = r2(totalLim - totalSpent);
                 const pctUsed = Math.round((totalSpent / totalLim) * 100);
@@ -6724,7 +6766,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             keywords: ['capacidad', 'endeudarme', 'calificacion', 'endeudamiento'],
             minThreshold: 40,
             execute: (ctx) => {
-                const health = typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(ctx.monthId, ctx.snap) : null;
+                const health = evalSafeFinancialHealth(ctx.monthId, ctx.snap, ctx.data);
                 const cap = typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(ctx.monthId) : null;
 
                 let healthBlock = '';
@@ -6804,7 +6846,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-30',
             label: 'Prestar Tarjeta, Cupo Rotativo o Crédito',
             family: 'cxc',
-            phrases: ['cupo prestado', 'tarjeta prestada', 'addi prestado', 'prestar tarjeta', 'prestar mi tarjeta', 'prestar cupo', 'prestar mi cupo', 'prestar mi addi', 'prestar addi', 'prestar credito', 'prestar mi credito'],
+            phrases: ['cupo prestado', 'tarjeta prestada', 'addi prestado', 'prestar tarjeta', 'prestar mi tarjeta', 'prestar cupo', 'prestar mi cupo', 'prestar mi addi', 'prestar addi', 'prestar credito', 'prestar mi credito', 'prestarle plata a alguien'],
+            penalties: ['cuanto debo en mi prestamo', 'cuanto debo en addi'],
             customScore: (ctx) => (/\b(prestar|prestarle|preste|prestando|prestamo\s+de)\b/.test(ctx.q) && /\b(tarjeta|tc|cupo|addi|sistecredito|credito)\b/.test(ctx.q) ? 65 : 0),
             minThreshold: 44,
             execute: (ctx) => {
@@ -6830,9 +6873,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-31',
             label: 'Radar de Cupos Rotativos y BNPL',
             family: 'deudas',
-            phrases: ['cuanto debo en addi', 'cuanto debo en sistecredito', 'como voy con addi', 'como voy con sistecredito'],
+            phrases: ['cuanto debo en addi', 'cuanto debo en sistecredito', 'como voy con addi', 'como voy con sistecredito', 'saldo en addi', 'saldo en sistecredito'],
             keywords: ['addi', 'sistecredito', 'bnpl', 'microcredito'],
-            penalties: [/\b(prestar|prestarle|preste|prestando)\b/, 'cupo prestado', 'addi prestado'],
+            penalties: [/\b(prestar|prestarle|preste|prestando)\b/, 'cupo prestado', 'addi prestado', 'prestar', 'prestarle', 'preste', 'prestando', 'prestado'],
             minThreshold: 40,
             execute: (ctx) => {
                 const bnplAccs = (ctx.data.customAccounts || []).filter((a) => /addi|sistecredito|kueski|su\+|lulo/i.test(a.name));
@@ -6857,9 +6900,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-32',
             label: 'Calendario de cortes y pagos TC',
             family: 'tarjetas',
-            phrases: ['cuando corta', 'cuando cortan', 'proximo corte', 'fecha de pago', 'cuando pago tarjeta', 'fechas de corte', 'vencimiento de tarjeta', 'vencimiento de mis tarjetas'],
-            keywords: ['cortan', 'vencimiento'],
-            penalties: ['cdt', 'cdat', 'soat', 'predial'],
+            phrases: ['cuando corta', 'cuando cortan', 'proximo corte', 'fecha de pago', 'cuando pago tarjeta', 'fechas de corte', 'vencimiento de tarjeta', 'vencimiento de mis tarjetas', 'vencimiento de tarjetas', 'cuando vencen mis tarjetas'],
+            keywords: ['cortan', 'vencimiento', 'corte', 'cortes'],
+            penalties: ['cdt', 'cdat', 'soat', 'predial', 'conviene', 'mejor tarjeta', 'con que tarjeta'],
             minThreshold: 40,
             execute: (ctx) => {
                 const cards = (ctx.data.customAccounts || []).filter((a) => a.category === 'credit_card');
@@ -6890,7 +6933,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-33',
             label: 'Cuotas que terminan este mes',
             family: 'deudas',
-            phrases: ['termino de pagar', 'termino pagar', 'ultima cuota', 'ultimas cuotas', 'liquido este mes', 'libero este mes', 'que cuotas termino'],
+            phrases: ['termino de pagar', 'termino pagar', 'ultima cuota', 'ultimas cuotas', 'liquido este mes', 'libero este mes', 'que cuotas termino', 'obligaciones termino de pagar'],
             minThreshold: 44,
             execute: (ctx) => {
                 const cards = (ctx.data.customAccounts || []).filter((a) => a.category === 'credit_card');
@@ -6944,9 +6987,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 'con que tarjeta', 'tarjeta me conviene', 'mejor tarjeta', 'que tarjeta usar', 'cual tarjeta usar',
                 'que tarjeta uso', 'cual tarjeta uso', 'que tarjeta pago', 'cual tarjeta pago',
                 /\b(?:quiero\s+)?(?:comprar|pagar)\s+con\s+(?:mi\s+|una\s+)?tarjeta\b/,
-                /\b(?:cual|que)\s+uso\b/
-            ],
-            penalties: ['cuanto debo', 'saldo de mi tarjeta', 'prestar', 'abono', 'abonar'],
+                /\b(?:cual|que)\s+uso\b/, 'cual uso para comprar', 'comprar con mi tarjeta'],
+            penalties: ['cuanto debo', 'saldo de mi tarjeta', 'prestar', 'abono', 'abonar', 'cuotas', 'diferir', 'difiero', 'prestarle'],
             inheritableEntities: ['monto', 'cuotas'],
             supportsFollowUp: true,
             minThreshold: 44,
@@ -6980,10 +7022,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-35',
             label: 'Plan estratégico de salida de deudas',
             family: 'deudas',
-            phrases: ['plan de salida', 'salir de deuda', 'salir de deudas', 'pagar mis deudas', 'estrategia de deudas', 'como salir de deudas'],
+            phrases: ['plan de salida', 'salir de deuda', 'salir de deudas', 'pagar mis deudas', 'estrategia de deudas', 'como salir de deudas', 'estrategia para deudas', 'plan avalancha', 'plan bola de nieve'],
             keywords: ['estrategia', 'avalancha', 'bola de nieve'],
             entityBoosts: { monto: 12 },
-            penalties: ['que es avalancha', 'que es el metodo avalancha', 'que es bola de nieve', 'que es el metodo bola'],
+            penalties: ['que es avalancha', 'que es el metodo avalancha', 'que es bola de nieve', 'que es el metodo bola', 'explica avalancha', 'explica bola de nieve'],
             inheritableEntities: ['monto'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7043,10 +7085,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-36',
             label: 'Cuentas por Cobrar (A Favor)',
             family: 'cxc',
-            phrases: ['me debe', 'me deben', 'por cobrar', 'deudas a favor', 'dinero a favor', 'quien me debe', 'quienes me deben', 'prestar plata', 'prestarle plata', 'prestar dinero', 'prestarle dinero', 'prestarle a alguien'],
-            keywords: ['cobrar', 'incobrable', 'condonar'],
+            phrases: ['me debe', 'me deben', 'por cobrar', 'deudas a favor', 'dinero a favor', 'quien me debe', 'quienes me deben', 'prestar plata', 'prestarle plata', 'prestar dinero', 'prestarle dinero', 'prestarle a alguien', 'cuanto me debe', 'cuanto me deben', 'plata a favor', 'deuda incobrable'],
+            keywords: ['cobrar', 'incobrable', 'condonar', 'deudor', 'deudores'],
             entityBoosts: { personaCxC: 34 },
-            penalties: ['prestar tarjeta', 'prestar mi tarjeta', 'prestar cupo', 'prestar mi addi', 'cupo prestado', 'tarjeta prestada', 'cuanto debo en mi prestamo'],
+            penalties: ['prestar tarjeta', 'prestar mi tarjeta', 'prestar cupo', 'prestar mi addi', 'cupo prestado', 'tarjeta prestada', 'cuanto debo en mi prestamo', 'cuanto debo', 'mis deudas', 'prestarle plata a alguien'],
             inheritableEntities: ['personaCxC'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7207,7 +7249,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-38',
             label: 'Comparativo vs mes anterior',
             family: 'presupuesto_gasto',
-            phrases: ['comparado con el mes pasado', 'comparar con el mes pasado', 'mes pasado', 'mes anterior', 'contra el mes pasado'],
+            phrases: ['comparado con el mes pasado', 'comparar con el mes pasado', 'mes pasado', 'mes anterior', 'contra el mes pasado', 'comparado con el mes anterior', 'vs mes pasado', 'comparar con el mes'],
             keywords: ['comparado', 'comparativo', 'compare'],
             penalties: ['cuanto gaste en', 'en que se me fue'],
             minThreshold: 40,
@@ -7254,7 +7296,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-39',
             label: 'Proporción de gasto 50/30/20',
             family: 'presupuesto_gasto',
-            phrases: ['50 30 20', '50/30/20', 'regla 50', 'distribucion de gastos', 'proporcion de gasto'],
+            phrases: ['50 30 20', '50/30/20', 'regla 50', 'distribucion de gastos', 'proporcion de gasto', 'fijos vs variables'],
+            penalties: ['4x1000', 'cuota de manejo', 'dian'],
             inheritableEntities: ['mesOAnio'],
             supportsFollowUp: true,
             minThreshold: 44,
@@ -7281,7 +7324,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 const pWants = 100 - pNeeds;
                 return {
                     title: 'Tu Proporción de Gasto (Regla 50/30/20)',
-                    answer: `<span style="color:var(--chart);">${SVG.chart}</span> Esta regla sugiere 50% en necesidades básicas, 30% en gustos y 20% en ahorro/deudas.<br><br>De lo gastado en el periodo (<b>${fmt(total)}</b>):<br>• <b>Gastos fijos / esenciales:</b> ${pNeeds}% (${fmt(needs)})<br>• <b>Gastos variables / gustos:</b> ${pWants}% (${fmt(wants)})${renderTip('Si tus gastos fijos pesan demasiado, queda poco margen para ahorrar con holgura.')}`
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> Esta regla sugiere 50% en necesidades básicas, 30% en gustos y 20% en ahorro/deudas.<br><br>De lo gastado en el periodo (<b>${fmt(total)}</b>):<br>• <b>Gastos fijos / esenciales:</b> ${pNeeds}% (${fmt(needs)})<br>• <b>Gastos variables / gustos:</b> ${pWants}% (${fmt(wants)})${renderTip('Si tus gastos fijos pesan demasiado, queda poco margen para ahorrar con holgura.')}`
                 };
             }
         },
@@ -7372,8 +7415,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-44',
             label: 'Activos Fijos y Bienes',
             family: 'patrimonio',
-            phrases: ['activos fijos', 'mis bienes', 'valor de mi carro', 'valor de mi casa'],
+            phrases: ['activos fijos', 'mis bienes', 'valor de mi carro', 'valor de mi casa', 'valor de mis bienes'],
             keywords: ['bienes', 'carro', 'vehiculo', 'inmueble'],
+            penalties: ['patrimonio neto', 'cuanto gaste', 'transporte', 'gasolina'],
             minThreshold: 40,
             execute: (ctx) => {
                 const fa = (ctx.data.fixedAssets || []).filter((f) => f.status === 'active');
@@ -7395,6 +7439,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             family: 'presupuesto_gasto',
             phrases: ['pagos recurrentes', 'mis suscripciones', 'gastos fijos', 'pagos fijos', 'cuanto pago en suscripciones'],
             keywords: ['recurrente', 'recurrentes', 'suscripcion', 'suscripciones', 'netflix', 'spotify', 'icloud'],
+            penalties: ['50 30 20', 'regla'],
             minThreshold: 40,
             execute: (ctx) => {
                 const allActiveSubs = (ctx.data.subscriptions || []).filter((s) => s.status === 'active');
@@ -7453,7 +7498,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             family: 'presupuesto_gasto',
             phrases: ['falta pagar', 'me falta pagar', 'por pagar', 'pagos pendientes', 'recibos pendientes'],
             keywords: ['pendientes'],
-            penalties: ['por cobrar', 'me deben', 'vacaciones'],
+            penalties: ['por cobrar', 'me deben', 'vacaciones', 'termino de pagar'],
             inheritableEntities: ['mesOAnio'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7480,10 +7525,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-47',
             label: 'Gastos y fugas del periodo',
             family: 'presupuesto_gasto',
-            phrases: ['en que se me fue', 'donde se fue', 'mas gaste', 'gaste mas', 'cuanto gaste', 'que gaste', 'cuanto llevo gastado', 'gastos del mes'],
-            keywords: ['fugas', 'gaste'],
+            phrases: ['en que se me fue', 'donde se fue', 'mas gaste', 'gaste mas', 'cuanto gaste', 'que gaste', 'cuanto llevo gastado', 'gastos del mes', 'mis gastos', 'total de gastos', 'en que gaste'],
+            keywords: ['fugas', 'gaste', 'gastos'],
             entityBoosts: { categoria: 14, horizonteTemporal: 16, mesOAnio: 12 },
-            penalties: ['presupuesto', 'dia de la semana', 'mes pasado', 'hormiga', 'viaje'],
+            penalties: ['presupuesto', 'dia de la semana', 'mes pasado', 'hormiga', 'viaje', 'fijos', '50 30 20', 'comparado'],
             inheritableEntities: ['categoria', 'mesOAnio', 'horizonteTemporal'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7524,33 +7569,39 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                     }
                 }
 
-                const byCat = {};
-                let totalRefunds = 0, rawTot = 0;
-                (ctx.data.transactions || []).forEach((t) => {
-                    if (t.isDeleted || t.isAdjustment || t.isTripIsolated || isCompanionTx(t) || t.status === 'pending' || txMonthId(t) !== ctx.targetMonthId) return;
-                    const a = r2(t.amount);
-                    if (t.type === 'expense') {
-                        const c = cleanLabel(t.category || 'Otros');
-                        byCat[c] = r2((byCat[c] || 0) + a);
-                        rawTot = r2(rawTot + a);
-                    } else if (isRefundTx(t)) {
-                        totalRefunds = r2(totalRefunds + a);
-                        if (t.refundCategory) {
-                            const rc = cleanLabel(t.refundCategory);
-                            byCat[rc] = Math.max(0, r2((byCat[rc] || 0) - a));
-                        }
-                    }
-                });
-                const tot = Math.max(0, r2(rawTot - totalRefunds));
-                const sorted = Object.entries(byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+                const activeExcl = ctx.entities?.exclusions || null;
+                const breakdown = computeNetExpensesByCategoryForMonth(ctx.data, ctx.targetMonthId, activeExcl, ctx.dataFingerprint);
+                const tot = r2(breakdown.totalNet || 0);
+                const sorted = (breakdown.items || []).map((it) => [esc(it.cleanName), it.spent]);
                 const periodTitle = ctx.entities?.mesOAnio?.label ? ` (${esc(ctx.entities.mesOAnio.label)})` : '';
-                if (tot <= 0 || sorted.length === 0) return { title: `Sin gastos${periodTitle}`, answer: `No tienes gastos cerrados registrados${periodTitle ? ` en ${esc(ctx.entities.mesOAnio.label)}` : ' este mes'}.` };
+                const hasExcl = Boolean(activeExcl && Array.isArray(activeExcl.labels) && activeExcl.labels.length > 0);
+                const exclText = hasExcl ? esc(activeExcl.labels.join(', ')) : '';
+
+                if (tot <= 0 || sorted.length === 0) {
+                    const emptyMsg = hasExcl
+                        ? `No tienes gastos cerrados registrados${periodTitle ? ` en ${esc(ctx.entities.mesOAnio.label)}` : ' este mes'} después de excluir <b>${exclText}</b>.`
+                        : `No tienes gastos cerrados registrados${periodTitle ? ` en ${esc(ctx.entities.mesOAnio.label)}` : ' este mes'}.`;
+                    return { title: `Sin gastos${periodTitle}`, answer: emptyMsg };
+                }
+
                 const top = sorted[0];
                 const second = sorted[1];
                 const secondLine = second ? `<br>• <b>Segundo lugar:</b> <b>${second[0]}</b> con ${fmt(second[1])} (${Math.round((second[1] / tot) * 100)}%).` : '';
+                const exclNote = hasExcl
+                    ? `<br><small style="color:var(--text-muted);">Excluidos (${exclText}): ${fmt(breakdown.excludedAmount)} en ${plural(breakdown.excludedCount, 'movimiento', 'movimientos')}.</small>`
+                    : '';
+
                 return {
-                    title: `En qué se fue tu dinero${periodTitle}`,
-                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> De los <b>${fmt(tot)}</b> gastados, tu mayor salida ha sido:<br><br>• <b>Primer lugar:</b> <b>${top[0]}</b> con <strong style="color:var(--negative);">${fmt(top[1])}</strong> (${Math.round((top[1] / tot) * 100)}%).${secondLine}${renderTip(`Recortar un 15% o 20% en ${top[0]} te dará un respiro inmediato.`)}`
+                    title: hasExcl ? `Gastos sin ${exclText}${periodTitle}` : `En qué se fue tu dinero${periodTitle}`,
+                    answer: `<span style="color:var(--negative);">${SVG.warn}</span> ${hasExcl ? `Sin contar <b>${exclText}</b>, tus gastos netos suman <b>${fmt(tot)}</b>` : `De los <b>${fmt(tot)}</b> gastados`}, tu mayor salida ha sido:<br><br>• <b>Primer lugar:</b> <b>${top[0]}</b> con <strong style="color:var(--negative);">${fmt(top[1])}</strong> (${Math.round((top[1] / tot) * 100)}%).${secondLine}${exclNote}${renderTip(`Recortar un 15% o 20% en ${top[0]} te dará un respiro inmediato.`)}`,
+                    provenance: {
+                        epistemicClass: 'Datos reales registrados',
+                        sourceFunctions: ['LumiMemoryCore.getMonthlyExpenseBreakdown'],
+                        period: ctx.entities?.mesOAnio?.label || ctx.targetMonthId,
+                        exclusions: hasExcl ? activeExcl.labels : [],
+                        assumptions: ['Se excluyen movimientos pendientes, ajustes contables, viajes aislados y gastos pagados por acompañante.'],
+                        limitations: ['Reembolsos con categoría asociada se restan del rubro correspondiente.']
+                    }
                 };
             }
         },
@@ -7559,10 +7610,10 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-48',
             label: 'Estado del Presupuesto',
             family: 'presupuesto_gasto',
-            phrases: ['como voy con mi presupuesto', 'estado del presupuesto', 'velocidad de gasto', 'cuanto me queda de presupuesto', 'como va mi gasto'],
+            phrases: ['como voy con mi presupuesto', 'estado del presupuesto', 'velocidad de gasto', 'cuanto me queda de presupuesto', 'como va mi gasto', 'velocidad del presupuesto', 'mi presupuesto', 'topes de presupuesto'],
             keywords: ['presupuesto', 'velocidad', 'topes'],
             entityBoosts: { categoria: 14, mesOAnio: 10 },
-            penalties: ['viaje', 'vacaciones', 'tarjeta', 'cupo', 'cdt', 'deuda', 'nomina', 'libre seguro', 'cuanto me queda disponible'],
+            penalties: ['viaje', 'vacaciones', 'tarjeta', 'cupo', 'cdt', 'deuda', 'nomina', 'libre seguro', 'cuanto me queda disponible', 'tarjetas', 'addi', 'sistecredito', 'comparado', 'cdat'],
             customScore: (ctx) => (/\bcomo\s+[bv]oy\b/.test(ctx.q) && !/\b(viaje|vacaciones|tarjeta|deuda|cdt|nomina|bolsillo|addi|sistecredito)\b/.test(ctx.q) ? 44 : 0),
             inheritableEntities: ['categoria', 'mesOAnio'],
             supportsFollowUp: true,
@@ -7613,7 +7664,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 });
                 totalSpent = Math.max(0, r2(totalSpent - totalRefunds));
                 if (totalLim <= 0) {
-                    return { title: 'Sin topes definidos', answer: `<span style="color:var(--info);">${SVG.info}</span> Llevas gastados <b>${fmt(totalSpent)}</b> en el periodo. Define límites en la pestaña de Presupuesto para medir tu velocidad.` };
+                    return { title: 'Sin topes definidos', answer: `<span style="color:var(--accent);">${SVG.info}</span> Llevas gastados <b>${fmt(totalSpent)}</b> en el periodo. Define límites en la pestaña de Presupuesto para medir tu velocidad.` };
                 }
                 const rem = r2(totalLim - totalSpent);
                 const pctUsed = Math.round((totalSpent / totalLim) * 100);
@@ -7641,6 +7692,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             family: 'presupuesto_gasto',
             phrases: ['mapa de calor', 'peor dia', 'dias sin gastar', 'dias sin gasto', 'cero gasto'],
             keywords: ['ritmo'],
+            penalties: ['presupuesto', 'cerrar el mes'],
             minThreshold: 40,
             execute: (ctx) => {
                 if (typeof computeCalendarHeatmapData !== 'function') return { title: 'Mapa de calor', answer: 'Abre el calendario en la parte superior para revisar la intensidad diaria de gastos.' };
@@ -7661,7 +7713,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-50',
             label: 'Modo Viaje y cruce 50/50',
             family: 'viaje',
-            phrases: ['modo viaje', 'mi viaje', 'viaje activo', 'gasto de mi viaje', 'cruce 50 50'],
+            phrases: ['modo viaje', 'mi viaje', 'viaje activo', 'gasto de mi viaje', 'cruce 50 50', 'cruce 50', 'cuanto llevo en el viaje'],
             keywords: ['viaje', 'acompanante'],
             penalties: ['dias de vacaciones', 'vacaciones acumuladas', 'vacaciones pendientes'],
             minThreshold: 40,
@@ -7704,9 +7756,9 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-51',
             label: 'Ingresos del periodo',
             family: 'resumen',
-            phrases: ['ingresos este mes', 'ingresos del mes', 'cuanto ha entrado', 'cuanto recibi', 'cuanto entro', 'mis ingresos'],
+            phrases: ['ingresos este mes', 'ingresos del mes', 'cuanto ha entrado', 'cuanto recibi', 'cuanto entro', 'mis ingresos', 'cuanto me entro', 'cuanto me ha entrado', 'cuanta plata entro', 'cuanta plata me entro', 'cuanto dinero entro', 'cuanto dinero me entro', 'cuanto me ingreso', 'cuanto gane', 'cuanto recibo', 'cuanto dinero recibo', 'cuanta plata recibo'],
             keywords: ['ingresos', 'ganancias', 'recibi'],
-            penalties: ['me deben', 'por cobrar', 'bolsillo', 'cdt'],
+            penalties: ['me deben', 'por cobrar', 'bolsillo', 'cdt', 'bono', 'prima', 'cdat', 'nomina', 'adjunto', 'adjuntar', 'comprobante', 'foto', 'factura'],
             inheritableEntities: ['mesOAnio'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7739,7 +7791,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             family: 'tarjetas',
             phrases: ['mis tarjetas', 'como estan mis tarjetas', 'cuanto debo en mis tarjetas', 'cuanto debo de mi tarjeta', 'saldo de mis tarjetas', 'mayor saldo', 'cual tarjeta debo mas'],
             keywords: ['tarjeta', 'tarjetas', 'cupo', 'corte'],
-            penalties: ['con que tarjeta', 'mejor tarjeta', 'tarjeta me conviene', 'comprar con mi tarjeta', 'prestar', 'abono', 'abonar', 'cuotas', 'diferir', 'cuando corta', 'cuando cortan', 'fecha de pago'],
+            penalties: ['con que tarjeta', 'mejor tarjeta', 'tarjeta me conviene', 'comprar con mi tarjeta', 'prestar', 'abono', 'abonar', 'cuotas', 'diferir', 'cuando corta', 'cuando cortan', 'fecha de pago', 'conviene', 'cual uso', 'proximo corte', 'prestarle', 'prestada', { test: (ctx) => /\b(vencen?|vencimientos?|fechas?\s+de\s+corte)\b/.test(String(ctx?.canonicalQ || ctx?.q || '')), weight: 80 }],
             inheritableEntities: ['cuentaOCard'],
             supportsFollowUp: true,
             minThreshold: 40,
@@ -7797,11 +7849,11 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-53',
             label: 'Salud Financiera y Capacidad de Endeudamiento',
             family: 'patrimonio',
-            phrases: ['salud financiera', 'capacidad de endeudamiento', 'puedo endeudar', 'mi calificacion financiera'],
-            keywords: ['capacidad', 'endeudarme', 'calificacion', 'solvencia'],
+            phrases: ['salud financiera', 'capacidad de endeudamiento', 'puedo endeudar', 'mi calificacion financiera', 'puntaje financiero'],
+            keywords: ['capacidad', 'endeudarme', 'calificacion', 'solvencia', 'endeudamiento'],
             minThreshold: 40,
             execute: (ctx) => {
-                const health = typeof calculateFinancialHealth === 'function' ? calculateFinancialHealth(ctx.monthId, ctx.snap) : null;
+                const health = evalSafeFinancialHealth(ctx.monthId, ctx.snap, ctx.data);
                 const cap = typeof calculateBorrowingCapacity === 'function' ? calculateBorrowingCapacity(ctx.monthId) : null;
                 const blocks = [];
 
@@ -7845,7 +7897,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
             id: 'H-54',
             label: 'Libre Seguro Hoy (Disponible para gastar)',
             family: 'resumen',
-            phrases: ['libre seguro', 'safe to spend', 'cuanto puedo gastar', 'cuanto me queda para gastar', 'cuanto me quedaria para gastar', 'cuanto me queda disponible', 'cuanto me quedaria disponible', 'cuanto me queda libre', 'cuanto me quedaria libre', 'puedo gastar hoy'],
+            phrases: ['libre seguro', 'safe to spend', 'cuanto puedo gastar', 'cuanto me queda para gastar', 'cuanto me quedaria para gastar', 'cuanto me queda disponible', 'cuanto me quedaria disponible', 'cuanto me queda libre', 'cuanto me quedaria libre', 'puedo gastar hoy', 'plata libre hoy'],
             penalties: [(ctx) => ctx.extAmt > 0 && /\b(me alcanza|puedo comprar|me puedo gastar)\b/.test(ctx.q)],
             minThreshold: 40,
             execute: (ctx) => {
@@ -7999,7 +8051,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                     if (medCat.status === 'insufficient_history') {
                         return {
                             title: `Mediana histórica: ${safeCatLbl}`,
-                            answer: `<span style="color:var(--info);">${SVG.info}</span> Todavía tienes menos de 2 meses cerrados con movimientos en <b>${safeCatLbl}</b>, por lo que aún no sugiero cambiar su tope para evitar sesgos.`,
+                            answer: `<span style="color:var(--accent);">${SVG.info}</span> Todavía tienes menos de 2 meses cerrados con movimientos en <b>${safeCatLbl}</b>, por lo que aún no sugiero cambiar su tope para evitar sesgos.`,
                             actions: [
                                 { cmd: 'openBudgetFlow', args: ['overview'], label: 'Ver presupuesto', icon: 'sliders', variant: 'primary' }
                             ]
@@ -8028,7 +8080,7 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
                 if (cal.status === 'insufficient_history') {
                     return {
                         title: `Construyendo tu base histórica (${cal.closedMonthsEvaluated || 0}/2 meses)`,
-                        answer: `<span style="color:var(--info);">${SVG.info}</span> ${ctx.nameTag}para calibrar tus topes con medianas reales necesito al menos <b>2 ciclos mensuales cerrados</b> con gastos registrados (excluyendo el mes actual en curso para no medir un mes incompleto).${renderTip('Mientras completas tu historial, puedes definir o ajustar tus topes manualmente en la pestaña Presupuesto.')}`,
+                        answer: `<span style="color:var(--accent);">${SVG.info}</span> ${ctx.nameTag}para calibrar tus topes con medianas reales necesito al menos <b>2 ciclos mensuales cerrados</b> con gastos registrados (excluyendo el mes actual en curso para no medir un mes incompleto).${renderTip('Mientras completas tu historial, puedes definir o ajustar tus topes manualmente en la pestaña Presupuesto.')}`,
                         actions: [
                             { cmd: 'openBudgetFlow', args: ['overview'], label: 'Ir a Presupuesto', icon: 'sliders', variant: 'primary' },
                             { cmd: 'openHistoryFilterFlow', args: ['expense'], label: 'Ver gastos', icon: 'receipt', variant: 'secondary' }
@@ -8321,6 +8373,8 @@ const BLOCKED_LUMI_CLASS_RE = /(?:^|\s)(?:auth-overlay|modal-overlay|modal|hidde
         clearSession: clearLumiSession,
         purgeForLock: purgeLumiForLock,
         getEpoch: () => lumiSessionEpoch,
+        getLastProvenance: () => (window.LumenSecurity?.isVaultLocked?.() ? null : (globalThis.LumiMemoryCore?.getLastProvenance?.() || null)),
+        getScenarioStack: () => (window.LumenSecurity?.isVaultLocked?.() ? [] : (globalThis.LumiMemoryCore?.listScenarios?.() || [])),
         isLocked: () => Boolean(window.LumenSecurity?.isVaultLocked?.())
     });
 

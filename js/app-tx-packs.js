@@ -173,7 +173,7 @@ const renderDuplicateTransactionAlert = () => {
     const editId = document.getElementById('edit-id')?.value || null;
     const rawAmt = parseMoneyInput(document.getElementById('amount')?.value);
     const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-        ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+        ? (typeof window.resolveActiveTxCurrencyRate === 'function' ? window.resolveActiveTxCurrencyRate(activeTxCurrency) : ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420)))
         : 1;
     const amountCop = round2(rawAmt * fxRate);
 
@@ -236,13 +236,7 @@ const renderSmsImporterUI = () => {
             </div>
         `;
 
-        wrap.querySelector('#btn-toggle-sms-importer')?.addEventListener('click', () => {
-            const panel = document.getElementById('tx-sms-importer-panel');
-            panel?.classList.toggle('hidden');
-            if (panel && !panel.classList.contains('hidden')) {
-                document.getElementById('tx-sms-raw-input')?.focus();
-            }
-        });
+
 
         wrap.querySelector('#btn-parse-sms-text')?.addEventListener('click', () => {
             if (typeof parseBankNotificationText !== 'function') return;
@@ -777,6 +771,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
                 const savedTime = document.getElementById('trans-time')?.value || '';
                 const savedStatus = document.getElementById('trans-status')?.value || 'closed';
                 const savedCurr = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
+                const savedCustomFx = String(document.getElementById('tx-custom-fx-rate')?.value || '').trim();
                 const wasSharedTripOn = !!document.getElementById('tx-is-shared-check')?.checked;
                 const savedTripPayer = document.getElementById('tx-hidden-payer')?.value || 'me';
                 const isCompanionAcc = rawAcc === 'CxC_Gastos_Acompanante';
@@ -833,7 +828,16 @@ document.addEventListener('lumen:tx-modal-open', () => {
                 }
 
                 if (savedCurr !== 'COP') {
-                    document.querySelector(`#tx-currency-pills .pill-btn[data-curr="${savedCurr}"]`)?.click();
+                    if (typeof window.setActiveTxCurrency === 'function') {
+                        window.setActiveTxCurrency(savedCurr, { preserveAmount: false, clearOnSwitch: false });
+                    } else {
+                        document.querySelector(`#tx-currency-pills .pill-btn[data-curr="${savedCurr}"]`)?.click();
+                    }
+                    const fxInpBurst = document.getElementById('tx-custom-fx-rate');
+                    if (fxInpBurst && savedCustomFx) {
+                        fxInpBurst.value = savedCustomFx;
+                        fxInpBurst.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
                 }
 
                 if (wasSharedTripOn) {
@@ -850,6 +854,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
                 const scrollBody = document.getElementById('tx-form-scroll-body');
                 if (scrollBody) scrollBody.scrollTop = 0;
                 if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+                setTimeout(() => { txModal?.classList.remove('tx-burst-reopen'); }, 55);
 
                 syncQuickDatePills();
                 renderFrequentDescChips();
@@ -1142,7 +1147,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const txDateObj = /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? new Date(`${dateVal}T12:00:00`) : new Date(currentDate);
         const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
         const fxRate = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency !== 'COP')
-            ? ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420))
+            ? (typeof window.resolveActiveTxCurrencyRate === 'function' ? window.resolveActiveTxCurrencyRate(activeTxCurrency) : ((financeData.exchangeRates && financeData.exchangeRates[activeTxCurrency]) || (activeTxCurrency === 'USD' ? 4150 : 4420)))
             : 1;
         const amountCop = round2(rawAmt * fxRate);
 
@@ -1505,7 +1510,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
             const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
             if (rawAmt > 0) {
                 const fxRate = activeCurr !== 'COP'
-                    ? ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420))
+                    ? (typeof window.resolveActiveTxCurrencyRate === 'function' ? window.resolveActiveTxCurrencyRate(activeCurr) : ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420)))
                     : 1;
                 const amtCop = round2(rawAmt * fxRate);
                 submitBtn.textContent = `${baseLabel} · ${formatCompact(amtCop)}`;
@@ -1720,7 +1725,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const rawAmt = parseMoneyInput(document.getElementById('amount')?.value || '0');
         const activeCurr = (typeof activeTxCurrency !== 'undefined' && activeTxCurrency) ? activeTxCurrency : 'COP';
         const fxRate = activeCurr !== 'COP'
-            ? ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420))
+            ? (typeof window.resolveActiveTxCurrencyRate === 'function' ? window.resolveActiveTxCurrencyRate(activeCurr) : ((financeData.exchangeRates && financeData.exchangeRates[activeCurr]) || (activeCurr === 'USD' ? 4150 : 4420)))
             : 1;
         const amountCop = round2(rawAmt * fxRate);
         const accId = document.getElementById('account')?.value || '';
@@ -2131,6 +2136,12 @@ document.addEventListener('lumen:tx-modal-open', () => {
         }
     });
 })();
+
+document.addEventListener('lumen:tx-currency-preview-updated', () => {
+    if (typeof window.syncTxRedesignUI === 'function') window.syncTxRedesignUI();
+    if (typeof renderDuplicateTransactionAlert === 'function') renderDuplicateTransactionAlert();
+    if (typeof window.scheduleTxLiveTipsUpdate === 'function') window.scheduleTxLiveTipsUpdate();
+});
 
 globalThis.LumenAppTxPacks = Object.freeze({
     syncTxRedesignUI: window.syncTxRedesignUI,

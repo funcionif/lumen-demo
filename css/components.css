@@ -157,7 +157,7 @@ html[data-color-mode="black"] #transaction-modal[data-tx-mode="transfer"] {
     border: 1px solid var(--border-color) !important;
     border-radius: 12px !important;
     padding: 10px 12px !important;
-    font-size: 14px;
+    font-size: max(16px, 1rem) !important;
     font-weight: 600;
 }
 
@@ -3839,3 +3839,29 @@ html.lumen-theme-switching *::after {
 .lumen-tr27-ret-note { font-size: 0.6875rem; line-height: 1.45; color: var(--text-muted); padding: 9px 11px; border-radius: 12px; background-color: var(--surface-subtle); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 4px; }
 .lumen-tr27-story-foot { flex-shrink: 0; padding: 11px 16px calc(13px + env(safe-area-inset-bottom, 0px)) 16px; border-top: 1px solid var(--border-color); background-color: var(--modal-bg); display: flex; flex-direction: column; gap: 8px; }
 .lumen-tr27-nav-row { display: flex; align-items: center; gap: 8px; }
+
+/* === BLINDAJE TECLADO NATIVO iOS Y ANTI AUTO-ZOOM (v2.3.2) === */
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+    #transaction-modal input:not([type="checkbox"]):not([type="radio"]):not(#amount):not(.tx-hero-amount-input),
+    #transaction-modal select,
+    #transaction-modal textarea {
+        font-size: max(16px, 1rem) !important;
+    }
+}
+@supports (-webkit-touch-callout: none) {
+                #transaction-modal[data-ios-kb="1"] .tx-sticky-footer:empty {
+                    display: none !important;
+                }
+                #transaction-modal[data-ios-kb="1"] .tx-sticky-footer,
+                #transaction-modal[data-ios-kb="1"] #tx-modal-actions-stack {
+                    position: static !important;
+                    bottom: auto !important;
+                    box-shadow: none !important;
+                    margin-top: 12px !important;
+                    padding-bottom: 8px !important;
+                }
+                #transaction-modal[data-ios-kb="1"] .tx-form-scroll {
+                    padding-bottom: 20px !important;
+                }
+            }
+/* === FIN BLINDAJE TECLADO NATIVO iOS === */

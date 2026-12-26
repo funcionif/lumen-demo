@@ -14,7 +14,7 @@
 
     const IDB_ONLY_SENTINEL = '__LUMEN_IDB_ONLY__';
     const MIRROR_DEBOUNCE_MS = 120;
-    const VAULT_SYNC_DELAY_MS = 900;
+    const VAULT_SYNC_DELAY_MS = 250;
     const MAX_LS_MIRROR_BYTES = 4 * 1024 * 1024; // 4 MB margen de seguridad en localStorage
 
     const SENSITIVE_KEYS = new Set([
@@ -830,4 +830,21 @@
         migrateAttachmentsEncryption,
         getStorageReport
     });
+
+    if (!globalThis._lumenNativePauseFlushBound) {
+        globalThis._lumenNativePauseFlushBound = true;
+        const flushAllOnBackground = () => {
+            try { globalThis.LumenSecurity?.flushVault?.(); } catch (_) {}
+            try { globalThis.LumenDB?.flush?.(); } catch (_) {}
+        };
+        document.addEventListener('pause', flushAllOnBackground, false);
+        try {
+            const capApp = globalThis.Capacitor?.Plugins?.App;
+            if (capApp && typeof capApp.addListener === 'function') {
+                capApp.addListener('appStateChange', (st) => {
+                    if (st && st.isActive === false) flushAllOnBackground();
+                });
+            }
+        } catch (_) {}
+    }
 })();

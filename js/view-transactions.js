@@ -505,7 +505,7 @@
         const coinAmt = typeof window.parseMoneyInput === 'function'
             ? window.parseMoneyInput(document.getElementById('coin-round-amount')?.value || '')
             : 0;
-        if ((coinChk && coinChk.checked) || coinAmt > 0) {
+        if (coinChk && coinChk.checked && coinAmt > 0) {
             activeLabels.push('Vuelto');
         }
 
@@ -676,7 +676,7 @@
         const accId = document.getElementById('account')?.value || '';
         setTimeout(() => {
             const modal = document.getElementById(MODAL_ID);
-            if (modal && modal.classList.contains('hidden')) {
+            if (modal && (modal.classList.contains('hidden') || modal.classList.contains('tx-burst-reopen'))) {
                 saveLastAccountForType(txType, accId);
             }
         }, 30);
@@ -712,12 +712,26 @@
         };
 
     window.addEventListener('lumen:mode-changed', () => {
-        syncOmniModalModeMarkers();
-        const modal = document.getElementById(MODAL_ID);
-        if (modal && !modal.classList.contains('hidden')) {
-            refreshSmartTransactionView(false);
-        }
-    });
+                syncOmniModalModeMarkers();
+                const modal = document.getElementById(MODAL_ID);
+                if (modal && !modal.classList.contains('hidden')) {
+                    refreshSmartTransactionView(false);
+                }
+            });
+
+            window.addEventListener('lumen:vault-locked', () => {
+                const pill = document.getElementById('tx-adv-active-count-pill');
+                if (pill) { pill.textContent = ''; pill.classList.add('hidden'); }
+                const subEl = document.getElementById('tx-adv-smart-subtitle');
+                if (subEl) subEl.textContent = 'Comercio · Etiquetas · Vuelto';
+                const allocSub = document.getElementById('tx-alloc-sub-summary');
+                if (allocSub) allocSub.textContent = '';
+                const drawer = document.getElementById('tx-advanced-disclosure');
+                if (drawer) drawer.classList.remove('is-open', 'has-active-opts');
+                const body = document.getElementById('tx-advanced-drawer-body');
+                if (body) body.classList.add('hidden');
+                document.getElementById('tx-adv-toggle-btn')?.setAttribute('aria-expanded', 'false');
+            });
 
     const boot = () => {
         wrapSegmentedUISync(); /* bootEnsureAdv */ try { cleanModalChrome(); ensureAdvancedDisclosureDrawer(); } catch (_) {}

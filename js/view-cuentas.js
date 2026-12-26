@@ -5070,9 +5070,23 @@ const historyList = document.getElementById('detail-account-history');
                 accPostBalMap.set(String(txObj.id), runBal);
             });
 
-        const accTransactions = (financeData.transactions || [])
-            .filter(t => t && !t.isDeleted && (String(t.account) === accIdStr || String(t.toAccount || '') === accIdStr))
-            .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+        const payrollTransfersToAcc = new Set(
+                (financeData.transactions || [])
+                    .filter(t => t && !t.isDeleted && t.type === 'transfer' && String(t.account) === '__PAYROLL_DEDUCTION__' && String(t.toAccount || '') === accIdStr)
+                    .map(t => String(t.id))
+            );
+            const accTransactions = (financeData.transactions || [])
+                .filter(t =>
+                    t && !t.isDeleted && (
+                        String(t.account) === accIdStr ||
+                        String(t.toAccount || '') === accIdStr ||
+                        (String(t.account) === '__PAYROLL_DEDUCTION__' && (
+                            String(t.targetDebtId || '') === accIdStr ||
+                            (t.linkedToTransfer && payrollTransfersToAcc.has(String(t.linkedToTransfer)))
+                        ))
+                    )
+                )
+                .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
         const renderRows = (visibleTxs) => {
             if (accTransactions.length === 0) {
@@ -5093,15 +5107,19 @@ const historyList = document.getElementById('detail-account-history');
                     forceCloseAllModals();
                     openEditModal(t.id);
                 };
+                const isPayrollColillaCost = isLiabAcc && String(t.account) === '__PAYROLL_DEDUCTION__' && t.type === 'expense';
                 let sign = '', colorClass = '';
-                if (isLiabAcc) {
+                if (isPayrollColillaCost) {
+                    sign = '-';
+                    colorClass = 'negative';
+                } else if (isLiabAcc) {
                     const increasesDebt = t.type === 'expense' || (t.type === 'transfer' && String(t.account) === accIdStr && String(t.toAccount || '') !== accIdStr);
                     if (increasesDebt) { sign = '+'; colorClass = 'negative'; } else { sign = '-'; colorClass = 'positive'; }
                 } else {
                     if (t.type === 'income' || (t.type === 'transfer' && String(t.toAccount || '') === accIdStr)) { sign = '+'; colorClass = 'positive'; } else { sign = '-'; colorClass = 'negative'; }
                 }
 
-                let metaExtra = '';
+                let metaExtra = isPayrollColillaCost ? ' • Descontado en colilla (no suma a deuda)' : '';
                 if (isCxcDetail) {
                     const toObj = t.toAccount ? getAccountObj(t.toAccount) : null;
                     if (typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {

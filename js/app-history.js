@@ -910,28 +910,58 @@ window.confirmPendingTx = (id, event) => {
     const tx = financeData.transactions.find(t => String(t.id) === String(id));
     if (!tx) return;
 
-    const defaultAmt = tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0);
-    const refAmt = tx.budgetedAmount || defaultAmt;
+    const pendingExtra = (tx.type === 'transfer' ? round2(tx.extraCharges || 0) : 0)
+                + (tx.type === 'expense' ? round2(tx.surchargeAmount || 0) : 0);
+            let netDefaultAmt = round2(tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0));
+            if (tx.amount <= 0 && pendingExtra > 0 && netDefaultAmt > pendingExtra) {
+                netDefaultAmt = round2(netDefaultAmt - pendingExtra);
+            }
+            const grossDefaultAmt = round2(netDefaultAmt + pendingExtra);
+            const isLegacyGrossBudget = pendingExtra > 0 && tx.budgetedAmount > 0
+                && Math.abs(round2(tx.budgetedAmount) - grossDefaultAmt) < 0.01;
+            const netBudgetRef = (tx.budgetedAmount > 0 && !isLegacyGrossBudget)
+                ? round2(tx.budgetedAmount)
+                : netDefaultAmt;
+            const refGrossDisplay = round2(netBudgetRef + pendingExtra);
 
-    openQuickActionModal({
-        title: 'Confirmar Movimiento',
-        subtitle: tx.description,
-        infoLabel: 'Valor Presupuestado:',
-        infoValue: formatMoney(refAmt),
-        showAccountSelect: false,
-        amountLabel: 'Valor REAL Pagado / Recibido ($)',
-        defaultAmount: defaultAmt,
-        submitLabel: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>Confirmar Movimiento</span>`,
-        onConfirm: (realAmt) => {
-            if (realAmt <= 0) { alert('Ingresa un monto mayor a $0.'); return false; }
-            if (!tx.budgetedAmount) tx.budgetedAmount = defaultAmt;
-            tx.amount = realAmt;
-            tx.status = 'closed';
-            if (tx.pendingLibranzas) {
-                const appliedLib = applyPayrollLibranzas(tx.monthId, tx.payrollPeriod || 'M', new Date(tx.id), !!tx.isBiweeklyPayroll);
+            openQuickActionModal({
+                title: 'Confirmar Movimiento',
+                subtitle: tx.description,
+                infoLabel: pendingExtra > 0
+                    ? (tx.type === 'transfer' ? 'Total programado (con cargos):' : 'Total programado (con recargo):')
+                    : 'Valor Presupuestado:',
+                infoValue: pendingExtra > 0
+                    ? `${formatMoney(refGrossDisplay)} (incl. ${formatCompact(pendingExtra)} cargos)`
+                    : formatMoney(netBudgetRef),
+                showAccountSelect: false,
+                amountLabel: pendingExtra > 0 ? 'Total REAL Pagado ($)' : 'Valor REAL Pagado / Recibido ($)',
+                defaultAmount: pendingExtra > 0 ? grossDefaultAmt : netDefaultAmt,
+                submitLabel: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>Confirmar Movimiento</span>`,
+                onConfirm: (inputRealAmt) => {
+                    if (inputRealAmt <= 0) { alert('Ingresa un monto mayor a $0.'); return false; }
+                    if (pendingExtra > 0 && inputRealAmt <= pendingExtra) {
+                        alert(`El total pagado debe ser mayor a los intereses o recargos programados (${formatMoney(pendingExtra)}).`);
+                        return false;
+                    }
+                    const realAmt = pendingExtra > 0 ? round2(inputRealAmt - pendingExtra) : round2(inputRealAmt);
+                    if (!tx.budgetedAmount || isLegacyGrossBudget) {
+                        tx.budgetedAmount = netDefaultAmt;
+                    }
+                    tx.amount = realAmt;
+                    if (tx.type === 'transfer' && tx.settlementBuckets && typeof tx.settlementBuckets === 'object') {
+                        tx.settlementBuckets.principal = realAmt;
+                    }
+                    tx.status = 'closed';
+            const effConfirmDt = typeof getTxEffectiveDateObj === 'function'
+                ? getTxEffectiveDateObj(tx, new Date())
+                : new Date(Number(tx.id) || Date.now());
+            if (typeof window.materializePendingTxChildrenOnConfirm === 'function') {
+                window.materializePendingTxChildrenOnConfirm(tx, effConfirmDt);
+            } else if (tx.pendingLibranzas && typeof applyPayrollLibranzas === 'function') {
+                const appliedLib = applyPayrollLibranzas(tx.monthId, tx.payrollPeriod || 'M', effConfirmDt, !!tx.isBiweeklyPayroll);
                 if (appliedLib.length > 0) {
                     tx.linkedLibranzas = appliedLib.map(l => ({
-                        txId: l.txId, intTxId: l.intTxId, debtId: l.debtId,
+                        txId: l.txId, intTxId: l.intTxId, feeTxId: l.feeTxId || null, debtId: l.debtId,
                         targetTxId: l.targetTxId, pocketId: l.pocketId,
                         pocketAmt: l.pocketAmt, quoteStep: l.quoteStep
                     }));
@@ -973,10 +1003,8 @@ window.confirmPendingTx = (id, event) => {
             }
 
             if ((tx.type === 'expense' || tx.type === 'transfer') && typeof window.ensureGmfTaxForClosedTx === 'function') {
-                const effDateObj = typeof getTxEffectiveDateObj === 'function'
-                    ? getTxEffectiveDateObj(tx, new Date())
-                    : new Date(Number(tx.id) || Date.now());
-                window.ensureGmfTaxForClosedTx(tx, { dateObj: effDateObj, dateLabel: tx.date });
+                const grossConfirmAmt = round2(round2(tx.amount || 0) + round2(tx.extraCharges || 0) + round2(tx.surchargeAmount || 0));
+                window.ensureGmfTaxForClosedTx(tx, { grossAmountOverride: grossConfirmAmt, dateObj: effConfirmDt, dateLabel: tx.date });
             }
 
             localStorage.setItem('myFinances', JSON.stringify(financeData));
@@ -1341,12 +1369,18 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         const isCxcOriginTransfer = t.type === 'transfer' && String(t.account || '').startsWith('CxC_');
         const realizedInc = isCxcOriginTransfer ? round2(t.realizedIncomeAmt || 0) : 0;
         const isWriteOff = Boolean(t.isCxcWriteOff);
+        const isLibranzaPay = typeof window.isPayrollLibranzaPaymentTx === 'function'
+            ? window.isPayrollLibranzaPaymentTx(t)
+            : (t.type === 'income' && t.isAdjustment && /^Pago\s+(Cuota\s+)?Libranza\b/i.test(stripLeadingEmoji(t.description || '').trim()));
+        const isPayrollSav = typeof window.isPayrollSavingsDepositTx === 'function'
+            ? window.isPayrollSavingsDepositTx(t)
+            : (t.type === 'income' && t.isAdjustment && /^Ahorro\s+N[óo]mina:/i.test(stripLeadingEmoji(t.description || '').trim()));
 
         let sign = '';
         let amountClass = '';
         let accInfo = cleanOriginName;
 
-        if (isCreditSale) {
+        if (isCreditSale || isLibranzaPay || isPayrollSav) {
             amountClass = 'accent';
         } else if (isWriteOff) {
             amountClass = '';
@@ -1368,6 +1402,10 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         let categoryRoute = '';
         if (isWriteOff) {
             categoryRoute = 'Condonación';
+        } else if (isLibranzaPay) {
+            categoryRoute = 'Libranza · Nómina';
+        } else if (isPayrollSav) {
+            categoryRoute = 'Ahorro · Nómina';
         } else if (t.type !== 'transfer') {
             categoryRoute = t.subcategory && t.subcategory !== 'General'
                 ? `${escTx(cleanCatName(t.category))} › ${escTx(cleanCatName(t.subcategory))}`
@@ -1393,6 +1431,10 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             iconKey = 'transfer';
             entityRef = destAccObj || accObj;
             fallbackKey = stripLeadingEmoji((destAccObj || accObj)?.name || 'Transferencia');
+        } else if (isLibranzaPay || isPayrollSav) {
+            iconKey = 'transfer';
+            entityRef = accObj;
+            fallbackKey = stripLeadingEmoji(accObj?.name || 'Libranza');
         } else {
             const catList = financeData.categories?.[t.type] || [];
             const catObj = catList.find(c => c && c.name === t.category) || null;
@@ -1519,7 +1561,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                     <strong>${rawTitle}</strong>
                     <span class="history-amount ${amountClass} privacy-sensitive">${sign}${formatMoneyHtml(baseAmt)}</span>
                 </div>
-                <small>${(t.isAdjustment && !t.isCesantiasFundDeposit && !t.isDebtRestructure && !t.isInternalNovation && !t.isCxcWriteOff) ? 'Ajuste de saldo · ' : (categoryRoute ? `${categoryRoute} · ` : '')}${accInfo}</small>
+                <small>${(t.isAdjustment && !isLibranzaPay && !isPayrollSav && !t.isCesantiasFundDeposit && !t.isDebtRestructure && !t.isInternalNovation && !t.isCxcWriteOff) ? 'Ajuste de saldo · ' : (categoryRoute ? `${categoryRoute} · ` : '')}${accInfo}</small>
                 ${metaStripHtml}
                 ${footerHtml}
             </div>
@@ -2173,10 +2215,15 @@ const resolveBatchConfirmables = (rawIds = []) => {
             return;
         }
         const tx = (financeData.transactions || []).find(t => !t.isDeleted && String(t.id) === idStr && t.status === 'pending');
-        if (tx) {
-            const amt = round2(tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0));
-            items.push({ kind: 'real_tx', tx, amount: amt });
-        }
+            if (tx) {
+                const pendingExtra = (tx.type === 'transfer' ? round2(tx.extraCharges || 0) : 0)
+                    + (tx.type === 'expense' ? round2(tx.surchargeAmount || 0) : 0);
+                let amt = round2(tx.amount > 0 ? tx.amount : (tx.budgetedAmount || 0));
+                if (tx.amount <= 0 && pendingExtra > 0 && amt > pendingExtra) {
+                    amt = round2(amt - pendingExtra);
+                }
+                items.push({ kind: 'real_tx', tx, amount: amt });
+            }
     });
 
     // Ordenar para que suscripciones y movimientos reales se asienten antes que v_budget (evita doble cobro si están vinculados)
@@ -2428,17 +2475,29 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
         }
 
         if (entry.kind === 'real_tx') {
-            const tx = entry.tx;
-            const defaultAmt = entry.amount;
-            if (!tx.budgetedAmount) tx.budgetedAmount = defaultAmt;
-            tx.amount = defaultAmt;
-            tx.status = 'closed';
+                const tx = entry.tx;
+                const defaultAmt = entry.amount;
+                const pendingExtraBatch = (tx.type === 'transfer' ? round2(tx.extraCharges || 0) : 0)
+                    + (tx.type === 'expense' ? round2(tx.surchargeAmount || 0) : 0);
+                if (!tx.budgetedAmount || (pendingExtraBatch > 0 && Math.abs(round2(tx.budgetedAmount) - round2(defaultAmt + pendingExtraBatch)) < 0.01)) {
+                    tx.budgetedAmount = defaultAmt;
+                }
+                tx.amount = defaultAmt;
+                if (tx.type === 'transfer' && tx.settlementBuckets && typeof tx.settlementBuckets === 'object') {
+                    tx.settlementBuckets.principal = defaultAmt;
+                }
+                tx.status = 'closed';
 
-            if (tx.pendingLibranzas && typeof applyPayrollLibranzas === 'function') {
-                const appliedLib = applyPayrollLibranzas(tx.monthId || getTxMonthId(tx), tx.payrollPeriod || 'M', new Date(Number(tx.id) || Date.now()), !!tx.isBiweeklyPayroll);
+            const effBatchDt = typeof getTxEffectiveDateObj === 'function'
+                ? getTxEffectiveDateObj(tx, now)
+                : new Date(Number(tx.id) || Date.now());
+            if (typeof window.materializePendingTxChildrenOnConfirm === 'function') {
+                window.materializePendingTxChildrenOnConfirm(tx, effBatchDt);
+            } else if (tx.pendingLibranzas && typeof applyPayrollLibranzas === 'function') {
+                const appliedLib = applyPayrollLibranzas(tx.monthId || getTxMonthId(tx), tx.payrollPeriod || 'M', effBatchDt, !!tx.isBiweeklyPayroll);
                 if (appliedLib.length > 0) {
                     tx.linkedLibranzas = appliedLib.map(l => ({
-                        txId: l.txId, intTxId: l.intTxId, debtId: l.debtId,
+                        txId: l.txId, intTxId: l.intTxId, feeTxId: l.feeTxId || null, debtId: l.debtId,
                         targetTxId: l.targetTxId, pocketId: l.pocketId,
                         pocketAmt: l.pocketAmt, quoteStep: l.quoteStep
                     }));
@@ -2480,10 +2539,11 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
             }
 
             if (tx.type === 'expense' || tx.type === 'transfer') {
-                const effDate = typeof getTxEffectiveDateObj === 'function'
-                    ? getTxEffectiveDateObj(tx, now)
-                    : new Date(Number(tx.id) || Date.now());
-                settleBatchGmf(tx, effDate, tx.date);
+                const grossBatchAmt = round2(round2(tx.amount || 0) + round2(tx.extraCharges || 0) + round2(tx.surchargeAmount || 0));
+                if (typeof window.ensureGmfTaxForClosedTx === 'function') {
+                    const gmfTx = window.ensureGmfTaxForClosedTx(tx, { grossAmountOverride: grossBatchAmt, dateObj: effBatchDt, dateLabel: tx.date });
+                    if (gmfTx && gmfTx.id !== undefined) usedIds.add(gmfTx.id);
+                }
             }
             doneCount++;
         }
@@ -2643,7 +2703,7 @@ window.moveTxToTrash = (txId) => {
 
     const linkedLibIds = new Set(
         Array.isArray(tx.linkedLibranzas)
-            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId].filter(Boolean).map(String))
+            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId, l.feeTxId].filter(Boolean).map(String))
             : []
     );
 
@@ -2700,6 +2760,14 @@ window.moveTxToTrash = (txId) => {
                 if (nextExtra > 0) parentTransfer.extraCharges = nextExtra;
                 else delete parentTransfer.extraCharges;
                 tx._syncedParentExtra = childAmt;
+            }
+            const parentExpense = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(tx.linkedToTransfer) && p.type === 'expense');
+            if (parentExpense && round2(parentExpense.surchargeAmount || 0) > 0) {
+                const childSur = round2(tx.amount || 0);
+                const nextSur = Math.max(0, round2((parentExpense.surchargeAmount || 0) - childSur));
+                if (nextSur > 0) parentExpense.surchargeAmount = nextSur;
+                else { delete parentExpense.surchargeAmount; delete parentExpense.surchargeDesc; }
+                tx._syncedParentSurcharge = childSur;
             }
         }
     }
@@ -2768,7 +2836,7 @@ window.restoreTxFromTrash = (txId) => {
 
     const linkedLibIds = new Set(
         Array.isArray(tx.linkedLibranzas)
-            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId].filter(Boolean).map(String))
+            ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId, l.feeTxId].filter(Boolean).map(String))
             : []
     );
 
@@ -2863,15 +2931,25 @@ window.restoreTxFromTrash = (txId) => {
             }
         }
         if (targetTx._syncedParentExtra > 0 && targetTx.linkedToTransfer) {
-            const parentInRestore = toRestore.some(item => String(item.id) === String(targetTx.linkedToTransfer));
-            if (!parentInRestore) {
-                const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(targetTx.linkedToTransfer) && p.type === 'transfer');
-                if (parentTransfer) {
-                    parentTransfer.extraCharges = round2((parentTransfer.extraCharges || 0) + round2(targetTx._syncedParentExtra));
+                const parentInRestore = toRestore.some(item => String(item.id) === String(targetTx.linkedToTransfer));
+                if (!parentInRestore) {
+                    const parentTransfer = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(targetTx.linkedToTransfer) && p.type === 'transfer');
+                    if (parentTransfer) {
+                        parentTransfer.extraCharges = round2((parentTransfer.extraCharges || 0) + round2(targetTx._syncedParentExtra));
+                    }
                 }
+                delete targetTx._syncedParentExtra;
             }
-            delete targetTx._syncedParentExtra;
-        }
+            if (targetTx._syncedParentSurcharge > 0 && targetTx.linkedToTransfer) {
+                const parentExpInRestore = toRestore.some(item => String(item.id) === String(targetTx.linkedToTransfer));
+                if (!parentExpInRestore) {
+                    const parentExpense = financeData.transactions.find(p => !p.isDeleted && String(p.id) === String(targetTx.linkedToTransfer) && p.type === 'expense');
+                    if (parentExpense) {
+                        parentExpense.surchargeAmount = round2((parentExpense.surchargeAmount || 0) + round2(targetTx._syncedParentSurcharge));
+                    }
+                }
+                delete targetTx._syncedParentSurcharge;
+            }
         delete targetTx.isDeleted;
         delete targetTx.deletedAt;
         delete targetTx.deletedWithParent;
@@ -3415,17 +3493,35 @@ const renderHistoryTagsUI = (monthId, filteredTxs) => {
             const esc = window.escapeHtml || ((s) => String(s ?? ''));
             const escA = window.escapeAttr || esc;
             const tagLabel = historySearchQuery;
-            let tagInc = 0, tagExp = 0;
-            filteredTxs.forEach(t => {
-                const amt = round2(t.status === 'pending' ? (t.budgetedAmount || t.amount) : t.amount);
-                if (t.type === 'income') tagInc = round2(tagInc + amt);
-                else if (t.type === 'expense') tagExp = round2(tagExp + amt);
-            });
-            const displayTotal = tagInc > 0 && tagExp > 0
-                ? `<span class="positive">+${formatCompact(tagInc)}</span> / <span class="negative">-${formatCompact(tagExp)}</span>`
-                : (tagInc > 0
-                    ? `<strong class="positive">+${formatMoney(tagInc)}</strong>`
-                    : `<strong class="negative">-${formatMoney(tagExp)}</strong>`);
+            let tagInc = 0, tagExp = 0, tagRefunds = 0;
+                filteredTxs.forEach(t => {
+                    if (!t || t.isAdjustment) return;
+                    if (t.type === 'income' && ((typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) || String(t.account || '').startsWith('CxC_'))) return;
+                    if (t.type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+                    const amt = t.status === 'pending'
+                        ? round2((t.amount > 0 ? t.amount : (t.budgetedAmount || 0)) + round2(t.surchargeAmount || 0))
+                        : round2(t.amount);
+                    if (t.type === 'income') {
+                        if (typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) {
+                            tagRefunds = round2(tagRefunds + amt);
+                        } else {
+                            tagInc = round2(tagInc + amt);
+                        }
+                    } else if (t.type === 'expense') {
+                        tagExp = round2(tagExp + amt);
+                    } else if (t.type === 'transfer' && t.status !== 'pending' && round2(t.realizedIncomeAmt || 0) > 0) {
+                        tagInc = round2(tagInc + round2(t.realizedIncomeAmt));
+                    }
+                });
+                const netTagExp = Math.max(0, round2(tagExp - tagRefunds));
+                const pureRefundOnly = tagInc === 0 && tagExp === 0 && tagRefunds > 0;
+                const displayTotal = pureRefundOnly
+                    ? `<strong class="positive">Reembolsado: ${formatMoney(tagRefunds)}</strong>`
+                    : (tagInc > 0 && netTagExp > 0
+                        ? `<span class="positive">+${formatCompact(tagInc)}</span> / <span class="negative">-${formatCompact(netTagExp)}</span>`
+                        : (tagInc > 0
+                            ? `<strong class="positive">+${formatMoney(tagInc)}</strong>`
+                            : `<strong class="negative">${netTagExp > 0 ? '-' : ''}${formatMoney(netTagExp)}</strong>`));
 
             summaryEl.classList.remove('hidden');
             summaryEl.innerHTML = `
