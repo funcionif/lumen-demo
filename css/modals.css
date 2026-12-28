@@ -8290,4 +8290,23 @@ html[data-color-mode="black"] .eqc-ios-gmode-btn.active {
     border-radius: 8px;
     padding-left: 6px;
     padding-right: 6px;
+}
+
+/* === FIX 3 COLUMNAS EN PRIVACIDAD DE PANTALLA BLOQUEADA === */
+#notif-lock-privacy-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* === BLINDAJE OVERFLOW Y ESTABILIDAD PUNTOS V2.3.2 === */
+#notif-lock-privacy-switch.lumen-new-dot-host,
+[data-cc-shift-card].lumen-new-dot-host,
+.mini-action-btn.lumen-new-dot-host,
+.segmented-btn.lumen-new-dot-host,
+.pill-btn.lumen-new-dot-host {
+    overflow: visible !important;
+}
+.tx-posting-toggle-btn {
+    padding: 4px 6px;
+    border-radius: 8px;
 }

@@ -3173,15 +3173,131 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         if (glow && !isParent) el.classList?.add('lumen-new-glow');
     };
 
+    const isIosEnv = () => {
+        if (typeof navigator === 'undefined') return false;
+        const ua = String(navigator.userAgent || '');
+        if (/iPad|iPhone|iPod/i.test(ua)) return true;
+        return navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1;
+    };
+
+    const getActiveModeRank = () => {
+        let m = 'expert';
+        if (typeof window !== 'undefined' && typeof window.getLumenMode === 'function') {
+            try { m = window.getLumenMode() || 'expert'; } catch (_) {}
+        } else if (typeof document !== 'undefined') {
+            m = document.documentElement?.getAttribute?.('data-lumen-mode')
+                || document.body?.getAttribute?.('data-lumen-mode')
+                || 'expert';
+        }
+        return m === 'essential' ? 1 : (m === 'intermediate' ? 2 : 3);
+    };
+
+    const isVaultCurrentlyLocked = () => {
+        if (typeof window !== 'undefined' && window.LumenSecurity?.isVaultLocked?.()) return true;
+        if (typeof document !== 'undefined' && document.body?.classList?.contains('app-locked')) return true;
+        return false;
+    };
+
+    const isTargetReachableForUser = (el) => {
+        if (!el) return false;
+        if (el.id === 'menu-android-widgets-btn' && isIosEnv()) return false;
+
+        const modeRank = getActiveModeRank();
+        let cur = el;
+        let guard = 0;
+        while (cur && guard++ < 15) {
+            if (typeof document !== 'undefined' && (cur === document.body || cur === document.documentElement)) break;
+
+            const minMode = typeof cur.getAttribute === 'function' ? cur.getAttribute('data-min-mode') : null;
+            if (minMode === 'intermediate' && modeRank < 2) return false;
+            if (minMode === 'expert' && modeRank < 3) return false;
+
+            const cid = String(cur.id || '');
+            // Contenedores de navegacion/acordeon que se cierran normalmente sin significar que la funcion este deshabilitada
+            const isCollapsibleShell = Boolean(
+                cur.classList?.contains('modal')
+                || cid === 'profile-main-view'
+                || cid === 'side-drawer'
+                || /^drawer-.*-(sub|sublist|body|content|panel|list)$/i.test(cid)
+                || cur.classList?.contains('drawer-sub-list')
+                || cur.classList?.contains('drawer-sublist')
+                || cur.classList?.contains('drawer-accordion-body')
+                || cur.classList?.contains('drawer-accordion-content')
+                || cur.classList?.contains('drawer-group-items')
+            );
+
+            if (!isCollapsibleShell) {
+                if (cur.classList?.contains('hidden')
+                    || cur.classList?.contains('pe-legacy-hidden')
+                    || cur.classList?.contains('mode-hidden')
+                    || (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden'))) {
+                    return false;
+                }
+                if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+                    try {
+                        const st = window.getComputedStyle(cur);
+                        if (st && st.display === 'none') return false;
+                    } catch (_) {}
+                }
+            }
+            cur = cur.parentElement || cur.parentNode || null;
+        }
+        return true;
+    };
+
+    // Mapa completo: tanto subvistas/modales de Mi Perfil como modales del Menu ☰ y Lumi
+    const OPEN_VIEW_TO_ITEM = [
+        ['profile-notifications-view', 'notifications_v2_232b'],
+        ['profile-dian-radar-view', 'dian_radar_2027'],
+        ['profile-tax-params-view', 'tax_params_2027'],
+        ['external-quick-capture-modal', 'quick_capture_v232b'],
+        ['classification-rules-modal', 'classification_rules'],
+        ['household-space-modal', 'household_space'],
+        ['android-widgets-showcase-modal', 'android_widgets_232'],
+        ['credit-score-modal', 'credit_score_232'],
+        ['debt-refinance-modal', 'debt_refinance_232'],
+        ['portfolio-buyout-modal', 'portfolio_buyout_tc'],
+        ['receivables-modal', 'receivables_borrowed_entry'],
+        ['health-modal', 'health_232_entry'],
+        ['expenses-modal', 'expenses_232_entry'],
+        ['lumen-assistant-modal', 'lumi_v2_dock']
+    ];
+
+    const reconcileOpenViewsAsSeen = () => {
+        if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+        if (isVaultCurrentlyLocked()) return;
+        let changed = false;
+        for (let i = 0; i < OPEN_VIEW_TO_ITEM.length; i++) {
+            const [viewId, itemId] = OPEN_VIEW_TO_ITEM[i];
+            if (seenSet.has(itemId)) continue;
+            const vEl = document.getElementById(viewId);
+            if (vEl && vEl.classList && !vEl.classList.contains('hidden')) {
+                seenSet.add(itemId);
+                changed = true;
+            }
+        }
+        // Si el acordeon de filtros del lector Android ya esta abierto, marcarlo visto
+        if (!seenSet.has('eqc_notif_filters_232b') && typeof document.querySelector === 'function') {
+            const det = document.querySelector('#external-quick-capture-modal .eqc-notif-filter-details[open]');
+            if (det) {
+                seenSet.add('eqc_notif_filters_232b');
+                changed = true;
+            }
+        }
+        if (changed) writeSeen(seenSet);
+    };
+
     const syncAll = () => {
         if (typeof document === 'undefined' || !document.body) return;
+        reconcileOpenViewsAsSeen();
         const parentPending = new Map();
 
         ITEMS.forEach((item) => {
             const isSeen = seenSet.has(item.id);
             item.targets.forEach((t) => {
                 const els = resolveTargetElements(t);
-                if (!isSeen && t.parent) {
+                const hasReachable = !isSeen && els.some(isTargetReachableForUser);
+                if (hasReachable && t.parent) {
                     parentPending.set(t.parent, true);
                     if (t.parent === 'drawer_advisors' || t.parent === 'drawer_debts' || t.parent === 'drawer_config') {
                         parentPending.set('drawer', true);
@@ -3266,7 +3382,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
                 syncAll();
             }
 
-            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn, #menu-notifications-btn, #menu-quick-capture-btn, #menu-android-widgets-btn, #cards-modal, #accounts-modal')) {
+            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn, #menu-notifications-btn, #menu-quick-capture-btn, #menu-android-widgets-btn, #cards-modal, #accounts-modal, #profile-header-back-btn, .sim-back-btn, .sim-close-x, #btn-notif-center-settings, #shortcut-to-tax-params-btn, #shortcut-dian-to-tax-params-btn')) {
                 syncAll();
                 setTimeout(syncAll, 70);
                 setTimeout(syncAll, 260);
@@ -3293,7 +3409,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             const form = ev && ev.target;
             if (form && form.id === 'notifications-config-form') {
                 let any = false;
-                ['notif_daily_smart_232b', 'notif_overdue_232b', 'notif_cc_cutoff_232b', 'notif_lock_privacy_232b'].forEach((id) => {
+                ['notifications_v2_232b', 'notif_daily_smart_232b', 'notif_overdue_232b', 'notif_cc_cutoff_232b', 'notif_lock_privacy_232b'].forEach((id) => {
                     if (!seenSet.has(id)) {
                         seenSet.add(id);
                         any = true;
@@ -3327,6 +3443,72 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         });
         window.addEventListener('lumen:mode-changed', () => setTimeout(syncAll, 90));
         window.addEventListener('load', () => setTimeout(syncAll, 300), { once: true });
+    }
+
+    let _wnObsTimer = null;
+    const isDecorNode = (n) => Boolean(
+        n && n.nodeType === 1 && (
+            (typeof n.hasAttribute === 'function' && (n.hasAttribute('data-lumen-new-badge') || n.hasAttribute('data-lumen-new-parent')))
+            || n.classList?.contains('lumen-new-dot')
+            || n.classList?.contains('lumen-new-pill')
+        )
+    );
+
+    const isRelevantContainer = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.tagName === 'DETAILS') return true;
+        const id = String(el.id || '');
+        if (id === 'side-drawer' || id === 'account-detail-view' || /^drawer-/.test(id)) return true;
+        const cl = el.classList;
+        return Boolean(cl && (cl.contains('modal') || cl.contains('profile-body') || cl.contains('tx-opt-drawer')));
+    };
+
+    const scheduleObservedSync = () => {
+        if (_wnObsTimer) clearTimeout(_wnObsTimer);
+        _wnObsTimer = setTimeout(() => {
+            _wnObsTimer = null;
+            syncAll();
+        }, 85);
+    };
+
+    const bootWhatsNewDomObserver = () => {
+        if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.body) return;
+        const obs = new MutationObserver((muts) => {
+            for (let i = 0; i < muts.length; i++) {
+                const m = muts[i];
+                if (m.type === 'attributes') {
+                    if (isRelevantContainer(m.target)) {
+                        scheduleObservedSync();
+                        return;
+                    }
+                } else if (m.type === 'childList') {
+                    const added = m.addedNodes;
+                    if (added && added.length > 0) {
+                        for (let j = 0; j < added.length; j++) {
+                            const nd = added[j];
+                            if (nd && nd.nodeType === 1 && !isDecorNode(nd)) {
+                                scheduleObservedSync();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        obs.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['class', 'open']
+        });
+    };
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootWhatsNewDomObserver, { once: true });
+        } else {
+            bootWhatsNewDomObserver();
+        }
     }
 
     if (typeof globalThis !== 'undefined') {
