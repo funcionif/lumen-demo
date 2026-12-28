@@ -4897,7 +4897,11 @@ window.openAccountDetail = (accountId, originType = 'home') => {
         if (document.getElementById('edit-debt-type')) document.getElementById('edit-debt-type').value = acc.debtType || 'fixed';
         if (document.getElementById('edit-debt-original')) document.getElementById('edit-debt-original').value = formatNumberInput(originalDebt);
         if (document.getElementById('edit-debt-total-quotes')) document.getElementById('edit-debt-total-quotes').value = acc.debtTotalQuotes || 1;
-        if (document.getElementById('edit-debt-paid-quotes')) document.getElementById('edit-debt-paid-quotes').value = acc.debtPaidQuotes || 0;
+        const editPaidQEl = document.getElementById('edit-debt-paid-quotes');
+        if (editPaidQEl) {
+            editPaidQEl.setAttribute('step', '0.5');
+            editPaidQEl.value = acc.debtPaidQuotes || 0;
+        }
         if (document.getElementById('edit-debt-rate')) document.getElementById('edit-debt-rate').value = typeof formatRateDisplay === 'function' ? formatRateDisplay(rate) : String(rate).replace('.', ',');
         if (document.getElementById('edit-debt-rate-type')) document.getElementById('edit-debt-rate-type').value = rateType;
         if (document.getElementById('edit-debt-monthly-payment')) document.getElementById('edit-debt-monthly-payment').value = formatNumberInput(acc.debtMonthlyPayment || 0);
@@ -6104,7 +6108,7 @@ document.getElementById('edit-debt-form')?.addEventListener('submit', (e) => {
     acc.creditLimit = acc.hasCreditLimit ? parseMoneyInput(document.getElementById('edit-debt-credit-limit')?.value) : 0;
     acc.debtOriginal = parseMoneyInput(document.getElementById('edit-debt-original').value);
     acc.debtTotalQuotes = parseInt(document.getElementById('edit-debt-total-quotes').value, 10) || 1;
-    acc.debtPaidQuotes = parseInt(document.getElementById('edit-debt-paid-quotes').value, 10) || 0;
+    acc.debtPaidQuotes = Math.max(0, round2(parseFloat(String(document.getElementById('edit-debt-paid-quotes').value || '0').replace(',', '.')) || 0));
     acc.debtRate = typeof parseRateInput === 'function'
         ? parseRateInput(document.getElementById('edit-debt-rate').value)
         : parseMoneyInput(document.getElementById('edit-debt-rate').value);

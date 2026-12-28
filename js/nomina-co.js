@@ -560,29 +560,78 @@ const resolveFiscalCalendarYear = (tx) => {
 };
 globalThis.checkRentaDeclaration = checkRentaDeclaration;
 
+/* === FIX R91: STABLE BIWEEKLY POCKET QUOTA === */
 const getPocketPayrollMonthlyQuota = (pocket, refDate = currentDate) => {
     if (!pocket || !pocket.payrollDeduction) return 0;
-    const refMonthId = getMonthId(refDate);
-    if (pocket.startDate && pocket.startDate.slice(0, 7) > refMonthId) return 0;
+    const effDate = (refDate instanceof Date && !Number.isNaN(refDate.getTime())) ? refDate : currentDate;
+    const refMonthId = getMonthId(effDate);
+    if (pocket.startDate && String(pocket.startDate).slice(0, 7) > refMonthId) return 0;
 
     const balance = round2((pocket.principal || 0) + (pocket.yields || 0));
     const goal = round2(pocket.goal || 0);
     const customQuota = round2(pocket.customQuota || 0);
 
+    let netDeltaFromRefMonth = 0;
+    let payrollSavedInRefMonth = 0;
+    if (typeof financeData !== 'undefined' && Array.isArray(financeData?.transactions)) {
+        const pIdStr = String(pocket.id || '');
+        const stripFn = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji : ((s) => String(s || ''));
+        const closedFn = typeof isTxClosed === 'function' ? isTxClosed : ((txObj) => txObj.status !== 'pending');
+        financeData.transactions.forEach((tx) => {
+            if (!tx || tx.isDeleted || !closedFn(tx)) return;
+            if (tx.isSharedTrip && tx.paidBy === 'companion') return;
+            const fromPck = String(tx.account || '') === pIdStr;
+            const toPck = Boolean(tx.toAccount && String(tx.toAccount) === pIdStr);
+            if (!fromPck && !toPck) return;
+            const txMId = typeof getTxMonthId === 'function' ? getTxMonthId(tx) : String(tx.monthId || '');
+            if (!txMId || txMId < refMonthId) return;
+            const amt = round2(tx.amount || 0);
+            if (amt <= 0) return;
+
+            if (tx.type === 'transfer') {
+                if (toPck && !fromPck) {
+                    netDeltaFromRefMonth = round2(netDeltaFromRefMonth + amt);
+                    if (txMId === refMonthId && String(tx.account || '') === '__PAYROLL_DEDUCTION__') {
+                        payrollSavedInRefMonth = round2(payrollSavedInRefMonth + amt);
+                    }
+                }
+                else if (fromPck && !toPck) netDeltaFromRefMonth = round2(netDeltaFromRefMonth - amt);
+            } else if (fromPck) {
+                if (tx.type === 'income') {
+                    netDeltaFromRefMonth = round2(netDeltaFromRefMonth + amt);
+                    if (txMId === refMonthId && (tx.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripFn(tx.description || '')))) {
+                        payrollSavedInRefMonth = round2(payrollSavedInRefMonth + amt);
+                    }
+                } else if (tx.type === 'expense') {
+                    netDeltaFromRefMonth = round2(netDeltaFromRefMonth - amt);
+                }
+            }
+        });
+    }
+
     if (goal > 0) {
-        const remaining = Math.max(0, round2(goal - balance));
-        if (remaining <= 0) return 0;
+        const remainingNow = Math.max(0, round2(goal - balance));
+        if (remainingNow <= 0 && payrollSavedInRefMonth <= 0) return 0;
+
+        const balanceAtMonthStart = Math.max(0, round2(balance - netDeltaFromRefMonth));
+        const remainingAtMonthStart = Math.max(remainingNow, round2(goal - balanceAtMonthStart));
+        if (remainingAtMonthStart <= 0) return 0;
 
         let activeQuota = customQuota;
-        if (activeQuota <= 0 && pocket.targetDate) {
-            const refStr = refDate.toLocaleDateString('en-CA');
-            const effStart = (pocket.startDate && pocket.startDate > refStr) ? pocket.startDate : refStr;
-            const [sy, sm, sd] = effStart.split('-').map(Number);
-            const [ey, em, ed] = pocket.targetDate.split('-').map(Number);
-            const monthsLeft = Math.max(1, (ey - sy) * 12 + (em - sm) + (ed > sd ? 1 : 0));
-            activeQuota = round2(remaining / monthsLeft);
+        if (activeQuota <= 0 && pocket.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(String(pocket.targetDate))) {
+            const startMId = (pocket.startDate && /^\d{4}-\d{2}/.test(String(pocket.startDate)))
+                ? String(pocket.startDate).slice(0, 7)
+                : refMonthId;
+            const effMId = startMId > refMonthId ? startMId : refMonthId;
+            const [sy, sm] = effMId.split('-').map(Number);
+            const anchorDay = (pocket.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(pocket.startDate)))
+                ? (parseInt(String(pocket.startDate).slice(8, 10), 10) || 1)
+                : 1;
+            const [ey, em, ed] = String(pocket.targetDate).split('-').map(Number);
+            const monthsLeft = Math.max(1, (ey - sy) * 12 + (em - sm) + (ed > anchorDay ? 1 : 0));
+            activeQuota = round2(remainingAtMonthStart / monthsLeft);
         }
-        return activeQuota > 0 ? Math.min(remaining, activeQuota) : 0;
+        return activeQuota > 0 ? Math.min(remainingAtMonthStart, activeQuota) : 0;
     }
 
     return customQuota > 0 ? customQuota : 0;
@@ -844,7 +893,7 @@ let fsp = 0;
         }, 0));
         
         if (bal > 0) {
-            const qInfo = getDebtMonthlyQuotaBreakdown(d, bal);
+            const qInfo = getDebtMonthlyQuotaBreakdown(d, bal, { refDate: today });
             payrollDebtDeductions = round2(payrollDebtDeductions + qInfo.totalQuota);
         }
     });
@@ -1771,21 +1820,26 @@ const getPayrollMonthStatus = (monthId, customSalCfg = null, precomputedMetrics 
         const txDay = getTxEffectiveDateObj(t, new Date(y, m, 15)).getDate();
         const descStr = String(t.description || '');
 
+        /* === FIX R92: PAYDAYS & PAYROLL PERIOD STATUS === */
         if (isTxClosed(t) && isTxPayrollAdvance(t)) {
             const amt = round2(t.amount || 0);
             advancesTotal = round2(advancesTotal + amt);
-            if (/\(2Q\)/i.test(descStr) || txDay > splitBoundary) advances2Q = round2(advances2Q + amt);
+            const isAdv2Q = t.payrollPeriod === '2Q' || /\(2Q\)|\b2da?\s*quincena\b/i.test(descStr) || (t.payrollPeriod !== '1Q' && !/\(1Q\)|\b1ra?\s*quincena\b/i.test(descStr) && txDay > splitBoundary);
+            if (isAdv2Q) advances2Q = round2(advances2Q + amt);
             else advances1Q = round2(advances1Q + amt);
         } else if (isTxMainPayrollPayment(t)) {
-            paidMonthly = true;
             if (isBiweekly) {
-                if (/\(1Q\)/i.test(descStr)) paid1Q = true;
-                else if (/\(2Q\)/i.test(descStr)) paid2Q = true;
+                if (t.payrollPeriod === '1Q' || /\(1Q\)|\b1ra?\s*quincena\b|\bquincena\s*1\b/i.test(descStr)) paid1Q = true;
+                else if (t.payrollPeriod === '2Q' || /\(2Q\)|\b2da?\s*quincena\b|\bquincena\s*2\b/i.test(descStr)) paid2Q = true;
+                else if (t.payrollPeriod === 'M') { paid1Q = true; paid2Q = true; }
                 else if (txDay <= splitBoundary) paid1Q = true;
                 else paid2Q = true;
+            } else {
+                paidMonthly = true;
             }
         }
     });
+    if (isBiweekly) paidMonthly = Boolean(paid1Q && paid2Q);
 
     const netAfterAdvances = Math.max(0, round2(baseNet - advancesTotal));
     const raw1Q = round2(baseNet1Q - advances1Q);
@@ -2351,7 +2405,8 @@ const getResolvedSalaryPayDays = (config = {}, year = currentDate.getFullYear(),
         const anteDay = getNthLastBusinessDayCol(y, m, 3);
         return isBiweekly ? [Math.min(15, anteDay), anteDay] : [anteDay];
     }
-    return isBiweekly ? [Math.min(15, lastDay), Math.min(30, lastDay)] : [Math.min(30, lastDay)];
+    const stdMonthlyDay = /^\d+$/.test(mode) ? clampDay(mode, 30) : Math.min(30, lastDay);
+    return isBiweekly ? [Math.min(15, lastDay), Math.min(30, lastDay)] : [stdMonthlyDay];
 };
 globalThis.getResolvedSalaryPayDays = getResolvedSalaryPayDays;
 globalThis.isColombianBusinessDay = isColombianBusinessDay;

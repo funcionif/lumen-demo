@@ -2162,7 +2162,7 @@ const resolveBatchConfirmables = (rawIds = []) => {
         }
         if (idStr.startsWith('v_debt_')) {
             const debtId = idStr.replace('v_debt_', '');
-            const debt = (financeData.customAccounts || []).find(a => a.category === 'debt' && String(a.id) === debtId);
+            const debt = (financeData.customAccounts || []).find(a => a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && String(a.id) === debtId);
             if (debt) {
                 const bal = round2(snap.bals[debt.id] || 0);
                 if (bal > 0) {
@@ -2742,14 +2742,22 @@ window.moveTxToTrash = (txId) => {
 
     if (Array.isArray(tx.linkedLibranzas)) {
         tx.linkedLibranzas.forEach(l => {
-            if (l.pocketId && l.pocketAmt > 0 && typeof adjustPocketBalance === 'function') {
-                adjustPocketBalance(l.pocketId, -l.pocketAmt);
+            if (l.pocketId && l.pocketAmt > 0 && (typeof revertPocketPrincipalDeposit === 'function' || typeof adjustPocketBalance === 'function')) {
+                if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(l.pocketId, l.pocketAmt);
+                else adjustPocketBalance(l.pocketId, -l.pocketAmt);
             } else if (l.targetTxId && l.quoteStep > 0) {
                 const targetTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
                 if (targetTx) targetTx.paidInstallments = Math.max(0, (targetTx.paidInstallments || 0) - l.quoteStep);
             } else if (l.debtId && l.quoteStep > 0) {
+                /* === FIX R92: SUBTARGETS LIBRANZA TRASH & RESTORE === */
+                if (Array.isArray(l.subTargets)) {
+                    l.subTargets.forEach(st => {
+                        const sTx = financeData.transactions.find(t => String(t.id) === String(st.txId));
+                        if (sTx) sTx.paidInstallments = Math.max(0, round2((Number(sTx.paidInstallments) || 0) - (Number(st.quoteStep) || 0)));
+                    });
+                }
                 const debtAcc = financeData.customAccounts.find(a => a.id === l.debtId);
-                if (debtAcc) debtAcc.debtPaidQuotes = Math.max(0, (debtAcc.debtPaidQuotes || 0) - l.quoteStep);
+                if (debtAcc && debtAcc.debtType !== 'revolving') debtAcc.debtPaidQuotes = Math.max(0, round2((debtAcc.debtPaidQuotes || 0) - l.quoteStep));
             }
         });
     }
@@ -2794,10 +2802,24 @@ window.moveTxToTrash = (txId) => {
                 console.warn('No se pudo revertir asignación de transferencia:', err);
             }
         }
+        /* === FIX R91: TRASH & RESTORE PAYROLL POCKET PRINCIPAL === */
         if (isTxClosed(targetTx) && getAccountObj(targetTx.account).category === 'pocket' && !linkedLibIds.has(String(targetTx.id))) {
             if (targetTx.type === 'income') {
-                const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
-                if (p) p.yields = Math.max(0, round2((p.yields || 0) - round2(targetTx.amount)));
+                const isPaySav = Boolean(targetTx.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(targetTx.description || '')));
+                if (isPaySav && (typeof revertPocketPrincipalDeposit === 'function' || typeof adjustPocketBalance === 'function')) {
+                    if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(targetTx.account, round2(targetTx.amount));
+                    else adjustPocketBalance(targetTx.account, -round2(targetTx.amount));
+                    (financeData.transactions || []).forEach(pTx => {
+                        if (!pTx || pTx.isDeleted || !Array.isArray(pTx.linkedLibranzas)) return;
+                        if (allToTrash.some(x => String(x.id) === String(pTx.id))) return;
+                        const beforeLen = pTx.linkedLibranzas.length;
+                        pTx.linkedLibranzas = pTx.linkedLibranzas.filter(l => String(l?.txId || '') !== String(targetTx.id));
+                        if (pTx.linkedLibranzas.length !== beforeLen) targetTx._unlinkedPayrollParentId = pTx.id;
+                    });
+                } else {
+                    const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
+                    if (p) p.yields = Math.max(0, round2((p.yields || 0) - round2(targetTx.amount)));
+                }
             } else if (targetTx.type === 'expense' && typeof adjustPocketBalance === 'function') {
                 adjustPocketBalance(targetTx.account, round2(targetTx.amount));
             }
@@ -2854,8 +2876,14 @@ window.restoreTxFromTrash = (txId) => {
                 const targetTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
                 if (targetTx) targetTx.paidInstallments = (targetTx.paidInstallments || 0) + l.quoteStep;
             } else if (l.debtId && l.quoteStep > 0) {
+                if (Array.isArray(l.subTargets)) {
+                    l.subTargets.forEach(st => {
+                        const sTx = financeData.transactions.find(t => String(t.id) === String(st.txId));
+                        if (sTx) sTx.paidInstallments = round2((Number(sTx.paidInstallments) || 0) + (Number(st.quoteStep) || 0));
+                    });
+                }
                 const debtAcc = financeData.customAccounts.find(a => a.id === l.debtId);
-                if (debtAcc) debtAcc.debtPaidQuotes = (debtAcc.debtPaidQuotes || 0) + l.quoteStep;
+                if (debtAcc && debtAcc.debtType !== 'revolving') debtAcc.debtPaidQuotes = round2((debtAcc.debtPaidQuotes || 0) + l.quoteStep);
             }
         });
     }
@@ -2914,23 +2942,39 @@ window.restoreTxFromTrash = (txId) => {
                                         refTx.monthlyQuota = calculateAmortization(newRem, Math.max(1, inst - paid), rate, rateType, refAmortMethod).payment;
                                     }
                                 } else {
-                                    refTx.paidInstallments = (refTx.paidInstallments || 0) + 1;
-                                }
-                            }
-                        } else if (item.kind === 'debt_quota') {
-                            if (item.mode === 'extraordinary' && typeof window.applyTransferAllocatedItems === 'function') {
-                                window.applyTransferAllocatedItems({ ...targetTx, allocatedItems: [item] }, new Date(Number(targetTx.id) || Date.now()));
-                            } else {
-                                const debtAcc = financeData.customAccounts.find(a => a.id === item.debtId);
-                                if (debtAcc) debtAcc.debtPaidQuotes = (debtAcc.debtPaidQuotes || 0) + 1;
+                                refTx.paidInstallments = round2((Number(refTx.paidInstallments) || 0) + ((Number.isFinite(Number(item.quoteStep)) && Number(item.quoteStep) >= 0) ? Number(item.quoteStep) : 1));
                             }
                         }
+                    } else if (item.kind === 'debt_quota') {
+                        if (item.mode === 'extraordinary' && typeof window.applyTransferAllocatedItems === 'function') {
+                            window.applyTransferAllocatedItems({ ...targetTx, allocatedItems: [item] }, new Date(Number(targetTx.id) || Date.now()));
+                        } else {
+                            const debtAcc = financeData.customAccounts.find(a => a.id === item.debtId);
+                            if (debtAcc) debtAcc.debtPaidQuotes = round2((Number(debtAcc.debtPaidQuotes) || 0) + ((Number.isFinite(Number(item.quoteStep)) && Number(item.quoteStep) >= 0) ? Number(item.quoteStep) : 1));
+                        }
+                    }
                     });
                 }
             } else if (getAccountObj(targetTx.account).category === 'pocket' && !linkedLibIds.has(String(targetTx.id))) {
                 if (targetTx.type === 'income') {
-                    const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
-                    if (p) p.yields = round2((p.yields || 0) + amt);
+                    const isPaySav = Boolean(targetTx.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(targetTx.description || '')));
+                    if (isPaySav && typeof adjustPocketBalance === 'function') {
+                        adjustPocketBalance(targetTx.account, amt);
+                        const pRefId = targetTx._unlinkedPayrollParentId || targetTx.parentId;
+                        if (pRefId) {
+                            const pTx = (financeData.transactions || []).find(x => x && !x.isDeleted && String(x.id) === String(pRefId));
+                            if (pTx) {
+                                if (!Array.isArray(pTx.linkedLibranzas)) pTx.linkedLibranzas = [];
+                                if (!pTx.linkedLibranzas.some(l => String(l?.txId || '') === String(targetTx.id))) {
+                                    pTx.linkedLibranzas.push({ txId: targetTx.id, pocketId: targetTx.account, pocketAmt: amt, quoteStep: 0 });
+                                }
+                            }
+                            delete targetTx._unlinkedPayrollParentId;
+                        }
+                    } else {
+                        const p = financeData.pockets.find(x => String(x.id) === String(targetTx.account));
+                        if (p) p.yields = round2((p.yields || 0) + amt);
+                    }
                 } else if (targetTx.type === 'expense' && typeof adjustPocketBalance === 'function') {
                     adjustPocketBalance(targetTx.account, -amt);
                 }

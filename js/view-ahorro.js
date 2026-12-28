@@ -2203,8 +2203,20 @@ window.openPocketHistoryModal = (pocketId) => {
             if (!row) return;
             const txId = row.getAttribute('data-pocket-tx-id');
             if (txId && typeof openEditModal === 'function') {
-                openEditModal(txId);
+                const clickedTx = (financeData.transactions || []).find(x => x && !x.isDeleted && String(x.id) === String(txId));
+                let targetOpenId = txId;
+                if (clickedTx && (clickedTx.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(clickedTx.description || '')))) {
+                    const parentPayroll = (financeData.transactions || []).find(pTx => pTx && !pTx.isDeleted && (
+                        (clickedTx.parentId && String(pTx.id) === String(clickedTx.parentId)) ||
+                        (Array.isArray(pTx.linkedLibranzas) && pTx.linkedLibranzas.some(l => String(l?.txId || '') === String(txId)))
+                    ));
+                    if (parentPayroll) {
+                        targetOpenId = parentPayroll.id;
+                        window.showLumenToast?.('Abriendo el pago de n\u00f3mina donde se descont\u00f3 este ahorro', 'info');
+                    }
+                }
                 window.returnToPocketHistoryId = listEl._currentPocketId;
+                openEditModal(targetOpenId);
             }
         });
     }
@@ -2230,9 +2242,14 @@ window.openPocketHistoryModal = (pocketId) => {
             listEl.innerHTML = visibleTxs.map((t) => {
                 let sign = '-', colorClass = 'negative', kindLabel = 'Retiro', badgeBg = 'var(--sem-danger-soft)';
                 if (t.type === 'income' && String(t.account) === pIdStr) {
-                    sign = '+'; colorClass = 'positive'; kindLabel = 'Rendimiento'; badgeBg = 'var(--sem-income-soft)';
+                    const isPaySav = Boolean(t.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(t.description || '')));
+                    sign = '+'; colorClass = 'positive';
+                    kindLabel = isPaySav ? 'Ahorro N\u00f3mina' : 'Rendimiento';
+                    badgeBg = isPaySav ? 'var(--accent-soft)' : 'var(--sem-income-soft)';
                 } else if (t.type === 'transfer' && String(t.toAccount || '') === pIdStr) {
-                    sign = '+'; colorClass = 'positive'; kindLabel = 'Abono'; badgeBg = 'var(--accent-soft)';
+                    sign = '+'; colorClass = 'positive';
+                    kindLabel = String(t.account || '') === '__PAYROLL_DEDUCTION__' ? 'Ahorro N\u00f3mina' : 'Abono';
+                    badgeBg = 'var(--accent-soft)';
                 } else if (t.type === 'expense' && String(t.account) === pIdStr) {
                     kindLabel = 'Gasto';
                 }
@@ -2545,10 +2562,18 @@ document.getElementById('edit-pocket-form')?.addEventListener('submit', (e) => {
     if (rem > 0 && p.targetDate) {
         autoQuota = round2(rem / calcMonthsBetweenDates(getEffectiveStartStr(p.startDate), p.targetDate));
     }
-    p.customQuota = (enteredQuota > 0 && Math.abs(enteredQuota - autoQuota) > 1) ? enteredQuota : 0;
-    if (document.getElementById('edit-pocket-payroll')) {
-        p.payrollDeduction = !!document.getElementById('edit-pocket-payroll').checked;
+    /* === FIX R91: POCKET PAYROLL QUOTA LOCK & HISTORY LABEL === */
+    const editPayrollOn = document.getElementById('edit-pocket-payroll')
+        ? !!document.getElementById('edit-pocket-payroll').checked
+        : !!p.payrollDeduction;
+    if (editPayrollOn && enteredQuota <= 0 && autoQuota <= 0) {
+        alert('Para activar el descuento por n\u00f3mina, indica la cuota mensual total (o define meta y fecha objetivo).');
+        return;
     }
+    p.payrollDeduction = editPayrollOn;
+    p.customQuota = editPayrollOn
+        ? (enteredQuota > 0 ? enteredQuota : autoQuota)
+        : ((enteredQuota > 0 && Math.abs(enteredQuota - autoQuota) > 1) ? enteredQuota : 0);
     if (document.getElementById('edit-pocket-include-balance')) {
         p.excludeFromBalance = !document.getElementById('edit-pocket-include-balance').checked;
     }
@@ -2573,12 +2598,33 @@ window.openPocketAction = (id, actionType) => {
     const metrics = computePocketMetrics(p);
     
     if (actionType === 'deposit') {
+        let depAmt = metrics.activeQuota > 0 ? metrics.activeQuota : '';
+        let depOrigin = '';
+        let depDesc = `Abono a bolsillo: ${p.name}`;
+        if (p.payrollDeduction) {
+            depOrigin = '__PAYROLL_DEDUCTION__';
+            depDesc = `Ahorro N\u00f3mina: ${stripLeadingEmoji(p.name)}`;
+            const qM = typeof getPocketPayrollMonthlyQuota === 'function' ? getPocketPayrollMonthlyQuota(p, currentDate) : (metrics.activeQuota || 0);
+            const salCfgP = typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null) : null;
+            if (qM > 0) {
+                if (salCfgP?.frequency === 'biweekly') {
+                    const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(getMonthId(currentDate), salCfgP) : null;
+                    const is2Q = Boolean((pSt?.paid1Q && !pSt?.paid2Q) || (!pSt?.paid1Q && !pSt?.paid2Q && currentDate.getDate() > (pSt?.splitBoundary || 16)));
+                    const h1 = round2(qM * 0.5);
+                    const rawHalf = is2Q ? round2(qM - h1) : h1;
+                    depAmt = round2(p.goal || 0) > 0 ? Math.min(Math.max(0, round2(p.goal - metrics.balance)), rawHalf) : rawHalf;
+                } else {
+                    depAmt = round2(p.goal || 0) > 0 ? Math.min(Math.max(0, round2(p.goal - metrics.balance)), qM) : qM;
+                }
+            }
+        }
         openOmniModal({
             type: 'transfer',
             title: `Abonar a ${p.name}`,
+            ...(depOrigin ? { account: depOrigin } : {}),
             toAccount: p.id,
-            amount: metrics.activeQuota > 0 ? metrics.activeQuota : '',
-            description: `Abono a bolsillo: ${p.name}`,
+            amount: depAmt > 0 ? depAmt : '',
+            description: depDesc,
             lockType: true,
             hideRecurrence: true
         });
@@ -2634,8 +2680,14 @@ document.getElementById('add-pocket-form')?.addEventListener('submit', (e) => {
     const needed = Math.max(0, round2(goal - initial));
     const effectiveStart = startDate || currentDate.toLocaleDateString('en-CA');
     const autoQuota = (needed > 0 && targetDate) ? round2(needed / calcMonthsBetweenDates(effectiveStart, targetDate)) : 0;
-    const customQuota = (enteredQuota > 0 && Math.abs(enteredQuota - autoQuota) > 1) ? enteredQuota : 0;
-    const payrollDeduction = !!document.getElementById('new-pocket-payroll')?.checked;
+        const payrollDeduction = !!document.getElementById('new-pocket-payroll')?.checked;
+    if (payrollDeduction && enteredQuota <= 0 && autoQuota <= 0) {
+        alert('Para activar el descuento por n\u00f3mina, indica la cuota mensual total (o define meta y fecha objetivo).');
+        return;
+    }
+    const customQuota = payrollDeduction
+        ? (enteredQuota > 0 ? enteredQuota : autoQuota)
+        : ((enteredQuota > 0 && Math.abs(enteredQuota - autoQuota) > 1) ? enteredQuota : 0);
     const excludeFromBalance = !document.getElementById('new-pocket-include-balance').checked;
 
     const newPocketIcon = String(document.getElementById('new-pocket-icon')?.value || '').trim();
@@ -3453,5 +3505,105 @@ globalThis.LumenViewAhorro = Object.freeze({
     if (typeof document !== 'undefined') {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPocketPresetsStrip, { once: true });
         else mountPocketPresetsStrip();
+    }
+})();
+
+/* === FIX R91: GUIA VIVA QUINCENAL EN BOLSILLOS CON DESCUENTO DE NOMINA === */
+(() => {
+    'use strict';
+    if (typeof document === 'undefined') return;
+
+    const resolveEffectiveFormMonthlyQuota = (prefix) => {
+        const qRaw = typeof parseMoneyInput === 'function'
+            ? parseMoneyInput(document.getElementById(`${prefix}-pocket-quota`)?.value || '')
+            : 0;
+        if (qRaw > 0) return round2(qRaw);
+        const goal = typeof parseMoneyInput === 'function'
+            ? parseMoneyInput(document.getElementById(`${prefix}-pocket-goal`)?.value || '')
+            : 0;
+        const endStr = document.getElementById(`${prefix}-pocket-date`)?.value || '';
+        if (goal <= 0 || !endStr || typeof calcMonthsBetweenDates !== 'function') return 0;
+        let curBal = 0;
+        if (prefix === 'new') {
+            curBal = typeof parseMoneyInput === 'function'
+                ? parseMoneyInput(document.getElementById('new-pocket-initial')?.value || '')
+                : 0;
+        } else {
+            const editId = document.getElementById('edit-pocket-id')?.value || '';
+            const p = (typeof financeData !== 'undefined' && Array.isArray(financeData?.pockets))
+                ? financeData.pockets.find(x => String(x.id) === String(editId))
+                : null;
+            curBal = p ? round2((p.principal || 0) + (p.yields || 0)) : 0;
+        }
+        const rem = Math.max(0, round2(goal - curBal));
+        const startStr = document.getElementById(`${prefix}-pocket-start-date`)?.value || '';
+        const effStart = typeof getEffectiveStartStr === 'function' ? getEffectiveStartStr(startStr) : startStr;
+        const months = Math.max(1, calcMonthsBetweenDates(effStart, endStr));
+        return rem > 0 ? round2(rem / months) : 0;
+    };
+
+    const syncPocketPayrollSubHint = (prefix) => {
+        const chk = document.getElementById(`${prefix}-pocket-payroll`);
+        if (!chk) return;
+        const smallEl = chk.closest('.switch-row')?.querySelector('small');
+        if (!smallEl) return;
+
+        const quotaGrp = document.getElementById(`${prefix}-pocket-quota`)?.closest('.form-group');
+        if (quotaGrp && chk.checked) {
+            quotaGrp.removeAttribute('data-min-mode');
+            quotaGrp.classList.remove('hidden');
+        }
+
+        if (!chk.checked) {
+            smallEl.textContent = 'Resta cuota del salario neto y abona al bolsillo autom\u00e1ticamente';
+            smallEl.style.color = '';
+            return;
+        }
+
+        let isBi = false;
+        try {
+            const salCfg = JSON.parse(localStorage.getItem('myFinancesSalary') || 'null');
+            isBi = Boolean(salCfg && salCfg.frequency === 'biweekly');
+        } catch (_) {}
+
+        const monthlyQ = resolveEffectiveFormMonthlyQuota(prefix);
+        const fmt = typeof formatMoney === 'function'
+            ? formatMoney
+            : ((v) => '$ ' + Math.round(Number(v) || 0).toLocaleString('es-CO'));
+
+        smallEl.style.color = 'var(--accent-text, var(--accent))';
+        if (monthlyQ > 0) {
+            const q1 = round2(monthlyQ * 0.5);
+            const q2 = round2(monthlyQ - q1);
+            smallEl.textContent = isBi
+                ? `N\u00f3mina quincenal activa: descontar\u00e1 ${fmt(q1)} en 1Q y ${fmt(q2)} en 2Q (${fmt(monthlyQ)}/mes).`
+                : `Cuota mensual total: ${fmt(monthlyQ)} (si cobras quincenal 1Q/2Q, descuenta ${fmt(q1)} por quincena).`;
+        } else {
+            smallEl.textContent = 'Ingresa arriba la cuota MENSUAL total; en n\u00f3mina quincenal Lumen descuenta 50% en 1Q y 50% en 2Q.';
+        }
+    };
+
+    ['new', 'edit'].forEach((pref) => {
+        ['payroll', 'quota', 'goal', 'initial', 'start-date', 'date'].forEach((field) => {
+            const el = document.getElementById(`${pref}-pocket-${field}`);
+            if (!el) return;
+            el.addEventListener('input', () => syncPocketPayrollSubHint(pref));
+            el.addEventListener('change', () => syncPocketPayrollSubHint(pref));
+        });
+    });
+
+    document.getElementById('btn-recalc-edit-pocket-quota')?.addEventListener('click', () => {
+        setTimeout(() => syncPocketPayrollSubHint('edit'), 0);
+    });
+
+    if (typeof window.openEditPocket === 'function' && !window.openEditPocket._payrollHintWrapped) {
+        const origOpen = window.openEditPocket;
+        const wrapped = function (...args) {
+            const res = origOpen.apply(this, args);
+            syncPocketPayrollSubHint('edit');
+            return res;
+        };
+        wrapped._payrollHintWrapped = true;
+        window.openEditPocket = wrapped;
     }
 })();

@@ -1503,7 +1503,7 @@ const computeSafeToSpendToday = (monthId, currSnap) => {
     let pendingAllScopeExp = 0;
     financeData.transactions.forEach(t => {
         if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== monthId || t.isAdjustment) return;
-        if (t.type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+        if (t.type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || (typeof isTxPayrollDeductedNonCashExpense === 'function' && isTxPayrollDeductedNonCashExpense(t)))) return;
         if (t.type === 'expense' && t.status === 'pending') {
                 const surPend = round2(t.surchargeAmount || 0);
                 const pBase = (surPend > 0 && round2(t.amount) > 0) ? round2(t.amount) : round2(t.budgetedAmount || t.amount);
@@ -1625,7 +1625,7 @@ const simulateFutureLiquidity = (startMonthId, targetMonthId, initialLiquidity) 
     let totalProjectedExp = 0;
 
     // Calcular el promedio histórico neto (restando reembolsos) y la foto de deudas una sola vez
-    const regularTrans = financeData.transactions.filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && t.type === 'expense' && !t.isAdjustment && isTxClosed(t));
+    const regularTrans = financeData.transactions.filter(t => !t.isDeleted && !t.isTripIsolated && !(t.isSharedTrip && t.paidBy === 'companion') && t.type === 'expense' && !t.isAdjustment && isTxClosed(t) && !(typeof isTxPayrollDeductedNonCashExpense === 'function' && isTxPayrollDeductedNonCashExpense(t)));
     const regularRefunds = financeData.transactions.filter(t => !t.isDeleted && !t.isTripIsolated && t.type === 'income' && !t.isAdjustment && isTxClosed(t) && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t));
     const monthsCount = new Set(regularTrans.map(t => getTxMonthId(t))).size || 1;
     const netHistExp = Math.max(0, round2(

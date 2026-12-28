@@ -1757,7 +1757,7 @@ const getCategoryBudgetStatus = (catObj, subObj = null, monthIndex = null, year 
             financeData.transactions.forEach(t => {
                 if (t.isDeleted || (t.isSharedTrip && t.paidBy === 'companion') || t.isTripIsolated || getTxMonthId(t) !== tempMonthId || t.isAdjustment || !isTxClosed(t)) return;
                 if (expectedTxType === 'income' && typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) return;
-                if (expectedTxType === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+                if (expectedTxType === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || isTxPayrollDeductedNonCashExpense(t))) return;
 
                 if (t.type === expectedTxType && t.category === catObj.name) {
                     if (expectedTxType === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
@@ -1887,7 +1887,7 @@ const getRemainingBudgetForSelection = (type, categoryName, subcategoryName, mon
         if (t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || getTxMonthId(t) !== monthId || t.isAdjustment) return;
         if (excludeTxId && String(t.id) === String(excludeTxId)) return;
         if (type === 'income' && typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) return;
-        if (type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_'))) return;
+        if (type === 'expense' && (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || isTxPayrollDeductedNonCashExpense(t))) return;
 
         if (t.type === type && t.category === categoryName) {
             if (type === 'income' && typeof isTxRefundAdjustment === 'function' && isTxRefundAdjustment(t)) return;
@@ -2159,6 +2159,21 @@ const adjustPocketBalance = (pocketId, delta) => {
         }
     }
 };
+const revertPocketPrincipalDeposit = (pocketId, amount) => {
+    const pocket = (financeData.pockets || []).find(p => String(p.id) === String(pocketId));
+    if (!pocket) return;
+    const toDeduct = Math.max(0, round2(amount || 0));
+    if (toDeduct <= 0) return;
+    const curPrin = Math.max(0, round2(pocket.principal || 0));
+    if (toDeduct <= curPrin) {
+        pocket.principal = round2(curPrin - toDeduct);
+    } else {
+        const rem = round2(toDeduct - curPrin);
+        pocket.principal = 0;
+        pocket.yields = Math.max(0, round2((pocket.yields || 0) - rem));
+    }
+};
+globalThis.revertPocketPrincipalDeposit = revertPocketPrincipalDeposit;
 
 const _computeActiveCdtCapitalUpToDate = (cutoffIsoStr) => {
     let total = 0;
@@ -2813,6 +2828,19 @@ const computeNativeAccountBalance = (acc, targetMonthId = null, targetDateStr = 
 globalThis.formatForeignCurrency = formatForeignCurrency;
 globalThis.computeNativeAccountBalance = computeNativeAccountBalance;
 
+const isTxPayrollDeductedNonCashExpense = (t) => {
+    if (!t || t.type !== 'expense') return false;
+    if (String(t.account || '') === '__PAYROLL_DEDUCTION__') return true;
+    if (t.isPayrollLibranzaChild) return true;
+    const desc = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(t.description || '') : String(t.description || '');
+    if (/^(?:Intereses(?:\s+y\s+Seguros)?|Seguros\s*\/\s*Cargos|Fianza\s*\/\s*Cargos)\s+Libranza\b/i.test(desc)) {
+        const acc = typeof getAccountObj === 'function' ? getAccountObj(t.account) : null;
+        if (acc?.category === 'debt') return true;
+    }
+    return false;
+};
+globalThis.isTxPayrollDeductedNonCashExpense = isTxPayrollDeductedNonCashExpense;
+
 const getMonthlyFlow = (targetMonthId, includePending = false, flowOpts = null) => {
     let inc = 0, exp = 0, refunds = 0;
     const useCardPaymentCashMode = Boolean(
@@ -2873,7 +2901,7 @@ const getMonthlyFlow = (targetMonthId, includePending = false, flowOpts = null) 
                     inc = round2(inc + val);
                 }
             } else if (t.type === 'expense') {
-                if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+                if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || isTxPayrollDeductedNonCashExpense(t)) return;
                 if (useCardPaymentCashMode && getAccountObj(t.account)?.category === 'credit_card') return;
                 exp = round2(exp + val);
             }
@@ -2949,7 +2977,10 @@ const revertTransferAllocation = (tx) => {
         const toObj = getAccountObj(tx.toAccount);
         const amt = round2(tx.amount);
         if (fromObj.category === 'pocket') adjustPocketBalance(fromObj.id, amt);
-        if (toObj.category === 'pocket') adjustPocketBalance(toObj.id, -amt);
+        if (toObj.category === 'pocket') {
+            if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(toObj.id, amt);
+            else adjustPocketBalance(toObj.id, -amt);
+        }
     }
 
     // El sistema de borrado en cascada envía los hijos vinculados a la Papelera.
@@ -3475,7 +3506,17 @@ const evaluateMonthlySavingsGoal = (monthId = getMonthId(viewDate)) => {
     const flow = getMonthlyFlow(monthId, false);
     let pocketSavedNet = 0;
     (financeData.transactions || []).forEach((t) => {
-        if (!t || t.isDeleted || t.isAdjustment || !isTxClosed(t) || getTxMonthId(t) !== monthId) return;
+        /* === FIX R91: PAYROLL SAVINGS IN MONTHLY GOAL === */
+        if (!t || t.isDeleted || !isTxClosed(t) || getTxMonthId(t) !== monthId) return;
+        if (t.isAdjustment) {
+            const isPaySav = t.type === 'income'
+                && (t.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(t.description || '')))
+                && getAccountObj(t.account)?.category === 'pocket';
+            if (isPaySav) {
+                pocketSavedNet = round2(pocketSavedNet + round2(t.amount));
+            }
+            return;
+        }
         if (t.type === 'transfer') {
             const fromObj = getAccountObj(t.account);
             const toObj = t.toAccount ? getAccountObj(t.toAccount) : null;
@@ -4184,7 +4225,7 @@ const computeGlobalExpenseBudgetSummary = (monthId = getMonthId(viewDate)) => {
         if (getTxMonthId(t) !== monthId) return;
 
         if (t.type === 'expense') {
-            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || isTxPayrollDeductedNonCashExpense(t)) return;
             if (t.status === 'pending') {
                 pendingGross = round2(pendingGross + round2(t.budgetedAmount || t.amount || 0));
             } else if (isTxClosed(t)) {
@@ -4917,7 +4958,7 @@ const evaluateActiveBudgetRule = (monthId = null) => {
         const isFirstHalf = dayNum <= 15;
 
         if (t.type === 'expense') {
-            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || isTxPayrollDeductedNonCashExpense(t)) return;
             const cInfo = catMap.get(t.category);
             const isNeedTx = cInfo ? cInfo.isNeed : isEssentialNeedCategory({ name: t.category || '' });
             if (cInfo?.isFix) strictFixedSpent = round2(strictFixedSpent + val);

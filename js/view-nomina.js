@@ -694,130 +694,208 @@ const updateQuickIncomePreviews = () => {
     }
 };
 
+/* === FIX R92: UNIFIED LIBRANZA & CUSTOM CYCLE PAYDAYS === */
 const applyPayrollLibranzas = (monthVal, periodVal, txDateObj, isBiweekly = false) => {
     const snap = computeBalancesUpTo(monthVal);
-    const ratio = (isBiweekly && (periodVal === '1Q' || periodVal === '2Q')) ? 0.5 : 1;
+    const isBiSlot = Boolean(isBiweekly && (periodVal === '1Q' || periodVal === '2Q'));
+    const quoteStep = isBiSlot ? 0.5 : 1;
     const appliedList = [];
 
-    financeData.customAccounts
-        .filter(a => a.category === 'debt' && a.payrollDeduction)
-        .forEach((d, idx) => {
-            const bal = round2(snap.bals[d.id] || 0);
-            if (bal <= 0) return;
-
-            const qInfo = getDebtMonthlyQuotaBreakdown(d, bal);
-            const quoteStep = (isBiweekly && periodVal === '1Q') ? 0 : 1;
-            const dateStr = `${txDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
-            const intCat = financeData.categories.expense.find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
-
-            if (d.debtType !== 'revolving' && qInfo.basePrincipal > 0) {
-            const totalQuotes = d.debtTotalQuotes || 1;
-            const paidQuotes = d.debtPaidQuotes || 0;
-            const appliedQuota = round2(qInfo.baseQuota * ratio);
-            const appliedInterest = round2(qInfo.baseInterest * ratio);
-            const appliedFixedFees = round2((qInfo.baseFixedFees || 0) * ratio);
-            const appliedNonCapital = round2(appliedInterest + appliedFixedFees);
-            const appliedPrincipal = Math.min(qInfo.baseBal, Math.max(0, round2(appliedQuota - appliedNonCapital)));
-            const nextQuoteNum = Math.min(totalQuotes, paidQuotes + (quoteStep || 1));
-
-            if (appliedPrincipal > 0) {
-                const txId = txDateObj.getTime() + 100 + idx * 10;
-                const intTxId = appliedNonCapital > 0 ? (txDateObj.getTime() + 200 + idx * 10) : null;
-
-                if (appliedNonCapital > 0) {
-                    const descCost = appliedFixedFees > 0
-                        ? `Intereses y Seguros Libranza ${stripLeadingEmoji(d.name)} (Cuota ${nextQuoteNum}/${totalQuotes})`
-                        : `Intereses Libranza ${stripLeadingEmoji(d.name)} (Cuota ${nextQuoteNum}/${totalQuotes})`;
-                    financeData.transactions.push({
-                        id: intTxId,
-                        monthId: monthVal,
-                        type: 'expense',
-                        status: 'closed',
-                        account: d.id,
-                        category: intCat ? intCat.name : 'Cuotas / Intereses',
-                        subcategory: 'General',
-                        description: descCost,
-                        amount: appliedNonCapital,
-                        date: dateStr,
-                        isAdjustment: false
-                    });
-                }
-
-                financeData.transactions.push({
-                    id: txId,
-                    monthId: monthVal,
-                    type: 'income',
-                    status: 'closed',
-                    account: d.id,
-                    description: `Pago Cuota Libranza (${nextQuoteNum}/${totalQuotes})`,
-                    amount: round2(appliedPrincipal + appliedNonCapital),
-                    date: dateStr,
-                    isAdjustment: true
-                });
-
-                if (quoteStep > 0) {
-                    d.debtPaidQuotes = Math.min(totalQuotes, paidQuotes + quoteStep);
-                }
-
-                appliedList.push({
-                    txId, intTxId, debtId: d.id, quoteStep, name: d.name,
-                    quota: appliedQuota, principal: appliedPrincipal, interest: appliedInterest, extraFees: appliedFixedFees,
-                    quoteLabel: `${d.debtPaidQuotes || paidQuotes}/${totalQuotes}`
-                });
-            }
+    const _usedLibIds = new Set((financeData.transactions || []).map(x => Number(x?.id)));
+    const _allocLibId = (seedMs) => {
+        if (typeof globalThis.allocUniqueTxId === 'function') {
+            const id = Number(globalThis.allocUniqueTxId(seedMs));
+            _usedLibIds.add(id);
+            return id;
         }
+        let cand = Math.floor(Number(seedMs) || Date.now());
+        while (_usedLibIds.has(cand)) cand += 1;
+        _usedLibIds.add(cand);
+        return cand;
+    };
 
-            qInfo.subPurchases.forEach((p, pIdx) => {
-                const pAppliedQuota = round2(p.nextQuota * ratio);
-                const pAppliedInterest = round2(p.nextInterest * ratio);
-                const pAppliedPrincipal = Math.min(p.remCapital, Math.max(0, round2(pAppliedQuota - pAppliedInterest)));
-                const nextQuoteNum = Math.min(p.installments, p.paidInstallments + (quoteStep || 1));
+    const splitHalfExact = (fullVal) => {
+        const clean = Math.max(0, round2(fullVal || 0));
+        if (!isBiSlot) return clean;
+        const h1 = round2(clean * 0.5);
+        return periodVal === '2Q' ? round2(clean - h1) : h1;
+    };
 
-                if (pAppliedPrincipal > 0) {
-                    const txId = txDateObj.getTime() + 300 + idx * 50 + pIdx;
-                    const intTxId = pAppliedInterest > 0 ? (txDateObj.getTime() + 400 + idx * 50 + pIdx) : null;
+    const dateStr = `${txDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+    const intCat = (financeData.categories?.expense || []).find(c => stripLeadingEmoji(c.name) === 'Cuotas / Intereses');
+    const finCatName = intCat ? intCat.name : 'Cuotas / Intereses';
+    let libSeq = 110;
 
-                    if (pAppliedInterest > 0) {
+    (financeData.customAccounts || [])
+        .filter(a => a.category === 'debt' && a.payrollDeduction)
+        .forEach((d) => {
+            const bal = round2(snap.bals[d.id] || 0);
+            if (bal <= 0.005) return;
+
+            const qInfo = getDebtMonthlyQuotaBreakdown(d, bal, { monthId: monthVal, refDate: txDateObj });
+            const cleanDebtName = stripLeadingEmoji(d.name);
+
+            if (d.debtType !== 'revolving' && (qInfo.basePrincipal > 0 || qInfo.baseInterest > 0)) {
+                const totalQuotes = Math.max(1, parseInt(d.debtTotalQuotes, 10) || 1);
+                const paidQuotes = Math.max(0, Number(d.debtPaidQuotes) || 0);
+                const appliedPrincipal = Math.min(qInfo.baseBal, splitHalfExact(qInfo.basePrincipal));
+                const appliedInterest = splitHalfExact(qInfo.baseInterest);
+                const appliedFixedFees = splitHalfExact(qInfo.baseFixedFees || 0);
+                const totApplied = round2(appliedPrincipal + appliedInterest + appliedFixedFees);
+
+                if (totApplied > 0) {
+                    const nextPaidQuotes = Math.min(totalQuotes, round2(paidQuotes + quoteStep));
+                    const dispQuoteNum = Math.min(totalQuotes, Math.ceil(nextPaidQuotes));
+                    let intTxId = null, feeTxId = null;
+
+                    if (appliedInterest > 0) {
+                        intTxId = _allocLibId(txDateObj.getTime() + (libSeq++));
                         financeData.transactions.push({
                             id: intTxId,
                             monthId: monthVal,
                             type: 'expense',
                             status: 'closed',
                             account: d.id,
-                            category: intCat ? intCat.name : 'Cuotas / Intereses',
+                            category: finCatName,
                             subcategory: 'General',
-                            description: `Intereses Libranza ${stripLeadingEmoji(d.name)} · ${stripLeadingEmoji(p.tx.description)} (${nextQuoteNum}/${p.installments})`,
-                            amount: pAppliedInterest,
+                            description: `Intereses Libranza (${cleanDebtName})`,
+                            amount: appliedInterest,
                             date: dateStr,
-                            isAdjustment: false
+                            isAdjustment: false,
+                            isInterestCharge: true,
+                            isPayrollLibranzaChild: true
+                        });
+                    }
+                    if (appliedFixedFees > 0) {
+                        feeTxId = _allocLibId(txDateObj.getTime() + (libSeq++));
+                        financeData.transactions.push({
+                            id: feeTxId,
+                            monthId: monthVal,
+                            type: 'expense',
+                            status: 'closed',
+                            account: d.id,
+                            category: finCatName,
+                            subcategory: 'General',
+                            description: `Seguros / Cargos Libranza (${cleanDebtName})`,
+                            amount: appliedFixedFees,
+                            date: dateStr,
+                            isAdjustment: false,
+                            isExtraFeeCharge: true,
+                            isPayrollLibranzaChild: true
                         });
                     }
 
+                    const txId = _allocLibId(txDateObj.getTime() + (libSeq++));
                     financeData.transactions.push({
                         id: txId,
                         monthId: monthVal,
                         type: 'income',
                         status: 'closed',
                         account: d.id,
-                        description: `Pago Libranza: ${stripLeadingEmoji(p.tx.description)} (${nextQuoteNum}/${p.installments})`,
-                        amount: round2(pAppliedPrincipal + pAppliedInterest),
+                        description: `Pago Cuota Libranza (${cleanDebtName} \u00b7 ${dispQuoteNum}/${totalQuotes})`,
+                        amount: totApplied,
                         date: dateStr,
-                        isAdjustment: true
+                        isAdjustment: true,
+                        isPayrollLibranzaPayment: true,
+                        isPayrollLibranzaChild: true
                     });
 
-                    if (quoteStep > 0) {
-                        p.tx.paidInstallments = Math.min(p.installments, p.paidInstallments + quoteStep);
+                    d.debtPaidQuotes = nextPaidQuotes;
+                    appliedList.push({
+                        txId, intTxId, feeTxId, debtId: d.id, quoteStep, name: d.name,
+                        quota: totApplied, principal: appliedPrincipal, interest: appliedInterest, extraFees: appliedFixedFees,
+                        quoteLabel: `${nextPaidQuotes}/${totalQuotes}`
+                    });
+                }
+            }
+
+            qInfo.subPurchases.forEach((p) => {
+                const pAppliedPrincipal = Math.min(p.remCapital, splitHalfExact(p.nextPrincipal));
+                const pAppliedInterest = splitHalfExact(p.nextInterest);
+                const pAppliedFees = splitHalfExact(p.nextFianza || 0);
+                const pTotApplied = round2(pAppliedPrincipal + pAppliedInterest + pAppliedFees);
+
+                if (pTotApplied > 0) {
+                    const nextSubPaid = Math.min(p.installments, round2((Number(p.tx.paidInstallments) || 0) + quoteStep));
+                    const dispSubNum = Math.min(p.installments, Math.ceil(nextSubPaid));
+                    let intTxId = null, feeTxId = null;
+
+                    if (pAppliedInterest > 0) {
+                        intTxId = _allocLibId(txDateObj.getTime() + (libSeq++));
+                        financeData.transactions.push({
+                            id: intTxId,
+                            monthId: monthVal,
+                            type: 'expense',
+                            status: 'closed',
+                            account: d.id,
+                            category: finCatName,
+                            subcategory: 'General',
+                            description: `Intereses Libranza ${cleanDebtName} \u00b7 ${stripLeadingEmoji(p.tx.description)} (${dispSubNum}/${p.installments})`,
+                            amount: pAppliedInterest,
+                            date: dateStr,
+                            isAdjustment: false,
+                            isInterestCharge: true,
+                            isPayrollLibranzaChild: true
+                        });
+                    }
+                    if (pAppliedFees > 0) {
+                        feeTxId = _allocLibId(txDateObj.getTime() + (libSeq++));
+                        financeData.transactions.push({
+                            id: feeTxId,
+                            monthId: monthVal,
+                            type: 'expense',
+                            status: 'closed',
+                            account: d.id,
+                            category: finCatName,
+                            subcategory: 'General',
+                            description: `Fianza / Cargos Libranza ${cleanDebtName} \u00b7 ${stripLeadingEmoji(p.tx.description)}`,
+                            amount: pAppliedFees,
+                            date: dateStr,
+                            isAdjustment: false,
+                            isExtraFeeCharge: true,
+                            isPayrollLibranzaChild: true
+                        });
                     }
 
+                    const txId = _allocLibId(txDateObj.getTime() + (libSeq++));
+                    financeData.transactions.push({
+                        id: txId,
+                        monthId: monthVal,
+                        type: 'income',
+                        status: 'closed',
+                        account: d.id,
+                        description: `Pago Libranza: ${stripLeadingEmoji(p.tx.description)} (${dispSubNum}/${p.installments})`,
+                        amount: pTotApplied,
+                        date: dateStr,
+                        isAdjustment: true,
+                        isPayrollLibranzaPayment: true,
+                        isPayrollLibranzaChild: true
+                    });
+
+                    p.tx.paidInstallments = nextSubPaid;
                     appliedList.push({
-                        txId, intTxId, debtId: d.id, targetTxId: p.tx.id, quoteStep,
+                        txId, intTxId, feeTxId, debtId: d.id, targetTxId: p.tx.id, quoteStep,
                         name: `${d.name} (${p.tx.description})`,
-                        quota: pAppliedQuota, principal: pAppliedPrincipal, interest: pAppliedInterest,
-                        quoteLabel: `${p.tx.paidInstallments}/${p.installments}`
+                        quota: pTotApplied, principal: pAppliedPrincipal, interest: pAppliedInterest, extraFees: pAppliedFees,
+                        quoteLabel: `${nextSubPaid}/${p.installments}`
                     });
                 }
             });
         });
+
+    /* === FIX R91: APPLY PAYROLL POCKET SAVINGS === */
+    const _usedPaySavIds = new Set((financeData.transactions || []).map(x => Number(x?.id)));
+    const _allocPaySavId = (seedMs) => {
+        if (typeof globalThis.allocUniqueTxId === 'function') {
+            const id = Number(globalThis.allocUniqueTxId(seedMs));
+            _usedPaySavIds.add(id);
+            return id;
+        }
+        let cand = Math.floor(Number(seedMs) || Date.now());
+        while (_usedPaySavIds.has(cand)) cand += 1;
+        _usedPaySavIds.add(cand);
+        return cand;
+    };
 
     (financeData.pockets || [])
         .filter(p => p.payrollDeduction)
@@ -825,15 +903,20 @@ const applyPayrollLibranzas = (monthVal, periodVal, txDateObj, isBiweekly = fals
             const fullMonthlyQuota = getPocketPayrollMonthlyQuota(p, txDateObj);
             if (fullMonthlyQuota <= 0) return;
 
-            let appliedSavings = round2(fullMonthlyQuota * ratio);
-            if (p.goal > 0) {
+            const isBiSlot = Boolean(isBiweekly && (periodVal === '1Q' || periodVal === '2Q'));
+            const firstHalf = round2(fullMonthlyQuota * 0.5);
+            let appliedSavings = isBiSlot
+                ? (periodVal === '2Q' ? round2(fullMonthlyQuota - firstHalf) : firstHalf)
+                : fullMonthlyQuota;
+
+            if (round2(p.goal || 0) > 0) {
                 const curBal = round2((p.principal || 0) + (p.yields || 0));
-                const remGoal = Math.max(0, round2(p.goal - curBal));
+                const remGoal = Math.max(0, round2(round2(p.goal) - curBal));
                 appliedSavings = Math.min(remGoal, appliedSavings);
             }
 
             if (appliedSavings > 0) {
-                const txId = txDateObj.getTime() + 600 + pIdx;
+                const txId = _allocPaySavId(txDateObj.getTime() + 600 + pIdx);
                 const dateStr = `${txDateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
 
                 adjustPocketBalance(p.id, appliedSavings);
@@ -844,10 +927,12 @@ const applyPayrollLibranzas = (monthVal, periodVal, txDateObj, isBiweekly = fals
                     type: 'income',
                     status: 'closed',
                     account: p.id,
-                    description: `Ahorro Nómina: ${stripLeadingEmoji(p.name)}`,
+                    description: `Ahorro N\u00f3mina: ${stripLeadingEmoji(p.name)}`,
                     amount: appliedSavings,
                     date: dateStr,
-                    isAdjustment: true
+                    isAdjustment: true,
+                    isPayrollSavingsDeposit: true,
+                    isPayrollLibranzaChild: true
                 });
 
                 const newBal = round2((p.principal || 0) + (p.yields || 0));
@@ -871,16 +956,24 @@ const openQuickIncomeModal = ({
         const salCfgNow = (typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), {}) : {}) || {};
         const targetM = defaultMonth || getMonthId(currentDate);
         const isBiNow = Boolean(isBiweeklyPayroll || salCfgNow.frequency === 'biweekly');
+        const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(targetM, salCfgNow, metrics) : null;
         let pCode = defaultPeriod || '';
         if (!pCode) {
-            const [ny, nm] = String(targetM).split('-').map(Number);
-            const biDays = typeof window.getResolvedSalaryPayDays === 'function'
-                ? window.getResolvedSalaryPayDays({ ...salCfgNow, frequency: 'biweekly' }, ny || currentDate.getFullYear(), (nm || (currentDate.getMonth() + 1)) - 1)
-                : [15, 30];
-            const bound = Math.floor(((biDays[0] || 15) + (biDays[1] || 30)) / 2);
-            pCode = isBiNow ? (currentDate.getDate() <= bound ? '1Q' : '2Q') : 'M';
+            if (!isBiNow) {
+                pCode = 'M';
+            } else if (pSt && pSt.hasSalary && pSt.paid1Q && !pSt.paid2Q) {
+                pCode = '2Q';
+            } else if (pSt && pSt.hasSalary && !pSt.paid1Q && pSt.paid2Q) {
+                pCode = '1Q';
+            } else {
+                const [ny, nm] = String(targetM).split('-').map(Number);
+                const biDays = typeof window.getResolvedSalaryPayDays === 'function'
+                    ? window.getResolvedSalaryPayDays({ ...salCfgNow, frequency: 'biweekly' }, ny || currentDate.getFullYear(), (nm || (currentDate.getMonth() + 1)) - 1)
+                    : [15, 30];
+                const bound = pSt?.splitBoundary || Math.floor(((biDays[0] || 15) + (biDays[1] || 30)) / 2);
+                pCode = currentDate.getDate() <= bound ? '1Q' : '2Q';
+            }
         }
-        const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(targetM, salCfgNow, metrics) : null;
         let chosenAmt = amount;
         if (pSt && pSt.hasSalary) {
             chosenAmt = pCode === '1Q' ? pSt.effNet1Q : (pCode === '2Q' ? pSt.effNet2Q : pSt.netAfterAdvances);
@@ -2616,11 +2709,26 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
         const slotPaidNow = pSt && pSt.hasSalary
             ? (slotKey === '1Q' ? !!pSt.paid1Q : (slotKey === '2Q' ? !!pSt.paid2Q : !!pSt.paidMonthly))
             : false;
-        const targetProbe = slotPaidNow ? new Date(currYear, currMonthIdx + 1, 1) : new Date(currYear, currMonthIdx, 1);
-        const ty = targetProbe.getFullYear();
-        const tm = targetProbe.getMonth();
-        const rDays = window.getResolvedSalaryPayDays(effCfg, ty, tm);
-        const day = slotKey === '2Q' ? (rDays[1] || rDays[0] || 30) : (rDays[0] || (slotKey === '1Q' ? 15 : 30));
+        let targetProbe = slotPaidNow ? new Date(currYear, currMonthIdx + 1, 1) : new Date(currYear, currMonthIdx, 1);
+        let ty = targetProbe.getFullYear();
+        let tm = targetProbe.getMonth();
+        let rDays = window.getResolvedSalaryPayDays(effCfg, ty, tm);
+        let day = slotKey === '2Q' ? (rDays[1] || rDays[0] || 30) : (rDays[0] || (slotKey === '1Q' ? 15 : 30));
+        if (typeof getMonthId === 'function') {
+            let stepGuard = 0;
+            while (stepGuard < 2) {
+                const maxCandD = new Date(ty, tm + 1, 0).getDate();
+                const candCycle = getMonthId(new Date(ty, tm, Math.min(day, maxCandD), 12, 0, 0));
+                const tooEarly = slotPaidNow ? (candCycle <= currMonthId) : (candCycle < currMonthId);
+                if (!tooEarly) break;
+                stepGuard++;
+                targetProbe = new Date(ty, tm + 1, 1);
+                ty = targetProbe.getFullYear();
+                tm = targetProbe.getMonth();
+                rDays = window.getResolvedSalaryPayDays(effCfg, ty, tm);
+                day = slotKey === '2Q' ? (rDays[1] || rDays[0] || 30) : (rDays[0] || (slotKey === '1Q' ? 15 : 30));
+            }
+        }
         const targetMObj = (ty === currYear && tm === currMonthIdx)
             ? m
             : calculateLaborMetrics(effCfg, new Date(ty, tm, 15));

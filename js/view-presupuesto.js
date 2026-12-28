@@ -4902,7 +4902,10 @@ globalThis.LumenViewPresupuesto = Object.freeze({
         if (!pocketId || !monthId || typeof financeData === 'undefined') return 0;
         let net = 0;
         (financeData.transactions || []).forEach((t) => {
-            if (!t || t.isDeleted || t.isAdjustment) return;
+            if (!t || t.isDeleted) return;
+            const stripFn = typeof window.stripLeadingEmoji === 'function' ? window.stripLeadingEmoji : ((s) => String(s || ''));
+            const isPaySav = t.type === 'income' && (t.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripFn(t.description || '')));
+            if (t.isAdjustment && !isPaySav) return;
             const closed = typeof window.isTxClosed === 'function' ? window.isTxClosed(t) : (t.status !== 'pending');
             if (!closed) return;
             const txM = typeof window.getTxMonthId === 'function' ? window.getTxMonthId(t) : (t.monthId || '');
@@ -4914,7 +4917,7 @@ globalThis.LumenViewPresupuesto = Object.freeze({
                 } else if (String(t.account || '') === String(pocketId) && String(t.toAccount || '') !== String(pocketId)) {
                     net -= amt;
                 }
-            } else if (t.type === 'income' && String(t.account || '') === String(pocketId)) {
+            } else if (t.type === 'income' && isPaySav && String(t.account || '') === String(pocketId)) {
                 net += amt;
             } else if (t.type === 'expense' && String(t.account || '') === String(pocketId)) {
                 net -= amt;
@@ -5017,7 +5020,11 @@ globalThis.LumenViewPresupuesto = Object.freeze({
             const m = typeof window.computePocketMetrics === 'function'
                 ? window.computePocketMetrics(p)
                 : { balance: (Number(p.principal) || 0) + (Number(p.yields) || 0), goal: Number(p.goal) || 0, activeQuota: Number(p.customQuota) || 0, remaining: 0 };
-            if (m.activeQuota > 0) sumPocketMonthlyQuotas += m.activeQuota;
+            const effPocketQ = (p.payrollDeduction && typeof window.getPocketPayrollMonthlyQuota === 'function')
+                ? window.getPocketPayrollMonthlyQuota(p, refD)
+                : (Number(m.activeQuota) || 0);
+            if (effPocketQ > 0) m.activeQuota = effPocketQ;
+            if (effPocketQ > 0) sumPocketMonthlyQuotas += effPocketQ;
             const savedThisMonth = computePocketMonthContribution(p.id, viewMId);
             return { pocket: p, metrics: m, savedThisMonth };
         });

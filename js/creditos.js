@@ -686,12 +686,15 @@ const computeDebtContributionsLedger = (debtId) => {
         } else if (t.type === 'income' && Array.isArray(t.linkedLibranzas)) {
             t.linkedLibranzas.forEach((lib, idx) => {
                 if (String(lib?.debtId || lib?.id || lib?.accountId || '') !== String(debtId)) return;
+                if (lib.txId) consumedAuxTxIds.add(String(lib.txId));
+                if (lib.intTxId) consumedAuxTxIds.add(String(lib.intTxId));
+                if (lib.feeTxId) consumedAuxTxIds.add(String(lib.feeTxId));
                 const libCap = round2(lib.principal ?? lib.amount ?? 0);
                 const libInt = round2(lib.interest || 0);
                 const libFees = round2(lib.extraFees || 0);
                 if (libCap <= 0 && libInt <= 0 && libFees <= 0) return;
                 if ((lib.quoteStep ?? 1) > 0 && !(restructuredSinceTs > 0 && (Number(t.id) || 0) <= restructuredSinceTs)) {
-                    regularInstallmentCountInApp++;
+                    regularInstallmentCountInApp = round2(regularInstallmentCountInApp + (Number(lib.quoteStep) || 1));
                 }
                 transferMap.set(`lib_${t.id}_${idx}`, {
                     id: `lib_${t.id}_${idx}`,
@@ -783,12 +786,12 @@ const computeDebtContributionsLedger = (debtId) => {
     }
     if (acc.debtType !== 'revolving') {
         const totalQuotes = Math.max(1, parseInt(acc.debtTotalQuotes, 10) || 1);
-        const paidQuotes = Math.max(0, parseInt(acc.debtPaidQuotes, 10) || 0);
+        const paidQuotes = Math.max(0, round2(Number(acc.debtPaidQuotes) || 0));
         const origDebt = round2(acc.debtOriginal || 0);
         const rate = parseRateInput(acc.debtRate || 0);
         const rateType = acc.debtRateType || 'monthly';
 
-        preAppQuotesCount = Math.max(0, paidQuotes - regularInstallmentCountInApp);
+        preAppQuotesCount = Math.max(0, Math.round(paidQuotes - regularInstallmentCountInApp));
         if (preAppQuotesCount > 0 && origDebt > 0 && typeof calculateAmortization === 'function') {
             const fullAmort = calculateAmortization(origDebt, totalQuotes, rate, rateType);
             const feeInfo = resolveDebtMonthlyFixedFees(acc, fullAmort.payment);
@@ -1025,14 +1028,72 @@ const resolveDebtMonthlyFixedFees = (debtAcc, precomputedPurePayment = null) => 
     return { fixedFees: 0, isAutoInferred: false, purePayment: purePay };
 };
 
-const getDebtMonthlyQuotaBreakdown = (debtAcc, currentBal) => {
+/* === FIX R92: STABLE BIWEEKLY LIBRANZA DEBT QUOTA === */
+const getDebtMonthlyQuotaBreakdown = (debtAcc, currentBal, opts = null) => {
     const bal = Math.max(0, round2(currentBal || 0));
-    const subPurchases = getPendingRevolvingPurchases(debtAcc.id);
-    const subQuotas = round2(subPurchases.reduce((s, p) => s + p.nextQuota, 0));
+    if (!debtAcc) {
+        return {
+            bal: 0, baseBal: 0, baseQuota: 0, basePrincipal: 0, baseInterest: 0, baseFixedFees: 0,
+            subPurchases: [], subQuotas: 0, subCapital: 0, subPrincipal: 0, subInterest: 0, subFianza: 0,
+            totalFixedFees: 0, totalQuota: 0, totalPrincipal: 0, totalInterest: 0
+        };
+    }
+
+    const refDt = (opts?.refDate instanceof Date && !Number.isNaN(opts.refDate.getTime())) ? opts.refDate : currentDate;
+    const refMonthId = (opts?.monthId && /^\d{4}-\d{2}$/.test(String(opts.monthId)))
+        ? String(opts.monthId)
+        : (typeof getMonthId === 'function' ? getMonthId(refDt) : '');
+
+    const subPurchases = getPendingRevolvingPurchases(debtAcc.id, null, refDt);
+    let subQuotas = round2(subPurchases.reduce((s, p) => s + p.nextQuota, 0));
     const subCapital = round2(subPurchases.reduce((s, p) => s + p.remCapital, 0));
-    const subPrincipal = round2(subPurchases.reduce((s, p) => s + p.nextPrincipal, 0));
-    const subInterest = round2(subPurchases.reduce((s, p) => s + p.nextInterest, 0));
+    let subPrincipal = round2(subPurchases.reduce((s, p) => s + p.nextPrincipal, 0));
+    let subInterest = round2(subPurchases.reduce((s, p) => s + p.nextInterest, 0));
     const subFianza = round2(subPurchases.reduce((s, p) => s + round2(p.nextFianza || 0), 0));
+
+    if (debtAcc.payrollDeduction && opts?.useRawCurrentBalance !== true && refMonthId && subPurchases.length > 0 && Array.isArray(financeData?.transactions)) {
+        const subPaidCapByTx = new Map();
+        const subPaidIntByTx = new Map();
+        financeData.transactions.forEach((tx) => {
+            if (!tx || tx.isDeleted || !isTxClosed(tx) || getTxMonthId(tx) !== refMonthId || !Array.isArray(tx.linkedLibranzas)) return;
+            tx.linkedLibranzas.forEach((lib) => {
+                if (String(lib?.debtId || '') !== String(debtAcc.id)) return;
+                if (lib.targetTxId) {
+                    const k = String(lib.targetTxId);
+                    subPaidCapByTx.set(k, round2((subPaidCapByTx.get(k) || 0) + round2(lib.principal || 0)));
+                    subPaidIntByTx.set(k, round2((subPaidIntByTx.get(k) || 0) + round2(lib.interest || 0)));
+                }
+            });
+        });
+        if (subPaidCapByTx.size > 0) {
+            subPrincipal = 0;
+            subInterest = 0;
+            subQuotas = 0;
+            subPurchases.forEach((p) => {
+                const k = String(p.tx?.id || '');
+                const paidCapM = subPaidCapByTx.get(k) || 0;
+                const paidIntM = subPaidIntByTx.get(k) || 0;
+                if (paidCapM > 0) {
+                    const startCapM = round2(p.remCapital + paidCapM);
+                    const mRateP = p.zeroInterest || !(p.rate > 0)
+                        ? 0
+                        : (p.rateType === 'annual' ? (Math.pow(1 + p.rate / 100, 1 / 12) - 1) : (p.rate / 100));
+                    const nomInt = mRateP > 0 ? round2(startCapM * mRateP) : round2(p.nextInterest + paidIntM);
+                    const schedQ = p.tx?.monthlyQuota > 0
+                        ? round2(p.tx.monthlyQuota)
+                        : calculateAmortization(round2(p.tx?.amount || startCapM), Math.max(1, p.installments || 1), p.zeroInterest ? 0 : p.rate, p.rateType || 'monthly').payment;
+                    const isLastSub = Math.ceil(p.remainingInstallments || 1) <= 1;
+                    const nomPrin = isLastSub ? startCapM : Math.min(startCapM, Math.max(0, round2(schedQ - nomInt)));
+                    p.nextInterest = nomInt;
+                    p.nextPrincipal = nomPrin;
+                    p.nextQuota = round2(nomPrin + nomInt);
+                }
+                subPrincipal = round2(subPrincipal + p.nextPrincipal);
+                subInterest = round2(subInterest + p.nextInterest);
+                subQuotas = round2(subQuotas + p.nextQuota);
+            });
+        }
+    }
 
     let baseBal = 0;
     let baseQuota = 0;
@@ -1043,11 +1104,42 @@ const getDebtMonthlyQuotaBreakdown = (debtAcc, currentBal) => {
     if (debtAcc.debtType !== 'revolving') {
         baseBal = Math.max(0, round2(bal - subCapital));
         const totalQuotes = Math.max(1, parseInt(debtAcc.debtTotalQuotes, 10) || 1);
-        const paidQuotes = Math.max(0, parseInt(debtAcc.debtPaidQuotes, 10) || 0);
-        if (baseBal > 0 && paidQuotes < totalQuotes) {
+        const rawPaidQuotes = Math.max(0, Number(debtAcc.debtPaidQuotes) || 0);
+
+        if (baseBal > 0.005) {
+            let libranzaCapInMonth = 0;
+            let libranzaStepsInMonth = 0;
+            if (debtAcc.payrollDeduction && opts?.useRawCurrentBalance !== true && refMonthId && Array.isArray(financeData?.transactions)) {
+                const closedFn = typeof isTxClosed === 'function' ? isTxClosed : ((txObj) => txObj.status !== 'pending');
+                financeData.transactions.forEach((tx) => {
+                    if (!tx || tx.isDeleted || !closedFn(tx)) return;
+                    const txM = typeof getTxMonthId === 'function' ? getTxMonthId(tx) : String(tx.monthId || '');
+                    if (txM !== refMonthId) return;
+                    if (tx.type === 'income' && Array.isArray(tx.linkedLibranzas)) {
+                        tx.linkedLibranzas.forEach((lib) => {
+                            if (String(lib?.debtId || '') === String(debtAcc.id) && !lib.targetTxId) {
+                                libranzaCapInMonth = round2(libranzaCapInMonth + round2(lib.principal || 0));
+                                libranzaStepsInMonth = round2(libranzaStepsInMonth + (Number(lib.quoteStep) || 0));
+                            }
+                        });
+                    } else if (tx.type === 'transfer' && tx.account === '__PAYROLL_DEDUCTION__' && String(tx.toAccount) === String(debtAcc.id) && tx.paymentMode !== 'extraordinary') {
+                        libranzaCapInMonth = round2(libranzaCapInMonth + round2(tx.amount || 0));
+                        const stepTr = Array.isArray(tx.allocatedItems)
+                            ? tx.allocatedItems.reduce((s, it) => s + (Number(it?.quoteStep) || 0), 0)
+                            : 0;
+                        libranzaStepsInMonth = round2(libranzaStepsInMonth + (stepTr > 0 ? stepTr : 0.5));
+                    }
+                });
+            }
+
+            const evalBal = libranzaCapInMonth > 0 ? round2(baseBal + libranzaCapInMonth) : baseBal;
+            const evalPaidQuotes = libranzaStepsInMonth > 0
+                ? Math.max(0, round2(rawPaidQuotes - libranzaStepsInMonth))
+                : rawPaidQuotes;
+
             const rateVal = parseRateInput(debtAcc.debtRate || 0);
             const amort = calculateAmortization(
-                debtAcc.debtOriginal || baseBal,
+                debtAcc.debtOriginal || evalBal,
                 totalQuotes,
                 rateVal,
                 debtAcc.debtRateType || 'monthly'
@@ -1058,16 +1150,17 @@ const getDebtMonthlyQuotaBreakdown = (debtAcc, currentBal) => {
             let configuredTotalQ = round2(debtAcc.debtMonthlyPayment || 0);
             if (configuredTotalQ === 0) configuredTotalQ = round2(amort.payment + baseFixedFees);
 
-            baseInterest = round2(baseBal * amort.monthlyRate);
-            const isLastInstallment = paidQuotes === (totalQuotes - 1);
+            baseInterest = round2(evalBal * amort.monthlyRate);
+            const rawServiceQ = Math.max(0, round2(configuredTotalQ - baseFixedFees));
+            const stdServiceQ = rawServiceQ > 0 ? rawServiceQ : amort.payment;
+            const isLastInstallment = evalPaidQuotes >= (totalQuotes - 1) || evalBal <= round2(stdServiceQ - baseInterest + 1);
 
             if (isLastInstallment) {
-                basePrincipal = baseBal;
+                basePrincipal = evalBal;
                 baseQuota = round2(basePrincipal + baseInterest + baseFixedFees);
             } else {
-                const rawServiceQ = Math.max(0, round2(configuredTotalQ - baseFixedFees));
-                const effServiceQ = Math.min(rawServiceQ > 0 ? rawServiceQ : amort.payment, round2(baseBal + baseInterest));
-                basePrincipal = Math.min(baseBal, Math.max(0, round2(effServiceQ - baseInterest)));
+                const effServiceQ = Math.min(stdServiceQ, round2(evalBal + baseInterest));
+                basePrincipal = Math.min(evalBal, Math.max(0, round2(effServiceQ - baseInterest)));
                 const appliedFees = (basePrincipal > 0 || baseInterest > 0) ? baseFixedFees : 0;
                 baseQuota = round2(basePrincipal + baseInterest + appliedFees);
             }

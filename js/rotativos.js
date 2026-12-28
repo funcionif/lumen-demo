@@ -1166,7 +1166,9 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
         .map(t => {
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
             const inst = Math.max(1, parseInt(t.installments, 10) || 1);
-            const paid = Math.max(0, (parseInt(t.paidInstallments, 10) || 0) - rollbackPaid);
+            const rawPaidFloat = Math.max(0, round2((parseFloat(t.paidInstallments) || 0) - rollbackPaid));
+            const paid = Math.floor(rawPaidFloat);
+            const paidFraction = Math.max(0, round2(rawPaidFloat - paid));
             const revAmortMethod = (t.amortMethodOverride === 'german' || t.amortMethodOverride === 'french')
                 ? t.amortMethodOverride
                 : 'french';
@@ -1176,7 +1178,9 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
             const rateType = t.rateType || 'monthly';
             const amort = calculateAmortization(round2(t.amount), inst, rate, rateType, revAmortMethod);
             const remSchedule = amort.schedule.slice(paid);
-            const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+            const fullSchedRem = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+            const fracFirstCap = (paidFraction > 0.001 && remSchedule.length > 0) ? round2((remSchedule[0]?.principal || 0) * paidFraction) : 0;
+            const rawRemCapital = Math.max(0, round2(fullSchedRem - fracFirstCap));
             const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
             const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
             const revDayMode = window.LumenCalc?.resolveCreditInterestDayCount
@@ -1257,8 +1261,8 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
             const isCxcTarget = t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_');
 
             return {
-                tx: t, installments: inst, paidInstallments: paid,
-                remainingInstallments: Math.max(0, inst - paid),
+                tx: t, installments: inst, paidInstallments: rawPaidFloat,
+                remainingInstallments: Math.max(0, round2(inst - rawPaidFloat)),
                 rate, rateType, zeroInterest: !!t.zeroInterest || rate === 0,
                 nextPeriod: paid + 1,
                 nextQuota: round2(nextQuota),
@@ -1734,7 +1738,7 @@ const simulateExtraPaymentCardOrRevolving = (accountId, extraAmount, refDate = c
 const resolveCardTxEffectiveTerms = (t, paidOverride = null, rollbackExtra = 0, txAmortMethod = 'french', oneQuotaZero = true) => {
     if (!t || typeof t !== 'object') return null;
     const origInst = Math.max(1, parseInt(t.installments, 10) || 1);
-    const paid = paidOverride !== null ? Math.max(0, Number(paidOverride) || 0) : Math.max(0, parseInt(t.paidInstallments, 10) || 0);
+    const paid = paidOverride !== null ? Math.max(0, round2(Number(paidOverride) || 0)) : Math.max(0, round2(parseFloat(t.paidInstallments) || 0));
     const reterms = Array.isArray(t.installmentMutations)
         ? t.installmentMutations.filter((m) => m && m.kind === 'reterm' && Number(m.amount) > 0 && parseInt(m.newRemainingInstallments, 10) >= 1)
         : [];
@@ -1753,8 +1757,10 @@ const resolveCardTxEffectiveTerms = (t, paidOverride = null, rollbackExtra = 0, 
         const effRateType = lastReterm.newRateType === 'annual' ? 'annual' : 'monthly';
         const isZero = effRate <= 0;
         const amort = calculateAmortization(round2(lastReterm.amount), newRemInst, effRate, effRateType, txAmortMethod);
-        const remSchedule = amort.schedule.slice(paidSinceReterm);
-        const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+        const wholeSince = Math.floor(paidSinceReterm);
+        const fracSince = Math.max(0, round2(paidSinceReterm - wholeSince));
+        const remSchedule = amort.schedule.slice(wholeSince);
+        const rawRemCapital = Math.max(0, round2(round2(remSchedule.reduce((s, r) => s + r.principal, 0)) - (fracSince > 0.001 && remSchedule.length > 0 ? round2((remSchedule[0]?.principal || 0) * fracSince) : 0)));
         const effExtra = round2((t.extraPrincipalPaid || 0) - baseExtra - rollbackExtra);
         const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
         return {
@@ -1779,8 +1785,10 @@ const resolveCardTxEffectiveTerms = (t, paidOverride = null, rollbackExtra = 0, 
     const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
     const rateType = t.rateType || 'monthly';
     const amort = calculateAmortization(round2(t.amount), origInst, rate, rateType, txAmortMethod);
-    const remSchedule = amort.schedule.slice(paid);
-    const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+    const wholePaid = Math.floor(paid);
+    const fracPaid = Math.max(0, round2(paid - wholePaid));
+    const remSchedule = amort.schedule.slice(wholePaid);
+    const rawRemCapital = Math.max(0, round2(round2(remSchedule.reduce((s, r) => s + r.principal, 0)) - (fracPaid > 0.001 && remSchedule.length > 0 ? round2((remSchedule[0]?.principal || 0) * fracPaid) : 0)));
     const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
     const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
     return {

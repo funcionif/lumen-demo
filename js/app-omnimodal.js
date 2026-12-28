@@ -533,7 +533,7 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
                 ...window.getResolvedSalaryPayDays(salCfg, y, m).map(d => new Date(y, m, d, 23, 59, 59)),
                 ...window.getResolvedSalaryPayDays(salCfg, nextM.getFullYear(), nextM.getMonth()).map(d => new Date(nextM.getFullYear(), nextM.getMonth(), d, 23, 59, 59))
             ];
-            const minAhead = new Date(baseDate.getTime() + 7 * 86400000);
+            const minAhead = new Date(baseDate.getTime() + 3 * 86400000);
             const nextPay = candidates.find(dt => dt >= minAhead);
             if (nextPay) {
                 horizon = new Date(nextPay.getFullYear(), nextPay.getMonth(), nextPay.getDate() - 1, 23, 59, 59);
@@ -1989,22 +1989,29 @@ window.openOmniModal = (config = {}) => {
 
     const targetDate = dateMs ? new Date(dateMs) : new Date();
             let resolvedDateIso = targetDate.toLocaleDateString('en-CA');
+            /* === FIX R92: CUSTOM PAYDAYS & LIBRANZA COLILLA === */
             if (mode === 'create') {
                 const hasExplicitMonth = !dateMs && /^\d{4}-\d{2}$/.test(String(defaultMonth || ''));
+                const linkedSubObj = (!dateMs && config.subscriptionId && Array.isArray(financeData?.subscriptions))
+                    ? financeData.subscriptions.find(s => String(s?.id) === String(config.subscriptionId))
+                    : null;
                 if (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay && (!hasExplicitMonth || String(selectedCalendarDay).startsWith(String(defaultMonth)))) {
                     resolvedDateIso = selectedCalendarDay;
+                } else if (linkedSubObj && /^\d{4}-\d{2}-\d{2}$/.test(String(linkedSubObj.nextBillingDate || '')) && (status === 'pending' || String(linkedSubObj.nextBillingDate) <= resolvedDateIso)) {
+                    resolvedDateIso = String(linkedSubObj.nextBillingDate);
                 } else if (hasExplicitMonth && !resolvedDateIso.startsWith(String(defaultMonth))) {
                     const [dmY, dmM] = String(defaultMonth).split('-').map(Number);
                     const maxDmDay = new Date(dmY, dmM, 0).getDate();
                     let prefDay = Math.min(targetDate.getDate(), maxDmDay);
-                    if (payrollPeriod === '1Q') prefDay = Math.min(15, maxDmDay);
-                    else if (payrollPeriod === '2Q') prefDay = Math.min(30, maxDmDay);
-                    else if (payrollPeriod === 'M') {
-                        const salCfgTmp = typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null) : null;
-                        const pDayCfg = parseInt(salCfgTmp?.payDay, 10);
-                        if (pDayCfg >= 1 && pDayCfg <= 31) prefDay = Math.min(pDayCfg, maxDmDay);
+                    const salCfgTmp = (typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null) : null) || {};
+                    if (payrollPeriod === '1Q' || payrollPeriod === '2Q' || payrollPeriod === 'M') {
+                        const effFreq = (payrollPeriod === '1Q' || payrollPeriod === '2Q') ? 'biweekly' : 'monthly';
+                        const rDays = typeof window.getResolvedSalaryPayDays === 'function'
+                            ? window.getResolvedSalaryPayDays({ ...salCfgTmp, frequency: effFreq }, dmY, dmM - 1)
+                            : (effFreq === 'biweekly' ? [Math.min(15, maxDmDay), Math.min(30, maxDmDay)] : [Math.min(parseInt(salCfgTmp?.payDay, 10) || 30, maxDmDay)]);
+                        prefDay = payrollPeriod === '2Q' ? (rDays[1] || rDays[0] || Math.min(30, maxDmDay)) : (rDays[0] || Math.min(payrollPeriod === '1Q' ? 15 : 30, maxDmDay));
                     }
-                    resolvedDateIso = `${dmY}-${String(dmM).padStart(2, '0')}-${String(prefDay).padStart(2, '0')}`;
+                    resolvedDateIso = `${dmY}-${String(dmM).padStart(2, '0')}-${String(Math.min(prefDay, maxDmDay)).padStart(2, '0')}`;
                 }
             }
             document.getElementById('trans-date').value = resolvedDateIso;
@@ -2731,8 +2738,14 @@ form?.addEventListener('submit', (e) => {
         if (oldT && oldT.type === 'transfer' && typeof revertTransferAllocation === 'function') revertTransferAllocation(oldT);
         if (oldT && typeof isTxClosed === 'function' && isTxClosed(oldT) && typeof getAccountObj === 'function' && getAccountObj(oldT.account).category === 'pocket') {
             if (oldT.type === 'income') {
-                const oldPocket = financeData.pockets.find(x => String(x.id) === String(oldT.account));
-                if (oldPocket) oldPocket.yields = Math.max(0, round2((oldPocket.yields || 0) - round2(oldT.amount)));
+                const isOldPaySav = Boolean(oldT.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(oldT.description || '')));
+                if (isOldPaySav && (typeof revertPocketPrincipalDeposit === 'function' || typeof adjustPocketBalance === 'function')) {
+                    if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(oldT.account, round2(oldT.amount));
+                    else adjustPocketBalance(oldT.account, -round2(oldT.amount));
+                } else {
+                    const oldPocket = financeData.pockets.find(x => String(x.id) === String(oldT.account));
+                    if (oldPocket) oldPocket.yields = Math.max(0, round2((oldPocket.yields || 0) - round2(oldT.amount)));
+                }
             } else if (oldT.type === 'expense' && typeof adjustPocketBalance === 'function') {
                 adjustPocketBalance(oldT.account, round2(oldT.amount));
             }
@@ -3208,6 +3221,7 @@ form?.addEventListener('submit', (e) => {
                         txData.allocatedItems = allocs;
                     } else {
                         const skipCardSideInt = Boolean(hasUnifiedBuckets && !String(account || '').startsWith('CxC_'));
+                        const qStepTr = (String(account || '') === '__PAYROLL_DEDUCTION__' && parseFloat(document.getElementById('transfer-debt-allocation-box')?.dataset?.payrollQuoteStep || '1') === 0.5) ? 0.5 : 1;
                         txData.allocatedItems = selectedChecks
                             .filter(cb => {
                                 if (step === 0) return true;
@@ -3219,6 +3233,7 @@ form?.addEventListener('submit', (e) => {
                             })
                             .map(cb => ({
                                 kind: 'cc_tx', txId: cb.value, mode: payMode,
+                                ...(qStepTr !== 1 ? { quoteStep: qStepTr } : {}),
                                 amountApplied: parseFloat(cb.getAttribute(skipCardSideInt ? 'data-prin' : 'data-quota')) || 0,
                                 ...(skipCardSideInt ? { skipInterestExpense: true } : {})
                             }));
@@ -3234,11 +3249,13 @@ form?.addEventListener('submit', (e) => {
                     txData.allocatedItems = allocs;
                 } else if (toAccObj.category === 'debt' && toAccObj.debtType !== 'revolving') {
                     const effDebtMode = payMode === 'full_payoff' ? 'extraordinary' : payMode;
-                    txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: effDebtMode, strategy: extraStrategy, amountApplied: netDebtPayment }];
+                    const qStepDebt = (effDebtMode === 'installments' && String(account || '') === '__PAYROLL_DEDUCTION__' && parseFloat(document.getElementById('transfer-debt-allocation-box')?.dataset?.payrollQuoteStep || '1') === 0.5) ? 0.5 : 1;
+                    txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: effDebtMode, strategy: extraStrategy, amountApplied: netDebtPayment, ...(qStepDebt !== 1 ? { quoteStep: qStepDebt } : {}) }];
                 }
             } else if (toAccObj && toAccObj.category === 'debt') {
                 const effDebtMode = payMode === 'full_payoff' ? 'extraordinary' : payMode;
-                txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: effDebtMode, strategy: extraStrategy, amountApplied: netDebtPayment }];
+                const qStepDebt = (effDebtMode === 'installments' && String(account || '') === '__PAYROLL_DEDUCTION__' && parseFloat(document.getElementById('transfer-debt-allocation-box')?.dataset?.payrollQuoteStep || '1') === 0.5) ? 0.5 : 1;
+                txData.allocatedItems = [{ kind: 'debt_quota', debtId: toAccObj.id, mode: effDebtMode, strategy: extraStrategy, amountApplied: netDebtPayment, ...(qStepDebt !== 1 ? { quoteStep: qStepDebt } : {}) }];
             }
         }
 
@@ -3346,8 +3363,13 @@ form?.addEventListener('submit', (e) => {
                     window.applyTransferAllocatedItems(txData, baseDateObj);
                 }
             } else if (type === 'income' && accObj.category === 'pocket' && typeof adjustPocketBalance === 'function') {
-                const p = financeData.pockets.find(x => x.id === accObj.id);
-                if (p) p.yields = round2((p.yields || 0) + finalAmount);
+                const isNewPaySav = Boolean(txData.isPayrollSavingsDeposit || /^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(txData.description || '')));
+                if (isNewPaySav) {
+                    adjustPocketBalance(accObj.id, finalAmount);
+                } else {
+                    const p = financeData.pockets.find(x => x.id === accObj.id);
+                    if (p) p.yields = round2((p.yields || 0) + finalAmount);
+                }
             } else if (type === 'expense' && accObj.category === 'pocket' && typeof adjustPocketBalance === 'function') {
                 adjustPocketBalance(accObj.id, -finalAmount);
                 if (step === 0 && typeof window.commitOmniExpenseSurchargeChild === 'function') {
@@ -3359,12 +3381,20 @@ form?.addEventListener('submit', (e) => {
                 if (typeof window.applyOmniPayrollColillaOnSubmit === 'function' && !document.getElementById('tx-payroll-settlement-box')?.classList.contains('hidden')) {
                     window.applyOmniPayrollColillaOnSubmit(txData, txDate);
                     pendingOmniPayrollLibranza = null;
-                } else if (pendingOmniPayrollLibranza && typeof applyPayrollLibranzas === 'function') {
-                    const appliedLib = applyPayrollLibranzas(txData.monthId, pendingOmniPayrollLibranza.periodVal, txDate, pendingOmniPayrollLibranza.isBiweekly);
-                    if (appliedLib.length > 0) {
-                        txData.linkedLibranzas = appliedLib.map(l => ({ txId: l.txId, intTxId: l.intTxId, debtId: l.debtId, targetTxId: l.targetTxId, pocketId: l.pocketId, pocketAmt: l.pocketAmt, quoteStep: l.quoteStep, principal: l.principal, interest: l.interest, extraFees: l.extraFees }));
+                } else {
+                    if (!txData.payrollPeriod) {
+                        if (/\(1Q\)|\b1ra?\s*quincena\b/i.test(txData.description || '')) txData.payrollPeriod = '1Q';
+                        else if (/\(2Q\)|\b2da?\s*quincena\b/i.test(txData.description || '')) txData.payrollPeriod = '2Q';
+                        else if (window._pendingOmniPayrollPrefill?.payrollPeriod) txData.payrollPeriod = window._pendingOmniPayrollPrefill.payrollPeriod;
                     }
-                    pendingOmniPayrollLibranza = null;
+                    if (pendingOmniPayrollLibranza && typeof applyPayrollLibranzas === 'function') {
+                        txData.payrollPeriod = pendingOmniPayrollLibranza.periodVal || txData.payrollPeriod || 'M';
+                        const appliedLib = applyPayrollLibranzas(txData.monthId, pendingOmniPayrollLibranza.periodVal, txDate, pendingOmniPayrollLibranza.isBiweekly);
+                        if (appliedLib.length > 0) {
+                            txData.linkedLibranzas = appliedLib.map(l => ({ txId: l.txId, intTxId: l.intTxId, feeTxId: l.feeTxId || null, debtId: l.debtId, targetTxId: l.targetTxId, pocketId: l.pocketId, pocketAmt: l.pocketAmt, quoteStep: l.quoteStep, principal: l.principal, interest: l.interest, extraFees: l.extraFees }));
+                        }
+                        pendingOmniPayrollLibranza = null;
+                    }
                 }
             }
         } else if (step === 0 && type === 'income') {
@@ -3717,6 +3747,15 @@ document.addEventListener('lumen:tx-modal-open', renderOmniRecurringPrefillSugge
 const reconcileRecurringTrashState = () => {
     if (!Array.isArray(financeData?.transactions)) return;
     let changed = false;
+    /* === FIX R91: BIWEEKLY PAYROLL COLILLA & POCKET PRINCIPAL === */
+    financeData.transactions.forEach(tx => {
+        if (tx && !tx.isDeleted && tx.type === 'income' && !tx.isPayrollSavingsDeposit && typeof stripLeadingEmoji === 'function') {
+            if (/^Ahorro\s+N[o\u00f3]mina:/i.test(stripLeadingEmoji(tx.description || '').trim()) && typeof getAccountObj === 'function' && getAccountObj(tx.account)?.category === 'pocket') {
+                tx.isPayrollSavingsDeposit = true;
+                changed = true;
+            }
+        }
+    });
     financeData.transactions.forEach(tx => {
         if (tx && !tx.isAdjustment && !tx.convertedFromAdjustment && typeof stripLeadingEmoji === 'function') {
             const cleanD = stripLeadingEmoji(tx.description || '').trim();
@@ -5289,30 +5328,49 @@ const updateTransferAllocationUI = (opts = false) => {
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
     const escA = window.escapeAttr || esc;
     const curLiabBal = Math.max(0, round2(currentBalances[toAcc.id] || 0));
+    const isPayrollSrcNow = String(document.getElementById('account')?.value || '') === '__PAYROLL_DEDUCTION__';
+    const salCfgAlloc = (isPayrollSrcNow && typeof safeJsonParse === 'function') ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null) : null;
+    const isBiPayrollTransfer = Boolean(isPayrollSrcNow && salCfgAlloc?.frequency === 'biweekly' && !isCapitalMode);
+    const is2QPayrollTransfer = (() => {
+        if (!isBiPayrollTransfer) return false;
+        const rD = typeof window.getResolvedSalaryPayDays === 'function' ? window.getResolvedSalaryPayDays(salCfgAlloc, refDate.getFullYear(), refDate.getMonth()) : [15, 30];
+        const bound = Math.floor(((rD[0] || 15) + (rD[1] || 30)) / 2);
+        return refDate.getDate() > bound;
+    })();
+    const splitPayrollAllocHalf = (v) => {
+        const clean = Math.max(0, round2(v || 0));
+        if (!isBiPayrollTransfer) return clean;
+        const h1 = round2(clean * 0.5);
+        return is2QPayrollTransfer ? round2(clean - h1) : h1;
+    };
+    box.dataset.payrollQuoteStep = isBiPayrollTransfer ? '0.5' : '1';
 
     if (toAcc.category === 'debt' && toAcc.debtType !== 'revolving' && pendingItems.length === 0) {
-        const qInfo = getDebtMonthlyQuotaBreakdown(toAcc, curLiabBal);
+        const qInfo = getDebtMonthlyQuotaBreakdown(toAcc, curLiabBal, { monthId: getMonthId(refDate), refDate });
         if (badge) {
             badge.innerText = isFullPayoffMode
                 ? '100% deuda'
                 : (isPureExtraMode ? 'Capital directo' : `Cuota ${Math.floor(toAcc.debtPaidQuotes || 0) + 1}/${toAcc.debtTotalQuotes || 1}`);
         }
+        const dispProjQuota = isBiPayrollTransfer
+            ? round2(Math.min(curLiabBal, splitPayrollAllocHalf(qInfo.basePrincipal)) + splitPayrollAllocHalf(qInfo.baseInterest) + splitPayrollAllocHalf(qInfo.baseFixedFees))
+            : qInfo.totalQuota;
         list.innerHTML = `
             <div style="padding:9px 11px; border-radius:10px; background:var(--card-inner-bg); border:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
-                <span>${isFullPayoffMode ? 'Capital total para saldar deuda:' : (isPureExtraMode ? 'Saldo actual de capital:' : 'Cuota mensual proyectada:')}</span>
-                <strong style="color:var(--text-main); font-size:0.75rem;">${formatMoney(isCapitalMode ? curLiabBal : qInfo.totalQuota)}</strong>
+                <span>${isFullPayoffMode ? 'Capital total para saldar deuda:' : (isPureExtraMode ? 'Saldo actual de capital:' : (isBiPayrollTransfer ? 'Cuota quincenal proyectada (50% colilla):' : 'Cuota mensual proyectada:'))}</span>
+                <strong style="color:var(--text-main); font-size:0.75rem;">${formatMoney(isCapitalMode ? curLiabBal : dispProjQuota)}</strong>
             </div>
         `;
         const pSuggested = options.restoredBuckets
             ? options.restoredBuckets.principal
-            : (isFullPayoffMode ? curLiabBal : (isPureExtraMode ? (parseMoneyInput(document.getElementById('amount')?.value) || curLiabBal) : qInfo.basePrincipal));
+            : (isFullPayoffMode ? curLiabBal : (isPureExtraMode ? (parseMoneyInput(document.getElementById('amount')?.value) || curLiabBal) : Math.min(curLiabBal, splitPayrollAllocHalf(qInfo.basePrincipal))));
         const iSuggested = options.restoredBuckets
             ? options.restoredBuckets.interest
-            : (isPureExtraMode ? 0 : qInfo.baseInterest);
+            : (isPureExtraMode ? 0 : splitPayrollAllocHalf(qInfo.baseInterest));
         const fSuggested = options.restoredBuckets
             ? options.restoredBuckets.fees
-            : (isPureExtraMode ? 0 : qInfo.baseFixedFees);
-        box.dataset.theoPrincipal = String(isCapitalMode ? 0 : round2(qInfo.basePrincipal || 0));
+            : (isPureExtraMode ? 0 : splitPayrollAllocHalf(qInfo.baseFixedFees));
+        box.dataset.theoPrincipal = String(isCapitalMode ? 0 : round2(pSuggested || 0));
         _isSyncingSettlementUI = true;
         if (prinInp) prinInp.value = pSuggested > 0 ? formatNumberInput(pSuggested) : '';
         if (intInp) intInp.value = iSuggested > 0 ? formatNumberInput(iSuggested) : '';
@@ -5404,9 +5462,9 @@ const updateTransferAllocationUI = (opts = false) => {
             const itemsHtml = group.entries.map(({ item, meta }) => {
                 const isChecked = prevCheckedIds.has(String(item.tx.id)) ? 'checked' : '';
                 const cleanDesc = esc(stripLeadingEmoji(item.tx.description || 'Compra'));
-                const rowPrin = isCapitalMode ? round2(item.remCapital) : round2(item.nextPrincipal);
-                const rowInt = (isPureExtraMode || isFromCxcNow) ? 0 : round2(item.nextInterest || 0);
-                const rowFia = (isPureExtraMode || isFromCxcNow) ? 0 : round2(item.nextFianza || 0);
+                const rowPrin = isCapitalMode ? round2(item.remCapital) : (toAcc.category === 'debt' && isBiPayrollTransfer ? Math.min(round2(item.remCapital), splitPayrollAllocHalf(item.nextPrincipal)) : round2(item.nextPrincipal));
+            const rowInt = (isPureExtraMode || isFromCxcNow) ? 0 : (toAcc.category === 'debt' && isBiPayrollTransfer ? splitPayrollAllocHalf(item.nextInterest || 0) : round2(item.nextInterest || 0));
+            const rowFia = (isPureExtraMode || isFromCxcNow) ? 0 : (toAcc.category === 'debt' && isBiPayrollTransfer ? splitPayrollAllocHalf(item.nextFianza || 0) : round2(item.nextFianza || 0));
                 const targetVal = round2(rowPrin + rowInt + rowFia);
                 const valLabel = isCapitalMode
                     ? `Saldo cap.: <b style="color:var(--text-main);">${formatMoney(item.remCapital)}</b>${isFullPayoffMode && rowInt > 0 ? ` + Int. <span class="negative">${formatCompact(rowInt)}</span>` : ''}`
@@ -6604,7 +6662,13 @@ document.getElementById('btn-tx-quick-payroll')?.addEventListener('click', () =>
     const mId = getMonthId(refDateObj);
     const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(mId, config, metrics) : null;
 
-    const periodVal = isBiweekly ? (refDateObj.getDate() <= (pSt?.splitBoundary || 16) ? '1Q' : '2Q') : 'M';
+    const periodVal = !isBiweekly
+        ? 'M'
+        : ((pSt?.hasSalary && pSt.paid1Q && !pSt.paid2Q)
+            ? '2Q'
+            : ((pSt?.hasSalary && !pSt.paid1Q && pSt.paid2Q)
+                ? '1Q'
+                : (refDateObj.getDate() <= (pSt?.splitBoundary || 16) ? '1Q' : '2Q')));
     const baseSlotAmt = isBiweekly ? (periodVal === '1Q' ? metrics.net1Q : metrics.net2Q) : metrics.net;
     const afterAdvAmt = pSt
         ? (isBiweekly ? (periodVal === '1Q' ? pSt.effNet1Q : pSt.effNet2Q) : pSt.netAfterAdvances)
@@ -9650,24 +9714,32 @@ window.openQuickTxFlow = (mode = 'income') => {
         let description = 'Pago de nómina';
         if (pSt && pSt.hasSalary) {
             const dNum = currentDate.getDate();
+            let quickPeriod = '';
             if (pSt.isBiweekly) {
-                if (dNum >= pSt.d2 && !pSt.paid2Q && pSt.remNet2Q > 0) {
+                const prefer2Q = (pSt.paid1Q && !pSt.paid2Q) || (dNum > (pSt.splitBoundary || 16) && !pSt.paid2Q);
+                if (prefer2Q && pSt.remNet2Q > 0) {
                     amount = pSt.remNet2Q;
-                    description = 'Pago nómina (2Q)';
+                    description = 'Pago n\u00f3mina (2Q)';
+                    quickPeriod = '2Q';
                 } else if (!pSt.paid1Q && pSt.remNet1Q > 0) {
                     amount = pSt.remNet1Q;
-                    description = 'Pago nómina (1Q)';
+                    description = 'Pago n\u00f3mina (1Q)';
+                    quickPeriod = '1Q';
+                } else {
+                    quickPeriod = dNum <= (pSt.splitBoundary || 16) ? '1Q' : '2Q';
                 }
             } else if (!pSt.paidMonthly && pSt.remNetMonthly > 0) {
                 amount = pSt.remNetMonthly;
-                description = 'Pago de nómina';
+                description = 'Pago de n\u00f3mina';
+                quickPeriod = 'M';
             }
         }
         window.openOmniModal({
             type: 'income',
-            category: 'Salario / Nómina::General',
+            category: 'Salario / N\u00f3mina::General',
             description,
-            amount
+            amount,
+            payrollPeriod: quickPeriod
         });
         return;
     }
@@ -10210,7 +10282,7 @@ globalThis.LumenAppOmnimodal = Object.freeze({
         if (!accSel) return;
         const targetId = toAccId || document.getElementById('to-account')?.value || '';
         const toAcc = (financeData?.customAccounts || []).find(a => String(a.id) === String(targetId));
-        const shouldExist = curType === 'transfer' && (toAcc?.category === 'debt' || String(forcedOriginId) === '__PAYROLL_DEDUCTION__');
+        const shouldExist = curType === 'transfer' && ((toAcc?.category === 'debt' || (financeData?.pockets || []).some(p => String(p.id) === String(document.getElementById('to-account')?.value || ''))) || String(forcedOriginId) === '__PAYROLL_DEDUCTION__');
         let opt = accSel.querySelector('option[value="__PAYROLL_DEDUCTION__"]');
 
         if (shouldExist) {
@@ -10237,7 +10309,9 @@ globalThis.LumenAppOmnimodal = Object.freeze({
         }
     };
 
+    let _manualPayrollPeriodTouched = false;
     window.resetOmniSurchargeAndPayrollUI = () => {
+        _manualPayrollPeriodTouched = false;
         _pendingSurchargeChild = null;
         document.getElementById('tx-expense-surcharge-box')?.classList.add('hidden');
         document.getElementById('tx-expense-surcharge-fields')?.classList.add('hidden');
@@ -10393,16 +10467,41 @@ globalThis.LumenAppOmnimodal = Object.freeze({
 
         const restoredDebtIds = new Set(Array.isArray(restoredLibs) ? restoredLibs.map(r => r?.debtId ? String(r.debtId) : '').filter(Boolean) : []);
         const restoredPocketIds = new Set(Array.isArray(restoredLibs) ? restoredLibs.map(r => r?.pocketId ? String(r.pocketId) : '').filter(Boolean) : []);
-        const libDebts = (financeData.customAccounts || []).filter(a => a.category === 'debt' && ((a.payrollDeduction && round2(currentBalances?.[a.id] || 0) > 0.01) || restoredDebtIds.has(String(a.id))));
-        const libPockets = (financeData.pockets || []).filter(p => (p.payrollDeduction && (typeof getPocketPayrollMonthlyQuota === 'function' ? getPocketPayrollMonthlyQuota(p, refDt) > 0 : round2(p.customQuota || 0) > 0)) || restoredPocketIds.has(String(p.id)));
+        const colillaSnap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(mId) : { bals: currentBalances || {} };
+        const getLiveDebtBal = (accId) => Math.max(0, round2(colillaSnap?.bals?.[accId] ?? currentBalances?.[accId] ?? 0));
+        const libDebts = (financeData.customAccounts || []).filter(a => a.category === 'debt' && ((a.payrollDeduction && getLiveDebtBal(a.id) > 0.01) || restoredDebtIds.has(String(a.id))));
+        const libPockets = (financeData.pockets || []).filter(p => {
+            if (restoredPocketIds.has(String(p.id))) return true;
+            if (!p.payrollDeduction) return false;
+            const pGoal = round2(p.goal || 0);
+            const pBal = round2((p.principal || 0) + (p.yields || 0));
+            if (pGoal > 0 && round2(pGoal - pBal) <= 0.005) return false;
+            return typeof getPocketPayrollMonthlyQuota === 'function' ? getPocketPayrollMonthlyQuota(p, refDt) > 0 : round2(p.customQuota || 0) > 0;
+        });
         if (libDebts.length === 0 && libPockets.length === 0 && !restoredLibs) {
             payBox.classList.add('hidden');
             return;
         }
 
         payBox.classList.remove('hidden');
+        const _inferSmartPeriod = () => {
+            const descNow = String(document.getElementById('description')?.value || '');
+            if (/\(1Q\)|\b1ra?\s*quincena\b|\bquincena\s*1\b/i.test(descNow)) return '1Q';
+            if (/\(2Q\)|\b2da?\s*quincena\b|\bquincena\s*2\b/i.test(descNow)) return '2Q';
+            const isBi = salCfg.frequency === 'biweekly' || /\bquincena\b/i.test(descNow);
+            if (!isBi) return 'M';
+            const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(mId, { ...salCfg, frequency: 'biweekly' }) : null;
+            if (pSt && pSt.hasSalary) {
+                if (pSt.paid1Q && !pSt.paid2Q) return '2Q';
+                if (!pSt.paid1Q && pSt.paid2Q) return '1Q';
+                return refDt.getDate() <= (pSt.splitBoundary || 16) ? '1Q' : '2Q';
+            }
+            const fbDays = typeof window.getResolvedSalaryPayDays === 'function' ? window.getResolvedSalaryPayDays({ ...salCfg, frequency: 'biweekly' }, refDt.getFullYear(), refDt.getMonth()) : [15, 30];
+            const fbBound = Math.floor(((fbDays[0] || 15) + (fbDays[1] || 30)) / 2);
+            return refDt.getDate() <= fbBound ? '1Q' : '2Q';
+        };
         if (forcedPeriod) perSel.value = forcedPeriod;
-        else if (!restoredLibs) perSel.value = salCfg.frequency === 'biweekly' ? (refDt.getDate() <= 16 ? '1Q' : '2Q') : 'M';
+        else if (!restoredLibs) perSel.value = _inferSmartPeriod();
         const periodVal = perSel.value || 'M';
         const ratio = (periodVal === '1Q' || periodVal === '2Q') ? 0.5 : 1;
         const metrics = (Number(salCfg.basicSalary) > 0 && typeof calculateLaborMetrics === 'function') ? calculateLaborMetrics(salCfg, refDt) : null;
@@ -10419,13 +10518,27 @@ globalThis.LumenAppOmnimodal = Object.freeze({
         let cardsHtml = '';
         let sumDefaultDed = 0;
         libDebts.forEach(d => {
-            const qInfo = getDebtMonthlyQuotaBreakdown(d, Math.max(0, round2(currentBalances?.[d.id] || 0)));
+            const debtBalNow = getLiveDebtBal(d.id);
+            const qInfo = getDebtMonthlyQuotaBreakdown(d, debtBalNow, { monthId: mId, refDate: refDt });
             const rest = restoredMap.get(`debt:${d.id}`);
-            const alreadyManual = !rest && (financeData.transactions || []).some(t => !t.isDeleted && isTxClosed(t) && t.type === 'transfer' && t.account === '__PAYROLL_DEDUCTION__' && String(t.toAccount) === String(d.id) && getTxMonthId(t) === mId);
+            const splitBoundForManual = (() => {
+                const rD = typeof window.getResolvedSalaryPayDays === 'function' ? window.getResolvedSalaryPayDays({ ...salCfg, frequency: 'biweekly' }, refDt.getFullYear(), refDt.getMonth()) : [15, 30];
+                return Math.floor(((rD[0] || 15) + (rD[1] || 30)) / 2);
+            })();
+            const alreadyManual = !rest && (financeData.transactions || []).some(t => {
+                if (t.isDeleted || !isTxClosed(t) || t.type !== 'transfer' || t.account !== '__PAYROLL_DEDUCTION__' || String(t.toAccount) !== String(d.id) || getTxMonthId(t) !== mId) return false;
+                if (periodVal !== '1Q' && periodVal !== '2Q') return true;
+                const tDay = (typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, refDt) : new Date(Number(t.id) || refDt.getTime())).getDate();
+                return periodVal === '1Q' ? (tDay <= splitBoundForManual) : (tDay > splitBoundForManual);
+            });
             const checked = rest ? true : (!restoredLibs && !alreadyManual);
-            const capDef = rest ? round2(rest.principal || 0) : round2((qInfo.totalPrincipal || 0) * ratio);
-            const intDef = rest ? round2(rest.interest || 0) : round2((qInfo.totalInterest || 0) * ratio);
-            const feeDef = rest ? round2(rest.extraFees || 0) : round2((qInfo.totalFixedFees || 0) * ratio);
+            const firstCapH = round2((qInfo.totalPrincipal || 0) * 0.5);
+            const rawCapPer = periodVal === '2Q' ? round2((qInfo.totalPrincipal || 0) - firstCapH) : (periodVal === '1Q' ? firstCapH : round2(qInfo.totalPrincipal || 0));
+            const capDef = rest ? round2(rest.principal || 0) : Math.min(debtBalNow, Math.max(0, rawCapPer));
+            const firstIntH = round2((qInfo.totalInterest || 0) * 0.5);
+            const intDef = rest ? round2(rest.interest || 0) : (periodVal === '2Q' ? round2((qInfo.totalInterest || 0) - firstIntH) : (periodVal === '1Q' ? firstIntH : round2(qInfo.totalInterest || 0)));
+            const firstFeeH = round2((qInfo.totalFixedFees || 0) * 0.5);
+            const feeDef = rest ? round2(rest.extraFees || 0) : (periodVal === '2Q' ? round2((qInfo.totalFixedFees || 0) - firstFeeH) : (periodVal === '1Q' ? firstFeeH : round2(qInfo.totalFixedFees || 0)));
             if (checked) sumDefaultDed = round2(sumDefaultDed + capDef + intDef + feeDef);
             cardsHtml += `
                 <div class="tx-payroll-lib-card" data-lib-kind="debt" data-debt-id="${escA(d.id)}">
@@ -10443,8 +10556,22 @@ globalThis.LumenAppOmnimodal = Object.freeze({
         libPockets.forEach(p => {
             const rest = restoredMap.get(`pock:${p.id}`);
             const qMonth = typeof getPocketPayrollMonthlyQuota === 'function' ? getPocketPayrollMonthlyQuota(p, refDt) : round2(p.customQuota || 0);
-            const pDef = rest ? round2(rest.pocketAmt || 0) : round2(qMonth * ratio);
-            const checked = rest ? true : !restoredLibs;
+            const firstHalfQ = round2(qMonth * 0.5);
+            const rawPeriodPocket = periodVal === '2Q' ? round2(qMonth - firstHalfQ) : (periodVal === '1Q' ? firstHalfQ : qMonth);
+            const pGoalVal = round2(p.goal || 0);
+            const remGoalCap = pGoalVal > 0 ? Math.max(0, round2(pGoalVal - round2((p.principal || 0) + (p.yields || 0)))) : rawPeriodPocket;
+            const pDef = rest ? round2(rest.pocketAmt || 0) : Math.min(remGoalCap, rawPeriodPocket);
+            const splitBoundForPocket = (() => {
+                const rD = typeof window.getResolvedSalaryPayDays === 'function' ? window.getResolvedSalaryPayDays({ ...salCfg, frequency: 'biweekly' }, refDt.getFullYear(), refDt.getMonth()) : [15, 30];
+                return Math.floor(((rD[0] || 15) + (rD[1] || 30)) / 2);
+            })();
+            const alreadyManualPocket = !rest && (financeData.transactions || []).some(t => {
+                if (t.isDeleted || !isTxClosed(t) || t.type !== 'transfer' || t.account !== '__PAYROLL_DEDUCTION__' || String(t.toAccount) !== String(p.id) || getTxMonthId(t) !== mId) return false;
+                if (periodVal !== '1Q' && periodVal !== '2Q') return true;
+                const tDay = (typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, refDt) : new Date(Number(t.id) || refDt.getTime())).getDate();
+                return periodVal === '1Q' ? (tDay <= splitBoundForPocket) : (tDay > splitBoundForPocket);
+            });
+            const checked = rest ? true : (!restoredLibs && !alreadyManualPocket);
             if (checked) sumDefaultDed = round2(sumDefaultDed + pDef);
             cardsHtml += `
                 <div class="tx-payroll-lib-card" data-lib-kind="pocket" data-pocket-id="${escA(p.id)}">
@@ -10499,7 +10626,8 @@ globalThis.LumenAppOmnimodal = Object.freeze({
                         window.restoreOmniPayrollFromTx(editTxNow);
                     }
                 } else if (opts.fromOpen || payBox.classList.contains('hidden')) {
-                    buildPayrollItemsDOM(opts.payrollPeriod || '', null, Boolean(opts.preservePrefilledNet));
+                    const hadUserTypedAmt = !opts.fromOpen && payBox.classList.contains('hidden') && round2(parseMoneyInput(document.getElementById('amount')?.value)) > 0;
+                    buildPayrollItemsDOM(opts.payrollPeriod || '', null, Boolean(opts.preservePrefilledNet || hadUserTypedAmt));
                 }
             } else {
                 payBox.classList.add('hidden');
@@ -10523,7 +10651,7 @@ globalThis.LumenAppOmnimodal = Object.freeze({
             if (l.txId) childIds.add(String(l.txId));
             if (l.intTxId) childIds.add(String(l.intTxId));
             if (l.feeTxId) childIds.add(String(l.feeTxId));
-            if (l.pocketId && l.pocketAmt > 0 && typeof adjustPocketBalance === 'function') adjustPocketBalance(l.pocketId, -round2(l.pocketAmt));
+            if (l.pocketId && l.pocketAmt > 0 && (typeof revertPocketPrincipalDeposit === 'function' || typeof adjustPocketBalance === 'function')) { if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(l.pocketId, round2(l.pocketAmt)); else adjustPocketBalance(l.pocketId, -round2(l.pocketAmt)); }
             else if (l.targetTxId) {
                 const tTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
                 if (tTx) {
@@ -10534,8 +10662,14 @@ globalThis.LumenAppOmnimodal = Object.freeze({
                     }
                 }
             } else if (l.debtId && l.quoteStep > 0) {
+                if (Array.isArray(l.subTargets) && l.subTargets.length > 0) {
+                    l.subTargets.forEach(st => {
+                        const subTx = financeData.transactions.find(t => String(t.id) === String(st.txId));
+                        if (subTx) subTx.paidInstallments = Math.max(0, round2((Number(subTx.paidInstallments) || 0) - (Number(st.quoteStep) || 0)));
+                    });
+                }
                 const dAcc = financeData.customAccounts.find(a => String(a.id) === String(l.debtId));
-                if (dAcc) dAcc.debtPaidQuotes = Math.max(0, round2((dAcc.debtPaidQuotes || 0) - Number(l.quoteStep)));
+                if (dAcc && dAcc.debtType !== 'revolving') dAcc.debtPaidQuotes = Math.max(0, round2((dAcc.debtPaidQuotes || 0) - Number(l.quoteStep)));
             }
         });
         if (childIds.size > 0) financeData.transactions = financeData.transactions.filter(t => !childIds.has(String(t.id)));
@@ -10574,8 +10708,23 @@ globalThis.LumenAppOmnimodal = Object.freeze({
             }
             const payAdjId = allocId(seq++);
             financeData.transactions.push({ id: payAdjId, monthId: txData.monthId, type: 'income', status: 'closed', account: dAcc.id, description: `Pago Cuota Libranza (${cleanName})`, amount: totQuota, date: txData.date, isAdjustment: true, isPayrollLibranzaPayment: true, isPayrollLibranzaChild: true, parentId: txData.id });
-            dAcc.debtPaidQuotes = Math.min(dAcc.debtTotalQuotes || 999, round2((dAcc.debtPaidQuotes || 0) + qStep));
-            linkedOut.push({ txId: payAdjId, intTxId, feeTxId, debtId: dAcc.id, quoteStep: qStep, principal: capAmt, interest: intAmt, extraFees: feeAmt });
+            let subTargets = null;
+            if (typeof getPendingRevolvingPurchases === 'function') {
+                const pendSubs = getPendingRevolvingPurchases(dAcc.id) || [];
+                if (pendSubs.length > 0) {
+                    subTargets = [];
+                    pendSubs.forEach(ps => {
+                        if (ps?.tx) {
+                            ps.tx.paidInstallments = Math.min(ps.installments || 999, round2((Number(ps.tx.paidInstallments) || 0) + qStep));
+                            subTargets.push({ txId: ps.tx.id, quoteStep: qStep });
+                        }
+                    });
+                }
+            }
+            if (dAcc.debtType !== 'revolving') {
+                dAcc.debtPaidQuotes = Math.min(dAcc.debtTotalQuotes || 999, round2((dAcc.debtPaidQuotes || 0) + qStep));
+            }
+            linkedOut.push({ txId: payAdjId, intTxId, feeTxId, debtId: dAcc.id, quoteStep: qStep, principal: capAmt, interest: intAmt, extraFees: feeAmt, ...(subTargets ? { subTargets } : {}) });
         });
 
         listEl.querySelectorAll('.tx-payroll-lib-card[data-lib-kind="pocket"]').forEach(card => {
@@ -10589,9 +10738,9 @@ globalThis.LumenAppOmnimodal = Object.freeze({
             linkedOut.push({ txId: pTxId, pocketId: pObj.id, pocketAmt: pAmt, quoteStep: 0 });
         });
 
+        txData.payrollPeriod = periodVal;
         if (linkedOut.length > 0) {
             txData.linkedLibranzas = linkedOut;
-            txData.payrollPeriod = periodVal;
             delete txData.pendingLibranzas;
             delete txData.pendingLibranzaItems;
         }
@@ -10645,7 +10794,25 @@ globalThis.LumenAppOmnimodal = Object.freeze({
         if (isPayrollCategorySelected()) recalcPayrollBoxTotals('amount');
     });
     document.getElementById('tx-payroll-base-net')?.addEventListener('input', () => recalcPayrollBoxTotals('base'));
-    document.getElementById('tx-payroll-period-select')?.addEventListener('change', (e) => buildPayrollItemsDOM(e.target.value));
+    document.getElementById('tx-payroll-period-select')?.addEventListener('change', (e) => {
+        _manualPayrollPeriodTouched = true;
+        buildPayrollItemsDOM(e.target.value);
+    });
+    document.getElementById('trans-date')?.addEventListener('change', () => {
+        if (document.getElementById('edit-id')?.value || !isPayrollCategorySelected()) return;
+        const perSel = document.getElementById('tx-payroll-period-select');
+        const curAmtNow = round2(parseMoneyInput(document.getElementById('amount')?.value));
+        buildPayrollItemsDOM(_manualPayrollPeriodTouched ? (perSel?.value || '') : '', null, curAmtNow > 0 && _manualPayrollPeriodTouched);
+    });
+    document.getElementById('description')?.addEventListener('change', () => {
+        if (document.getElementById('edit-id')?.value || _manualPayrollPeriodTouched || !isPayrollCategorySelected()) return;
+        const dTxt = String(document.getElementById('description')?.value || '');
+        const explicitP = /\(1Q\)|\b1ra?\s*quincena\b|\bquincena\s*1\b/i.test(dTxt) ? '1Q' : (/\(2Q\)|\b2da?\s*quincena\b|\bquincena\s*2\b/i.test(dTxt) ? '2Q' : '');
+        const perSel = document.getElementById('tx-payroll-period-select');
+        if (explicitP && perSel && perSel.value !== explicitP) {
+            buildPayrollItemsDOM(explicitP, null, false);
+        }
+    });
     ['type', 'account', 'trans-category', 'tx-is-refund-check'].forEach(id => {
         document.getElementById(id)?.addEventListener('change', () => window.syncOmniAuxSettlementPanels({ fromOpen: false }));
     });
@@ -10919,8 +11086,23 @@ globalThis.LumenAppOmnimodal = Object.freeze({
                         }
                         const payAdjId = allocId(seq++);
                         financeData.transactions.push({ id: payAdjId, monthId: txMId, type: 'income', status: 'closed', account: dAcc.id, description: `Pago Cuota Libranza (${cleanName})`, amount: totQuota, date: txDateLbl, isAdjustment: true, isPayrollLibranzaPayment: true, isPayrollLibranzaChild: true, parentId: tx.id });
-                        dAcc.debtPaidQuotes = Math.min(dAcc.debtTotalQuotes || 999, round2((dAcc.debtPaidQuotes || 0) + qStep));
-                        linkedOut.push({ txId: payAdjId, intTxId, feeTxId, debtId: dAcc.id, quoteStep: qStep, principal: capAmt, interest: intAmt, extraFees: feeAmt });
+                        let subTargets = null;
+                        if (typeof getPendingRevolvingPurchases === 'function') {
+                            const pendSubs = getPendingRevolvingPurchases(dAcc.id) || [];
+                            if (pendSubs.length > 0) {
+                                subTargets = [];
+                                pendSubs.forEach(ps => {
+                                    if (ps?.tx) {
+                                        ps.tx.paidInstallments = Math.min(ps.installments || 999, round2((Number(ps.tx.paidInstallments) || 0) + qStep));
+                                        subTargets.push({ txId: ps.tx.id, quoteStep: qStep });
+                                    }
+                                });
+                            }
+                        }
+                        if (dAcc.debtType !== 'revolving') {
+                            dAcc.debtPaidQuotes = Math.min(dAcc.debtTotalQuotes || 999, round2((dAcc.debtPaidQuotes || 0) + qStep));
+                        }
+                        linkedOut.push({ txId: payAdjId, intTxId, feeTxId, debtId: dAcc.id, quoteStep: qStep, principal: capAmt, interest: intAmt, extraFees: feeAmt, ...(subTargets ? { subTargets } : {}) });
                     } else if (item.pocketId && round2(item.pocketAmt || 0) > 0) {
                         const pObj = (financeData.pockets || []).find(p => String(p.id) === String(item.pocketId));
                         if (!pObj) return;

@@ -248,15 +248,28 @@ const processAutoRecurringEntries = (refDate = currentDate) => {
                 const pCode = pk === 'salary_1q' ? '1Q' : (pk === 'salary_2q' ? '2Q' : 'M');
                 const appliedLib = applyPayrollLibranzas(dueMonthId, pCode, dueDateObj, pCode !== 'M');
                 if (Array.isArray(appliedLib) && appliedLib.length > 0) {
-                    autoTx.linkedLibranzas = appliedLib.map(l => ({
-                        txId: l.txId,
-                        intTxId: l.intTxId,
-                        debtId: l.debtId,
-                        targetTxId: l.targetTxId,
-                        pocketId: l.pocketId,
-                        pocketAmt: l.pocketAmt,
-                        quoteStep: l.quoteStep
-                    }));
+                /* === FIX R91: AUTOPAY LIBRANZA PARENT LINK === */
+                autoTx.payrollPeriod = pCode;
+                autoTx.linkedLibranzas = appliedLib.map(l => ({
+                    txId: l.txId,
+                    intTxId: l.intTxId || null,
+                    feeTxId: l.feeTxId || null,
+                    debtId: l.debtId,
+                    targetTxId: l.targetTxId,
+                    pocketId: l.pocketId,
+                    pocketAmt: l.pocketAmt,
+                    quoteStep: l.quoteStep,
+                    principal: l.principal,
+                    interest: l.interest,
+                    extraFees: l.extraFees
+                }));
+                const _autoChildIds = new Set(appliedLib.flatMap(l => [l.txId, l.intTxId, l.feeTxId].filter(Boolean).map(String)));
+                (financeData.transactions || []).forEach(ch => {
+                    if (ch && _autoChildIds.has(String(ch.id))) {
+                        ch.parentId = autoTx.id;
+                        ch.isPayrollLibranzaChild = true;
+                    }
+                });
                     appliedLib.forEach(l => {
                         if (l.txId) usedIds.add(Number(l.txId));
                         if (l.intTxId) usedIds.add(Number(l.intTxId));
@@ -443,20 +456,21 @@ const resolveAutoRecurringReviewBatch = (decisions = [], dismissedHoldSubIds = [
         if (dec.action === 'defer') {
             const linkedLibIds = new Set(
                 Array.isArray(tx.linkedLibranzas)
-                    ? tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId].filter(Boolean).map(String))
+                    ? /* === FIX R92: DEFER LIBRANZA FEE_TX_ID === */ tx.linkedLibranzas.flatMap(l => [l.txId, l.intTxId, l.feeTxId].filter(Boolean).map(String))
                     : []
             );
 
             if (Array.isArray(tx.linkedLibranzas)) {
                 tx.linkedLibranzas.forEach(l => {
-                    if (l.pocketId && l.pocketAmt > 0 && typeof adjustPocketBalance === 'function') {
-                        adjustPocketBalance(l.pocketId, -l.pocketAmt);
+                    if (l.pocketId && l.pocketAmt > 0 && (typeof revertPocketPrincipalDeposit === 'function' || typeof adjustPocketBalance === 'function')) {
+                        if (typeof revertPocketPrincipalDeposit === 'function') revertPocketPrincipalDeposit(l.pocketId, l.pocketAmt);
+                        else adjustPocketBalance(l.pocketId, -l.pocketAmt);
                     } else if (l.targetTxId && l.quoteStep > 0) {
                         const targetTx = financeData.transactions.find(t => String(t.id) === String(l.targetTxId));
-                        if (targetTx) targetTx.paidInstallments = Math.max(0, (targetTx.paidInstallments || 0) - l.quoteStep);
+                        if (targetTx) targetTx.paidInstallments = Math.max(0, round2((targetTx.paidInstallments || 0) - l.quoteStep));
                     } else if (l.debtId && l.quoteStep > 0) {
                         const debtAcc = (financeData.customAccounts || []).find(a => a.id === l.debtId);
-                        if (debtAcc) debtAcc.debtPaidQuotes = Math.max(0, (debtAcc.debtPaidQuotes || 0) - l.quoteStep);
+                        if (debtAcc) debtAcc.debtPaidQuotes = Math.max(0, round2((debtAcc.debtPaidQuotes || 0) - l.quoteStep));
                     }
                 });
             }
