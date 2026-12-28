@@ -2054,6 +2054,17 @@ const renderExpensesBreakdown = (viewMonthId) => {
     const combinedLegend = document.getElementById('expenses-combined-legend');
     const list = document.getElementById('expenses-category-list');
     if (!combinedBar || !combinedLegend || !list) return;
+    window._lastExpensesBreakdownMonthId = viewMonthId;
+    if (window._lumenExpensesViewMode === 'paymethod' && typeof window._renderExpensesPayMethodView === 'function') {
+        window._renderExpensesPayMethodView(viewMonthId);
+        return;
+    }
+    window._resetExpensesHeroForConsumption?.(window._lumenExpensesViewMode === 'merchant' ? 'merchant' : 'category');
+    if (window._lumenExpensesViewMode === 'merchant' && typeof window._renderExpensesMerchantView === 'function') {
+        window._renderExpensesMerchantView(viewMonthId);
+        return;
+    }
+    queueMicrotask(() => window._syncExpensesViewAuxUI?.(viewMonthId, 'category'));
 
     combinedBar.innerHTML = '';
     combinedLegend.innerHTML = '';
@@ -3010,7 +3021,9 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
     const name = document.getElementById('new-account-name').value.trim();
     const rawCurrSel = String(document.getElementById('new-account-currency')?.value || 'COP').trim().toUpperCase();
     const accountCurrency = (rawCurrSel === 'USD' || rawCurrSel === 'EUR') ? rawCurrSel : 'COP';
-    const initialRaw = parseMoneyInput(document.getElementById('new-account-initial').value);
+    const rawInitialText = String(document.getElementById('new-account-initial')?.value || '').trim();
+    const isInitialBalancePending = rawInitialText === '';
+    const initialRaw = parseMoneyInput(rawInitialText);
     const accFxRate = accountCurrency === 'COP'
         ? 1
         : (Number(financeData?.exchangeRates?.[accountCurrency]) || (accountCurrency === 'EUR' ? 4420 : 4150));
@@ -3042,6 +3055,7 @@ document.getElementById('add-account-form')?.addEventListener('submit', (e) => {
     }
 
     financeData.customAccounts.push({
+        ...(isInitialBalancePending ? { initialBalancePending: true } : {}),
         id: name,
         name,
         category: 'asset',
@@ -4015,6 +4029,9 @@ window.openAccountDetail = (accountId, originType = 'home') => {
         if (document.getElementById('detail-card-dates')) document.getElementById('detail-card-dates').innerText = `Corte: día ${acc.cutoffDay || '-'} • Pago: día ${acc.paymentDay || '-'}`;
 
         const est = calculateCardMinPaymentEstimate(acc, currentBal);
+        if (typeof window.renderCardSplitBalanceBar === 'function') {
+            window.renderCardSplitBalanceBar(acc, currentBal, est);
+        }
         const chartIconSlot = document.getElementById('statement-chart-icon-slot');
         if (chartIconSlot && !chartIconSlot.innerHTML) chartIconSlot.innerHTML = renderIcon('chart', 14);
 
@@ -4373,14 +4390,36 @@ window.openAccountDetail = (accountId, originType = 'home') => {
             if (defTotalEl) {
                 defTotalEl.innerText = formatMoney(totalDefCap);
             }
+            const allowItemMut = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('cards_item_mutations');
             deferredListEl.innerHTML = pendingPurchases.length === 0
                 ? '<small style="color:var(--text-muted); font-size:0.6875rem;">No hay compras con cuotas pendientes.</small>'
-                : pendingPurchases.map(item => `
-                    <div class="deferred-item-card" data-lumen-cmd="openEditModal" data-lumen-args="${escDefA(JSON.stringify([item.tx.id]))}" data-lumen-close="1" style="cursor:pointer;">
-                        <div class="deferred-item-top"><span>${escDef(stripLeadingEmoji(item.tx.description))}</span><span class="negative">${formatMoney(item.remCapital)}</span></div>
-                        <div class="deferred-item-sub"><span>Cuotas: <b>${item.paidInstallments}/${item.installments}</b></span><span>Próx. cuota: <b>${formatMoney(item.nextQuota)}</b></span></div>
+                : pendingPurchases.map(item => {
+                    const rateTag = item.zeroInterest || (item.rate || 0) <= 0
+                        ? '<span class="cpm-mini-pill is-zero">0%</span>'
+                        : `<span class="cpm-mini-pill">${String(item.rate).replace('.', ',')}% ${item.rateType === 'annual' ? 'E.A.' : 'M.V.'}</span>`;
+                    const retermTag = item.hasReterm ? '<span class="cpm-mini-pill is-reterm">Rediferida</span>' : '';
+                    return `
+                    <div class="deferred-item-card">
+                        <div class="deferred-item-top" data-lumen-cmd="openEditModal" data-lumen-args="${escDefA(JSON.stringify([item.tx.id]))}" data-lumen-close="1" style="cursor:pointer;">
+                            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis;">${escDef(stripLeadingEmoji(item.tx.description))}</span>
+                            <span class="negative privacy-sensitive">${formatMoney(item.remCapital)}</span>
+                        </div>
+                        <div class="deferred-item-sub">
+                            <span>Cuotas: <b>${item.paidInstallments}/${item.installments}</b> ${rateTag} ${retermTag}</span>
+                            <span>Pr\u00f3x. cuota: <b class="privacy-sensitive">${formatMoney(item.nextQuota)}</b></span>
+                        </div>
                         ${buildBridgeItemTag(item, escDef)}
-                    </div>`).join('');
+                        ${allowItemMut ? `
+                            <div class="cpm-item-actions">
+                                <button type="button" class="mini-action-btn cpm-btn-manage" data-lumen-cmd="openCardPurchaseMutationModal" data-lumen-args="${escDefA(JSON.stringify([acc.id, item.tx.id]))}">
+                                    Abonar / Ajustar cuotas
+                                </button>
+                                <button type="button" class="mini-action-btn" data-lumen-cmd="openEditModal" data-lumen-args="${escDefA(JSON.stringify([item.tx.id]))}" data-lumen-close="1">
+                                    Editar
+                                </button>
+                            </div>` : ''}
+                    </div>`;
+                }).join('');
         }
     } else if (acc.category === 'debt') {
         cardExtraBox?.classList.add('hidden'); editCardBtn?.classList.add('hidden');
@@ -6197,6 +6236,7 @@ document.getElementById('reconcile-form')?.addEventListener('submit', (e) => {
     const now = new Date();
     if (acc && financeData.customAccounts.includes(acc)) {
         acc.lastReconciledAt = now.getTime();
+        delete acc.initialBalancePending;
     }
     if ((isForeignAcc && Math.abs(diffNative) < 0.01) || (!isForeignAcc && diff === 0)) {
         localStorage.setItem('myFinances', JSON.stringify(financeData));
@@ -8072,4 +8112,2067 @@ globalThis.LumenViewCuentas = Object.freeze({
     }
 
     window.addEventListener('lumen:vault-locked', removeDriftBanners);
+})();
+
+
+// ============================================================
+// ENTREGA 3 (V2.3.2): BARRA BICOLOR «ESTE CORTE VS. CUOTAS FUTURAS»
+// Y MODAL DE ABONO / LIQUIDACION / REDIFERIDO POR COMPRA INDIVIDUAL
+// ============================================================
+(() => {
+    'use strict';
+
+    const esc = (s) => (typeof window.escapeHtml === 'function'
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const fmtMoney = (n) => (typeof formatMoney === 'function'
+        ? formatMoney(Number(n) || 0)
+        : ('$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO')));
+
+    const parseCop = (raw) => {
+        if (typeof parseMoneyInput === 'function') return Math.max(0, round2(parseMoneyInput(raw) || 0));
+        const d = String(raw || '').replace(/[^\d]/g, '');
+        return d ? parseInt(d, 10) : 0;
+    };
+
+    const fmtInputDots = (n) => {
+        const v = Math.max(0, round2(n || 0));
+        if (v <= 0) return '';
+        return typeof formatNumberInput === 'function' ? formatNumberInput(v) : Math.round(v).toLocaleString('es-CO');
+    };
+
+    window.renderCardSplitBalanceBar = (acc, currentBal, est) => {
+        const datesEl = document.getElementById('detail-card-dates');
+        const overviewEl = document.getElementById('card-statement-overview');
+        if (!datesEl && !overviewEl) return;
+
+        let slot = document.getElementById('card-split-balance-slot');
+        if (!slot) {
+            slot = document.createElement('div');
+            slot.id = 'card-split-balance-slot';
+            if (datesEl && datesEl.parentElement) {
+                datesEl.insertAdjacentElement('afterend', slot);
+            } else if (overviewEl && overviewEl.parentElement) {
+                overviewEl.insertAdjacentElement('beforebegin', slot);
+            }
+        }
+
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof computeCardBalanceSplitSummary !== 'function') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        const sp = computeCardBalanceSplitSummary(acc, currentBal, est);
+        if (!sp || !sp.hasDebt) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        slot.classList.remove('hidden');
+        const futureNote = sp.futureDeferred > 0
+            ? (sp.maxFutureQuotes > 0
+                ? `Cuotas futuras (hasta ${sp.maxFutureQuotes} ${sp.maxFutureQuotes === 1 ? 'cuota' : 'cuotas'} m\u00e1s)`
+                : 'Saldo diferido a pr\u00f3ximos cortes')
+            : 'Todo el saldo vence en este corte';
+
+        slot.innerHTML = `
+            <div class="card-split-bar-wrap" aria-label="Desglose deuda de este corte frente a cuotas futuras">
+                <div class="card-split-bar-track" aria-hidden="true">
+                    <div class="card-split-seg is-due" style="width:${sp.duePct}%;"></div>
+                    <div class="card-split-seg is-future" style="width:${sp.futurePct}%;"></div>
+                </div>
+                <div class="card-split-legend">
+                    <div class="card-split-col">
+                        <span class="card-split-label"><i class="card-split-dot is-due"></i>Este corte</span>
+                        <strong class="privacy-sensitive">${esc(fmtMoney(sp.dueNow))}</strong>
+                    </div>
+                    <div class="card-split-col is-right">
+                        <span class="card-split-label"><i class="card-split-dot is-future"></i>${esc(futureNote)}</span>
+                        <strong class="privacy-sensitive">${esc(fmtMoney(sp.futureDeferred))}</strong>
+                    </div>
+                </div>
+            </div>
+        `;
+    };
+
+    let _cpmState = { cardId: '', txId: '', tab: 'extra', extraMode: 'reduce_term' };
+
+    window.openCardPurchaseMutationModal = (cardId, txId) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof simulateSingleCardPurchaseMutation !== 'function') return;
+        const card = typeof getAccountObj === 'function' ? getAccountObj(cardId) : null;
+        const pending = typeof getPendingCardPurchases === 'function' ? (getPendingCardPurchases(cardId) || []) : [];
+        const item = pending.find((p) => String(p.tx.id) === String(txId));
+        if (!card || !item) {
+            if (typeof showToast === 'function') showToast('Esta compra ya no tiene cuotas pendientes.');
+            return;
+        }
+
+        _cpmState = { cardId: String(cardId), txId: String(txId), tab: 'extra', extraMode: 'reduce_term' };
+
+        let modalEl = document.getElementById('card-purchase-mutation-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'card-purchase-mutation-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.style.zIndex = '1470';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.innerHTML = `
+                <div class="modal-content sim-modal-shell" style="max-width:450px;">
+                    <div class="sim-sheet-head">
+                        <div class="sim-sheet-head-copy">
+                            <h3 id="cpm-title">Gestionar compra</h3>
+                            <small id="cpm-subtitle">--</small>
+                        </div>
+                        <button type="button" id="close-cpm-modal-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">\u2715</button>
+                    </div>
+                    <div class="sim-sheet-body" style="gap:11px;">
+                        <div id="cpm-summary-strip" class="cpm-summary-strip"></div>
+
+                        <div class="cpm-tabs" role="tablist">
+                            <button type="button" class="cpm-tab-btn active" data-cpm-tab="extra">Abonar / Liquidar</button>
+                            <button type="button" class="cpm-tab-btn" data-cpm-tab="reterm">Rediferir compra</button>
+                        </div>
+
+                        <div id="cpm-panel-extra" class="cpm-panel">
+                            <div class="cpm-presets-row">
+                                <button type="button" class="mini-action-btn" data-cpm-pct="100">Liquidar 100%</button>
+                                <button type="button" class="mini-action-btn" data-cpm-pct="50">50% capital</button>
+                                <button type="button" class="mini-action-btn" data-cpm-pct="25">25% capital</button>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label for="cpm-extra-amount">Valor a abonar a esta compra ($)</label>
+                                <input type="text" id="cpm-extra-amount" inputmode="numeric" autocomplete="off" placeholder="0" />
+                            </div>
+                            <div id="cpm-extra-mode-wrap" class="cpm-mode-row">
+                                <button type="button" class="cpm-mode-btn active" data-cpm-mode="reduce_term">Reducir cuotas</button>
+                                <button type="button" class="cpm-mode-btn" data-cpm-mode="reduce_quota">Reducir cuota mensual</button>
+                            </div>
+                            <div id="cpm-extra-preview" class="cpm-preview-box"></div>
+                            <button type="button" id="btn-cpm-go-pay" class="btn btn-primary" style="width:100%;">Continuar pago en (+)</button>
+                        </div>
+
+                        <div id="cpm-panel-reterm" class="cpm-panel hidden">
+                            <div class="form-row" style="gap:8px; margin:0;">
+                                <div class="form-group" style="margin:0; flex:1;">
+                                    <label for="cpm-reterm-inst">Nuevas cuotas restantes</label>
+                                    <input type="number" id="cpm-reterm-inst" min="1" max="60" value="6" />
+                                </div>
+                                <div class="form-group" style="margin:0; flex:1;">
+                                    <label for="cpm-reterm-rate">Nueva tasa (%)</label>
+                                    <input type="number" id="cpm-reterm-rate" min="0" max="200" step="0.01" value="0" />
+                                </div>
+                                <div class="form-group" style="margin:0; flex:0 0 84px;">
+                                    <label for="cpm-reterm-rtype">Tipo</label>
+                                    <select id="cpm-reterm-rtype">
+                                        <option value="annual">E.A.</option>
+                                        <option value="monthly">M.V.</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="cpm-reterm-warnings"></div>
+                            <div id="cpm-reterm-preview" class="cpm-preview-box"></div>
+                            <button type="button" id="btn-cpm-apply-reterm" class="btn btn-primary" style="width:100%;">Aplicar rediferido a esta compra</button>
+                            <button type="button" id="btn-cpm-undo-reterm" class="btn hidden" style="width:100%; background:var(--surface-subtle); color:var(--text-muted);">Deshacer \u00faltimo rediferido</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+
+            const closeCpm = () => modalEl.classList.add('hidden');
+            modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeCpm(); });
+            modalEl.querySelector('#close-cpm-modal-btn')?.addEventListener('click', closeCpm);
+
+            modalEl.addEventListener('click', (ev) => {
+                const tabBtn = ev.target.closest('[data-cpm-tab]');
+                if (tabBtn) {
+                    _cpmState.tab = tabBtn.getAttribute('data-cpm-tab') === 'reterm' ? 'reterm' : 'extra';
+                    syncCpmUI();
+                    return;
+                }
+                const modeBtn = ev.target.closest('[data-cpm-mode]');
+                if (modeBtn) {
+                    _cpmState.extraMode = modeBtn.getAttribute('data-cpm-mode') === 'reduce_quota' ? 'reduce_quota' : 'reduce_term';
+                    syncCpmUI();
+                    return;
+                }
+                const pctBtn = ev.target.closest('[data-cpm-pct]');
+                if (pctBtn) {
+                    const pct = Number(pctBtn.getAttribute('data-cpm-pct') || 100);
+                    const pendNow = typeof getPendingCardPurchases === 'function' ? (getPendingCardPurchases(_cpmState.cardId) || []) : [];
+                    const curIt = pendNow.find((p) => String(p.tx.id) === _cpmState.txId);
+                    if (curIt) {
+                        const targetAmt = pct >= 100 ? curIt.remCapital : round2(curIt.remCapital * (pct / 100));
+                        const inp = modalEl.querySelector('#cpm-extra-amount');
+                        if (inp) inp.value = fmtInputDots(targetAmt);
+                        syncCpmUI();
+                    }
+                }
+            });
+
+            modalEl.querySelector('#cpm-extra-amount')?.addEventListener('input', (ev) => {
+                if (typeof applyLiveDecimalFormatting === 'function') applyLiveDecimalFormatting(ev.target);
+                syncCpmUI();
+            });
+            ['#cpm-reterm-inst', '#cpm-reterm-rate', '#cpm-reterm-rtype'].forEach((sel) => {
+                modalEl.querySelector(sel)?.addEventListener('input', syncCpmUI);
+                modalEl.querySelector(sel)?.addEventListener('change', syncCpmUI);
+            });
+
+            modalEl.querySelector('#btn-cpm-go-pay')?.addEventListener('click', () => {
+                if (window.LumenSecurity?.isVaultLocked?.() || typeof window.openOmniModal !== 'function') return;
+                const payAmt = parseCop(modalEl.querySelector('#cpm-extra-amount')?.value);
+                if (payAmt <= 0) {
+                    if (typeof showToast === 'function') showToast('Ingresa un monto mayor a $ 0 para abonar.');
+                    return;
+                }
+                const cardObj = typeof getAccountObj === 'function' ? getAccountObj(_cpmState.cardId) : null;
+                const pendNow = typeof getPendingCardPurchases === 'function' ? (getPendingCardPurchases(_cpmState.cardId) || []) : [];
+                const curIt = pendNow.find((p) => String(p.tx.id) === _cpmState.txId);
+                if (!cardObj || !curIt) return;
+
+                const cleanCard = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(cardObj.name) : cardObj.name;
+                const cleanDesc = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(curIt.tx.description || 'compra') : (curIt.tx.description || 'compra');
+                const isFull = payAmt >= round2(curIt.remCapital - 0.5);
+                const chosenStrategy = _cpmState.extraMode;
+                const chosenTxId = _cpmState.txId;
+                const safeAmt = Math.min(curIt.remCapital, payAmt);
+
+                closeCpm();
+                window.openOmniModal({
+                    mode: 'create',
+                    type: 'transfer',
+                    title: isFull ? `Liquidar compra \u00b7 ${cleanCard}` : `Abono a compra \u00b7 ${cleanCard}`,
+                    account: typeof getDefaultAccountId === 'function' ? getDefaultAccountId(true) : '',
+                    toAccount: cardObj.id,
+                    amount: safeAmt,
+                    description: isFull ? `Liquidaci\u00f3n: ${cleanDesc}` : `Abono capital: ${cleanDesc}`,
+                    lockType: true,
+                    hideRecurrence: true,
+                    autoSelectBilled: false
+                });
+
+                setTimeout(() => {
+                    const modeSel = document.getElementById('transfer-payment-mode');
+                    if (modeSel) {
+                        modeSel.value = 'extraordinary';
+                        modeSel.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    const stratSel = document.getElementById('transfer-extra-strategy');
+                    if (stratSel) {
+                        stratSel.value = chosenStrategy;
+                        stratSel.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    let matchedCb = null;
+                    document.querySelectorAll('.transfer-alloc-check').forEach((cb) => {
+                        const match = String(cb.value) === String(chosenTxId);
+                        cb.checked = match;
+                        if (match) matchedCb = cb;
+                    });
+                    if (matchedCb) matchedCb.dispatchEvent(new Event('change', { bubbles: true }));
+                    const amtEl = document.getElementById('amount');
+                    if (amtEl) {
+                        amtEl.value = fmtInputDots(safeAmt);
+                        amtEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                }, 45);
+            });
+
+            modalEl.querySelector('#btn-cpm-apply-reterm')?.addEventListener('click', () => {
+                if (window.LumenSecurity?.isVaultLocked?.() || typeof applyCardPurchaseReterm !== 'function') return;
+                const newInst = parseInt(modalEl.querySelector('#cpm-reterm-inst')?.value, 10) || 1;
+                const newRate = parseFloat(modalEl.querySelector('#cpm-reterm-rate')?.value) || 0;
+                const newType = modalEl.querySelector('#cpm-reterm-rtype')?.value === 'monthly' ? 'monthly' : 'annual';
+
+                const res = applyCardPurchaseReterm({
+                    cardId: _cpmState.cardId,
+                    txId: _cpmState.txId,
+                    newRemainingInstallments: newInst,
+                    newRate,
+                    newRateType: newType
+                });
+                if (!res || !res.success) {
+                    if (typeof showToast === 'function') showToast(res?.reason || 'No se pudo rediferir la compra.');
+                    return;
+                }
+                closeCpm();
+                if (typeof updateDashboard === 'function') updateDashboard();
+                if (typeof openAccountDetail === 'function') openAccountDetail(_cpmState.cardId, typeof lastAccountViewOrigin !== 'undefined' ? lastAccountViewOrigin : 'home');
+                if (typeof showToast === 'function') showToast(`Compra rediferida a ${newInst} ${newInst === 1 ? 'cuota' : 'cuotas'} sin alterar meses pasados.`);
+            });
+
+            modalEl.querySelector('#btn-cpm-undo-reterm')?.addEventListener('click', () => {
+                if (window.LumenSecurity?.isVaultLocked?.() || typeof undoLastCardPurchaseReterm !== 'function') return;
+                const res = undoLastCardPurchaseReterm(_cpmState.txId);
+                if (!res || !res.success) {
+                    if (typeof showToast === 'function') showToast(res?.reason || 'No fue posible deshacer.');
+                    return;
+                }
+                closeCpm();
+                if (typeof updateDashboard === 'function') updateDashboard();
+                if (typeof openAccountDetail === 'function') openAccountDetail(_cpmState.cardId, typeof lastAccountViewOrigin !== 'undefined' ? lastAccountViewOrigin : 'home');
+                if (typeof showToast === 'function') showToast('Plan de cuotas original restaurado.');
+            });
+        }
+
+        const cleanTitle = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(item.tx.description || 'Compra') : (item.tx.description || 'Compra');
+        const cleanCard = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(card.name || 'Tarjeta') : (card.name || 'Tarjeta');
+        modalEl.querySelector('#cpm-title').textContent = cleanTitle;
+        modalEl.querySelector('#cpm-subtitle').textContent = `${cleanCard} \u00b7 Cuota ${item.paidInstallments + 1} de ${item.installments}`;
+
+        modalEl.querySelector('#cpm-extra-amount').value = fmtInputDots(item.remCapital);
+        modalEl.querySelector('#cpm-reterm-inst').value = String(Math.max(1, item.remainingInstallments));
+        const initRate = item.zeroInterest ? (parseFloat(card.rate) || 0) : (parseFloat(item.rate) || 0);
+        const initRType = item.zeroInterest ? (card.rateType || 'annual') : (item.rateType || 'monthly');
+        modalEl.querySelector('#cpm-reterm-rate').value = String(initRate);
+        modalEl.querySelector('#cpm-reterm-rtype').value = initRType === 'monthly' ? 'monthly' : 'annual';
+
+        const syncCpmUI = () => {
+            const pendNow = typeof getPendingCardPurchases === 'function' ? (getPendingCardPurchases(_cpmState.cardId) || []) : [];
+            const curIt = pendNow.find((p) => String(p.tx.id) === _cpmState.txId);
+            if (!curIt) return;
+
+            modalEl.querySelectorAll('[data-cpm-tab]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-cpm-tab') === _cpmState.tab);
+            });
+            modalEl.querySelector('#cpm-panel-extra')?.classList.toggle('hidden', _cpmState.tab !== 'extra');
+            modalEl.querySelector('#cpm-panel-reterm')?.classList.toggle('hidden', _cpmState.tab !== 'reterm');
+            modalEl.querySelectorAll('[data-cpm-mode]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-cpm-mode') === _cpmState.extraMode);
+            });
+
+            const rateLabel = curIt.zeroInterest || (curIt.rate || 0) <= 0
+                ? '0% sin inter\u00e9s'
+                : `${String(curIt.rate).replace('.', ',')}% ${curIt.rateType === 'annual' ? 'E.A.' : 'M.V.'}`;
+
+            modalEl.querySelector('#cpm-summary-strip').innerHTML = `
+                <div><small>Capital pendiente</small><strong class="privacy-sensitive">${esc(fmtMoney(curIt.remCapital))}</strong></div>
+                <div><small>Cuotas restantes</small><strong>${curIt.remainingInstallments} de ${curIt.installments}</strong></div>
+                <div><small>Tasa vigente</small><strong>${esc(rateLabel)}</strong></div>
+            `;
+
+            if (_cpmState.tab === 'extra') {
+                const rawAmt = parseCop(modalEl.querySelector('#cpm-extra-amount')?.value);
+                const sim = simulateSingleCardPurchaseMutation({
+                    cardId: _cpmState.cardId,
+                    txId: _cpmState.txId,
+                    kind: 'extra_capital',
+                    extraAmount: rawAmt,
+                    extraMode: _cpmState.extraMode
+                });
+                const box = modalEl.querySelector('#cpm-extra-preview');
+                const modeWrap = modalEl.querySelector('#cpm-extra-mode-wrap');
+                if (modeWrap) modeWrap.classList.toggle('hidden', Boolean(sim?.isFullPayoff));
+                if (box && sim?.valid) {
+                    box.innerHTML = sim.isFullPayoff
+                        ? `
+                            <div class="cpm-prev-row"><span>Estado tras pago</span><strong class="is-pos">Compra liquidada al 100%</strong></div>
+                            <div class="cpm-prev-row"><span>Cuotas eliminadas</span><strong>${sim.before.months} ${sim.before.months === 1 ? 'cuota' : 'cuotas'}</strong></div>
+                            <div class="cpm-prev-row"><span>Intereses futuros evitados</span><strong class="is-pos privacy-sensitive">${esc(fmtMoney(sim.delta.interestSaved))}</strong></div>
+                        `
+                        : `
+                            <div class="cpm-prev-row"><span>Nuevo capital pendiente</span><strong class="privacy-sensitive">${esc(fmtMoney(sim.after.remCapital))}</strong></div>
+                            <div class="cpm-prev-row"><span>Cuotas restantes</span><strong>${sim.before.months} \u2192 ${sim.after.months}${sim.delta.monthsSaved > 0 ? ` (-${sim.delta.monthsSaved})` : ''}</strong></div>
+                            <div class="cpm-prev-row"><span>Pr\u00f3xima cuota est.</span><strong class="privacy-sensitive">${esc(fmtMoney(sim.after.firstQuota))}</strong></div>
+                            <div class="cpm-prev-row"><span>Intereses ahorrados</span><strong class="is-pos privacy-sensitive">${esc(fmtMoney(sim.delta.interestSaved))}</strong></div>
+                        `;
+                }
+            } else {
+                const newInst = parseInt(modalEl.querySelector('#cpm-reterm-inst')?.value, 10) || 1;
+                const newRate = parseFloat(modalEl.querySelector('#cpm-reterm-rate')?.value) || 0;
+                const newType = modalEl.querySelector('#cpm-reterm-rtype')?.value === 'monthly' ? 'monthly' : 'annual';
+                const sim = simulateSingleCardPurchaseMutation({
+                    cardId: _cpmState.cardId,
+                    txId: _cpmState.txId,
+                    kind: 'reterm',
+                    newRemainingInstallments: newInst,
+                    newRate,
+                    newRateType: newType
+                });
+                const warnBox = modalEl.querySelector('#cpm-reterm-warnings');
+                if (warnBox) {
+                    warnBox.innerHTML = (sim?.warnings || []).map((w) => `<div class="cpm-warn is-${esc(w.tone)}">${esc(w.text)}</div>`).join('');
+                }
+                const box = modalEl.querySelector('#cpm-reterm-preview');
+                if (box && sim?.valid) {
+                    const qDiff = sim.delta.quotaDiff;
+                    const iDiff = sim.delta.interestDiff;
+                    box.innerHTML = `
+                        <div class="cpm-prev-row"><span>Cuota mensual</span><strong class="privacy-sensitive">${esc(fmtMoney(sim.before.firstQuota))} \u2192 <span class="${qDiff <= 0 ? 'is-pos' : 'is-neg'}">${esc(fmtMoney(sim.after.firstQuota))}</span></strong></div>
+                        <div class="cpm-prev-row"><span>Plazo restante</span><strong>${sim.before.months} \u2192 ${sim.after.months} ${sim.after.months === 1 ? 'cuota' : 'cuotas'}</strong></div>
+                        <div class="cpm-prev-row"><span>Intereses futuros</span><strong class="privacy-sensitive">${esc(fmtMoney(sim.before.totalInterest))} \u2192 <span class="${iDiff <= 0 ? 'is-pos' : 'is-neg'}">${esc(fmtMoney(sim.after.totalInterest))}</span></strong></div>
+                    `;
+                }
+                const undoBtn = modalEl.querySelector('#btn-cpm-undo-reterm');
+                if (undoBtn) undoBtn.classList.toggle('hidden', !curIt.hasReterm);
+            }
+        };
+
+        modalEl._syncCpmUI = syncCpmUI;
+        syncCpmUI();
+        modalEl.classList.remove('hidden');
+    };
+
+    globalThis.addEventListener?.('lumen:vault-locked', () => {
+        const slot = document.getElementById('card-split-balance-slot');
+        if (slot) { slot.innerHTML = ''; slot.classList.add('hidden'); }
+        const modalEl = document.getElementById('card-purchase-mutation-modal');
+        if (modalEl) modalEl.classList.add('hidden');
+    });
+})();
+/* === BLOQUE 1C: SALDO POR DEFINIR EN CUENTAS === */
+(() => {
+    'use strict';
+
+    const isAccountBalancePending = (acc, balancesMap = null, txsList = null) => {
+        if (!acc || acc.category !== 'asset' || acc.id === 'Efectivo' || String(acc.id || '').startsWith('CxC_')) return false;
+        if (!acc.initialBalancePending || acc.lastReconciledAt) return false;
+        const bal = Math.abs(Number((balancesMap || {})[acc.id] || 0));
+        if (bal >= 0.01) return false;
+        if (Array.isArray(txsList)) {
+            const hasInitTx = txsList.some((t) => t && !t.isDeleted && t.account === acc.id && t.isAdjustment);
+            if (hasInitTx) return false;
+        }
+        return true;
+    };
+
+    const decoratePendingBalanceBadges = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || !financeData || !Array.isArray(financeData.customAccounts)) return;
+        const pendingIds = new Set(
+            financeData.customAccounts
+                .filter((a) => isAccountBalancePending(a, typeof currentBalances !== 'undefined' ? currentBalances : {}, financeData.transactions))
+                .map((a) => String(a.id))
+        );
+
+        document.querySelectorAll('.lumen-pending-bal-badge').forEach((b) => b.remove());
+        if (pendingIds.size === 0) return;
+
+        const hosts = [
+            document.getElementById('accounts-modal'),
+            document.getElementById('balance-sheet-list')
+        ].filter(Boolean);
+
+        hosts.forEach((rootEl) => {
+            rootEl.querySelectorAll('[data-lumen-cmd="openAccountDetail"], [data-bs-acc-id]').forEach((row) => {
+                let accId = row.getAttribute('data-bs-acc-id') || '';
+                if (!accId) {
+                    try {
+                        const parsed = JSON.parse(row.getAttribute('data-lumen-args') || '[]');
+                        if (Array.isArray(parsed) && parsed[0]) accId = String(parsed[0]);
+                    } catch {}
+                }
+                if (!accId || !pendingIds.has(accId)) return;
+                const titleTarget = row.querySelector('strong, .bs-cell-name-text, .acc-row-name, .account-card-title') || row;
+                if (!titleTarget || titleTarget.querySelector('.lumen-pending-bal-badge')) return;
+                const badge = document.createElement('span');
+                badge.className = 'lumen-pending-bal-badge';
+                badge.textContent = 'Saldo por definir';
+                badge.title = 'Abre esta cuenta y usa Arqueo para registrar tu saldo actual';
+                titleTarget.appendChild(badge);
+            });
+        });
+    };
+
+    const bootPendingBalDecor = () => {
+        const origDash = window.updateDashboard;
+        if (typeof origDash === 'function' && !origDash._b1cBalWrapped) {
+            const wrapped = function (...args) {
+                const res = origDash.apply(this, args);
+                queueMicrotask(decoratePendingBalanceBadges);
+                return res;
+            };
+            wrapped._b1cBalWrapped = true;
+            window.updateDashboard = wrapped;
+        }
+        const accModal = document.getElementById('accounts-modal');
+        if (accModal && !accModal.dataset.b1cBalObs) {
+            accModal.dataset.b1cBalObs = '1';
+            new MutationObserver(() => {
+                if (!accModal.classList.contains('hidden')) {
+                    queueMicrotask(decoratePendingBalanceBadges);
+                }
+            }).observe(accModal, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+        }
+    };
+
+    globalThis.LumenAccountPendingHelper = Object.freeze({ isAccountBalancePending });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPendingBalDecor, { once: true });
+        else bootPendingBalDecor();
+    }
+})();
+/* === BLOQUE 3A: GASTOS POR COMERCIO + PUENTE LUMI === */
+(() => {
+    'use strict';
+
+    const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
+    const esc = (s) => (window.escapeHtml
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const escA = (s) => (window.escapeAttr ? window.escapeAttr(String(s ?? '')) : esc(s));
+
+    const DEFAULT_MERCH_COLORS = [
+        '#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899',
+        '#14b8a6', '#6366f1', '#f97316', '#64748b'
+    ];
+
+    const normalizeMerchantKey = (raw) => String(raw ?? '')
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+    const cleanDisplayMerchant = (raw) => {
+        if (typeof sanitizeMerchantName === 'function') return sanitizeMerchantName(raw);
+        return String(raw ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    };
+
+    const computeMerchantExpensesBreakdown = (transactionsList, viewMonthId, opts = {}) => {
+        const txs = Array.isArray(transactionsList) ? transactionsList : [];
+        const getMId = typeof opts.getTxMonthId === 'function'
+            ? opts.getTxMonthId
+            : (typeof getTxMonthId === 'function' ? getTxMonthId : (t) => String(t?.monthId || ''));
+        const closedFn = typeof opts.isTxClosed === 'function'
+            ? opts.isTxClosed
+            : (typeof isTxClosed === 'function' ? isTxClosed : (t) => t?.status !== 'pending');
+        const refundFn = typeof opts.isTxRefundAdjustment === 'function'
+            ? opts.isTxRefundAdjustment
+            : (typeof isTxRefundAdjustment === 'function' ? isTxRefundAdjustment : (t) => Boolean(t?.isRefund || t?.refundCategory));
+        const cleanCat = typeof opts.cleanCatName === 'function'
+            ? opts.cleanCatName
+            : (typeof cleanCatName === 'function' ? cleanCatName : (s) => String(s || '').trim());
+
+        const buckets = new Map();
+        let unnamedTotal = 0;
+        let unnamedCount = 0;
+        let grossExpenses = 0;
+
+        txs.forEach((t) => {
+            if (!t || t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion')) return;
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_') || t.isAdjustment) return;
+            if (!closedFn(t) || getMId(t) !== viewMonthId) return;
+            if (t.type !== 'expense') return;
+
+            const amt = Math.max(0, r2(t.amount || 0));
+            if (amt <= 0) return;
+            grossExpenses = r2(grossExpenses + amt);
+
+            const display = cleanDisplayMerchant(t.merchant || '');
+            const key = normalizeMerchantKey(display);
+            if (!key) {
+                unnamedTotal = r2(unnamedTotal + amt);
+                unnamedCount += 1;
+                return;
+            }
+
+            let entry = buckets.get(key);
+            if (!entry) {
+                entry = {
+                    key,
+                    displayName: display,
+                    amount: 0,
+                    count: 0,
+                    labelFreq: Object.create(null),
+                    catTotals: Object.create(null)
+                };
+                buckets.set(key, entry);
+            }
+            entry.amount = r2(entry.amount + amt);
+            entry.count += 1;
+            entry.labelFreq[display] = (entry.labelFreq[display] || 0) + 1;
+            const cName = cleanCat(t.category || '') || 'Otros Gastos';
+            entry.catTotals[cName] = r2((entry.catTotals[cName] || 0) + amt);
+        });
+
+        let totalRefunds = 0;
+        let unattributedRefunds = 0;
+        txs.forEach((t) => {
+            if (!t || t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion')) return;
+            if (t.isAdjustment || !closedFn(t) || getMId(t) !== viewMonthId) return;
+            if (t.type !== 'income' || !refundFn(t)) return;
+
+            const rAmt = Math.max(0, r2(t.amount || 0));
+            if (rAmt <= 0) return;
+            totalRefunds = r2(totalRefunds + rAmt);
+
+            const mKey = normalizeMerchantKey(cleanDisplayMerchant(t.merchant || ''));
+            if (mKey && buckets.has(mKey)) {
+                const entry = buckets.get(mKey);
+                if (rAmt >= entry.amount) {
+                    unattributedRefunds = r2(unattributedRefunds + r2(rAmt - entry.amount));
+                    buckets.delete(mKey);
+                } else {
+                    entry.amount = r2(entry.amount - rAmt);
+                }
+            } else {
+                unattributedRefunds = r2(unattributedRefunds + rAmt);
+            }
+        });
+
+        const items = Array.from(buckets.values())
+            .filter((b) => b.amount > 0.009)
+            .map((b) => {
+                const bestLabel = Object.entries(b.labelFreq).sort((a, x) => x[1] - a[1])[0]?.[0] || b.displayName;
+                const topCategory = Object.entries(b.catTotals).sort((a, x) => x[1] - a[1])[0]?.[0] || '';
+                return {
+                    key: b.key,
+                    displayName: bestLabel,
+                    amount: r2(b.amount),
+                    count: b.count,
+                    avgTicket: b.count > 0 ? r2(b.amount / b.count) : r2(b.amount),
+                    topCategory,
+                    isUnnamed: false
+                };
+            })
+            .sort((a, b) => b.amount - a.amount);
+
+        const netTotalSpent = Math.max(0, r2(grossExpenses - totalRefunds));
+        const namedTotal = r2(items.reduce((s, it) => s + it.amount, 0));
+
+        // Aplicar reembolsos sin comercio primero sobre la bolsa sin comercio y luego proporcionalmente si aplica
+        let adjUnnamed = unnamedTotal;
+        let remRef = unattributedRefunds;
+        if (remRef > 0 && adjUnnamed > 0) {
+            const cut = Math.min(adjUnnamed, remRef);
+            adjUnnamed = r2(adjUnnamed - cut);
+            remRef = r2(remRef - cut);
+        }
+        if (remRef > 0 && items.length > 0) {
+            for (let i = items.length - 1; i >= 0 && remRef > 0; i--) {
+                const cut = Math.min(items[i].amount, remRef);
+                items[i].amount = r2(items[i].amount - cut);
+                remRef = r2(remRef - cut);
+            }
+        }
+        const finalNamedItems = items.filter((it) => it.amount > 0.009);
+        const totalForPct = r2(finalNamedItems.reduce((s, it) => s + it.amount, 0) + adjUnnamed);
+
+        finalNamedItems.forEach((it) => {
+            it.pct = totalForPct > 0 ? r2((it.amount / totalForPct) * 100) : 0;
+        });
+
+        return {
+            totalSpent: netTotalSpent,
+            grossExpenses,
+            totalRefunds,
+            namedCount: finalNamedItems.length,
+            namedTotal: r2(finalNamedItems.reduce((s, it) => s + it.amount, 0)),
+            unnamedCount,
+            unnamedTotal: r2(adjUnnamed),
+            unnamedPct: totalForPct > 0 ? r2((adjUnnamed / totalForPct) * 100) : 0,
+            items: finalNamedItems
+        };
+    };
+
+    const buildExpensesLumiPrompts = (mode = 'category', topMerchantName = '') => {
+        if (mode === 'merchant') {
+            const list = [];
+            if (topMerchantName) {
+                list.push({
+                    label: `Cuánto llevo en ${topMerchantName}`,
+                    query: `¿Cuánto he gastado en ${topMerchantName} este mes?`
+                });
+            }
+            list.push({
+                label: 'Top de comercios del mes',
+                query: '¿Cuáles son mis principales comercios este mes?'
+            });
+            list.push({
+                label: 'Cómo va mi presupuesto',
+                query: '¿Cómo voy con mi presupuesto este mes?'
+            });
+            return list.slice(0, 3);
+        }
+        return [
+            { label: 'Dónde gasté más', query: '¿En qué categoría gasté más este mes?' },
+            { label: 'Top de comercios', query: '¿Cuáles son mis principales comercios este mes?' },
+            { label: 'Pulso del presupuesto', query: '¿Cómo voy con mi presupuesto este mes?' }
+        ];
+    };
+
+    const askLumiFromExpenses = (questionText) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || !questionText) return;
+        document.getElementById('expenses-modal')?.classList.add('hidden');
+        if (typeof window.openLumenAssistant === 'function') {
+            window.openLumenAssistant();
+        }
+        if (typeof window.setLumiConsoleView === 'function') {
+            window.setLumiConsoleView('hilo');
+        }
+        if (typeof scheduleLumiQuestion === 'function') {
+            scheduleLumiQuestion(questionText, 180);
+            return;
+        }
+        const inp = document.getElementById('lumen-assistant-input');
+        const form = document.getElementById('lumen-assistant-form');
+        if (inp && form) {
+            inp.value = questionText;
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+    };
+
+    const openMerchantInMovements = (merchantName) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || !merchantName) return;
+        const clean = cleanDisplayMerchant(merchantName);
+        if (!clean) return;
+        document.getElementById('expenses-modal')?.classList.add('hidden');
+        if (typeof activeHistoryFilter !== 'undefined') {
+            activeHistoryFilter = 'expense';
+            document.querySelectorAll('.pill-btn[data-filter]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-filter') === 'expense');
+            });
+        }
+        if (typeof selectedCalendarDay !== 'undefined') selectedCalendarDay = null;
+        if (typeof historySearchQuery !== 'undefined') historySearchQuery = clean;
+        const searchInp = document.getElementById('history-search-input');
+        if (searchInp) searchInp.value = clean;
+        if (typeof window.switchMainTab === 'function') {
+            window.switchMainTab('movements', { preserveScroll: true });
+        }
+        if (typeof updateDashboard === 'function') updateDashboard();
+        const movTop = document.getElementById('movements-page-view') || document.getElementById('transaction-list');
+        if (movTop) movTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const syncExpensesViewAuxUI = (viewMonthId, activeView = 'category', topMerchantName = '') => {
+        if (typeof document === 'undefined') return;
+        const subEl = document.getElementById('expenses-modal-subtitle');
+        if (subEl) {
+            subEl.textContent = activeView === 'merchant' ? 'Desglose por comercio' : 'Desglose por categoría';
+        }
+        const switchEl = document.getElementById('expenses-view-mode-switch');
+        if (switchEl) {
+            switchEl.querySelectorAll('[data-exp-view]').forEach((btn) => {
+                const isAct = btn.getAttribute('data-exp-view') === activeView;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+        }
+
+        const lumiBox = document.getElementById('expenses-lumi-chips-box');
+        if (!lumiBox) return;
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            lumiBox.innerHTML = '';
+            lumiBox.classList.add('hidden');
+            return;
+        }
+        const prompts = buildExpensesLumiPrompts(activeView, topMerchantName);
+        const sparkIcon = typeof window.renderIcon === 'function'
+            ? window.renderIcon('sparkles', 13)
+            : '';
+
+        lumiBox.classList.remove('hidden');
+        lumiBox.innerHTML = `
+            <span class="exp-lumi-kicker">${sparkIcon}<span>Profundiza con Lumi</span></span>
+            <div class="exp-lumi-chips-row">
+                ${prompts.map((p) => `<button type="button" class="exp-lumi-chip" data-exp-lumi-q="${escA(p.query)}">${esc(p.label)}</button>`).join('')}
+            </div>
+        `;
+    };
+
+    const renderExpensesMerchantView = (viewMonthId) => {
+        if (typeof document === 'undefined') return;
+        const combinedBar = document.getElementById('expenses-combined-bar');
+        const combinedLegend = document.getElementById('expenses-combined-legend');
+        const list = document.getElementById('expenses-category-list');
+        if (!combinedBar || !combinedLegend || !list) return;
+
+        combinedBar.innerHTML = '';
+        combinedLegend.innerHTML = '';
+        list.innerHTML = '';
+
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || !financeData) {
+            syncExpensesViewAuxUI(viewMonthId, 'merchant', '');
+            return;
+        }
+
+        const res = computeMerchantExpensesBreakdown(financeData.transactions || [], viewMonthId);
+        const totalEl = document.getElementById('expenses-total-amount');
+        if (totalEl) {
+            totalEl.innerHTML = typeof formatMoneyHtml === 'function'
+                ? formatMoneyHtml(res.totalSpent)
+                : esc(typeof formatMoney === 'function' ? formatMoney(res.totalSpent) : `$ ${Math.round(res.totalSpent).toLocaleString('es-CO')}`);
+        }
+
+        if (res.totalSpent <= 0 && res.namedCount === 0 && res.unnamedCount === 0) {
+            list.innerHTML = '<p style="color:var(--text-muted); font-size:0.8125rem; padding:12px 2px;">No hay gastos confirmados en este mes.</p>';
+            syncExpensesViewAuxUI(viewMonthId, 'merchant', '');
+            return;
+        }
+
+        const palette = (typeof categoryColors !== 'undefined' && Array.isArray(categoryColors) && categoryColors.length > 0)
+            ? categoryColors
+            : DEFAULT_MERCH_COLORS;
+
+        const barSegments = [];
+        const legendItems = [];
+        const rowsHtml = [];
+
+        const fmtAmt = (val) => (typeof formatMoney === 'function' ? formatMoney(val) : `$ ${Math.round(val).toLocaleString('es-CO')}`);
+        const fmtComp = (val) => (typeof formatCompact === 'function' ? formatCompact(val) : fmtAmt(val));
+        const storeIcon = typeof window.renderIcon === 'function' ? window.renderIcon('shopping-bag', 15) : '';
+
+        res.items.forEach((it, idx) => {
+            const color = palette[idx % palette.length];
+            if (it.pct > 0) {
+                barSegments.push(`<div style="width:${it.pct.toFixed(2)}%; height:100%; background-color:${escA(color)};"></div>`);
+            }
+            if (idx < 5) {
+                legendItems.push(`
+                    <span class="accounts-legend-pill">
+                        <span class="accounts-legend-dot" style="background-color:${escA(color)};"></span>
+                        <span>${esc(it.displayName)}</span>
+                        <span class="accounts-legend-pct">${Math.round(it.pct)}%</span>
+                    </span>
+                `);
+            }
+
+            const hasRuleAlready = Boolean(
+                typeof window.LumenRules?.evaluateRulesForDraft === 'function' &&
+                window.LumenRules.evaluateRulesForDraft({ type: 'expense', merchant: it.displayName }).matched
+            );
+            const canRule = Boolean(!hasRuleAlready && typeof window.openClassificationRulesModal === 'function');
+            const txWord = it.count === 1 ? 'compra' : 'compras';
+            const catHint = it.topCategory ? ` · ${it.topCategory}` : '';
+            const avgHint = it.count > 1 ? ` · prom. ${fmtComp(it.avgTicket)}` : '';
+
+            rowsHtml.push(`
+                <div class="acc-list-item exp-merchant-row" data-exp-merchant="${escA(it.displayName)}" role="button" tabindex="0">
+                    <div class="acc-list-name" style="gap:10px; min-width:0; flex:1;">
+                        <span class="drawer-icon-box" style="width:32px; height:32px; border-radius:10px; background:color-mix(in srgb, ${escA(color)} 14%, transparent); color:${escA(color)}; flex-shrink:0;">
+                            ${storeIcon}
+                        </span>
+                        <div style="min-width:0; flex:1;">
+                            <span style="display:flex; align-items:center; gap:6px; min-width:0;">
+                                <span class="dot" style="background-color:${escA(color)}; width:7px; height:7px; flex-shrink:0;"></span>
+                                <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(it.displayName)}</span>
+                            </span>
+                            <small style="display:block; color:var(--text-muted); font-size:0.6875rem; font-weight:500; margin-top:2px;">
+                                ${it.count} ${txWord} · ${it.pct.toFixed(1).replace('.', ',')}%${esc(catHint)}<span class="privacy-sensitive">${esc(avgHint)}</span>
+                            </small>
+                        </div>
+                    </div>
+                    <div class="exp-merchant-right">
+                        <span class="acc-list-balance privacy-sensitive">${esc(fmtAmt(it.amount))}</span>
+                        ${canRule ? `<button type="button" class="mini-action-btn exp-merchant-rule-btn" data-exp-make-rule="${escA(it.displayName)}" title="Crear regla para este comercio">+ Regla</button>` : ''}
+                    </div>
+                </div>
+            `);
+        });
+
+        if (res.unnamedTotal > 0.009) {
+            const mutedColor = '#94a3b8';
+            barSegments.push(`<div style="width:${res.unnamedPct.toFixed(2)}%; height:100%; background-color:${mutedColor};"></div>`);
+            legendItems.push(`
+                <span class="accounts-legend-pill">
+                    <span class="accounts-legend-dot" style="background-color:${mutedColor};"></span>
+                    <span>Sin comercio</span>
+                    <span class="accounts-legend-pct">${Math.round(res.unnamedPct)}%</span>
+                </span>
+            `);
+            const uWord = res.unnamedCount === 1 ? 'movimiento' : 'movimientos';
+            rowsHtml.push(`
+                <div class="acc-list-item exp-merchant-unnamed">
+                    <div class="acc-list-name" style="gap:10px; min-width:0; flex:1;">
+                        <span class="drawer-icon-box" style="width:32px; height:32px; border-radius:10px; background:var(--surface-subtle); color:var(--text-muted); flex-shrink:0;">
+                            ${storeIcon}
+                        </span>
+                        <div style="min-width:0; flex:1;">
+                            <span style="font-weight:700; color:var(--text-muted);">Sin comercio asignado</span>
+                            <small style="display:block; color:var(--text-muted); font-size:0.6875rem; margin-top:2px;">
+                                ${res.unnamedCount} ${uWord} (${res.unnamedPct.toFixed(1).replace('.', ',')}%) · dilígencialo en (+) para ver tu ranking completo
+                            </small>
+                        </div>
+                    </div>
+                    <span class="acc-list-balance privacy-sensitive" style="color:var(--text-muted);">${esc(fmtAmt(res.unnamedTotal))}</span>
+                </div>
+            `);
+        }
+
+        if (res.namedCount === 0 && res.unnamedCount > 0) {
+            rowsHtml.unshift(`
+                <div class="exp-merchant-empty-tip">
+                    <strong>Construye tu mapa por comercio</strong>
+                    <small>Aún no tienes gastos con el campo <b>Comercio o lugar</b> en este mes. Cuando lo anotes en <b>(+)</b> o al usar Captura rápida móvil, aparecerán ordenados aquí.</small>
+                </div>
+            `);
+        }
+
+        combinedBar.innerHTML = barSegments.join('');
+        combinedLegend.innerHTML = legendItems.join('');
+        list.innerHTML = rowsHtml.join('');
+
+        syncExpensesViewAuxUI(viewMonthId, 'merchant', res.items[0]?.displayName || '');
+    };
+
+    const bindExpensesViewSwitch = () => {
+        const modalEl = document.getElementById('expenses-modal');
+        if (!modalEl || modalEl.dataset.expMerchBound === '1') return;
+        modalEl.dataset.expMerchBound = '1';
+
+        modalEl.addEventListener('click', (ev) => {
+            const tabBtn = ev.target.closest('[data-exp-view]');
+            if (tabBtn) {
+                const nextView = tabBtn.getAttribute('data-exp-view') === 'merchant' ? 'merchant' : 'category';
+                window._lumenExpensesViewMode = nextView;
+                const mId = window._lastExpensesBreakdownMonthId || (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '');
+                if (typeof renderExpensesBreakdown === 'function') {
+                    renderExpensesBreakdown(mId);
+                }
+                return;
+            }
+
+            const ruleBtn = ev.target.closest('[data-exp-make-rule]');
+            if (ruleBtn) {
+                ev.stopPropagation();
+                const mName = ruleBtn.getAttribute('data-exp-make-rule') || '';
+                if (mName) {
+                    window.openClassificationRulesModal?.({ pattern: mName, txType: 'expense', field: 'merchant' });
+                }
+                return;
+            }
+
+            const merchRow = ev.target.closest('.exp-merchant-row[data-exp-merchant]');
+            if (merchRow) {
+                const mName = merchRow.getAttribute('data-exp-merchant') || '';
+                if (mName) openMerchantInMovements(mName);
+                return;
+            }
+
+            const lumiChip = ev.target.closest('[data-exp-lumi-q]');
+            if (lumiChip) {
+                const q = lumiChip.getAttribute('data-exp-lumi-q') || '';
+                if (q) askLumiFromExpenses(q);
+            }
+        });
+
+        window.addEventListener('lumen:vault-locked', () => {
+            window._lumenExpensesViewMode = 'category';
+            const lumiBox = document.getElementById('expenses-lumi-chips-box');
+            if (lumiBox) { lumiBox.innerHTML = ''; lumiBox.classList.add('hidden'); }
+        });
+    };
+
+    window._lumenExpensesViewMode = 'category';
+    window._renderExpensesMerchantView = renderExpensesMerchantView;
+    window._syncExpensesViewAuxUI = syncExpensesViewAuxUI;
+
+    globalThis.LumenExpensesMerchantHelper = Object.freeze({
+        normalizeMerchantKey,
+        computeMerchantExpensesBreakdown,
+        buildExpensesLumiPrompts
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindExpensesViewSwitch, { once: true });
+        else bindExpensesViewSwitch();
+    }
+})();
+/* === BLOQUE 4: UI PRESTAMOS RAPIDOS (ME DEBEN | LE DEBO) === */
+(() => {
+    'use strict';
+
+    const esc = (s) => (window.escapeHtml
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const escA = (s) => (window.escapeAttr ? window.escapeAttr(String(s ?? '')) : esc(s));
+    const fmtM = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `$ ${Math.round(Number(v) || 0).toLocaleString('es-CO')}`);
+    const fmtInp = (v) => (typeof formatNumberInput === 'function' ? formatNumberInput(v) : String(Math.round(Number(v) || 0)));
+    const parseM = (v) => (typeof parseMoneyInput === 'function'
+        ? parseMoneyInput(v)
+        : (parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')) || 0));
+
+    let _activeTab = 'lent'; // 'lent' (Me deben) | 'borrowed' (Le debo)
+    let _openSettleId = '';
+
+    const getEligibleAssetAccountsHtml = () => {
+        const accs = (typeof financeData !== 'undefined' && Array.isArray(financeData?.customAccounts))
+            ? financeData.customAccounts.filter((a) => a && !a.isArchived && a.category === 'asset' && !String(a.id || '').startsWith('CxC_'))
+            : [];
+        const defAcc = accs.find((a) => a.isDefault) || accs[0];
+        const stripFn = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji : ((s) => String(s || ''));
+        return accs.map((a) => {
+            const sel = defAcc && String(a.id) === String(defAcc.id) ? ' selected' : '';
+            return `<option value="${escA(a.id)}"${sel}>${esc(stripFn(a.name || a.id))}</option>`;
+        }).join('');
+    };
+
+    const formatDueTag = (isoStr) => {
+        if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const target = new Date(y, m - 1, d, 12, 0, 0);
+        const now = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate : new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+        const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
+        if (diff < 0) return `<span class="ql-due-pill is-late">Vencido hace ${Math.abs(diff)} d</span>`;
+        if (diff === 0) return `<span class="ql-due-pill is-soon">Vence hoy</span>`;
+        if (diff <= 5) return `<span class="ql-due-pill is-soon">En ${diff} d</span>`;
+        const lbl = target.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+        return `<span class="ql-due-pill">Acordado: ${esc(lbl)}</span>`;
+    };
+
+    const syncTabCounters = (snap) => {
+        const tabs = document.getElementById('receivables-direction-tabs');
+        if (!tabs || !snap) return;
+        const lentBtn = tabs.querySelector('[data-recv-dir="lent"]');
+        const borBtn = tabs.querySelector('[data-recv-dir="borrowed"]');
+        if (lentBtn) lentBtn.textContent = snap.lent.length > 0 ? `Me deben (${snap.lent.length})` : 'Me deben';
+        if (borBtn) borBtn.textContent = snap.borrowed.length > 0 ? `Le debo (${snap.borrowed.length})` : 'Le debo';
+    };
+
+    const renderBorrowedPane = () => {
+        const pane = document.getElementById('receivables-borrowed-pane');
+        if (!pane || !window.LumenQuickLoans) return;
+        const snap = window.LumenQuickLoans.getQuickLoansSnapshot();
+        syncTabCounters(snap);
+
+        const helpIcon = typeof window.renderIcon === 'function'
+            ? window.renderIcon('help', 14)
+            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+        const accOpts = getEligibleAssetAccountsHtml();
+
+        const listHtml = snap.borrowed.length === 0
+            ? `<div class="ql-empty-box"><strong>Sin préstamos informales pendientes</strong><small>Registra aquí el dinero que te presten amigos o familia sin intereses para llevar tus abonos claros y sin enredos.</small></div>`
+            : snap.borrowed.map((it) => {
+                const isSettleOpen = _openSettleId === it.accountId;
+                const settleBox = isSettleOpen ? `
+                    <div class="ql-settle-panel" data-ql-settle-box="${escA(it.accountId)}">
+                        <div class="ql-settle-grid">
+                            <div class="form-group" style="margin:0;">
+                                <label style="font-size:0.625rem;">Valor a abonar ($)</label>
+                                <input type="text" class="money-input ql-settle-amt" inputmode="decimal" value="${escA(fmtInp(it.balance))}">
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label style="font-size:0.625rem;">Cuenta desde donde pagas</label>
+                                <select class="rule-native-select ql-settle-acc">${accOpts}</select>
+                            </div>
+                        </div>
+                        <label class="ql-settle-check-row">
+                            <input type="checkbox" class="ql-settle-bank-chk" checked>
+                            <span>Afectar mi saldo bancario hoy</span>
+                        </label>
+                        <div style="display:flex; gap:6px; justify-content:flex-end;">
+                            <button type="button" class="mini-action-btn" data-ql-act="cancel-settle">Cancelar</button>
+                            <button type="button" class="mini-action-btn ql-btn-primary" data-ql-act="confirm-settle">Confirmar abono</button>
+                        </div>
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="ql-item-card" data-ql-acc-id="${escA(it.accountId)}">
+                        <div class="ql-item-top">
+                            <div style="min-width:0; flex:1;">
+                                <strong class="ql-item-person">${esc(it.personName)}</strong>
+                                <div class="ql-item-meta">${formatDueTag(it.dueDate)}</div>
+                            </div>
+                            <strong class="ql-item-bal privacy-sensitive negative">${esc(fmtM(it.balance))}</strong>
+                        </div>
+                        <div class="ql-item-actions">
+                            <button type="button" class="mini-action-btn ql-btn-primary" data-ql-act="open-settle">Registrar abono</button>
+                            <button type="button" class="mini-action-btn" data-ql-act="open-detail">Ver detalle</button>
+                        </div>
+                        ${settleBox}
+                    </div>
+                `;
+            }).join('');
+
+        pane.innerHTML = `
+            <section class="lumen-hero-card" aria-label="Resumen de préstamos informales que debes">
+                <div class="hero-header-row">
+                    <div style="min-width:0; flex:1;">
+                        <span class="hero-kicker">Le debo (sin intereses)</span>
+                        <strong class="hero-amount privacy-sensitive">${esc(fmtM(snap.totalBorrowed))}</strong>
+                        <small class="hero-meta-sub">${snap.borrowed.length === 0 ? 'Al día con amigos y familia' : `${snap.borrowed.length} ${snap.borrowed.length === 1 ? 'acuerdo activo' : 'acuerdos activos'} · 0 % interés`}</small>
+                    </div>
+                </div>
+            </section>
+
+            <details class="pe-ia-guide rules-guide-accordion">
+                <summary>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                        ${helpIcon}
+                        <span>¿Cómo funciona «Le debo»?</span>
+                    </span>
+                    <span style="color:var(--text-muted);">▾</span>
+                </summary>
+                <div class="rules-guide-content">
+                    <p class="rules-guide-lead">
+                        Anota dinero que te prestan amigos o familia sin configurar cuotas ni tasas. Queda integrado en tu <b>Hoja de Balance</b> al 0 % de interés.
+                    </p>
+                    <small class="rules-guide-footnote">• <b>Afectar saldo hoy activado:</b> suma el dinero recibido a tu cuenta bancaria sin inflar tus ingresos del mes.<br>• <b>Desactivado:</b> anota un compromiso anterior sin modificar el saldo actual de tus bancos.</small>
+                </div>
+            </details>
+
+            <form id="recv-borrowed-form" class="data-form rules-form-card">
+                <div class="rules-form-kicker">Registrar préstamo que te hicieron</div>
+                <div class="form-row rules-grid-2">
+                    <div class="form-group">
+                        <label for="ql-inp-person">¿A quién le debes?</label>
+                        <input type="text" id="ql-inp-person" maxlength="48" placeholder="Ej. Mamá, Juan, Hermano" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ql-inp-amount">Monto ($)</label>
+                        <input type="text" id="ql-inp-amount" class="money-input" inputmode="decimal" placeholder="Ej. 150.000" required>
+                    </div>
+                </div>
+                <div class="form-row rules-grid-2">
+                    <div class="form-group">
+                        <label for="ql-inp-note">Motivo breve (opc.)</label>
+                        <input type="text" id="ql-inp-note" maxlength="80" placeholder="Ej. Pasajes, almuerzo">
+                    </div>
+                    <div class="form-group">
+                        <label for="ql-inp-due">Fecha acordada (opc.)</label>
+                        <input type="date" id="ql-inp-due">
+                    </div>
+                </div>
+                <div class="switch-row ql-bank-switch-row">
+                    <div style="min-width:0; flex:1;">
+                        <strong style="display:block; font-size:0.75rem; color:var(--text-main);">Afectar mi saldo bancario hoy</strong>
+                        <small id="ql-bank-hint" style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:2px; line-height:1.32;">Suma el dinero recibido en la cuenta elegida hoy sin inflar tus ingresos.</small>
+                    </div>
+                    <label class="switch" style="flex-shrink:0;">
+                        <input type="checkbox" id="ql-inp-affect-bank" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div id="ql-bank-select-wrap" class="form-group" style="margin-bottom:10px;">
+                    <label for="ql-inp-account">Cuenta donde recibiste el dinero</label>
+                    <select id="ql-inp-account" class="rule-native-select">${accOpts}</select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; min-height:40px; font-size:0.8125rem;">Guardar «Le debo»</button>
+            </form>
+
+            <div class="rules-list-head">
+                <strong>Personas a las que les debes (${snap.borrowed.length})</strong>
+                <small>0 % interés · integrado con tu balance</small>
+            </div>
+            <div class="rules-list-stack">${listHtml}</div>
+        `;
+    };
+
+    const setReceivablesDirectionTab = (dir = 'lent') => {
+        _activeTab = dir === 'borrowed' ? 'borrowed' : 'lent';
+        _openSettleId = '';
+
+        const viewEl = document.getElementById('debts-receivable-view');
+        const tabs = document.getElementById('receivables-direction-tabs');
+        const borPane = document.getElementById('receivables-borrowed-pane');
+        if (!viewEl || !tabs || !borPane) return;
+
+        tabs.querySelectorAll('[data-recv-dir]').forEach((b) => {
+            const act = b.getAttribute('data-recv-dir') === _activeTab;
+            b.classList.toggle('active', act);
+            b.setAttribute('aria-selected', act ? 'true' : 'false');
+        });
+
+        Array.from(viewEl.children).forEach((child) => {
+            if (child === tabs) return;
+            if (child === borPane) {
+                child.classList.toggle('hidden', _activeTab !== 'borrowed');
+            } else {
+                child.classList.toggle('hidden', _activeTab === 'borrowed');
+            }
+        });
+
+        const snap = window.LumenQuickLoans?.getQuickLoansSnapshot?.();
+        if (snap) syncTabCounters(snap);
+
+        if (_activeTab === 'borrowed') {
+            renderBorrowedPane();
+        } else if (typeof renderReceivablesBreakdown === 'function') {
+            renderReceivablesBreakdown();
+        }
+    };
+
+    const bindUnifiedReceivablesTabs = () => {
+        const modal = document.getElementById('receivables-modal');
+        if (!modal || modal.dataset.recvDirBound === '1') return;
+        modal.dataset.recvDirBound = '1';
+
+        modal.addEventListener('click', (ev) => {
+            const tabBtn = ev.target.closest('[data-recv-dir]');
+            if (tabBtn) {
+                setReceivablesDirectionTab(tabBtn.getAttribute('data-recv-dir') || 'lent');
+                return;
+            }
+            const actBtn = ev.target.closest('[data-ql-act]');
+            if (!actBtn) return;
+            const card = actBtn.closest('[data-ql-acc-id]');
+            const accId = card?.getAttribute('data-ql-acc-id') || '';
+            const act = actBtn.getAttribute('data-ql-act');
+
+            if (act === 'open-settle') {
+                _openSettleId = (_openSettleId === accId) ? '' : accId;
+                renderBorrowedPane();
+            } else if (act === 'cancel-settle') {
+                _openSettleId = '';
+                renderBorrowedPane();
+            } else if (act === 'open-detail') {
+                modal.classList.add('hidden');
+                window.openAccountDetail?.(accId, 'debt');
+            } else if (act === 'confirm-settle') {
+                const box = card?.querySelector('[data-ql-settle-box]');
+                const payAmt = parseM(box?.querySelector('.ql-settle-amt')?.value || '0');
+                const affect = Boolean(box?.querySelector('.ql-settle-bank-chk')?.checked);
+                const bankAcc = box?.querySelector('.ql-settle-acc')?.value || '';
+                const res = window.LumenQuickLoans?.settleQuickLoanEntry({
+                    accountId: accId,
+                    amount: payAmt,
+                    affectBankToday: affect,
+                    bankAccountId: bankAcc
+                });
+                if (!res?.ok) {
+                    window.showLumenToast?.(res?.reason || 'No se pudo registrar el abono.', 'warning');
+                    return;
+                }
+                _openSettleId = '';
+                if (typeof updateDashboard === 'function') updateDashboard();
+                renderBorrowedPane();
+                window.showLumenToast?.('Abono registrado en tu balance', 'success');
+            }
+        });
+
+        modal.addEventListener('change', (ev) => {
+            if (ev.target?.id === 'ql-inp-affect-bank') {
+                const on = Boolean(ev.target.checked);
+                modal.querySelector('#ql-bank-select-wrap')?.classList.toggle('hidden', !on);
+                const hint = modal.querySelector('#ql-bank-hint');
+                if (hint) {
+                    hint.textContent = on
+                        ? 'Suma el dinero recibido en la cuenta elegida hoy sin inflar tus ingresos.'
+                        : 'Anota este compromiso al 0 % como deuda previa sin tocar el saldo actual de tus bancos.';
+                }
+            }
+            if (ev.target?.classList?.contains('ql-settle-bank-chk')) {
+                const box = ev.target.closest('[data-ql-settle-box]');
+                const accSel = box?.querySelector('.ql-settle-acc');
+                if (accSel) accSel.disabled = !ev.target.checked;
+            }
+        });
+
+        modal.addEventListener('submit', (ev) => {
+            if (ev.target?.id !== 'recv-borrowed-form') return;
+            ev.preventDefault();
+            if (!window.LumenQuickLoans) return;
+            const res = window.LumenQuickLoans.createQuickLoanEntry({
+                direction: 'borrowed',
+                personName: modal.querySelector('#ql-inp-person')?.value || '',
+                amount: parseM(modal.querySelector('#ql-inp-amount')?.value || '0'),
+                note: modal.querySelector('#ql-inp-note')?.value || '',
+                dueDate: modal.querySelector('#ql-inp-due')?.value || '',
+                affectBankToday: Boolean(modal.querySelector('#ql-inp-affect-bank')?.checked),
+                bankAccountId: modal.querySelector('#ql-inp-account')?.value || ''
+            });
+            if (!res.ok) {
+                window.showLumenToast?.(res.reason || 'Revisa los datos ingresados.', 'warning');
+                return;
+            }
+            if (typeof updateDashboard === 'function') updateDashboard();
+            renderBorrowedPane();
+            window.showLumenToast?.('Préstamo «Le debo» guardado', 'success');
+        });
+    };
+
+    // Envolver openReceivablesModal para sincronizar siempre pestañas Me deben | Le debo
+    if (typeof window.openReceivablesModal === 'function' && !window.openReceivablesModal._qlUnified) {
+        const _origOpenRecv = window.openReceivablesModal;
+        const wrappedOpenRecv = function (initialDir = 'lent') {
+            bindUnifiedReceivablesTabs();
+            const out = _origOpenRecv.call(this);
+            setReceivablesDirectionTab(initialDir === 'borrowed' ? 'borrowed' : 'lent');
+            return out;
+        };
+        wrappedOpenRecv._qlUnified = true;
+        window.openReceivablesModal = wrappedOpenRecv;
+    }
+
+    // Alias de compatibilidad: abre directamente A Favor en la pestaña elegida
+    window.openQuickLoansModal = (initialDir = 'lent') => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        if (typeof closeSideDrawer === 'function') closeSideDrawer();
+        document.getElementById('debts-modal')?.classList.add('hidden');
+        window.openReceivablesModal?.(initialDir === 'borrowed' ? 'borrowed' : 'lent');
+    };
+
+    window.addEventListener?.('lumen:vault-locked', () => {
+        _activeTab = 'lent';
+        _openSettleId = '';
+        const borPane = document.getElementById('receivables-borrowed-pane');
+        if (borPane) borPane.innerHTML = '';
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindUnifiedReceivablesTabs, { once: true });
+        else bindUnifiedReceivablesTabs();
+    }
+})();
+/* === GASTOS DEL MES: MEDIO DE PAGO (OPCION A) === */
+(() => {
+    'use strict';
+
+    const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
+    const esc = (s) => (window.escapeHtml
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const escA = (s) => (window.escapeAttr ? window.escapeAttr(String(s ?? '')) : esc(s));
+    const fmtM = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `$ ${Math.round(Number(v) || 0).toLocaleString('es-CO')}`);
+    const cleanName = (s) => (typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(String(s || '')) : String(s || '').trim());
+    const getAcc = (id) => {
+        if (!id) return null;
+        if (typeof getAccountObj === 'function') return getAccountObj(id);
+        return (financeData?.customAccounts || []).find(a => String(a?.id) === String(id)) || null;
+    };
+    const isClosed = (t) => (typeof isTxClosed === 'function' ? isTxClosed(t) : t?.status !== 'pending');
+    const getTxAmt = (t) => (t?.status === 'pending' ? r2(t.budgetedAmount || t.amount || 0) : r2(t.amount || 0));
+
+    const isLiquidOrigin = (accId) => {
+        const s = String(accId || '');
+        if (!s || s === '__PAYROLL_DEDUCTION__' || s.startsWith('CxC_')) return false;
+        const a = getAcc(s);
+        return Boolean(a && a.category === 'asset' && !a.isVirtualPayroll);
+    };
+    const isDebtOrCard = (a) => Boolean(a && (a.category === 'credit_card' || a.category === 'debt'));
+    const isBuyoutOrRefinance = (t) => Boolean(
+        t && (t.isDebtRestructure || t.isInternalNovation || t.paymentMode === 'buyout' || t.paymentMode === 'refinance')
+    );
+
+    const computeMonthlyPayMethodBreakdown = (viewMonthId) => {
+        const empty = {
+            locked: false,
+            totalCashOut: 0,
+            directTotal: 0,
+            cardQuotaTotal: 0,
+            loanQuotaTotal: 0,
+            extraTotal: 0,
+            totalInstallmentsAndExtra: 0,
+            totalInstallmentFees: 0,
+            pendingTotal: 0,
+            directAccounts: [],
+            cardPayments: [],
+            loanPayments: [],
+            extraPayments: [],
+            pendingPayments: [],
+            upcomingUnscheduled: [],
+            cardSpendList: [],
+            consumptionTotal: 0,
+            skippedCardSpend: 0
+        };
+        if (window.LumenSecurity?.isVaultLocked?.() || !financeData || !Array.isArray(financeData.transactions)) {
+            return { ...empty, locked: true };
+        }
+
+        const allTxs = financeData.transactions;
+        const monthOk = (t) => {
+            if (!t || t.isDeleted || t.isTripIsolated || (t.isSharedTrip && t.paidBy === 'companion') || t.isAdjustment) return false;
+            if (typeof isTxExcludedFromGlobalStats === 'function' && isTxExcludedFromGlobalStats(t)) return false;
+            return getTxMonthId(t) === viewMonthId;
+        };
+
+        const closedInMonth = allTxs.filter(t => monthOk(t) && isClosed(t));
+        const pendingInMonth = allTxs.filter(t => monthOk(t) && !isClosed(t));
+
+        const childrenByTransfer = new Map();
+        closedInMonth.forEach(t => {
+            if (t.type === 'expense' && t.linkedToTransfer !== undefined && t.linkedToTransfer !== null && t.linkedToTransfer !== '') {
+                const k = String(t.linkedToTransfer);
+                const prev = childrenByTransfer.get(k) || { total: 0, ids: [] };
+                prev.total = r2(prev.total + r2(t.amount || 0));
+                prev.ids.push(String(t.id));
+                childrenByTransfer.set(k, prev);
+            }
+        });
+
+        const consumedChildTxIds = new Set();
+        const consumedLibranzaTransferIds = new Set();
+        const cardMap = new Map();
+        const loanMap = new Map();
+        const extraMap = new Map();
+        const directAccMap = new Map();
+        const cardSpendMap = new Map();
+        const pendingPayments = [];
+
+        const addPaymentBucket = (map, acc, key, principal, fees, info = {}) => {
+            const name = acc ? cleanName(acc.name || acc.id) : (info.fallbackName || 'Deuda');
+            const cur = map.get(key) || {
+                accId: acc ? String(acc.id) : String(info.accId || ''),
+                accCategory: acc ? String(acc.category || 'debt') : 'debt',
+                debtType: acc ? String(acc.debtType || (acc.category === 'credit_card' ? 'credit_card' : 'fixed')) : 'fixed',
+                isQuickLoan: Boolean(acc?.isQuickLoan),
+                name,
+                principal: 0,
+                fees: 0,
+                total: 0,
+                count: 0,
+                hasLibranza: false,
+                isFullPayoff: false,
+                isExtra: Boolean(info.isExtra),
+                originsSet: new Set()
+            };
+            cur.principal = r2(cur.principal + r2(principal));
+            cur.fees = r2(cur.fees + r2(fees));
+            cur.total = r2(cur.principal + cur.fees);
+            cur.count += 1;
+            if (info.isLibranza) cur.hasLibranza = true;
+            if (info.isFullPayoff) cur.isFullPayoff = true;
+            if (info.originName) cur.originsSet.add(String(info.originName));
+            map.set(key, cur);
+        };
+
+        const addDirectAccountAmount = (accId, accObj, amount, fallbackName = 'Otra cuenta') => {
+            const key = accObj ? String(accObj.id) : (String(accId || '') || '__SIN_CUENTA__');
+            const name = accObj ? cleanName(accObj.name || accObj.id) : fallbackName;
+            const cur = directAccMap.get(key) || {
+                accId: accObj ? String(accObj.id) : '',
+                isRealAccount: Boolean(accObj),
+                accCategory: accObj ? String(accObj.category || 'asset') : 'asset',
+                name,
+                amount: 0,
+                count: 0
+            };
+            cur.amount = r2(cur.amount + r2(amount));
+            cur.count += 1;
+            directAccMap.set(key, cur);
+        };
+
+        // 1. Libranzas descontadas directamente en colilla de nomina
+        closedInMonth.forEach(t => {
+            if (t.type !== 'income' || !Array.isArray(t.linkedLibranzas)) return;
+            t.linkedLibranzas.forEach(lib => {
+                if (!lib) return;
+                const debtId = String(lib.debtId || lib.id || lib.accountId || '');
+                if (!debtId || debtId.startsWith('CxC_')) return;
+                const destAcc = getAcc(debtId);
+                if (destAcc && !isDebtOrCard(destAcc)) return;
+                const libCap = r2(lib.principal !== undefined ? lib.principal : (lib.amount || 0));
+                const libFees = r2((lib.interest || 0) + (lib.extraFees || 0));
+                if (libCap <= 0 && libFees <= 0) return;
+
+                if (lib.txId !== undefined && lib.txId !== null && lib.txId !== '') consumedLibranzaTransferIds.add(String(lib.txId));
+                if (lib.intTxId !== undefined && lib.intTxId !== null && lib.intTxId !== '') consumedChildTxIds.add(String(lib.intTxId));
+                if (lib.feeTxId !== undefined && lib.feeTxId !== null && lib.feeTxId !== '') consumedChildTxIds.add(String(lib.feeTxId));
+
+                if (destAcc?.category === 'credit_card') {
+                    addPaymentBucket(cardMap, destAcc, debtId, libCap, libFees, { isLibranza: true, originName: 'Nómina' });
+                } else {
+                    addPaymentBucket(loanMap, destAcc, debtId, libCap, libFees, { isLibranza: true, originName: 'Nómina', accId: debtId });
+                }
+            });
+        });
+
+        // 2. Pagos cerrados por transferencia hacia TC, prestamos, cupos y Le debo
+        closedInMonth.forEach(t => {
+            if (t.type !== 'transfer' || isBuyoutOrRefinance(t)) return;
+            if (String(t.toAccount || '').startsWith('CxC_') || String(t.account || '').startsWith('CxC_')) return;
+
+            const fromIsAsset = isLiquidOrigin(t.account);
+            const fromIsPayroll = String(t.account || '') === '__PAYROLL_DEDUCTION__';
+            const toAcc = getAcc(t.toAccount);
+
+            if ((fromIsAsset || fromIsPayroll) && isDebtOrCard(toAcc)) {
+                if (fromIsPayroll && consumedLibranzaTransferIds.has(String(t.id))) return;
+                const principal = r2(t.amount || 0);
+                const childInfo = childrenByTransfer.get(String(t.id));
+                let fees = 0;
+                if (childInfo && childInfo.total > 0) {
+                    fees = childInfo.total;
+                    childInfo.ids.forEach(cid => consumedChildTxIds.add(cid));
+                } else if (r2(t.extraCharges || 0) > 0) {
+                    fees = r2(t.extraCharges);
+                }
+                if (principal <= 0 && fees <= 0) return;
+
+                const fromAccObj = fromIsAsset ? getAcc(t.account) : null;
+                const originName = fromIsPayroll ? 'Nómina' : cleanName(fromAccObj?.name || t.account || 'Cuenta');
+                const destId = String(toAcc.id);
+                const isExtraordinary = t.paymentMode === 'extraordinary';
+                const isFullPayoff = t.paymentMode === 'full_payoff';
+
+                if (toAcc.category === 'credit_card') {
+                    // Pagar el total de una tarjeta al corte es el pago normal del ciclo
+                    if (isExtraordinary) {
+                        addPaymentBucket(extraMap, toAcc, destId, principal, fees, { isExtra: true, isLibranza: fromIsPayroll, originName });
+                    } else {
+                        addPaymentBucket(cardMap, toAcc, destId, principal, fees, { isFullPayoff, isLibranza: fromIsPayroll, originName });
+                    }
+                } else {
+                    if (isExtraordinary || isFullPayoff) {
+                        addPaymentBucket(extraMap, toAcc, destId, principal, fees, { isExtra: true, isFullPayoff, isLibranza: fromIsPayroll, originName });
+                    } else {
+                        addPaymentBucket(loanMap, toAcc, destId, principal, fees, { isLibranza: fromIsPayroll, originName });
+                    }
+                }
+                return;
+            }
+
+            if (typeof isTransferCountedAsFlowExpense === 'function' && isTransferCountedAsFlowExpense(t)) {
+                const trVal = r2(t.amount || 0);
+                if (trVal > 0) {
+                    const fromObj = getAcc(t.account);
+                    addDirectAccountAmount(t.account, fromObj, trVal, 'Traslado como gasto');
+                }
+            }
+        });
+
+        // 3. Gastos directos por cuenta (sin compras TC/rotativo ni hijos ya sumados)
+        let skippedCardSpend = 0;
+        let consumptionRaw = 0;
+        closedInMonth.forEach(t => {
+            if (t.type !== 'expense') return;
+            if (t.isCxcWriteOff || String(t.account || '').startsWith('CxC_')) return;
+            const amt = r2(t.amount || 0);
+            if (amt <= 0) return;
+            consumptionRaw = r2(consumptionRaw + amt);
+
+            if (consumedChildTxIds.has(String(t.id))) return;
+            const origAcc = getAcc(t.account);
+            if (origAcc && (origAcc.category === 'credit_card' || origAcc.debtType === 'revolving')) {
+                skippedCardSpend = r2(skippedCardSpend + amt);
+                const ck = String(origAcc.id);
+                const curC = cardSpendMap.get(ck) || {
+                    accId: ck,
+                    accCategory: String(origAcc.category),
+                    name: cleanName(origAcc.name || origAcc.id),
+                    amount: 0,
+                    count: 0
+                };
+                curC.amount = r2(curC.amount + amt);
+                curC.count += 1;
+                cardSpendMap.set(ck, curC);
+                return;
+            }
+            const fbName = String(t.account || '') ? cleanName(t.account) : 'Otra cuenta';
+            addDirectAccountAmount(t.account, origAcc, amt, fbName);
+        });
+
+        // 4. Reembolsos recibidos (en cuentas liquidas bajan directo; en TC bajan el consumo informativo de esa TC)
+        let unassignedCashRefund = 0;
+        let consumptionRefunds = 0;
+        closedInMonth.forEach(t => {
+            if (t.type !== 'income') return;
+            if (typeof isTxRefundAdjustment !== 'function' || !isTxRefundAdjustment(t)) return;
+            const rAmt = r2(t.amount || 0);
+            if (rAmt <= 0) return;
+            consumptionRefunds = r2(consumptionRefunds + rAmt);
+
+            const refAcc = getAcc(t.account);
+            if (refAcc && (refAcc.category === 'credit_card' || refAcc.debtType === 'revolving')) {
+                const ck = String(refAcc.id);
+                const curC = cardSpendMap.get(ck);
+                if (curC) {
+                    const applied = Math.min(curC.amount, rAmt);
+                    curC.amount = Math.max(0, r2(curC.amount - applied));
+                    skippedCardSpend = Math.max(0, r2(skippedCardSpend - applied));
+                    if (curC.amount <= 0) cardSpendMap.delete(ck);
+                } else {
+                    skippedCardSpend = Math.max(0, r2(skippedCardSpend - rAmt));
+                }
+                return;
+            }
+
+            if (!isLiquidOrigin(t.account)) return;
+            const k = String(t.account);
+            const cur = directAccMap.get(k);
+            if (cur) {
+                if (rAmt >= cur.amount) {
+                    unassignedCashRefund = r2(unassignedCashRefund + r2(rAmt - cur.amount));
+                    directAccMap.delete(k);
+                } else {
+                    cur.amount = r2(cur.amount - rAmt);
+                }
+            } else {
+                unassignedCashRefund = r2(unassignedCashRefund + rAmt);
+            }
+        });
+        if (unassignedCashRefund > 0) {
+            let rem = unassignedCashRefund;
+            const sortedAccs = Array.from(directAccMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
+            for (const [k, v] of sortedAccs) {
+                if (rem <= 0) break;
+                if (v.amount <= rem) { rem = r2(rem - v.amount); directAccMap.delete(k); }
+                else { v.amount = r2(v.amount - rem); rem = 0; }
+            }
+        }
+
+        // 5. Pagos pendientes programados dentro del mes (separados del total pagado)
+        let pendingTotal = 0;
+        pendingInMonth.forEach(t => {
+            if (t.type !== 'transfer' || isBuyoutOrRefinance(t)) return;
+            const fromIsAsset = isLiquidOrigin(t.account);
+            const fromIsPayroll = String(t.account || '') === '__PAYROLL_DEDUCTION__';
+            const toAcc = getAcc(t.toAccount);
+            if ((fromIsAsset || fromIsPayroll) && isDebtOrCard(toAcc)) {
+                const base = getTxAmt(t);
+                const extra = r2(t.extraCharges || 0);
+                const tot = r2(base + extra);
+                if (tot <= 0) return;
+                pendingTotal = r2(pendingTotal + tot);
+                const originLabel = fromIsPayroll ? 'Nómina' : cleanName(getAcc(t.account)?.name || '');
+                pendingPayments.push({
+                    accId: String(toAcc.id),
+                    accCategory: String(toAcc.category || 'debt'),
+                    name: cleanName(toAcc.name || toAcc.id),
+                    originName: originLabel,
+                    principal: base,
+                    fees: extra,
+                    total: tot,
+                    dateLabel: String(t.date || '').split(',')[0] || ''
+                });
+            }
+        });
+
+        // 6. Vencimientos del mes actual sin pago registrado (y proximo ciclo para tarjetas)
+        const upcomingUnscheduled = [];
+        const currRealM = (typeof currentDate !== 'undefined' && typeof getMonthId === 'function') ? getMonthId(currentDate) : '';
+        if (viewMonthId === currRealM && typeof getNextUnpaidLiabilityCycle === 'function' && typeof currentBalances === 'object') {
+            (financeData.customAccounts || []).forEach(acc => {
+                if (!acc || acc.isArchived || !isDebtOrCard(acc)) return;
+                const bal = r2(currentBalances[acc.id] || 0);
+                if (bal <= 0.01) return;
+                const nextDue = getNextUnpaidLiabilityCycle(acc, bal, currentDate, acc.category === 'credit_card' ? 3 : 5);
+                if (!nextDue || !nextDue.dueDate || !(nextDue.amount > 0)) return;
+                const dueM = getMonthId(nextDue.dueDate);
+                const alreadyHandled = cardMap.has(String(acc.id)) || loanMap.has(String(acc.id)) || pendingPayments.some(p => p.accId === String(acc.id));
+                if (dueM === viewMonthId && !alreadyHandled) {
+                    upcomingUnscheduled.push({
+                        accId: String(acc.id),
+                        accCategory: String(acc.category),
+                        name: cleanName(acc.name || acc.id),
+                        amount: r2(nextDue.amount),
+                        day: nextDue.dueDate.getDate(),
+                        dueMonthId: dueM,
+                        inMonth: true
+                    });
+                } else if (dueM > viewMonthId && acc.category === 'credit_card' && nextDue.diffDays >= 0 && nextDue.diffDays <= 45) {
+                    upcomingUnscheduled.push({
+                        accId: String(acc.id),
+                        accCategory: 'credit_card',
+                        name: cleanName(acc.name || acc.id),
+                        amount: r2(nextDue.amount),
+                        day: nextDue.dueDate.getDate(),
+                        dueMonthId: dueM,
+                        inMonth: false
+                    });
+                }
+            });
+        }
+
+        const finalizeList = (map) => Array.from(map.values()).map(it => {
+            const origins = Array.from(it.originsSet || []);
+            return { ...it, origins, originsSet: undefined };
+        }).sort((a, b) => b.total - a.total);
+
+        const directAccounts = Array.from(directAccMap.values()).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount);
+        const cardPayments = finalizeList(cardMap);
+        const loanPayments = finalizeList(loanMap);
+        const extraPayments = finalizeList(extraMap);
+        const cardSpendList = Array.from(cardSpendMap.values()).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount);
+
+        const directTotal = r2(directAccounts.reduce((s, x) => s + x.amount, 0));
+        const cardQuotaTotal = r2(cardPayments.reduce((s, x) => s + x.total, 0));
+        const loanQuotaTotal = r2(loanPayments.reduce((s, x) => s + x.total, 0));
+        const extraTotal = r2(extraPayments.reduce((s, x) => s + x.total, 0));
+        const totalInstallmentsAndExtra = r2(cardQuotaTotal + loanQuotaTotal + extraTotal);
+        const totalInstallmentFees = r2(
+            [...cardPayments, ...loanPayments, ...extraPayments].reduce((s, x) => s + r2(x.fees || 0), 0)
+        );
+        const totalCashOut = r2(directTotal + totalInstallmentsAndExtra);
+        const consumptionTotal = Math.max(0, r2(consumptionRaw - consumptionRefunds));
+
+        return {
+            locked: false,
+            totalCashOut,
+            directTotal,
+            cardQuotaTotal,
+            loanQuotaTotal,
+            extraTotal,
+            totalInstallmentsAndExtra,
+            totalInstallmentFees,
+            pendingTotal,
+            directAccounts,
+            cardPayments,
+            loanPayments,
+            extraPayments,
+            pendingPayments,
+            upcomingUnscheduled,
+            cardSpendList,
+            consumptionTotal,
+            skippedCardSpend
+        };
+    };
+
+    const syncViewSwitchButtons = (activeMode) => {
+        const sw = document.getElementById('expenses-view-mode-switch');
+        if (!sw) return;
+        sw.querySelectorAll('[data-exp-view]').forEach(btn => {
+            const act = btn.getAttribute('data-exp-view') === activeMode;
+            btn.classList.toggle('active', act);
+            btn.setAttribute('aria-selected', act ? 'true' : 'false');
+        });
+    };
+
+    const hideConsumptionTipSiblings = () => {
+        const sw = document.getElementById('expenses-view-mode-switch');
+        const list = document.getElementById('expenses-category-list');
+        if (!sw || !list) return;
+        let cur = sw.nextElementSibling;
+        while (cur && cur !== list) {
+            if (cur.id !== 'expenses-paymethod-tip' && !cur.classList.contains('hidden')) {
+                cur.setAttribute('data-exp-pm-hid', '1');
+                cur.classList.add('hidden');
+            }
+            cur = cur.nextElementSibling;
+        }
+    };
+
+    const resetExpensesHeroForConsumption = (targetMode = 'category') => {
+        const kicker = document.getElementById('expenses-total-kicker');
+        if (kicker) kicker.textContent = 'Total gastado';
+        const subEl = document.getElementById('expenses-modal-subtitle');
+        if (subEl) subEl.textContent = targetMode === 'merchant' ? 'Desglose por comercio' : 'Desglose por categoría';
+        syncViewSwitchButtons(targetMode);
+
+        const modal = document.getElementById('expenses-modal');
+        if (modal) {
+            modal.querySelectorAll('[data-exp-pm-hid="1"]').forEach(el => {
+                el.classList.remove('hidden');
+                el.removeAttribute('data-exp-pm-hid');
+            });
+        }
+        const pmTip = document.getElementById('expenses-paymethod-tip');
+        if (pmTip) pmTip.classList.add('hidden');
+    };
+
+    const renderPayMethodLumiTip = (data) => {
+        const sw = document.getElementById('expenses-view-mode-switch');
+        const list = document.getElementById('expenses-category-list');
+        if (!sw || !list) return;
+
+        let tip = document.getElementById('expenses-paymethod-tip');
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.id = 'expenses-paymethod-tip';
+            tip.className = 'exp-pm-lumi-tip hidden';
+            sw.insertAdjacentElement('afterend', tip);
+        }
+
+        const sparkIcon = typeof renderIcon === 'function' ? renderIcon('sparkles', 14) : '';
+        const quotasAll = r2(data.cardQuotaTotal + data.loanQuotaTotal + data.extraTotal);
+        const pct = data.totalCashOut > 0 ? Math.round((quotasAll / data.totalCashOut) * 100) : 0;
+
+        let bodyHtml = '';
+        let badgeTxt = 'Flujo de caja';
+        if (data.totalCashOut <= 0) {
+            bodyHtml = 'Aún no registras salidas de dinero ni pagos de cuotas en este mes.';
+        } else if (quotasAll <= 0) {
+            bodyHtml = 'Todos tus pagos cerrados del mes fueron gastos directos, sin cuotas de tarjetas ni préstamos.';
+        } else {
+            badgeTxt = `Cuotas: ${pct}%`;
+            const feesPart = data.totalInstallmentFees > 0
+                ? `, de los cuales <b class="privacy-sensitive">${esc(fmtM(data.totalInstallmentFees))}</b> corresponden a intereses y cargos.`
+                : ' (todo aplicado a capital en tus registros).';
+            bodyHtml = `Las cuotas y pagos de deudas representan el <b>${pct}%</b> de tu salida de caja (<b class="privacy-sensitive">${esc(fmtM(quotasAll))}</b>)${feesPart}`;
+        }
+
+        tip.innerHTML = `
+            <div class="exp-pm-tip-head">
+                <span class="exp-pm-tip-title">${sparkIcon} <span>Tip de Lumi</span></span>
+                <span class="exp-pm-tip-badge">${esc(badgeTxt)}</span>
+            </div>
+            <p class="exp-pm-tip-body">${bodyHtml}</p>
+        `;
+        tip.classList.remove('hidden');
+    };
+
+    const buildPaymentRowHtml = (item, totalCash, badgeText, color) => {
+        const pct = totalCash > 0 ? ((item.total / totalCash) * 100) : 0;
+        const iconSvg = typeof renderIcon === 'function'
+            ? renderIcon(item.accCategory === 'credit_card' ? 'card' : 'scale', 16)
+            : '';
+        const originsStr = Array.isArray(item.origins) && item.origins.length > 0 ? item.origins.join(', ') : '';
+        const origSuffix = originsStr ? ` · desde ${originsStr}` : '';
+        const breakdown = item.fees > 0
+            ? `Cap: ${fmtM(item.principal)} · Int. y cargos: ${fmtM(item.fees)}${origSuffix}`
+            : `Capital: ${fmtM(item.principal)}${origSuffix}`;
+        const extraBadges = [
+            badgeText ? `<span class="exp-cash-badge">${esc(badgeText)}</span>` : '',
+            item.isFullPayoff && item.accCategory === 'credit_card' ? '<span class="exp-cash-badge is-soft">Pago total</span>' : '',
+            item.hasLibranza ? '<span class="exp-cash-badge is-soft">Libranza</span>' : ''
+        ].filter(Boolean).join('');
+
+        return `
+            <button type="button" class="acc-list-item exp-cash-row-btn" data-exp-pm-acc="${escA(item.accId)}" data-exp-pm-cat="${escA(item.accCategory)}">
+                <div class="acc-list-name" style="gap:10px; min-width:0; flex:1;">
+                    <span class="drawer-icon-box" style="width:32px; height:32px; border-radius:10px; background:color-mix(in srgb, ${color} 14%, transparent); color:${color}; flex-shrink:0;">
+                        ${iconSvg}
+                    </span>
+                    <div style="min-width:0; flex:1; text-align:left;">
+                        <span class="exp-cash-title-line">
+                            <span class="exp-cash-name">${esc(item.name)}</span>
+                            ${extraBadges}
+                        </span>
+                        <small class="exp-cash-sub privacy-sensitive">${esc(breakdown)}</small>
+                    </div>
+                </div>
+                <div class="exp-cash-right">
+                    <span class="acc-list-balance privacy-sensitive">${esc(fmtM(item.total))}</span>
+                    <small class="exp-cash-pct">${pct.toFixed(1)}%</small>
+                </div>
+            </button>
+        `;
+    };
+
+    const renderExpensesPayMethodView = (viewMonthId) => {
+        const combinedBar = document.getElementById('expenses-combined-bar');
+        const combinedLegend = document.getElementById('expenses-combined-legend');
+        const list = document.getElementById('expenses-category-list');
+        const totalEl = document.getElementById('expenses-total-amount');
+        const kicker = document.getElementById('expenses-total-kicker');
+        const subEl = document.getElementById('expenses-modal-subtitle');
+        if (!combinedBar || !combinedLegend || !list) return;
+
+        syncViewSwitchButtons('paymethod');
+        if (kicker) kicker.textContent = 'Total salido de caja';
+        if (subEl) subEl.textContent = 'Salidas reales del mes (con cuotas)';
+
+        hideConsumptionTipSiblings();
+        const lumiChipsBox = document.getElementById('expenses-lumi-chips-box');
+        if (lumiChipsBox) lumiChipsBox.classList.add('hidden');
+
+        combinedBar.innerHTML = '';
+        combinedLegend.innerHTML = '';
+        list.innerHTML = '';
+
+        const data = computeMonthlyPayMethodBreakdown(viewMonthId);
+        if (data.locked) return;
+
+        if (totalEl) totalEl.textContent = fmtM(data.totalCashOut);
+        renderPayMethodLumiTip(data);
+        queueMicrotask(() => {
+            if (window._lumenExpensesViewMode === 'paymethod') {
+                hideConsumptionTipSiblings();
+                document.getElementById('expenses-lumi-chips-box')?.classList.add('hidden');
+            }
+        });
+
+        const segDefs = [
+            { label: 'Directos', val: data.directTotal, color: '#0ea5e9' },
+            { label: 'Cuotas TC', val: data.cardQuotaTotal, color: '#f59e0b' },
+            { label: 'Préstamos', val: data.loanQuotaTotal, color: '#8b5cf6' },
+            { label: 'Abonos extra', val: data.extraTotal, color: '#10b981' }
+        ].filter(s => s.val > 0);
+
+        if (data.totalCashOut > 0) {
+            segDefs.forEach(seg => {
+                const pct = (seg.val / data.totalCashOut) * 100;
+                combinedBar.innerHTML += `<div class="segment" style="width:${pct}%; background-color:${seg.color};"></div>`;
+                combinedLegend.innerHTML += `
+                    <span class="accounts-legend-pill">
+                        <span class="accounts-legend-dot" style="background-color:${seg.color};"></span>
+                        <span>${esc(seg.label)}</span>
+                        <span class="accounts-legend-pct">${pct.toFixed(0)}%</span>
+                    </span>
+                `;
+            });
+        }
+
+        const parts = [];
+
+        if (data.cardPayments.length > 0) {
+            parts.push(`<div class="exp-cash-sec-head"><span>Cuotas Tarjetas de Crédito</span><strong class="privacy-sensitive">${esc(fmtM(data.cardQuotaTotal))}</strong></div>`);
+            parts.push(data.cardPayments.map(it => buildPaymentRowHtml(it, data.totalCashOut, 'Tarjeta', '#f59e0b')).join(''));
+        }
+
+        if (data.loanPayments.length > 0) {
+            parts.push(`<div class="exp-cash-sec-head"><span>Préstamos, Cupos y Libranzas</span><strong class="privacy-sensitive">${esc(fmtM(data.loanQuotaTotal))}</strong></div>`);
+            parts.push(data.loanPayments.map(it => {
+                const b = it.isQuickLoan ? 'Le debo' : (it.debtType === 'revolving' ? 'Cupo' : 'Préstamo');
+                return buildPaymentRowHtml(it, data.totalCashOut, b, '#8b5cf6');
+            }).join(''));
+        }
+
+        if (data.extraPayments.length > 0) {
+            parts.push(`<div class="exp-cash-sec-head"><span>Abonos extra y pagos totales</span><strong class="privacy-sensitive">${esc(fmtM(data.extraTotal))}</strong></div>`);
+            parts.push(data.extraPayments.map(it => {
+                const b = it.isFullPayoff ? 'Pago total' : 'Abono extra';
+                return buildPaymentRowHtml(it, data.totalCashOut, b, '#10b981');
+            }).join(''));
+        }
+
+        if (data.directAccounts.length > 0) {
+            parts.push(`<div class="exp-cash-sec-head"><span>Gastos directos por cuenta</span><strong class="privacy-sensitive">${esc(fmtM(data.directTotal))}</strong></div>`);
+            const bankIcon = typeof renderIcon === 'function' ? renderIcon('bank', 16) : '';
+            parts.push(data.directAccounts.map(it => {
+                const pct = data.totalCashOut > 0 ? ((it.amount / data.totalCashOut) * 100) : 0;
+                const movLbl = it.count === 1 ? '1 movimiento' : `${it.count} movimientos`;
+                const rowAttrs = it.isRealAccount && it.accId
+                    ? `data-exp-pm-acc="${escA(it.accId)}" data-exp-pm-cat="asset"`
+                    : '';
+                const tag = it.isRealAccount && it.accId ? 'button' : 'div';
+                const extraCls = it.isRealAccount && it.accId ? 'exp-cash-row-btn' : '';
+                return `
+                    <${tag}${tag === 'button' ? ' type="button"' : ''} class="acc-list-item ${extraCls}" ${rowAttrs}>
+                        <div class="acc-list-name" style="gap:10px; min-width:0; flex:1;">
+                            <span class="drawer-icon-box" style="width:32px; height:32px; border-radius:10px; background:color-mix(in srgb, #0ea5e9 14%, transparent); color:#0ea5e9; flex-shrink:0;">
+                                ${bankIcon}
+                            </span>
+                            <div style="min-width:0; flex:1; text-align:left;">
+                                <span class="exp-cash-name" style="display:block;">${esc(it.name)}</span>
+                                <small class="exp-cash-sub">${esc(movLbl)} · ${pct.toFixed(1)}% de caja</small>
+                            </div>
+                        </div>
+                        <div class="exp-cash-right">
+                            <span class="acc-list-balance privacy-sensitive">${esc(fmtM(it.amount))}</span>
+                            <small class="exp-cash-pct">${pct.toFixed(1)}%</small>
+                        </div>
+                    </${tag}>
+                `;
+            }).join(''));
+        }
+
+        if (parts.length === 0) {
+            parts.push('<p style="color:var(--text-muted); font-size:0.8125rem; padding:10px 0;">No hay pagos ni salidas de caja registrados en este mes.</p>');
+        }
+
+        // Pendientes programados del mes
+        if (data.pendingPayments.length > 0) {
+            parts.push(`<div class="exp-cash-sec-head is-pending"><span>Pendientes del mes</span><strong class="privacy-sensitive">${esc(fmtM(data.pendingTotal))}</strong></div>`);
+            parts.push(data.pendingPayments.map(p => {
+                const origTxt = p.originName ? ` · desde ${p.originName}` : '';
+                return `
+                    <div class="acc-list-item exp-cash-pending-row">
+                        <div style="min-width:0; flex:1;">
+                            <strong style="font-size:0.7812rem; color:var(--text-main);">${esc(p.name)}</strong>
+                            <small class="exp-cash-sub">${p.dateLabel ? esc(p.dateLabel) + ' · ' : ''}Programado (no suma aún al pagado)${esc(origTxt)}</small>
+                        </div>
+                        <span class="acc-list-balance privacy-sensitive" style="font-size:0.8125rem; color:var(--text-muted);">${esc(fmtM(p.total))}</span>
+                    </div>
+                `;
+            }).join(''));
+        }
+
+        // Cuotas del mes sin registrar pago
+        const unschedInMonth = data.upcomingUnscheduled.filter(x => x.inMonth);
+        if (unschedInMonth.length > 0) {
+            parts.push('<div class="exp-cash-sec-head is-pending"><span>Cuotas de este mes sin pagar aún</span></div>');
+            parts.push(unschedInMonth.map(u => `
+                <button type="button" class="acc-list-item exp-cash-row-btn exp-cash-pending-row" data-exp-pm-acc="${escA(u.accId)}" data-exp-pm-cat="${escA(u.accCategory)}">
+                    <div style="min-width:0; flex:1; text-align:left;">
+                        <strong style="font-size:0.7812rem; color:var(--text-main);">${esc(u.name)}</strong>
+                        <small class="exp-cash-sub">Vence el día ${u.day} · estimado aún no pagado</small>
+                    </div>
+                    <span class="acc-list-balance privacy-sensitive" style="font-size:0.8125rem; color:var(--text-muted);">${esc(fmtM(u.amount))}</span>
+                </button>
+            `).join(''));
+        }
+
+        // Acordeon compacto: Nuevos consumos con TC y cupos del mes (informativo)
+        if (data.cardSpendList.length > 0) {
+            const rowsHtml = data.cardSpendList.map(c => {
+                const cntLbl = c.count === 1 ? '1 compra' : `${c.count} compras`;
+                return `
+                    <button type="button" class="exp-pm-cardspend-row" data-exp-pm-acc="${escA(c.accId)}" data-exp-pm-cat="${escA(c.accCategory)}">
+                        <span><strong>${esc(c.name)}</strong> <small>${esc(cntLbl)}</small></span>
+                        <b class="privacy-sensitive">${esc(fmtM(c.amount))}</b>
+                    </button>
+                `;
+            }).join('');
+            parts.push(`
+                <details class="exp-pm-cardspend-acc">
+                    <summary>
+                        <span>Nuevos consumos con TC y cupos</span>
+                        <span class="exp-pm-acc-right"><b class="privacy-sensitive">${esc(fmtM(data.skippedCardSpend))}</b> ▾</span>
+                    </summary>
+                    <div class="exp-pm-cardspend-body">
+                        <small class="exp-cash-sub" style="margin:0 0 6px 0;">No se suma al total salido de caja para evitar doble conteo: contará el mes en que pagues cada cuota.</small>
+                        ${rowsHtml}
+                    </div>
+                </details>
+            `);
+        }
+
+        const nextCycleCards = data.upcomingUnscheduled.filter(x => !x.inMonth);
+        if (nextCycleCards.length > 0) {
+            const fmtMShort = (mId) => { const p = String(mId || "").split("-"); const ms = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]; return p.length === 2 ? `${ms[Math.max(0, Math.min(11, (parseInt(p[1], 10) || 1) - 1))]} ${p[0]}` : String(mId || ""); }; const noteItems = nextCycleCards.map(n => `<b>${esc(n.name)}</b> (vence el ${n.day} ${esc(fmtMShort(n.dueMonthId))}: <span class="privacy-sensitive">${esc(fmtM(n.amount))}</span>)`).join(', ');
+            parts.push(`<div class="exp-cash-note">Próximo ciclo (no suma en este mes): ${noteItems}.</div>`);
+        }
+
+        parts.push(`
+            <div class="exp-cash-note">
+                <strong>Comparativa con Consumo:</strong> tu gasto por fecha de compra del mes fue <b class="privacy-sensitive">${esc(fmtM(data.consumptionTotal))}</b>.
+                ${data.skippedCardSpend > 0 ? `Se omitieron <b class="privacy-sensitive">${esc(fmtM(data.skippedCardSpend))}</b> en compras con TC o cupo rotativo para no duplicar al pagar tus cuotas.` : 'Aquí cada pago cuenta en el mes en que salió de tus cuentas o nómina.'}
+            </div>
+        `);
+
+        list.innerHTML = parts.join('');
+    };
+
+    const bindExpensesPayMethodEvents = () => {
+        const swEl = document.getElementById('expenses-view-mode-switch');
+        if (swEl && swEl.dataset.pmSwBound !== '1') {
+            swEl.dataset.pmSwBound = '1';
+            swEl.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-exp-view]');
+                if (!btn) return;
+                const raw = btn.getAttribute('data-exp-view') || 'category';
+                const nextMode = raw === 'paymethod' ? 'paymethod' : (raw === 'merchant' ? 'merchant' : 'category');
+                ev.stopPropagation();
+                if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                window._lumenExpensesViewMode = nextMode;
+                syncViewSwitchButtons(nextMode);
+                const mId = window._lastExpensesBreakdownMonthId || (typeof viewDate !== 'undefined' && typeof getMonthId === 'function' ? getMonthId(viewDate) : '');
+                if (nextMode === 'paymethod') {
+                    renderExpensesPayMethodView(mId);
+                } else {
+                    resetExpensesHeroForConsumption(nextMode);
+                    if (typeof renderExpensesBreakdown === 'function') renderExpensesBreakdown(mId);
+                }
+            }, true);
+        }
+
+        const modal = document.getElementById('expenses-modal');
+        if (modal && modal.dataset.pmRowBound !== '1') {
+            modal.dataset.pmRowBound = '1';
+            modal.addEventListener('click', (ev) => {
+                const row = ev.target.closest('[data-exp-pm-acc]');
+                if (!row) return;
+                const accId = row.getAttribute('data-exp-pm-acc') || '';
+                const accCat = row.getAttribute('data-exp-pm-cat') || 'debt';
+                if (!accId) return;
+                modal.classList.add('hidden');
+                const origin = accCat === 'credit_card' ? 'card' : (accCat === 'asset' ? 'home' : 'debt');
+                window.openAccountDetail?.(accId, origin);
+            });
+        }
+    };
+
+    window._renderExpensesPayMethodView = renderExpensesPayMethodView;
+    window._resetExpensesHeroForConsumption = resetExpensesHeroForConsumption;
+
+    window.addEventListener?.('lumen:vault-locked', () => {
+        window._lumenExpensesViewMode = 'category';
+        resetExpensesHeroForConsumption('category');
+        const list = document.getElementById('expenses-category-list');
+        if (list) list.innerHTML = '';
+        const bar = document.getElementById('expenses-combined-bar');
+        if (bar) bar.innerHTML = '';
+        const leg = document.getElementById('expenses-combined-legend');
+        if (leg) leg.innerHTML = '';
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindExpensesPayMethodEvents, { once: true });
+        else bindExpensesPayMethodEvents();
+    }
+
+    globalThis.LumenExpensesPayMethod = Object.freeze({
+        computeMonthlyPayMethodBreakdown,
+        renderExpensesPayMethodView
+    });
 })();

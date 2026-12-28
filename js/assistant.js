@@ -5167,6 +5167,70 @@
 
     registerLumiSkills([
         {
+            id: 'H-69',
+            family: 'household',
+            label: 'Espacio Hogar y balance compartido',
+            priority: 92,
+            phraseWeight: 85,
+            phrases: [
+                'espacio hogar',
+                'gastos del hogar',
+                'gastos en pareja',
+                'como vamos en el hogar',
+                'cuanto nos debemos',
+                'cuanto me debe mi pareja',
+                'cuanto le debo a mi pareja',
+                'balance del hogar',
+                'cuentas del hogar',
+                'gastos compartidos del hogar'
+            ],
+            keywords: ['hogar', 'pareja', 'compartido', 'compartidos'],
+            customScore: (ctx) => {
+                let bonus = 0;
+                if (/\b(espacio\s+hogar|gastos?\s+del\s+hogar|cuentas?\s+del\s+hogar|balance\s+del\s+hogar|gastos?\s+en\s+pareja)\b/.test(ctx.q)) bonus += 82;
+                if (/\b(cuanto\s+nos\s+debemos|cuanto\s+(?:me\s+debe|le\s+debo)\s+(?:a\s+)?mi\s+pareja)\b/.test(ctx.q)) bonus += 80;
+                return bonus;
+            },
+            execute: (ctx) => {
+                const H = globalThis.LumenHousehold;
+                if (!H || typeof H.computeHouseholdMonthSummary !== 'function') {
+                    return { title: 'Espacio Hogar', answer: `${ctx.nameTag}el módulo Espacio Hogar aún no está disponible en esta sesión.` };
+                }
+                const sum = H.computeHouseholdMonthSummary(ctx.targetMonthId, ctx.data);
+                if (!sum || !sum.active) {
+                    return {
+                        title: 'Espacio Hogar inactivo',
+                        answer: `${ctx.nameTag}aún no has activado <b>Espacio Hogar / Pareja</b>. Puedes configurarlo gratis y 100% local en <b>Mi Perfil › Espacio Hogar / Pareja</b>.`
+                    };
+                }
+                const myLbl = esc(sum.config.myName || 'Tú');
+                const pLbl = esc(sum.config.partnerName || 'Tu pareja');
+                const spName = esc(sum.config.name || 'Nuestro Hogar');
+                if (sum.totalHousehold <= 0) {
+                    return {
+                        title: `${spName} (${esc(ctx.targetMonthId)})`,
+                        answer: `${ctx.nameTag}en <b>${esc(ctx.targetMonthId)}</b> todavía no registran gastos compartidos en <b>${spName}</b>. Cuando anotes un gasto en <b>(+)</b>, elige <b>Del hogar</b> o agrégalo directo en <b>Espacio Hogar</b>.`
+                    };
+                }
+                let statusLine = 'Están <b>al día ($ 0)</b> en este periodo.';
+                if (sum.status === 'visibility') {
+                    statusLine = 'Están en modo <b>Solo visibilidad</b> (sin saldos de deuda).';
+                } else if (sum.status === 'partner_owes') {
+                    statusLine = `<b>${pLbl}</b> te debe <b>${fmt(Math.abs(sum.netBalance))}</b> para quedar al día.`;
+                } else if (sum.status === 'i_owe') {
+                    statusLine = `Le debes <b>${fmt(Math.abs(sum.netBalance))}</b> a <b>${pLbl}</b> para quedar al día.`;
+                }
+                return {
+                    title: `${spName} · ${esc(ctx.targetMonthId)}`,
+                    answer: `${ctx.nameTag}este es el resumen de <b>${spName}</b> en <b>${esc(ctx.targetMonthId)}</b> (esquema <b>${sum.myPct}% / ${sum.partnerPct}%</b>):<br><br>`
+                        + `• Total compartido: <b>${fmt(sum.totalHousehold)}</b> (${sum.items.length} ${sum.items.length === 1 ? 'gasto' : 'gastos'})<br>`
+                        + `• Pagado por ${myLbl}: <b>${fmt(sum.myPaid)}</b> (cuota justa: ${fmt(sum.myFairShare)})<br>`
+                        + `• Pagado por ${pLbl}: <b>${fmt(sum.partnerPaid)}</b> (cuota justa: ${fmt(sum.partnerFairShare)})<br><br>`
+                        + `<b>Balance actual:</b> ${statusLine}`
+                };
+            }
+        },
+        {
             id: 'H-61',
             family: 'expenses_merchant',
             label: 'Gastos por comercio o establecimiento',

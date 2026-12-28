@@ -171,10 +171,15 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
         const effAmortMethod = (p.tx?.amortMethodOverride === 'german' || p.tx?.amortMethodOverride === 'french')
             ? p.tx.amortMethodOverride
             : cardAmortMethod;
-        const amort = calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, effAmortMethod);
+        const rt = p.retermAnchor || null;
+        const amort = rt
+            ? calculateAmortization(round2(rt.amount), rt.newRemainingInstallments, p.rate, p.rateType, effAmortMethod)
+            : calculateAmortization(round2(p.tx.amount), p.installments, p.rate, p.rateType, effAmortMethod);
         const remCountStart = Math.max(1, p.installments - p.paidInstallments);
         const fixedGermanPrin = round2(round2(p.remCapital) / remCountStart);
-        const stepQuota = (p.tx.monthlyQuota && p.tx.monthlyQuota > 0) ? round2(p.tx.monthlyQuota) : amort.payment;
+        const stepQuota = rt
+            ? (p._baseSchedQ > 0 ? round2(p._baseSchedQ) : amort.payment)
+            : ((p.tx.monthlyQuota && p.tx.monthlyQuota > 0) ? round2(p.tx.monthlyQuota) : amort.payment);
         let simCap = round2(p.remCapital);
         for (let idx = p.paidInstallments; idx <= targetIdx; idx++) {
             if (simCap <= 0.01) return null;
@@ -927,21 +932,20 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
         .filter(t => !t.isDeleted && t.account === cardId && isCardChargeTx(t) && (!t.isAdjustment || t.isDebtRestructure) && !t.isInternalNovation && isTxClosed(t))
         .map(t => {
             const { rollbackPaid, rollbackExtra, restoredQuota } = getRollbackForTxFromTransfer(t, ignoreTransferTx);
-            const inst = Math.max(1, parseInt(t.installments, 10) || 1);
             const paid = Math.max(0, (parseInt(t.paidInstallments, 10) || 0) - rollbackPaid);
-            if (paid >= inst) return null;
             const txAmortMethod = (t.amortMethodOverride === 'german' || t.amortMethodOverride === 'french')
                 ? t.amortMethodOverride
                 : cardAmortMethod;
+            const effTerms = resolveCardTxEffectiveTerms(t, paid, rollbackExtra, txAmortMethod, oneQuotaZero);
+            if (!effTerms || effTerms.isSettled || paid >= effTerms.installments) return null;
+            const inst = effTerms.installments;
             const graceOff = Math.max(0, parseInt(t.graceCycles, 10) || 0);
-            const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (inst === 1 && oneQuotaZero && !t.isDebtRestructure);
-            const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
-            const rateType = t.rateType || 'monthly';
-            const amort = calculateAmortization(round2(t.amount), inst, rate, rateType, txAmortMethod);
-            const remSchedule = amort.schedule.slice(paid);
-            const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
-            const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
-            const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
+            const isZero = effTerms.zeroInterest;
+            const rate = effTerms.rate;
+            const rateType = effTerms.rateType;
+            const amort = effTerms.amort;
+            const remSchedule = effTerms.remSchedule;
+            const remCapital = effTerms.remCapital;
             const cardDayMode = window.LumenCalc?.resolveCreditInterestDayCount
                 ? window.LumenCalc.resolveCreditInterestDayCount(cardObj)
                 : '30_360';
@@ -967,7 +971,9 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
             const nextInterest = remSchedule.length > 0 ? round2(remCapital * effCardPeriodicRate) : 0;
             const nextFianza = remSchedule.length > 0 ? round2(t.fianzaPerQuota || 0) : 0;
             const germanNextPrin = remSchedule.length > 0 ? round2(remCapital / remSchedule.length) : 0;
-            const customQ = restoredQuota !== null ? restoredQuota : (t.monthlyQuota > 0 ? round2(t.monthlyQuota) : 0);
+            const customQ = effTerms.retermAnchor
+                ? (restoredQuota !== null ? restoredQuota : remSchedule[0]?.payment || 0)
+                : (restoredQuota !== null ? restoredQuota : (t.monthlyQuota > 0 ? round2(t.monthlyQuota) : 0));
             const baseSchedQ = remSchedule.length > 0
                 ? (txAmortMethod === 'german'
                     ? round2(germanNextPrin + nextInterest)
@@ -1019,7 +1025,11 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
             return {
                 tx: t, installments: inst, paidInstallments: paid,
                 remainingInstallments: Math.max(0, inst - paid),
-                rate, rateType, zeroInterest: !!t.zeroInterest || rate === 0,
+                rate, rateType, zeroInterest: isZero || rate === 0,
+                hasReterm: Boolean(effTerms.retermAnchor),
+                retermCount: effTerms.retermCount || 0,
+                retermAnchor: effTerms.retermAnchor || null,
+                amortMethod: txAmortMethod,
                 nextPeriod: paid + 1,
                 nextQuota: round2(nextQuota),
                 nextPrincipal: round2(nextPrincipal),
@@ -1717,6 +1727,337 @@ const simulateExtraPaymentCardOrRevolving = (accountId, extraAmount, refDate = c
     };
 };
 
+// ============================================================
+// ENTREGA 3 (V2.3.2): MOTOR PURO DE MUTACION POR COMPRA INDIVIDUAL DE TC
+// Y BARRA BICOLOR «ESTE CORTE VS. CUOTAS FUTURAS»
+// ============================================================
+const resolveCardTxEffectiveTerms = (t, paidOverride = null, rollbackExtra = 0, txAmortMethod = 'french', oneQuotaZero = true) => {
+    if (!t || typeof t !== 'object') return null;
+    const origInst = Math.max(1, parseInt(t.installments, 10) || 1);
+    const paid = paidOverride !== null ? Math.max(0, Number(paidOverride) || 0) : Math.max(0, parseInt(t.paidInstallments, 10) || 0);
+    const reterms = Array.isArray(t.installmentMutations)
+        ? t.installmentMutations.filter((m) => m && m.kind === 'reterm' && Number(m.amount) > 0 && parseInt(m.newRemainingInstallments, 10) >= 1)
+        : [];
+    const lastReterm = reterms.length > 0 ? reterms[reterms.length - 1] : null;
+
+    if (lastReterm) {
+        const basePaid = Math.max(0, parseInt(lastReterm.basePaid, 10) || 0);
+        const baseExtra = Math.max(0, round2(Number(lastReterm.baseExtra) || 0));
+        const newRemInst = Math.max(1, parseInt(lastReterm.newRemainingInstallments, 10) || 1);
+        const effInst = basePaid + newRemInst;
+        const paidSinceReterm = Math.max(0, paid - basePaid);
+        if (paid >= effInst) {
+            return { isSettled: true, installments: effInst, remCapital: 0, remSchedule: [], retermAnchor: lastReterm, retermCount: reterms.length };
+        }
+        const effRate = Math.max(0, parseFloat(lastReterm.newRate) || 0);
+        const effRateType = lastReterm.newRateType === 'annual' ? 'annual' : 'monthly';
+        const isZero = effRate <= 0;
+        const amort = calculateAmortization(round2(lastReterm.amount), newRemInst, effRate, effRateType, txAmortMethod);
+        const remSchedule = amort.schedule.slice(paidSinceReterm);
+        const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+        const effExtra = round2((t.extraPrincipalPaid || 0) - baseExtra - rollbackExtra);
+        const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
+        return {
+            isSettled: remCapital <= 0.01 || remSchedule.length === 0,
+            installments: effInst,
+            rate: effRate,
+            rateType: effRateType,
+            zeroInterest: isZero,
+            amort,
+            remSchedule,
+            rawRemCapital,
+            remCapital,
+            retermAnchor: lastReterm,
+            retermCount: reterms.length
+        };
+    }
+
+    if (paid >= origInst) {
+        return { isSettled: true, installments: origInst, remCapital: 0, remSchedule: [], retermAnchor: null, retermCount: 0 };
+    }
+    const isZero = t.zeroInterest !== undefined ? !!t.zeroInterest : (origInst === 1 && oneQuotaZero && !t.isDebtRestructure);
+    const rate = isZero ? 0 : (parseFloat(t.rate) || 0);
+    const rateType = t.rateType || 'monthly';
+    const amort = calculateAmortization(round2(t.amount), origInst, rate, rateType, txAmortMethod);
+    const remSchedule = amort.schedule.slice(paid);
+    const rawRemCapital = round2(remSchedule.reduce((s, r) => s + r.principal, 0));
+    const effExtra = round2((t.extraPrincipalPaid || 0) - rollbackExtra);
+    const remCapital = Math.max(0, round2(rawRemCapital - effExtra));
+    return {
+        isSettled: remCapital <= 0.01 || remSchedule.length === 0,
+        installments: origInst,
+        rate,
+        rateType,
+        zeroInterest: isZero,
+        amort,
+        remSchedule,
+        rawRemCapital,
+        remCapital,
+        retermAnchor: null,
+        retermCount: 0
+    };
+};
+
+const computeCardBalanceSplitSummary = (card, currentDebt, estOverride = null, refDate = currentDate) => {
+    const totalDebt = Math.max(0, round2(currentDebt || 0));
+    if (!card || totalDebt <= 0.01) {
+        return { hasDebt: false, totalDebt: 0, dueNow: 0, futureDeferred: 0, duePct: 0, futurePct: 0, maxFutureQuotes: 0, pendingCount: 0 };
+    }
+    const est = estOverride || calculateCardMinPaymentEstimate(card, totalDebt, refDate);
+    const pending = getPendingCardPurchases(card.id, refDate) || [];
+    const dueNow = Math.min(totalDebt, Math.max(0, round2(est?.totalMinPayment || 0)));
+    const futureDeferred = Math.max(0, round2(totalDebt - dueNow));
+    const duePct = totalDebt > 0 ? Math.min(100, Math.max(0, Math.round((dueNow / totalDebt) * 100))) : 0;
+    const futurePct = Math.max(0, 100 - duePct);
+    const maxFutureQuotes = pending.reduce((mx, p) => Math.max(mx, Math.max(0, (p.remainingInstallments || 1) - (p.isDueInActiveCycle !== false ? 1 : 0))), 0);
+
+    return {
+        hasDebt: true,
+        totalDebt,
+        dueNow,
+        futureDeferred,
+        duePct,
+        futurePct,
+        maxFutureQuotes,
+        pendingCount: pending.length
+    };
+};
+
+const _projectRemainingPurchaseTotals = (remCap, remInst, rate, rateType, amortMethod, fixedQuotaOverride = 0) => {
+    const cap = Math.max(0, round2(remCap || 0));
+    const inst = Math.max(1, parseInt(remInst, 10) || 1);
+    if (cap <= 0.01) return { months: 0, firstQuota: 0, totalInterest: 0, totalPayable: 0 };
+    const r = Math.max(0, parseFloat(rate) || 0);
+    const amort = calculateAmortization(cap, inst, r, rateType === 'annual' ? 'annual' : 'monthly', amortMethod === 'german' ? 'german' : 'french');
+    if (amortMethod !== 'german' && fixedQuotaOverride > 0 && r > 0) {
+        const mDec = amort.monthlyRate || 0;
+        let bal = cap;
+        let months = 0;
+        let totInt = 0;
+        let firstQ = 0;
+        while (bal > 0.01 && months < 240) {
+            months += 1;
+            const intM = round2(bal * mDec);
+            const pay = Math.min(round2(bal + intM), Math.max(round2(intM + 1), round2(fixedQuotaOverride)));
+            const prin = Math.min(bal, Math.max(0, round2(pay - intM)));
+            if (months === 1) firstQ = pay;
+            totInt = round2(totInt + intM);
+            bal = Math.max(0, round2(bal - prin));
+            if (prin <= 0) break;
+        }
+        return { months, firstQuota: round2(firstQ), totalInterest: round2(totInt), totalPayable: round2(cap + totInt) };
+    }
+    return {
+        months: amort.schedule?.length || inst,
+        firstQuota: round2(amort.schedule?.[0]?.payment || amort.payment || 0),
+        totalInterest: round2(amort.totalInterest || 0),
+        totalPayable: round2(cap + (amort.totalInterest || 0))
+    };
+};
+
+const simulateSingleCardPurchaseMutation = ({
+    cardId,
+    txId,
+    kind = 'extra_capital',
+    extraAmount = 0,
+    extraMode = 'reduce_term',
+    newRemainingInstallments = 1,
+    newRate = 0,
+    newRateType = 'annual',
+    refDate = currentDate
+} = {}) => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) {
+        return { valid: false, status: 'locked', reason: 'B\u00f3veda bloqueada.' };
+    }
+    const card = getAccountObj(cardId);
+    const pending = getPendingCardPurchases(cardId, refDate) || [];
+    const item = pending.find((p) => String(p.tx.id) === String(txId));
+    if (!item || !item.tx) {
+        return { valid: false, status: 'not_found', reason: 'Esta compra ya no tiene saldo pendiente.' };
+    }
+
+    const method = item.amortMethod || (window.LumenCalc?.resolveCardAmortMethod ? window.LumenCalc.resolveCardAmortMethod(card) : 'french');
+    const curRate = item.zeroInterest ? 0 : (parseFloat(item.rate) || 0);
+    const curRateType = item.rateType || 'monthly';
+    const curProj = _projectRemainingPurchaseTotals(item.remCapital, item.remainingInstallments, curRate, curRateType, method, 0);
+
+    const warnings = [];
+    if (kind === 'reterm') {
+        const targetInst = Math.max(1, Math.min(60, parseInt(newRemainingInstallments, 10) || 1));
+        const targetRate = Math.max(0, parseFloat(newRate) || 0);
+        const targetType = newRateType === 'monthly' ? 'monthly' : 'annual';
+        const nextProj = _projectRemainingPurchaseTotals(item.remCapital, targetInst, targetRate, targetType, method, 0);
+
+        if ((item.zeroInterest || curRate <= 0) && targetRate > 0) {
+            warnings.push({
+                tone: 'warn',
+                text: `Esta compra hoy est\u00e1 al 0%. Rediferirla con tasa activar\u00e1 intereses estimados de ${typeof formatMoney === 'function' ? formatMoney(nextProj.totalInterest) : ('$ ' + Math.round(nextProj.totalInterest).toLocaleString('es-CO'))}.`
+            });
+        }
+        if (item.tx.isDebtRestructure) {
+            warnings.push({
+                tone: 'danger',
+                text: 'Esta l\u00ednea proviene de una compra de cartera o refinanciaci\u00f3n: rediferirla en el banco suele anular la tasa preferencial.'
+            });
+        }
+
+        return {
+            valid: true,
+            status: 'ready',
+            kind: 'reterm',
+            item,
+            method,
+            before: {
+                remCapital: item.remCapital,
+                months: curProj.months,
+                firstQuota: item.nextQuota > 0 ? item.nextQuota : curProj.firstQuota,
+                totalInterest: curProj.totalInterest,
+                rate: curRate,
+                rateType: curRateType
+            },
+            after: {
+                remCapital: item.remCapital,
+                months: nextProj.months,
+                firstQuota: nextProj.firstQuota,
+                totalInterest: nextProj.totalInterest,
+                rate: targetRate,
+                rateType: targetType
+            },
+            delta: {
+                quotaDiff: round2(nextProj.firstQuota - (item.nextQuota > 0 ? item.nextQuota : curProj.firstQuota)),
+                interestDiff: round2(nextProj.totalInterest - curProj.totalInterest),
+                monthsDiff: nextProj.months - curProj.months
+            },
+            warnings
+        };
+    }
+
+    const payAmt = Math.min(item.remCapital, Math.max(0, round2(extraAmount || 0)));
+    const newRemCap = Math.max(0, round2(item.remCapital - payAmt));
+    const isFullPayoff = newRemCap <= 0.01;
+    const mode = extraMode === 'reduce_quota' ? 'reduce_quota' : 'reduce_term';
+
+    let nextProj = { months: 0, firstQuota: 0, totalInterest: 0, totalPayable: 0 };
+    if (!isFullPayoff) {
+        if (mode === 'reduce_term') {
+            const keepQuota = Math.max(item.nextQuota || curProj.firstQuota, round2(newRemCap / Math.max(1, item.remainingInstallments)));
+            if (curRate > 0) {
+                nextProj = _projectRemainingPurchaseTotals(newRemCap, item.remainingInstallments, curRate, curRateType, 'french', keepQuota);
+            } else {
+                const baseCapQ = Math.max(1, round2(item.remCapital / Math.max(1, item.remainingInstallments)));
+                const estM = Math.max(1, Math.min(item.remainingInstallments, Math.ceil(newRemCap / baseCapQ)));
+                nextProj = { months: estM, firstQuota: Math.min(newRemCap, baseCapQ), totalInterest: 0, totalPayable: newRemCap };
+            }
+        } else {
+            nextProj = _projectRemainingPurchaseTotals(newRemCap, item.remainingInstallments, curRate, curRateType, method, 0);
+        }
+    }
+
+    return {
+        valid: true,
+        status: 'ready',
+        kind: isFullPayoff ? 'settle_item' : 'extra_capital',
+        extraMode: mode,
+        isFullPayoff,
+        payAmount: payAmt,
+        item,
+        method,
+        before: {
+            remCapital: item.remCapital,
+            months: curProj.months,
+            firstQuota: item.nextQuota > 0 ? item.nextQuota : curProj.firstQuota,
+            totalInterest: curProj.totalInterest
+        },
+        after: {
+            remCapital: newRemCap,
+            months: nextProj.months,
+            firstQuota: nextProj.firstQuota,
+            totalInterest: nextProj.totalInterest
+        },
+        delta: {
+            monthsSaved: Math.max(0, curProj.months - nextProj.months),
+            interestSaved: Math.max(0, round2(curProj.totalInterest - nextProj.totalInterest)),
+            quotaSaved: Math.max(0, round2((item.nextQuota > 0 ? item.nextQuota : curProj.firstQuota) - nextProj.firstQuota))
+        },
+        warnings
+    };
+};
+
+const applyCardPurchaseReterm = ({
+    cardId,
+    txId,
+    newRemainingInstallments,
+    newRate = 0,
+    newRateType = 'annual',
+    refDate = currentDate
+} = {}) => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) {
+        return { success: false, reason: 'Desbloquea tu b\u00f3veda antes de rediferir.' };
+    }
+    const sim = simulateSingleCardPurchaseMutation({
+        cardId,
+        txId,
+        kind: 'reterm',
+        newRemainingInstallments,
+        newRate,
+        newRateType,
+        refDate
+    });
+    if (!sim || !sim.valid || !sim.item?.tx) {
+        return { success: false, reason: sim?.reason || 'No se encontr\u00f3 la compra pendiente.' };
+    }
+
+    const tx = sim.item.tx;
+    if (!Array.isArray(tx.installmentMutations)) tx.installmentMutations = [];
+    const safeInst = Math.max(1, Math.min(60, parseInt(newRemainingInstallments, 10) || 1));
+    const safeRate = Math.max(0, Math.min(300, round2((parseFloat(newRate) || 0) * 100) / 100));
+    const safeType = newRateType === 'monthly' ? 'monthly' : 'annual';
+    const refDt = (refDate instanceof Date && !Number.isNaN(refDate.getTime())) ? refDate : new Date();
+    const isoDate = typeof toLocalIsoDateStr === 'function' ? toLocalIsoDateStr(refDt) : refDt.toISOString().slice(0, 10);
+    const effMId = typeof getMonthId === 'function' ? getMonthId(refDt) : isoDate.slice(0, 7);
+
+    const mutation = {
+        id: `rt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        date: isoDate,
+        effectiveMonthId: effMId,
+        kind: 'reterm',
+        amount: round2(sim.item.remCapital),
+        basePaid: Math.max(0, parseInt(tx.paidInstallments, 10) || 0),
+        baseExtra: Math.max(0, round2(tx.extraPrincipalPaid || 0)),
+        mode: 'reduce_term',
+        linkedTransferId: '',
+        newRemainingInstallments: safeInst,
+        newRate: safeRate,
+        newRateType: safeType
+    };
+    tx.installmentMutations.push(mutation);
+
+    try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+    return { success: true, mutation, sim };
+};
+
+const undoLastCardPurchaseReterm = (txId) => {
+    if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) {
+        return { success: false, reason: 'Desbloquea tu b\u00f3veda antes de modificar.' };
+    }
+    const tx = (financeData.transactions || []).find((t) => t && String(t.id) === String(txId));
+    if (!tx || !Array.isArray(tx.installmentMutations)) {
+        return { success: false, reason: 'Esta compra no tiene rediferidos registrados.' };
+    }
+    let idx = -1;
+    for (let i = tx.installmentMutations.length - 1; i >= 0; i--) {
+        if (tx.installmentMutations[i]?.kind === 'reterm') {
+            idx = i;
+            break;
+        }
+    }
+    if (idx < 0) return { success: false, reason: 'No hay rediferido para deshacer.' };
+    tx.installmentMutations.splice(idx, 1);
+    if (tx.installmentMutations.length === 0) delete tx.installmentMutations;
+    try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+    return { success: true };
+};
+
     const api = Object.freeze({
         buildCycleWindowFromCutoff,
         getCardActivePayCycle,
@@ -1734,7 +2075,12 @@ const simulateExtraPaymentCardOrRevolving = (accountId, extraAmount, refDate = c
         calculateCardMinPaymentEstimate,
         calculateCardStatementProjection,
         simulateExtraPaymentCardOrRevolving,
-        evaluateBestCreditCardForPurchase
+        evaluateBestCreditCardForPurchase,
+        resolveCardTxEffectiveTerms,
+        computeCardBalanceSplitSummary,
+        simulateSingleCardPurchaseMutation,
+        applyCardPurchaseReterm,
+        undoLastCardPurchaseReterm
     });
 
     Object.assign(globalThis, api);

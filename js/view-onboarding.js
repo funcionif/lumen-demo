@@ -618,13 +618,202 @@
         return `≈ ${formatMoney(weekly)} / semana`;
     };
 
+    let qsAutoSavingsPct = 20;
+
+    const getCurrentQsFixedMonthlyEstimate = () => {
+        const mode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'essential';
+        if (mode === 'essential') return 0;
+        let total = 0;
+        const step3 = document.getElementById('qs-step-3');
+        if (step3) {
+            step3.querySelectorAll('input[type="text"], input[type="number"]').forEach((inp) => {
+                if (inp.disabled || inp.closest('.hidden')) return;
+                const val = parseMoneyInput(inp.value);
+                if (val > 0 && !/day|dia/i.test(String(inp.id || inp.className || ''))) {
+                    const card = inp.closest('[data-qs-fixed-id], .qs-fixed-item-card, .qs-utility-row');
+                    const isBimonthly = Boolean(card && card.querySelector('.active[data-cycle="bimonthly"], [data-qs-cycle="bimonthly"].active'));
+                    total = round2(total + (isBimonthly ? (val / 2) : val));
+                }
+            });
+        }
+        return total;
+    };
+
+    const renderQsAutoBudgetHelper = () => {
+        const step4 = document.getElementById('qs-step-4');
+        const listEl = document.getElementById('qs-variable-list');
+        if (!step4 || !listEl || typeof window.buildQuickStartSuggestedBudget !== 'function') return;
+
+        let box = document.getElementById('qs-auto-budget-box');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'qs-auto-budget-box';
+            box.className = 'qs-auto-budget-card';
+            listEl.parentElement.insertBefore(box, listEl);
+        }
+
+        let netInc = computeCurrentEstimatedNetIncome();
+        if (netInc <= 0 && !qsState.incomeSkipped) {
+            const liveIncDom = parseMoneyInput(document.getElementById('qs-live-income-val')?.textContent || '0');
+            if (liveIncDom > 0) netInc = liveIncDom;
+        }
+        const fixedEst = getCurrentQsFixedMonthlyEstimate();
+        const fmt = (n) => (typeof formatMoney === 'function' ? formatMoney(n) : `$ ${Math.round(n || 0).toLocaleString('es-CO')}`);
+
+        if (netInc <= 0) {
+            box.innerHTML = `
+                <div class="qs-auto-budget-empty">
+                    <span class="qs-chip-icon">${renderQsIcon('sparkles', 15)}</span>
+                    <div style="min-width:0; flex:1;">
+                        <strong>Distribución inicial flexible</strong>
+                        <small>Define solo los topes que quieras vigilar. Si agregas tu ingreso en el paso anterior, Lumen calcula una base sugerida.</small>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        const plan = window.buildQuickStartSuggestedBudget({
+            netIncome: netInc,
+            fixedTotal: fixedEst,
+            savingsPct: qsAutoSavingsPct,
+            variableItems: getCatalog().variableBudgets || []
+        });
+
+        const pctBtns = [10, 20, 30].map((p) => `
+            <button type="button" class="qs-save-pct-btn ${qsAutoSavingsPct === p ? 'is-active' : ''}" data-qs-save-pct="${p}">
+                Reserva ${p}%
+            </button>
+        `).join('');
+
+        const splitRows = plan.items.map((it) => `
+            <div class="qs-auto-split-row">
+                <span>${esc(it.label)} <small style="color:var(--text-muted);">(${it.pctOfVariables}%)</small></span>
+                <strong class="privacy-sensitive">${esc(fmt(it.amount))}</strong>
+            </div>
+        `).join('');
+
+        const capNotice = plan.cappedByFixed
+            ? `<small class="qs-auto-cap-note">Tus pagos fijos ya ocupan gran parte del ingreso; ajustamos el ahorro disponible para cuadrar al peso.</small>`
+            : '';
+
+        box.innerHTML = `
+            <div class="qs-auto-budget-head">
+                <div>
+                    <strong>Base sugerida según tu ingreso</strong>
+                    <small>Base neta estimada: <b class="privacy-sensitive">${esc(fmt(plan.netIncome))}</b>/mes</small>
+                </div>
+            </div>
+            <div class="qs-save-pct-row" role="group" aria-label="Reserva mensual sugerida">
+                ${pctBtns}
+            </div>
+            <div class="qs-auto-metrics-grid">
+                <div class="qs-auto-metric">
+                    <small>Reserva mensual</small>
+                    <strong class="privacy-sensitive" style="color:var(--sem-savings, var(--accent));">${esc(fmt(plan.savingsTarget))}</strong>
+                </div>
+                ${plan.fixedTotal > 0 ? `
+                <div class="qs-auto-metric">
+                    <small>Pagos fijos</small>
+                    <strong class="privacy-sensitive">${esc(fmt(plan.fixedTotal))}</strong>
+                </div>` : ''}
+                <div class="qs-auto-metric">
+                    <small>Cupo variable</small>
+                    <strong class="privacy-sensitive">${esc(fmt(plan.availableForVariables))}</strong>
+                </div>
+            </div>
+            ${capNotice}
+            <details class="qs-auto-split-details">
+                <summary><span>Ver detalle por categoría</span><span aria-hidden="true">▾</span></summary>
+                <div class="qs-auto-split-list">${splitRows}</div>
+            </details>
+            <div class="qs-auto-budget-foot">
+                <button type="button" class="mini-action-btn qs-apply-auto-btn" data-qs-apply-auto="1">Usar esta base</button>
+                <small>Es solo un punto de partida: podrás recalibrar cada categoría desde Presupuesto.</small>
+            </div>
+        `;
+
+        if (step4.dataset.qsAutoBudgetBound !== '1') {
+            step4.dataset.qsAutoBudgetBound = '1';
+            step4.addEventListener('click', (ev) => {
+                const pctBtn = ev.target.closest('[data-qs-save-pct]');
+                if (pctBtn) {
+                    const nextP = parseInt(pctBtn.getAttribute('data-qs-save-pct'), 10);
+                    if ([10, 20, 30].includes(nextP)) {
+                        qsAutoSavingsPct = nextP;
+                        renderQsAutoBudgetHelper();
+                    }
+                    return;
+                }
+                const applyBtn = ev.target.closest('[data-qs-apply-auto]');
+                if (applyBtn) {
+                    let curNet = computeCurrentEstimatedNetIncome();
+                    if (curNet <= 0 && !qsState.incomeSkipped) {
+                        const liveIncDom = parseMoneyInput(document.getElementById('qs-live-income-val')?.textContent || '0');
+                        if (liveIncDom > 0) curNet = liveIncDom;
+                    }
+                    const curFix = getCurrentQsFixedMonthlyEstimate();
+                    const sug = window.buildQuickStartSuggestedBudget({
+                        netIncome: curNet,
+                        fixedTotal: curFix,
+                        savingsPct: qsAutoSavingsPct,
+                        variableItems: getCatalog().variableBudgets || []
+                    });
+                    if (sug.ok) {
+                        sug.items.forEach((it) => {
+                            qsState.variableAmounts[it.id] = typeof formatNumberInput === 'function'
+                                ? formatNumberInput(it.amount)
+                                : String(Math.round(it.amount));
+                        });
+                        window._qsPendingSavingsGoal = sug.savingsTarget;
+                        renderQsVariableBudgetsList();
+                        const firstVarInp = document.querySelector('#qs-variable-list .qs-var-amt-input');
+                        if (firstVarInp) firstVarInp.dispatchEvent(new Event('input', { bubbles: true }));
+                        window.showLumenToast?.('Base inicial cargada. Ajusta cualquier valor a tu ritmo.', 'success');
+                    }
+                }
+            });
+        }
+    };
+
+    const bindQsStep4VisibilityObserver = () => {
+        const step4 = document.getElementById('qs-step-4');
+        if (!step4 || step4.dataset.qsStep4VisObsBound === '1') return;
+        step4.dataset.qsStep4VisObsBound = '1';
+        let wasHidden = step4.classList.contains('hidden');
+        new MutationObserver(() => {
+            const isHiddenNow = step4.classList.contains('hidden');
+            if (wasHidden && !isHiddenNow) {
+                renderQsVariableBudgetsList();
+            }
+            wasHidden = isHiddenNow;
+        }).observe(step4, { attributes: true, attributeFilter: ['class'] });
+    };
+
     const renderQsVariableBudgetsList = () => {
+        bindQsStep4VisibilityObserver();
+        const step4 = document.getElementById('qs-step-4');
         const listEl = document.getElementById('qs-variable-list');
         if (!listEl) return;
+
+        const isEssential = (typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'essential') === 'essential';
+        const headTitle = step4?.querySelector('.qs-step-head h3');
+        const headDesc = step4?.querySelector('.qs-step-head p');
+        if (headTitle) {
+            headTitle.textContent = isEssential ? 'Tu presupuesto del mes' : 'Tus gastos del día a día';
+        }
+        if (headDesc) {
+            headDesc.textContent = isEssential
+                ? 'Asigna topes aproximados a tus gastos principales (vivienda, servicios y día a día) o usa la base sugerida.'
+                : 'Pon un tope mensual aproximado solo en lo que quieras vigilar. Te mostramos cuánto representa por semana.';
+        }
+
+        renderQsAutoBudgetHelper();
         const vars = getCatalog().variableBudgets || [];
         listEl.innerHTML = vars.map(v => {
             const rawVal = qsState.variableAmounts[v.id] || '';
             const numVal = parseMoneyInput(rawVal);
+            const subLabel = (isEssential && v.hint) ? v.hint : `${v.category} › ${v.subcategory}`;
             return `
                 <div class="qs-var-item-card">
                     <div class="qs-fixed-item-top">
@@ -632,7 +821,7 @@
                             <span class="qs-chip-icon">${renderQsIcon(v.icon, 15)}</span>
                             <div class="qs-fixed-item-title">
                                 <strong>${esc(v.label)}</strong>
-                                <small>${esc(v.category)} › ${esc(v.subcategory)}</small>
+                                <small>${esc(subLabel)}</small>
                             </div>
                         </div>
                         <small data-qs-var-weekly="${escA(v.id)}" class="privacy-sensitive" style="font-size:0.6875rem; font-weight:700; color:var(--accent); flex-shrink:0;">${esc(formatWeeklyHint(numVal))}</small>
@@ -1958,6 +2147,17 @@ window.startAppCoachmarks = (forceReplay = false) => {
                     </p>
                 </div>
 
+                <div class="onb-origin-box">
+                    <span class="onb-origin-label">Tu punto de partida</span>
+                    <div id="onb-origin-strip" class="onb-origin-strip" role="group" aria-label="Tu punto de partida financiero">
+                        <button type="button" class="onb-origin-pill is-active" data-onb-origin="zero" data-rec-mode="essential">Primera vez</button>
+                        <button type="button" class="onb-origin-pill" data-onb-origin="notes" data-rec-mode="essential">Notas o papel</button>
+                        <button type="button" class="onb-origin-pill" data-onb-origin="other_app" data-rec-mode="intermediate">Vengo de otra app</button>
+                        <button type="button" class="onb-origin-pill" data-onb-origin="excel" data-rec-mode="expert">Hoja de cálculo</button>
+                    </div>
+                    <small id="onb-origin-hint" class="onb-origin-hint">Base recomendada: Modo Esencial, enfoque directo y sin configuración técnica.</small>
+                </div>
+
                 <div id="onb-mode-options-stack" class="lumen-mode-tabs-rail" role="radiogroup" aria-label="Seleccionar modo inicial de Lumen">
                     ${tabsHtml}
                 </div>
@@ -1973,6 +2173,24 @@ window.startAppCoachmarks = (forceReplay = false) => {
         `;
 
         welcomeView.insertBefore(stepEl, step2);
+        const originStrip = stepEl.querySelector('#onb-origin-strip');
+        const originHint = stepEl.querySelector('#onb-origin-hint');
+        originStrip?.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-onb-origin]');
+            if (!btn) return;
+            const originId = btn.getAttribute('data-onb-origin') || 'zero';
+            const recMode = btn.getAttribute('data-rec-mode') || 'essential';
+            window._selectedOnboardingOrigin = originId;
+            originStrip.querySelectorAll('.onb-origin-pill').forEach((p) => {
+                p.classList.toggle('is-active', p === btn);
+            });
+            const meta = (window.LUMEN_ONBOARDING_ORIGINS || []).find((o) => o.id === originId);
+            if (originHint && meta?.hint) originHint.textContent = meta.hint;
+            const targetTab = stepEl.querySelector(`[data-onb-pick-mode="${recMode}"]`);
+            if (targetTab && !targetTab.classList.contains('is-selected')) {
+                targetTab.click();
+            }
+        });
 
         const syncWelcomeModeCardsUI = (chosen) => {
             const clean = Object.prototype.hasOwnProperty.call(ONB_MODES_META, chosen) ? chosen : 'essential';
@@ -2226,8 +2444,62 @@ window.startAppCoachmarks = (forceReplay = false) => {
     }
 })();
 
+window.addEventListener('lumen:vault-locked', () => {
+    delete window._qsPendingSavingsGoal;
+    delete window._selectedOnboardingOrigin;
+});
+
 globalThis.LumenViewOnboarding = Object.freeze({
     startAppCoachmarks: window.startAppCoachmarks,
     openQuickStartWizard: window.openQuickStartWizard,
     openOnboardingModeStep: window.openOnboardingModeStep
 });
+
+// ============================================================
+// ENTREGA 1 (V2.3.2): SEMILLA AUTOMATICA PERCEPCION VS. REALIDAD TRAS WIZARD 60s
+// ============================================================
+(() => {
+    'use strict';
+
+    const trySeedBaselineAfterQuickWizard = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return;
+        if (financeData.diagnosticBaseline) return;
+        if (typeof suggestPerceptionBaselineDefaults !== 'function') return;
+
+        const defs = suggestPerceptionBaselineDefaults();
+        if ((defs.declaredIncome || 0) <= 0 && (defs.declaredExpenses || 0) <= 0) return;
+
+        const mId = typeof getMonthId === 'function' && typeof currentDate !== 'undefined' ? getMonthId(currentDate) : '';
+        financeData.diagnosticBaseline = {
+            declaredIncome: defs.declaredIncome || 0,
+            declaredExpenses: defs.declaredExpenses || 0,
+            declaredDiscretionary: defs.declaredDiscretionary || 0,
+            declaredSavings: defs.declaredSavings || 0,
+            monthId: mId,
+            source: 'onboarding_60s',
+            updatedAt: new Date().toISOString().slice(0, 19)
+        };
+        try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+    };
+
+    const bindWizardCompletionObserver = () => {
+        const wiz = document.getElementById('quick-start-wizard-modal');
+        if (!wiz || wiz.dataset.pvrSeedBound === '1') return;
+        wiz.dataset.pvrSeedBound = '1';
+        let wasOpen = !wiz.classList.contains('hidden');
+        const obs = new MutationObserver(() => {
+            const isOpen = !wiz.classList.contains('hidden');
+            if (wasOpen && !isOpen) {
+                setTimeout(trySeedBaselineAfterQuickWizard, 60);
+            }
+            wasOpen = isOpen;
+        });
+        obs.observe(wiz, { attributes: true, attributeFilter: ['class'] });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindWizardCompletionObserver);
+    } else {
+        bindWizardCompletionObserver();
+    }
+})();

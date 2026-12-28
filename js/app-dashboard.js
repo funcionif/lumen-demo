@@ -5648,3 +5648,117 @@ globalThis.LumenAppDashboard = Object.freeze({
     renderDashboardDebtsSummary,
     renderExpandedAndExtraWidgets
 });
+/* === BLOQUE 1C: DESCUBRIMIENTO PATRIMONIAL EN HOJA DE BALANCE === */
+(() => {
+    'use strict';
+
+    const evaluateBalanceDiscoveryItems = (dataObj = null, mode = 'essential', cdtCount = 0) => {
+        if (!dataObj) return [];
+        const items = [];
+        const pockets = Array.isArray(dataObj.pockets) ? dataObj.pockets : [];
+        const fixedAssets = Array.isArray(dataObj.fixedAssets)
+            ? dataObj.fixedAssets.filter((fa) => fa && fa.status !== 'sold' && fa.status !== 'inactive')
+            : [];
+        const liabs = (Array.isArray(dataObj.customAccounts) ? dataObj.customAccounts : [])
+            .filter((a) => a && !a.isArchived && (a.category === 'credit_card' || a.category === 'debt'));
+
+        if (pockets.length === 0) {
+            items.push({ id: 'pockets', label: '+ Bolsillo de ahorro', icon: 'piggy', targetId: 'drawer-pockets' });
+        }
+        if (liabs.length === 0) {
+            items.push({ id: 'cards', label: '+ Tarjeta o crédito', icon: 'credit-card', targetId: 'drawer-cards' });
+        }
+        if (mode === 'expert') {
+            if (fixedAssets.length === 0) {
+                items.push({ id: 'assets', label: '+ Activo fijo (Casa / Vehículo)', icon: 'diamond', targetId: 'drawer-assets' });
+            }
+            if (Number(cdtCount || 0) === 0) {
+                items.push({ id: 'cdt', label: '+ CDT / CDAT', icon: 'trending-up', targetId: 'drawer-cdt' });
+            }
+        }
+        return items;
+    };
+
+    const renderBalanceDiscoveryStrip = () => {
+        const listEl = document.getElementById('balance-sheet-list');
+        if (!listEl || !listEl.parentElement) return;
+        let box = document.getElementById('bs-wealth-discovery-strip');
+
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked') || !financeData || financeData.isDemoMode) {
+            box?.remove();
+            return;
+        }
+
+        const mode = typeof window.getLumenMode === 'function' ? window.getLumenMode() : 'essential';
+        let cdtCount = 0;
+        if (mode === 'expert' && typeof getCDTPortfolioInsights === 'function') {
+            try { cdtCount = Number(getCDTPortfolioInsights()?.cantidadActivos || 0); } catch {}
+        }
+
+        const items = evaluateBalanceDiscoveryItems(financeData, mode, cdtCount);
+        if (items.length === 0) {
+            box?.remove();
+            return;
+        }
+
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'bs-wealth-discovery-strip';
+            box.className = 'bs-discovery-strip';
+            listEl.insertAdjacentElement('afterend', box);
+        }
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const iconFn = (k) => (typeof window.renderIcon === 'function' ? window.renderIcon(k, 12) : '');
+
+        box.innerHTML = `
+            <span class="bs-discovery-label">Completa tu mapa patrimonial</span>
+            <div class="bs-discovery-chips">
+                ${items.map((it) => `
+                    <button type="button" class="bs-discovery-chip" data-bs-disc-target="${escA(it.targetId)}">
+                        <span aria-hidden="true">${iconFn(it.icon)}</span>
+                        <span>${esc(it.label)}</span>
+                    </button>
+                `).join('')}
+            </div>
+        `;
+
+        if (box.dataset.discBound !== '1') {
+            box.dataset.discBound = '1';
+            box.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('.bs-discovery-chip[data-bs-disc-target]');
+                if (!btn) return;
+                ev.stopPropagation();
+                const targetId = btn.getAttribute('data-bs-disc-target');
+                if (targetId) document.getElementById(targetId)?.click();
+            });
+        }
+    };
+
+    const bootBalanceDiscovery = () => {
+        const origDash = window.updateDashboard;
+        if (typeof origDash === 'function' && !origDash._b1cDiscWrapped) {
+            const wrapped = function (...args) {
+                const res = origDash.apply(this, args);
+                renderBalanceDiscoveryStrip();
+                return res;
+            };
+            wrapped._b1cDiscWrapped = true;
+            window.updateDashboard = wrapped;
+        }
+        window.addEventListener('lumen:vault-locked', () => {
+            document.getElementById('bs-wealth-discovery-strip')?.remove();
+        });
+        window.addEventListener('lumen:mode-changed', () => {
+            renderBalanceDiscoveryStrip();
+        });
+    };
+
+    globalThis.LumenBalanceDiscoveryHelper = Object.freeze({ evaluateBalanceDiscoveryItems });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootBalanceDiscovery, { once: true });
+        else bootBalanceDiscovery();
+    }
+})();

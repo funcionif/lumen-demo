@@ -37,6 +37,12 @@ window.setHealthNbaEnabled = (enabled) => {
 window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverride = null) => {
     const hModal = document.getElementById('health-modal');
     if (!hModal) return;
+    if (typeof window.renderHealthPerceptionCard === 'function') {
+        window.renderHealthPerceptionCard(monthId, snapOverride);
+    }
+    if (typeof window.renderHealthWhatIfLab === 'function') {
+        window.renderHealthWhatIfLab(monthId, snapOverride);
+    }
 
     let slot = document.getElementById('health-nba-slot');
     if (!slot) {
@@ -45,7 +51,7 @@ window.renderHealthNextBestAction = (monthId = getMonthId(viewDate), snapOverrid
         slot = document.createElement('div');
         slot.id = 'health-nba-slot';
         if (tipBox && tipBox.parentElement) {
-            tipBox.insertAdjacentElement('beforebegin', slot);
+            tipBox.insertAdjacentElement('afterend', slot);
         } else if (fallbackAnchor && fallbackAnchor.parentElement) {
             fallbackAnchor.insertAdjacentElement('afterend', slot);
         } else {
@@ -290,15 +296,30 @@ document.getElementById('widget-financial-health')?.addEventListener('click', ()
         }, 120);
     }
     window.syncHealthModalModeUI?.(hData);
+    if (typeof window.resetHealthModalViewState === 'function') {
+        window.resetHealthModalViewState('summary');
+    }
     hModal.classList.remove('hidden');
 });
 
 window.showHealthTip = (pillar) => {
     const tipBox = document.getElementById('health-tip-box');
+    const hModal = document.getElementById('health-modal');
+    if (!tipBox) return;
+    const isSameOpen = !tipBox.classList.contains('hidden') && tipBox.dataset.activePillar === String(pillar || '');
+    if (isSameOpen) {
+        tipBox.classList.add('hidden');
+        delete tipBox.dataset.activePillar;
+        hModal?.querySelectorAll('.health-pillar-btn.is-active').forEach((b) => b.classList.remove('is-active'));
+        return;
+    }
+    tipBox.dataset.activePillar = String(pillar || '');
+    hModal?.querySelectorAll('.health-pillar-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.getAttribute('data-pillar-key') === String(pillar || ''));
+    });
     const monthId = getMonthId(viewDate);
     const currSnap = computeBalancesUpTo(monthId);
     const hData = calculateFinancialHealth(monthId, currSnap);
-    if (!tipBox) return;
     tipBox.classList.remove('hidden');
 
     const m = hData.metrics;
@@ -1729,3 +1750,842 @@ window.addEventListener('lumen:vault-locked', () => {
     ["analytics-charts-container","expenses-category-list"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     ["analytics-modal","expenses-modal"].forEach((id) => { document.getElementById(id)?.classList.add('hidden'); });
 });
+
+
+// ============================================================
+// ENTREGA 1 (V2.3.2): PERCEPCION VS. REALIDAD Y COSTOS INVISIBLES CO
+// 100% Aditivo, Local-First, CSP-Safe y Fail-Closed ante bloqueo
+// ============================================================
+(() => {
+    'use strict';
+
+    const esc = (s) => (typeof window.escapeHtml === 'function'
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const fmtMoney = (n) => (typeof formatMoney === 'function'
+        ? formatMoney(Number(n) || 0)
+        : ('$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO')));
+
+    const fmtInputDots = (n) => {
+        const val = Math.max(0, Math.round(Number(n) || 0));
+        if (val <= 0) return '';
+        return typeof formatNumberInput === 'function' ? formatNumberInput(val) : val.toLocaleString('es-CO');
+    };
+
+    const parseInputCop = (raw) => {
+        if (typeof parseMoneyInput === 'function') return Math.max(0, Math.round(parseMoneyInput(raw) || 0));
+        const digits = String(raw || '').replace(/[^\d]/g, '');
+        return digits ? Math.max(0, parseInt(digits, 10) || 0) : 0;
+    };
+
+    const ensurePerceptionSlot = (hModal) => {
+        let slot = document.getElementById('health-perception-slot');
+        if (slot) return slot;
+
+        slot = document.createElement('div');
+        slot.id = 'health-perception-slot';
+        slot.setAttribute('data-min-mode', 'essential');
+
+        const nbaSlot = document.getElementById('health-nba-slot');
+        const tipBox = document.getElementById('health-tip-box');
+        const pillars = hModal.querySelector('.health-pillars-grid');
+
+        if (nbaSlot && nbaSlot.parentElement) {
+            nbaSlot.insertAdjacentElement('afterend', slot);
+        } else if (tipBox && tipBox.parentElement) {
+            tipBox.insertAdjacentElement('afterend', slot);
+        } else if (pillars && pillars.parentElement) {
+            pillars.insertAdjacentElement('afterend', slot);
+        } else {
+            (hModal.querySelector('.sim-sheet-body') || hModal.querySelector('.modal-content'))?.appendChild(slot);
+        }
+        return slot;
+    };
+
+    const buildFrictionBlockHtml = (friction) => {
+        if (!friction || friction.totalMonthly <= 0) {
+            return `
+                <div class="pvr-friction-box is-clean">
+                    <div class="pvr-friction-head">
+                        <span class="pvr-kicker-dot is-ok"></span>
+                        <strong>Sin fuga financiera silenciosa este mes</strong>
+                    </div>
+                    <small>Cero cobros detectados por 4\u00d71000, cuotas de manejo no exoneradas o intereses rotativos.</small>
+                </div>
+            `;
+        }
+
+        const chips = (friction.items || []).map((it) => `
+            <span class="pvr-friction-chip">
+                <span>${esc(it.label)}:</span>
+                <b class="privacy-sensitive">${esc(fmtMoney(it.amount))}</b>
+            </span>
+        `).join('');
+
+        return `
+            <div class="pvr-friction-box is-alert">
+                <div class="pvr-friction-top">
+                    <div>
+                        <span class="pvr-section-tag">Fuga silenciosa detectada</span>
+                        <div class="pvr-friction-total">
+                            <strong class="privacy-sensitive">${esc(fmtMoney(friction.totalMonthly))}</strong>
+                            <small>/ mes (<span class="privacy-sensitive">${esc(fmtMoney(friction.totalAnnualized))}</span> al a\u00f1o)</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="pvr-friction-chips">${chips}</div>
+            </div>
+        `;
+    };
+
+    window.renderHealthPerceptionCard = (monthId = (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : ''), snapOverride = null) => {
+        const hModal = document.getElementById('health-modal');
+        if (!hModal) return;
+        const slot = ensurePerceptionSlot(hModal);
+
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof evaluatePerceptionVsReality !== 'function') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+        if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('health_perception_reality')) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        const res = evaluatePerceptionVsReality({ monthId, snap: snapOverride });
+        if (!res || res.status === 'locked') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        slot.classList.remove('hidden');
+        const diagDot = document.getElementById('health-tab-diag-dot');
+        if (diagDot) {
+            diagDot.classList.toggle('hidden', !(res.invisibleFriction && res.invisibleFriction.totalMonthly > 0));
+        }
+
+        if (res.status === 'needs_baseline') {
+            slot.innerHTML = `
+                <section class="card pvr-card" aria-label="Percepci\u00f3n frente a realidad">
+                    <div class="pvr-head">
+                        <div class="pvr-head-copy">
+                            <span class="pvr-eyebrow">Diagn\u00f3stico conductual</span>
+                            <h4>Lo que crees vs. Tu realidad</h4>
+                            <small>Anota en 20 segundos cu\u00e1nto crees ganar, gastar y ahorrar para descubrir desv\u00edos reales.</small>
+                        </div>
+                    </div>
+                    ${buildFrictionBlockHtml(res.invisibleFriction)}
+                    <div class="pvr-actions-row">
+                        <button type="button" class="btn btn-primary pvr-btn-main" data-lumen-cmd="openDiagnosticBaselineModal">
+                            Configurar mi estimaci\u00f3n (20 s)
+                        </button>
+                    </div>
+                </section>
+            `;
+            return;
+        }
+
+        const periodNote = res.isEarlyMonth
+            ? `Corte parcial (d\u00eda ${res.dayOfMonth})`
+            : (res.isCurrentMonth ? `Mes en curso (${res.activeExpenseCount} gastos)` : `Mes cerrado (${esc(res.monthId)})`);
+
+        const rowsHtml = (res.rows || []).map((r) => {
+            const sign = r.delta > 0 ? '+' : '';
+            const deltaText = Math.abs(r.delta) < 1000
+                ? 'Sin diferencia'
+                : `${sign}${fmtMoney(r.delta)} (${sign}${r.pctGap}%)`;
+            return `
+                <div class="pvr-row">
+                    <div class="pvr-row-top">
+                        <span class="pvr-row-title">${esc(r.label)}</span>
+                        <span class="pvr-tone-pill is-${esc(r.tone)}">${esc(r.badge)}</span>
+                    </div>
+                    <div class="pvr-figures-grid">
+                        <div>
+                            <small>Cre\u00edas</small>
+                            <span class="privacy-sensitive">${esc(fmtMoney(r.declared))}</span>
+                        </div>
+                        <div>
+                            <small>Realidad</small>
+                            <strong class="privacy-sensitive">${esc(fmtMoney(r.actual))}</strong>
+                        </div>
+                        <div class="pvr-delta-col is-${esc(r.tone)}">
+                            <small>Desv\u00edo</small>
+                            <b class="privacy-sensitive">${esc(deltaText)}</b>
+                        </div>
+                    </div>
+                    <div class="pvr-bars-pair" aria-hidden="true">
+                        <div class="pvr-bar-track"><div class="pvr-bar-fill is-declared" style="width:${r.declaredBarPct}%;"></div></div>
+                        <div class="pvr-bar-track"><div class="pvr-bar-fill is-actual is-${esc(r.tone)}" style="width:${r.actualBarPct}%;"></div></div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const act = res.primaryAction || { label: 'Calibrar presupuesto', target: 'budget_calibrator' };
+
+        slot.innerHTML = `
+            <section class="card pvr-card" aria-label="Comparativa percepci\u00f3n frente a realidad">
+                <div class="pvr-head">
+                    <div class="pvr-head-copy">
+                        <div class="pvr-eyebrow-row">
+                            <span class="pvr-eyebrow">Percepci\u00f3n vs. Realidad</span>
+                            <span class="pvr-period-chip">${periodNote}</span>
+                        </div>
+                        <h4>Radiograf\u00eda contra tu contabilidad</h4>
+                    </div>
+                    <button type="button" class="mini-action-btn pvr-edit-btn" data-lumen-cmd="openDiagnosticBaselineModal">
+                        Editar
+                    </button>
+                </div>
+                <div class="pvr-rows-list">${rowsHtml}</div>
+                ${buildFrictionBlockHtml(res.invisibleFriction)}
+                <div class="pvr-actions-row">
+                    <button type="button" class="btn btn-primary pvr-btn-main" data-lumen-cmd="jumpFromDiagnosticAction" data-lumen-args='["${esc(act.target)}"]'>
+                        ${esc(act.label)}
+                    </button>
+                </div>
+            </section>
+        `;
+    };
+
+    window.jumpFromDiagnosticAction = (targetKey = 'budget_calibrator') => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+        document.getElementById('health-modal')?.classList.add('hidden');
+
+        if (targetKey === 'gmf_calc') {
+            const btn = document.getElementById('drawer-gmf-calc');
+            if (btn) btn.click();
+            else if (typeof window.openGmfCalculatorFlow === 'function') window.openGmfCalculatorFlow();
+            return;
+        }
+        if (targetKey === 'cards') {
+            if (typeof window.openCardsOverviewFlow === 'function') window.openCardsOverviewFlow();
+            else document.getElementById('drawer-cards')?.click();
+            return;
+        }
+        if (targetKey === 'debts') {
+            if (typeof window.openDebtsOverviewFlow === 'function') window.openDebtsOverviewFlow();
+            else document.getElementById('drawer-debts')?.click();
+            return;
+        }
+        if (targetKey === 'pockets') {
+            if (typeof window.openPocketsFlow === 'function') window.openPocketsFlow();
+            else document.getElementById('drawer-pockets')?.click();
+            return;
+        }
+        if (typeof window.openBudgetFlow === 'function') {
+            const canCalibrate = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('budget_rebalance');
+            window.openBudgetFlow(canCalibrate ? 'calibrate' : 'overview');
+        } else {
+            document.getElementById('nav-budget')?.click();
+        }
+    };
+
+    window.openDiagnosticBaselineModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return;
+
+        let modalEl = document.getElementById('diagnostic-baseline-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'diagnostic-baseline-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.style.zIndex = '1460';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.innerHTML = `
+                <div class="modal-content sim-modal-shell" style="max-width:440px;">
+                    <div class="sim-sheet-head">
+                        <div class="sim-sheet-head-copy">
+                            <h3>Tu estimaci\u00f3n mensual</h3>
+                            <small>Lo que crees manejar vs. tus registros reales</small>
+                        </div>
+                        <button type="button" id="close-pvr-baseline-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">\u2715</button>
+                    </div>
+                    <form id="pvr-baseline-form" class="sim-sheet-body" style="gap:11px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <small style="color:var(--text-muted); font-size:0.72rem; line-height:1.35;">Escribe tu percepci\u00f3n mensual en pesos (COP) o carga una base sugerida.</small>
+                            <button type="button" id="btn-pvr-autofill" class="mini-action-btn" style="white-space:nowrap; flex-shrink:0;">Sugerir base</button>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="pvr-inp-income">\u00bfCu\u00e1nto crees que te entra neto al mes?</label>
+                            <input type="text" id="pvr-inp-income" inputmode="numeric" autocomplete="off" placeholder="Ej: 4.500.000" />
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="pvr-inp-expenses">\u00bfCu\u00e1nto crees gastar en total al mes?</label>
+                            <input type="text" id="pvr-inp-expenses" inputmode="numeric" autocomplete="off" placeholder="Ej: 3.400.000" />
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="pvr-inp-discretionary">De eso, \u00bfcu\u00e1nto calculas en antojos, salidas y domicilios?</label>
+                            <input type="text" id="pvr-inp-discretionary" inputmode="numeric" autocomplete="off" placeholder="Ej: 550.000" />
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="pvr-inp-savings">\u00bfCu\u00e1nto crees que logras ahorrar cada mes?</label>
+                            <input type="text" id="pvr-inp-savings" inputmode="numeric" autocomplete="off" placeholder="Ej: 800.000" />
+                        </div>
+                        <div style="display:flex; gap:8px; margin-top:4px;">
+                            <button type="button" id="btn-pvr-clear" class="btn" style="flex:0 0 auto; background:var(--surface-subtle); color:var(--text-muted);">Borrar</button>
+                            <button type="submit" class="btn btn-primary" style="flex:1;">Guardar y comparar</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+
+            const closeSheet = () => modalEl.classList.add('hidden');
+            modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeSheet(); });
+            modalEl.querySelector('#close-pvr-baseline-btn')?.addEventListener('click', closeSheet);
+
+            ['#pvr-inp-income', '#pvr-inp-expenses', '#pvr-inp-discretionary', '#pvr-inp-savings'].forEach((sel) => {
+                const inp = modalEl.querySelector(sel);
+                if (!inp) return;
+                inp.addEventListener('input', (ev) => {
+                    if (typeof applyLiveDecimalFormatting === 'function') {
+                        applyLiveDecimalFormatting(ev.target);
+                    } else {
+                        const num = parseInputCop(ev.target.value);
+                        ev.target.value = num > 0 ? num.toLocaleString('es-CO') : '';
+                    }
+                });
+            });
+
+            modalEl.querySelector('#btn-pvr-autofill')?.addEventListener('click', () => {
+                if (typeof suggestPerceptionBaselineDefaults !== 'function') return;
+                const mId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '';
+                const defs = suggestPerceptionBaselineDefaults(mId);
+                modalEl.querySelector('#pvr-inp-income').value = fmtInputDots(defs.declaredIncome);
+                modalEl.querySelector('#pvr-inp-expenses').value = fmtInputDots(defs.declaredExpenses);
+                modalEl.querySelector('#pvr-inp-discretionary').value = fmtInputDots(defs.declaredDiscretionary);
+                modalEl.querySelector('#pvr-inp-savings').value = fmtInputDots(defs.declaredSavings);
+            });
+
+            modalEl.querySelector('#btn-pvr-clear')?.addEventListener('click', () => {
+                if (window.LumenSecurity?.isVaultLocked?.()) return;
+                delete financeData.diagnosticBaseline;
+                try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+                closeSheet();
+                const mId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '';
+                const snap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+                window.renderHealthPerceptionCard?.(mId, snap);
+                if (typeof showToast === 'function') showToast('Estimaci\u00f3n restablecida.');
+            });
+
+            modalEl.querySelector('#pvr-baseline-form')?.addEventListener('submit', (ev) => {
+                ev.preventDefault();
+                if (window.LumenSecurity?.isVaultLocked?.()) return;
+                const inc = parseInputCop(modalEl.querySelector('#pvr-inp-income')?.value);
+                const exp = parseInputCop(modalEl.querySelector('#pvr-inp-expenses')?.value);
+                const disc = parseInputCop(modalEl.querySelector('#pvr-inp-discretionary')?.value);
+                const sav = parseInputCop(modalEl.querySelector('#pvr-inp-savings')?.value);
+
+                if (inc <= 0 && exp <= 0 && disc <= 0 && sav <= 0) {
+                    if (typeof showToast === 'function') showToast('Ingresa al menos tu estimaci\u00f3n de ingresos o gastos.');
+                    return;
+                }
+
+                const mId = typeof getMonthId === 'function' && typeof currentDate !== 'undefined' ? getMonthId(currentDate) : '';
+                financeData.diagnosticBaseline = {
+                    declaredIncome: inc,
+                    declaredExpenses: exp,
+                    declaredDiscretionary: disc,
+                    declaredSavings: sav,
+                    monthId: mId,
+                    source: 'manual',
+                    updatedAt: new Date().toISOString().slice(0, 19)
+                };
+                try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+                closeSheet();
+
+                const viewMId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : mId;
+                const snap = typeof computeBalancesUpTo === 'function' && viewMId ? computeBalancesUpTo(viewMId) : null;
+                window.renderHealthPerceptionCard?.(viewMId, snap);
+                if (typeof showToast === 'function') showToast('Comparativa Percepci\u00f3n vs. Realidad actualizada.');
+            });
+        }
+
+        const cur = financeData.diagnosticBaseline || null;
+        const mId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '';
+        const seed = cur || (typeof suggestPerceptionBaselineDefaults === 'function' ? suggestPerceptionBaselineDefaults(mId) : {});
+        modalEl.querySelector('#pvr-inp-income').value = fmtInputDots(seed.declaredIncome);
+        modalEl.querySelector('#pvr-inp-expenses').value = fmtInputDots(seed.declaredExpenses);
+        modalEl.querySelector('#pvr-inp-discretionary').value = fmtInputDots(seed.declaredDiscretionary);
+        modalEl.querySelector('#pvr-inp-savings').value = fmtInputDots(seed.declaredSavings);
+
+        modalEl.classList.remove('hidden');
+    };
+
+    const purgePerceptionOnLock = () => {
+        const slot = document.getElementById('health-perception-slot');
+        if (slot) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+        }
+        const modalEl = document.getElementById('diagnostic-baseline-modal');
+        if (modalEl) {
+            modalEl.classList.add('hidden');
+            modalEl.querySelectorAll('input').forEach((inp) => { inp.value = ''; });
+        }
+    };
+
+    globalThis.addEventListener?.('lumen:vault-locked', purgePerceptionOnLock);
+})();
+
+// ============================================================
+// ENTREGA 2 (V2.3.2): LABORATORIO EJECUTABLE «QUE PASARIA SI» EN SALUD
+// Simulacion combinada en RAM + Ejecucion controlada y reversible
+// ============================================================
+(() => {
+    'use strict';
+
+    const esc = (s) => (typeof window.escapeHtml === 'function'
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const fmtMoney = (n) => (typeof formatMoney === 'function'
+        ? formatMoney(Number(n) || 0)
+        : ('$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO')));
+
+    let _whatIfState = {
+        isOpen: false,
+        monthId: '',
+        selectedIds: new Set()
+    };
+
+    const ensureWhatIfSlot = (hModal) => {
+        let slot = document.getElementById('health-whatif-slot');
+        if (!slot) {
+            slot = document.createElement('div');
+            slot.id = 'health-whatif-slot';
+            slot.setAttribute('data-min-mode', 'essential');
+            const simPanel = document.getElementById('health-panel-simulate');
+            if (simPanel) simPanel.appendChild(slot);
+            else (hModal.querySelector('.sim-sheet-body') || hModal.querySelector('.modal-content'))?.appendChild(slot);
+        }
+        if (slot.dataset.wifBound === '1') return slot;
+        slot.dataset.wifBound = '1';
+
+        slot.addEventListener('change', (ev) => {
+            const chk = ev.target.closest('.wif-lever-check');
+            if (!chk) return;
+            if (window.LumenSecurity?.isVaultLocked?.()) {
+                chk.checked = false;
+                return;
+            }
+            const id = String(chk.getAttribute('data-lever-id') || '');
+            if (!id) return;
+            if (chk.checked) _whatIfState.selectedIds.add(id);
+            else _whatIfState.selectedIds.delete(id);
+            const mId = _whatIfState.monthId || (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '');
+            const snap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+            window.renderHealthWhatIfLab?.(mId, snap);
+        });
+
+        slot.addEventListener('click', (ev) => {
+            const presetBtn = ev.target.closest('[data-wif-preset]');
+            if (!presetBtn) return;
+            ev.preventDefault();
+            if (window.LumenSecurity?.isVaultLocked?.()) return;
+            const mode = presetBtn.getAttribute('data-wif-preset');
+            const mId = _whatIfState.monthId || (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '');
+            const snap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+            if (mode === 'clear') {
+                _whatIfState.selectedIds.clear();
+            } else if (mode === 'all' && typeof evaluateHealthWhatIfLab === 'function') {
+                const probe = evaluateHealthWhatIfLab({ monthId: mId, snap });
+                _whatIfState.selectedIds = new Set((probe?.levers || []).map((l) => l.id));
+            }
+            window.renderHealthWhatIfLab?.(mId, snap);
+        });
+
+        return slot;
+    };
+
+    window.toggleHealthWhatIfLab = () => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        _whatIfState.isOpen = !_whatIfState.isOpen;
+        const mId = typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '';
+        const snap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+        if (_whatIfState.isOpen && _whatIfState.selectedIds.size === 0 && typeof evaluateHealthWhatIfLab === 'function') {
+            const probe = evaluateHealthWhatIfLab({ monthId: mId, snap });
+            const firstTwo = (probe?.levers || []).slice(0, 2).map((l) => l.id);
+            firstTwo.forEach((id) => _whatIfState.selectedIds.add(id));
+        }
+        window.renderHealthWhatIfLab?.(mId, snap);
+    };
+
+    window.applyHealthWhatIfSelection = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof applyHealthWhatIfPlan !== 'function') return;
+        const selectedIds = Array.from(_whatIfState.selectedIds);
+        if (selectedIds.length === 0) {
+            if (typeof showToast === 'function') showToast('Marca al menos una acci\u00f3n en el simulador.');
+            return;
+        }
+
+        const mId = _whatIfState.monthId || (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : '');
+        const snap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+        const res = applyHealthWhatIfPlan({ monthId: mId, snap, selectedIds, scope: 'general_year' });
+
+        if (!res || !res.success) {
+            if (typeof showToast === 'function') showToast(res?.reason || 'No fue posible aplicar la selecci\u00f3n.');
+            return;
+        }
+
+        _whatIfState.selectedIds.clear();
+        if (typeof updateDashboard === 'function') updateDashboard();
+        if (typeof renderBudgetView === 'function' && !document.getElementById('budget-modal')?.classList.contains('hidden')) {
+            renderBudgetView();
+        }
+
+        const parts = [];
+        if (res.pausedSubsCount > 0) parts.push(`${res.pausedSubsCount} suscripci\u00f3n(es) en pausa`);
+        if (res.calibratedCatsCount > 0) parts.push(`${res.calibratedCatsCount} tope(s) ajustado(s)`);
+
+        if (res.pendingTransferDraft && typeof window.openOmniModal === 'function') {
+            if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
+            document.getElementById('health-modal')?.classList.add('hidden');
+            const d = res.pendingTransferDraft;
+            window.openOmniModal({
+                mode: 'create',
+                type: 'transfer',
+                account: d.account,
+                toAccount: d.toAccount,
+                amount: d.amount,
+                description: d.description
+            });
+            if (typeof showToast === 'function') {
+                const prefix = parts.length > 0 ? `${parts.join(' \u00b7 ')}. ` : '';
+                showToast(`${prefix}Confirma el abono extra en (+).`);
+            }
+            return;
+        }
+
+        if (parts.length === 0 && res.advisorJumpTarget) {
+            if (res.advisorJumpTarget === 'debt_planner' && typeof window.openDebtPlannerFlow === 'function') {
+                document.getElementById('health-modal')?.classList.add('hidden');
+                window.openDebtPlannerFlow();
+                return;
+            }
+            if (typeof window.jumpFromDiagnosticAction === 'function') {
+                window.jumpFromDiagnosticAction(res.advisorJumpTarget);
+                return;
+            }
+        }
+
+        const freshSnap = typeof computeBalancesUpTo === 'function' && mId ? computeBalancesUpTo(mId) : null;
+        const freshHealth = typeof calculateFinancialHealth === 'function' && mId ? calculateFinancialHealth(mId, freshSnap) : null;
+        if (freshHealth) {
+            const scEl = document.getElementById('health-modal-score');
+            if (scEl) scEl.textContent = freshHealth.isNeutral ? '--' : String(freshHealth.scores.global);
+            const cirEl = document.getElementById('health-modal-circle');
+            if (cirEl && !freshHealth.isNeutral) {
+                cirEl.style.strokeDashoffset = String(263.9 - (263.9 * freshHealth.scores.global / 100));
+            }
+        }
+        window.renderHealthNextBestAction?.(mId, freshSnap);
+
+        if (typeof showToast === 'function') {
+            showToast(parts.length > 0 ? `Aplicado: ${parts.join(' \u00b7 ')}.` : 'Simulaci\u00f3n actualizada.');
+        }
+    };
+
+    window.renderHealthWhatIfLab = (monthId = (typeof getMonthId === 'function' && typeof viewDate !== 'undefined' ? getMonthId(viewDate) : ''), snapOverride = null) => {
+        const hModal = document.getElementById('health-modal');
+        if (!hModal) return;
+        const slot = ensureWhatIfSlot(hModal);
+
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof evaluateHealthWhatIfLab !== 'function') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+        if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('health_what_if_lab')) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        if (_whatIfState.monthId !== monthId) {
+            _whatIfState.monthId = monthId;
+        }
+
+        const sim = evaluateHealthWhatIfLab({
+            monthId,
+            snap: snapOverride,
+            selectedIds: Array.from(_whatIfState.selectedIds)
+        });
+
+        if (!sim || sim.status === 'locked') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        slot.classList.remove('hidden');
+
+        if (sim.status === 'empty' || !Array.isArray(sim.levers) || sim.levers.length === 0) {
+            slot.innerHTML = `
+                <section class="card wif-card is-compact" aria-label="Simulador Qu\u00e9 pasar\u00eda si">
+                    <div class="wif-head">
+                        <div>
+                            <span class="wif-eyebrow">Laboratorio en vivo</span>
+                            <h4>\u00abQu\u00e9 pasar\u00eda si\u00bb</h4>
+                            <small>Cuando registres suscripciones, gastos variables o deudas con tasa, aqu\u00e1 podr\u00e1s encender recortes y abonos para medir y aplicar su impacto.</small>
+                        </div>
+                    </div>
+                </section>
+            `;
+            return;
+        }
+
+        const simBadge = document.getElementById('health-tab-sim-badge');
+        if (simBadge) {
+            simBadge.textContent = String(sim.levers.length);
+            simBadge.classList.toggle('hidden', sim.levers.length === 0);
+        }
+        _whatIfState.isOpen = true;
+
+        const s = sim.summary;
+        const scoreSign = s.scoreDelta > 0 ? '+' : '';
+        const resSign = s.reserveDelta > 0 ? '+' : '';
+
+        const groupsOrder = ['subscriptions', 'categories', 'friction', 'deleveraging'];
+        const groupsHtml = groupsOrder.map((gKey) => {
+            const items = sim.levers.filter((l) => l.group === gKey);
+            if (items.length === 0) return '';
+            const gLabel = items[0].groupLabel || '';
+            const rows = items.map((lv) => {
+                const badgeText = lv.monthlySave > 0
+                    ? `+${fmtMoney(lv.monthlySave)}/mes`
+                    : (lv.lumpAmount > 0 ? `Abono ${fmtMoney(lv.lumpAmount)}` : 'Acelera deuda');
+                return `
+                    <label class="wif-lever-row ${lv.selected ? 'is-on' : ''}">
+                        <input type="checkbox" class="wif-lever-check" data-lever-id="${esc(lv.id)}" ${lv.selected ? 'checked' : ''} />
+                        <div class="wif-lever-copy">
+                            <div class="wif-lever-top">
+                                <span class="wif-lever-title">${esc(lv.title)}</span>
+                                <span class="wif-lever-gain privacy-sensitive">${esc(badgeText)}</span>
+                            </div>
+                            <small>${esc(lv.subtitle)}</small>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+            return `
+                <div class="wif-group">
+                    <span class="wif-group-title">${esc(gLabel)}</span>
+                    <div class="wif-group-list">${rows}</div>
+                </div>
+            `;
+        }).join('');
+
+        let ctaText = 'Selecciona al menos 1 mejora';
+        if (s.selectedCount > 0) {
+            ctaText = s.executableSelectedCount > 0
+                ? `Aplicar selecci\u00f3n (${s.selectedCount})`
+                : 'Abrir herramienta recomendada';
+        }
+
+        slot.innerHTML = `
+            <section class="card wif-card" aria-label="Laboratorio Qu\u00e9 pasar\u00eda si">
+                <div class="wif-head">
+                    <div class="wif-head-copy">
+                        <div class="wif-eyebrow-row">
+                            <span class="wif-eyebrow">Laboratorio \u00abQu\u00e9 pasar\u00eda si\u00bb</span>
+                            <div class="wif-preset-links">
+                                <button type="button" class="wif-link-btn" data-wif-preset="all">Todo</button>
+                                <span>\u00b7</span>
+                                <button type="button" class="wif-link-btn" data-wif-preset="clear">Limpiar</button>
+                            </div>
+                        </div>
+                        <h4>Activa cambios y mide el efecto cruzado</h4>
+                    </div>
+
+                </div>
+
+                <div class="wif-impact-grid">
+                    <div class="wif-impact-cell">
+                        <small>Salud proyectada</small>
+                        <strong>${s.scoreBefore} \u2192 <span class="${s.scoreDelta > 0 ? 'is-pos' : ''}">${s.scoreAfter}</span> ${s.scoreDelta !== 0 ? `<em class="${s.scoreDelta > 0 ? 'is-pos' : ''}">(${scoreSign}${s.scoreDelta})</em>` : ''}</strong>
+                    </div>
+                    <div class="wif-impact-cell">
+                        <small>Caja liberada</small>
+                        <strong class="privacy-sensitive ${s.freedMonthly > 0 ? 'is-pos' : ''}">+${esc(fmtMoney(s.freedMonthly))}<span class="wif-unit">/mes</span></strong>
+                    </div>
+                    <div class="wif-impact-cell">
+                        <small>Fondo reserva</small>
+                        <strong>${String(s.reserveBefore).replace('.', ',')} \u2192 <span class="${s.reserveDelta > 0 ? 'is-pos' : ''}">${String(s.reserveAfter).replace('.', ',')}m</span> ${s.reserveDelta !== 0 ? `<em>(${resSign}${String(s.reserveDelta).replace('.', ',')})</em>` : ''}</strong>
+                    </div>
+                    <div class="wif-impact-cell">
+                        <small>${s.interestSaved > 0 ? 'Inter\u00e9s evitado' : 'Efecto anual'}</small>
+                        <strong class="privacy-sensitive is-pos">${s.interestSaved > 0
+                            ? `${esc(fmtMoney(s.interestSaved))}${s.monthsCut > 0 ? ` (\u2212${s.monthsCut}m)` : ''}`
+                            : `+${esc(fmtMoney(s.freedAnnual))}/a\u00f1o`}</strong>
+                    </div>
+                </div>
+
+                <div class="wif-groups-wrap">${groupsHtml}</div>
+
+                <button type="button" class="btn btn-primary wif-apply-btn" data-lumen-cmd="applyHealthWhatIfSelection" ${s.selectedCount === 0 ? 'disabled style="opacity:0.55;"' : ''}>
+                    ${esc(ctaText)}
+                </button>
+            </section>
+        `;
+    };
+
+    const purgeWhatIfOnLock = () => {
+        _whatIfState.isOpen = false;
+        _whatIfState.selectedIds.clear();
+        const slot = document.getElementById('health-whatif-slot');
+        if (slot) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+        }
+    };
+
+    globalThis.addEventListener?.('lumen:vault-locked', purgeWhatIfOnLock);
+})();
+
+// ============================================================
+// REDISENO SALUD FINANCIERA (r51): 3 PESTANAS + HERO COMPACTO
+// ============================================================
+(() => {
+    'use strict';
+
+    let _activeHealthTab = 'summary';
+
+    const dockInjectedHealthElements = () => {
+        const hModal = document.getElementById('health-modal');
+        if (!hModal) return;
+
+        // 1. Acoplar el boton "Profundizar con Lumi" dentro de la esquina de la tarjeta Hero (buscando en todo el modal)
+        const lumiSlot = document.getElementById('health-hero-lumi-slot');
+        const sheetBody = hModal.querySelector('.sim-sheet-body');
+        if (lumiSlot) {
+            const ctxHealthBtn = hModal.querySelector('#lumi-ctx-btn-health');
+            if (ctxHealthBtn && ctxHealthBtn.parentNode !== lumiSlot) {
+                const oldRow = ctxHealthBtn.closest('.lumi-ctx-trigger-row');
+                ctxHealthBtn.classList.add('health-hero-lumi-pill');
+                ctxHealthBtn.setAttribute('title', 'Profundizar con Lumi');
+                const svg = ctxHealthBtn.querySelector('svg');
+                ctxHealthBtn.innerHTML = `${svg ? svg.outerHTML : ''}<span>Lumi</span>`;
+                lumiSlot.innerHTML = '';
+                lumiSlot.appendChild(ctxHealthBtn);
+                if (oldRow && oldRow !== ctxHealthBtn) oldRow.remove();
+            }
+        }
+        if (lumiSlot && sheetBody) {
+            Array.from(sheetBody.children).forEach((child) => {
+                if (!child || child.classList?.contains('lumen-hero-card') || child.id === 'health-tabs-seg' || child.classList?.contains('health-tab-panel')) {
+                    return;
+                }
+                if (child.id === 'health-nba-pref-card') {
+                    document.getElementById('health-panel-diagnosis')?.appendChild(child);
+                    return;
+                }
+                const txt = String(child.textContent || '').trim();
+                const isLumiCta = /profundizar con lumi|preguntar a lumi|abrir lumi/i.test(txt)
+                    || Boolean(child.querySelector?.('[data-lumen-cmd*="Lumi"], [class*="lumi-entry"], [class*="lumi-ctx"]'));
+                if (isLumiCta) {
+                    const btn = child.tagName === 'BUTTON' ? child : child.querySelector('button');
+                    if (btn) {
+                        btn.classList.add('health-hero-lumi-pill');
+                        btn.setAttribute('title', 'Profundizar con Lumi');
+                        if (/profundizar con lumi/i.test(btn.textContent || '')) {
+                            const svg = btn.querySelector('svg');
+                            btn.innerHTML = `${svg ? svg.outerHTML : ''}<span>Lumi</span>`;
+                        }
+                        lumiSlot.innerHTML = '';
+                        lumiSlot.appendChild(btn);
+                        if (child !== btn) child.remove();
+                    }
+                }
+            });
+        }
+    };
+
+    window.switchHealthModalTab = (tabKey = 'summary') => {
+        const hModal = document.getElementById('health-modal');
+        if (!hModal) return;
+        const safeTab = ['summary', 'diagnosis', 'simulate'].includes(tabKey) ? tabKey : 'summary';
+        _activeHealthTab = safeTab;
+
+        hModal.querySelectorAll('#health-tabs-seg [data-htab]').forEach((btn) => {
+            const isOn = btn.getAttribute('data-htab') === safeTab;
+            btn.classList.toggle('active', isOn);
+            btn.setAttribute('aria-selected', isOn ? 'true' : 'false');
+        });
+
+        document.getElementById('health-panel-summary')?.classList.toggle('hidden', safeTab !== 'summary');
+        document.getElementById('health-panel-diagnosis')?.classList.toggle('hidden', safeTab !== 'diagnosis');
+        document.getElementById('health-panel-simulate')?.classList.toggle('hidden', safeTab !== 'simulate');
+
+        const bodyEl = hModal.querySelector('.sim-sheet-body');
+        if (bodyEl) bodyEl.scrollTop = 0;
+        dockInjectedHealthElements();
+    };
+
+    window.resetHealthModalViewState = (initialTab = 'summary') => {
+        const hModal = document.getElementById('health-modal');
+        const tipBox = document.getElementById('health-tip-box');
+        if (tipBox) {
+            tipBox.classList.add('hidden');
+            delete tipBox.dataset.activePillar;
+        }
+        hModal?.querySelectorAll('.health-pillar-btn.is-active').forEach((b) => b.classList.remove('is-active'));
+        window.switchHealthModalTab(initialTab);
+        setTimeout(dockInjectedHealthElements, 60);
+        setTimeout(dockInjectedHealthElements, 240);
+    };
+
+    const bindHealthRedesignUI = () => {
+        const tabsBar = document.getElementById('health-tabs-seg');
+        if (tabsBar && tabsBar.dataset.htabBound !== '1') {
+            tabsBar.dataset.htabBound = '1';
+            tabsBar.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-htab]');
+                if (!btn) return;
+                window.switchHealthModalTab(btn.getAttribute('data-htab') || 'summary');
+            });
+        }
+
+        const closeTipBtn = document.getElementById('close-health-tip-btn');
+        if (closeTipBtn && closeTipBtn.dataset.bound !== '1') {
+            closeTipBtn.dataset.bound = '1';
+            closeTipBtn.addEventListener('click', () => {
+                const tipBox = document.getElementById('health-tip-box');
+                if (tipBox) {
+                    tipBox.classList.add('hidden');
+                    delete tipBox.dataset.activePillar;
+                }
+                document.querySelectorAll('#health-modal .health-pillar-btn.is-active').forEach((b) => b.classList.remove('is-active'));
+            });
+        }
+
+        const sheetBody = document.querySelector('#health-modal .sim-sheet-body');
+        if (sheetBody && sheetBody.dataset.dockObserved !== '1' && typeof MutationObserver === 'function') {
+            sheetBody.dataset.dockObserved = '1';
+            const obs = new MutationObserver(() => dockInjectedHealthElements());
+            obs.observe(sheetBody, { childList: true });
+        }
+
+        dockInjectedHealthElements();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindHealthRedesignUI);
+    } else {
+        bindHealthRedesignUI();
+    }
+
+    globalThis.addEventListener?.('lumen:vault-locked', () => {
+        _activeHealthTab = 'summary';
+        document.getElementById('health-tab-diag-dot')?.classList.add('hidden');
+        document.getElementById('health-tab-sim-badge')?.classList.add('hidden');
+    });
+})();

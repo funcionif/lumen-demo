@@ -2287,23 +2287,218 @@ window.addEventListener('lumen:vault-locked', () => {
 // MÓDULO 11: GENERADORES DE REPORTES EJECUTIVOS PDF
 // ==========================================
 const basePrintStyles = `
-    @page { size: letter; margin: 10mm 12mm; }
-    #print-report-container { padding: 10mm 12mm !important; box-sizing: border-box !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-    .print-header { border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
-    .print-header h1 { margin: 0; font-size: 18pt; font-weight: 800; color: #111; }
-    .print-header p { margin: 5px 0 0 0; font-size: 10pt; color: #444; }
-    .print-section { margin-bottom: 25px; }
-    .print-section-title { font-size: 12pt; font-weight: 700; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-bottom: 10px; text-transform: uppercase; color: #333; break-after: avoid; page-break-after: avoid; }
-    .print-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-bottom: 15px; }
-    .print-table thead { display: table-header-group; }
-    .print-table tr { break-inside: avoid; page-break-inside: avoid; }
-    .print-table th { background: #f4f6f9; padding: 6px; text-align: left; border-bottom: 2px solid #ccc; font-weight: bold; color: #111; }
-    .print-table td { padding: 6px; border-bottom: 1px solid #eee; color: #222; }
-    .print-table tr:nth-child(even) { background-color: #fafafa; }
-    .print-text-right { text-align: right !important; white-space: nowrap; }
-    .print-positive { color: #059669 !important; font-weight: bold; }
-    .print-negative { color: #dc2626 !important; font-weight: bold; }
-    .print-footer { text-align:center; font-size:8pt; color:#888; margin-top:40px; border-top:1px solid #ddd; padding-top:10px; }
+/* FIX PDF R4 */
+    @page { margin: 11mm 11mm; }
+@media print {
+html, body {
+        width: auto !important;
+        min-width: 0 !important;
+        background: #FFFFFF !important;
+        color: #0B0F19 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    #print-report-container {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+        font-size: 8.2pt !important;
+        line-height: 1.3 !important;
+        color: #0B0F19 !important;
+        font-variant-numeric: tabular-nums lining-nums !important;
+    }
+    .print-header {
+        display: table !important;
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-bottom: 2px solid #0B0F19 !important;
+        padding-bottom: 9px !important;
+        margin-bottom: 12px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+    .print-header > div:first-child {
+        display: table-cell !important;
+        width: 60% !important;
+        vertical-align: middle !important;
+        padding-right: 10px !important;
+        box-sizing: border-box !important;
+    }
+    .print-header > .print-meta {
+        display: table-cell !important;
+        width: 40% !important;
+        vertical-align: middle !important;
+        text-align: right !important;
+        font-size: 7.8pt !important;
+        line-height: 1.35 !important;
+        color: #334155 !important;
+        box-sizing: border-box !important;
+    }
+    .print-header h1 { margin: 0 !important; font-size: 18pt !important; font-weight: 800 !important; color: #0B0F19 !important; }
+    .print-header p { margin: 0 0 2px 0 !important; font-size: 7.8pt !important; color: #334155 !important; }
+    .print-kpi-grid {
+        display: table !important;
+        width: calc(100% + 10px) !important;
+        table-layout: fixed !important;
+        border-collapse: separate !important;
+        border-spacing: 5px 0 !important;
+        margin: 0 -5px 13px -5px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+    .print-kpi-box {
+        display: table-cell !important;
+        width: 25% !important;
+        vertical-align: top !important;
+        padding: 7px 6px !important;
+        background: #F8FAFC !important;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 7px !important;
+        box-sizing: border-box !important;
+    }
+    .print-kpi-box small {
+        display: block !important;
+        font-size: 6.1pt !important;
+        line-height: 1.2 !important;
+        color: #475569 !important;
+        text-transform: uppercase !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.2px !important;
+        margin-bottom: 3px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    .print-kpi-box strong {
+        display: block !important;
+        font-size: 8.6pt !important;
+        line-height: 1.2 !important;
+        font-weight: 800 !important;
+        color: #0F172A !important;
+        white-space: nowrap !important;
+    }
+    .print-section { margin-bottom: 14px !important; }
+    .print-section-title {
+        font-size: 9pt !important;
+        font-weight: 800 !important;
+        border-bottom: 1px solid #0B0F19 !important;
+        padding-bottom: 3px !important;
+        margin-bottom: 7px !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.35px !important;
+        color: #0F172A !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+    }
+    .print-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: separate !important; border-spacing: 0 !important;
+        font-size: 7.8pt !important;
+        line-height: 1.26 !important;
+        margin-bottom: 12px !important;
+    }
+    .print-table thead { display: table-row-group !important; }
+    .print-table tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+    .print-table th {
+        background: #0F172A !important;
+        color: #FFFFFF !important;
+        padding: 5px 6px !important;
+        text-align: left;
+        font-weight: 700 !important;
+        font-size: 6.6pt !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.25px !important;
+        box-sizing: border-box !important;
+    }
+    .print-table td {
+        padding: 4.5px 6px !important;
+        border-bottom: 1px solid #E2E8F0 !important;
+        color: #1E293B !important;
+        vertical-align: top !important;
+        overflow-wrap: break-word !important;
+        word-wrap: break-word !important;
+        box-sizing: border-box !important;
+    }
+    .print-table tr:nth-child(even) td { background-color: #F8FAFC !important; }
+    .print-table-accounts { font-size: 8pt !important; }
+    .print-table-accounts th:nth-child(1), .print-table-accounts td:nth-child(1) { width: 48% !important; }
+    .print-table-accounts th:nth-child(2), .print-table-accounts td:nth-child(2) { width: 24% !important; }
+    .print-table-accounts th:nth-child(3), .print-table-accounts td:nth-child(3) { width: 28% !important; text-align: right !important; white-space: nowrap !important; }
+    .print-table-txs { font-size: 7.2pt !important; }
+    .print-table-txs th, .print-table-txs td { padding: 3.8px 5px !important; }
+    .print-table-txs th:nth-child(1), .print-table-txs td:nth-child(1) { width: 11% !important; white-space: nowrap !important; }
+    .print-table-txs th:nth-child(2), .print-table-txs td:nth-child(2) { width: 32% !important; word-break: break-word !important; }
+    .print-table-txs th:nth-child(3), .print-table-txs td:nth-child(3) { width: 18% !important; }
+    .print-table-txs th:nth-child(4), .print-table-txs td:nth-child(4) { width: 21% !important; }
+    .print-table-txs th:nth-child(5), .print-table-txs td:nth-child(5) { width: 18% !important; text-align: right !important; white-space: nowrap !important; }
+    .print-text-right { text-align: right !important; white-space: nowrap !important; }
+    .print-text-center { text-align: center !important; }
+    .print-positive, .print-table td.print-positive, .print-kpi-box strong.print-positive { color: #047857 !important; font-weight: 700 !important; }
+    .print-negative, .print-table td.print-negative, .print-kpi-box strong.print-negative { color: #B91C1C !important; font-weight: 700 !important; }
+    .print-kpi-box strong.print-positive, .print-kpi-box strong.print-negative { font-weight: 800 !important; }
+    .print-footer {
+        text-align: center !important;
+        font-size: 7pt !important;
+        color: #64748B !important;
+        margin-top: 18px !important;
+        border-top: 1px solid #CBD5E1 !important;
+        padding-top: 8px !important;
+        break-inside: avoid !important;
+    }
+
+ /* FIX PDF R3 */
+ #print-report-container,
+ .print-section,
+ .print-table,
+ .print-table tbody,
+ .print-table tr {
+     overflow: visible !important;
+ }
+ .print-table {
+     border-collapse: separate !important;
+     border-spacing: 0 !important;
+ }
+ .print-table thead {
+     display: table-row-group !important;
+     break-inside: avoid !important;
+     page-break-inside: avoid !important;
+ }
+ .print-table th,
+ .print-table td {
+     background-clip: padding-box !important;
+ }
+ .print-table tbody tr:last-child td {
+     border-bottom: 1.5px solid #0F172A !important;
+ }
+}
+
+/* FIX PDF R5 */
+@media print {
+ .print-kpi-grid {
+     width: 100% !important;
+     margin: 0 0 13px 0 !important;
+     border-spacing: 4px 0 !important;
+ }
+ .print-header > .print-meta {
+     padding-right: 2px !important;
+     overflow-wrap: break-word !important;
+ }
+ @supports not (-webkit-touch-callout: none) {
+     #print-report-container {
+         padding: 5mm 7mm !important;
+         box-sizing: border-box !important;
+     }
+ }
+}
 `;
 
 let pdfPrivacyRestoreState = { active: false, safetyTimer: null };
@@ -2343,9 +2538,10 @@ const preparePrivacyModeForPdf = () => {
     }
 };
 
-['btn-generate-pdf-report', 'btn-print-liquidation-report', 'btn-print-pdf-report'].forEach(btnId => {
+['btn-generate-pdf-report', 'btn-print-liquidation-report'].forEach(btnId => {
     document.getElementById(btnId)?.addEventListener('click', preparePrivacyModeForPdf, true);
 });
+window._lumenPreparePrivacyForPdf = preparePrivacyModeForPdf;
 
 const triggerSafePdfPrint = (htmlContent) => {
     const rc = document.getElementById('print-report-container');
@@ -2445,7 +2641,7 @@ document.getElementById('btn-generate-pdf-report')?.addEventListener('click', ()
                 <tbody>${txHtml.length > 0 ? txHtml : '<tr><td colspan="5" style="text-align:center;">Sin movimientos este mes</td></tr>'}</tbody>
             </table>
         </div>
-        <div class="print-footer">Documento informativo generado localmente sin conexión a servidores. Lumen (Función IF) v2.3.0.</div>`;
+        <div class="print-footer">Documento informativo generado localmente sin conexión a servidores. Lumen (Función IF).</div>`;
     invokeSafeWindowPrint();
 });
 
@@ -2824,7 +3020,21 @@ window.generateExecutivePdfReport = () => {
     if (!printBox) return;
 
     const viewMonthId = getMonthId(viewDate);
-    const periodTitle = formatMonthName(viewDate);
+    const rawPeriodTitle = formatMonthName(viewDate);
+    const periodTitle = String(rawPeriodTitle || '').trim().replace(/^./, c => c.toUpperCase());
+    const fmtPdfShortDate = (tx) => {
+        try {
+            if (typeof getTxEffectiveDateObj === 'function') {
+                const d = getTxEffectiveDateObj(tx, currentDate);
+                if (d instanceof Date && !Number.isNaN(d.getTime())) {
+                    const ms = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+                    return `${String(d.getDate()).padStart(2, '0')} ${ms[d.getMonth()]}`;
+                }
+            }
+        } catch (_) {}
+        const raw = String(tx?.date || '').split(',')[0].replace(/\./g, '').replace(/\s+de\s+/i, ' ').trim();
+        return raw || '-';
+    };
     const snap = computeBalancesUpTo(viewMonthId);
     const flow = getMonthlyFlow(viewMonthId, false);
     const esc = window.escapeHtml || ((s) => String(s ?? ''));
@@ -2874,7 +3084,7 @@ window.generateExecutivePdfReport = () => {
                 ? `${esc(stripLeadingEmoji(getAccountObj(t.account).name))} → ${esc(stripLeadingEmoji(getAccountObj(t.toAccount).name))}`
                 : esc(stripLeadingEmoji(getAccountObj(t.account).name));
             return `<tr>
-                <td>${esc(t.date || '')}</td>
+                <td>${esc(fmtPdfShortDate(t))}</td>
                 <td>${esc(stripLeadingEmoji(t.description))}${tagsStr}</td>
                 <td>${catStr}</td>
                 <td>${accStr}</td>
@@ -2885,16 +3095,27 @@ window.generateExecutivePdfReport = () => {
     printBox.innerHTML = `
         <style>${basePrintStyles}</style>
         <div class="print-header">
-            <div class="print-brand">
-                <div class="print-brand-icon">IF</div>
-                <div>
-                    <h1>Lumen</h1>
-                    <span>Estado de Cuenta Mensual • Local-First</span>
+            <div>
+                <div style="display:inline-flex; align-items:center; gap:8px; margin-bottom:4px;">
+                    <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0; display:block;" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="lumenPdfExecGrad" gradientUnits="userSpaceOnUse" x1="28" y1="16" x2="82" y2="84">
+                                <stop offset="0%" stop-color="#00C49F"/>
+                                <stop offset="50%" stop-color="#0033AA"/>
+                                <stop offset="100%" stop-color="#00C49F"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#lumenPdfExecGrad)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <strong style="font-family:'Montserrat',sans-serif; font-size:21pt; font-weight:800; letter-spacing:-0.8px; color:#0B0F19; line-height:1;">Lumen</strong>
+                </div>
+                <div style="font-family:'Montserrat',sans-serif; font-size:8.2pt; font-weight:800; letter-spacing:0.35px; color:#0f172a; text-transform:uppercase;">
+                    ESTADO DE CUENTA MENSUAL <small style="font-size:7.6pt; font-weight:600; color:#64748b; text-transform:none; letter-spacing:0;">· por Función IF</small>
                 </div>
             </div>
             <div class="print-meta">
                 <p>Titular: <strong>${esc(userName)}</strong></p>
-                <p>Periodo: <strong style="text-transform:capitalize;">${esc(periodTitle)}</strong></p>
+                <p>Periodo: <strong>${esc(periodTitle)}</strong></p>
                 <p>Generado: <strong>${esc(todayStr)}</strong></p>
             </div>
         </div>
@@ -2920,7 +3141,7 @@ window.generateExecutivePdfReport = () => {
 
         <div class="print-section">
             <div class="print-section-title">Resumen de Cuentas y Obligaciones</div>
-            <table class="print-table">
+            <table class="print-table print-table-accounts">
                 <thead><tr><th>Cuenta / Producto</th><th>Tipo</th><th class="print-text-right">Saldo al Corte</th></tr></thead>
                 <tbody>${accountsRows || '<tr><td colspan="3" class="print-text-center">Sin saldos registrados.</td></tr>'}</tbody>
             </table>
@@ -2928,14 +3149,14 @@ window.generateExecutivePdfReport = () => {
 
         <div class="print-section">
             <div class="print-section-title">Detalle de Movimientos (${monthTxs.length})</div>
-            <table class="print-table">
+            <table class="print-table print-table-txs">
                 <thead><tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Cuenta</th><th class="print-text-right">Monto</th></tr></thead>
                 <tbody>${txRows}</tbody>
             </table>
         </div>
 
         <div class="print-footer">
-            Documento informativo generado localmente sin conexión a servidores. Lumen (Función IF) v2.3.0.
+            Documento informativo generado localmente sin conexión a servidores. Lumen (Función IF).
         </div>
     `;
 
@@ -2943,7 +3164,12 @@ window.generateExecutivePdfReport = () => {
 };
 
 document.getElementById('btn-print-pdf-report')?.addEventListener('click', () => {
-    generateExecutivePdfReport();
+    if (typeof window.openExecutivePdfPreviewModal === 'function') {
+        window.openExecutivePdfPreviewModal();
+    } else {
+        window._lumenPreparePrivacyForPdf?.();
+        generateExecutivePdfReport();
+    }
 });
 
 // ==========================================
@@ -4738,3 +4964,160 @@ if (document.readyState === 'loading') {
 }
 setTimeout(_ensureSmartAdvisorsReady, 500);
 window.addEventListener('lumen:mode-changed', _ensureSmartAdvisorsReady);
+/* === BLOQUE 3B: VISTA PREVIA ILUSTRATIVA INFORME PDF === */
+(() => {
+    'use strict';
+
+    const esc = (s) => (window.escapeHtml
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const buildExecutivePdfOutline = (monthId, dataObj = null) => {
+        const data = dataObj || (typeof financeData !== 'undefined' ? financeData : null);
+        const txs = Array.isArray(data?.transactions) ? data.transactions : [];
+        const accs = Array.isArray(data?.customAccounts) ? data.customAccounts : [];
+        const getMId = typeof getTxMonthId === 'function' ? getTxMonthId : (t) => String(t?.monthId || '');
+        const closedFn = typeof isTxClosed === 'function' ? isTxClosed : (t) => t?.status !== 'pending';
+
+        const monthTxs = txs.filter((t) => t && !t.isDeleted && !(t.isSharedTrip && t.paidBy === 'companion') && getMId(t) === monthId && closedFn(t));
+        const activeAccounts = accs.filter((a) => a && !a.isArchived && !String(a.id || '').startsWith('CxC_'));
+        const activeExpCats = (Array.isArray(data?.categories?.expense) ? data.categories.expense : []).filter((c) => c && !c.isArchived);
+
+        return {
+            monthId: String(monthId || ''),
+            txCount: monthTxs.length,
+            accountsCount: activeAccounts.length,
+            categoriesCount: activeExpCats.length,
+            sections: [
+                { num: '1', title: 'Resumen ejecutivo del periodo', desc: 'Entradas, salidas, balance neto y patrimonio al corte.' },
+                { num: '2', title: 'Saldos por cuenta y obligaciones', desc: `${activeAccounts.length} ${activeAccounts.length === 1 ? 'cuenta activa' : 'cuentas activas'} (liquidez, tarjetas y préstamos).` },
+                { num: '3', title: 'Desglose de gastos y presupuesto', desc: `Categorías con gasto real y avance frente a tus topes (${activeExpCats.length} activas).` },
+                { num: '4', title: 'Detalle de movimientos confirmados', desc: `${monthTxs.length} ${monthTxs.length === 1 ? 'movimiento cerrado' : 'movimientos cerrados'} del periodo visible.` }
+            ]
+        };
+    };
+
+    window.openExecutivePdfPreviewModal = () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return;
+        const refDate = (typeof viewDate !== 'undefined' && viewDate instanceof Date) ? viewDate : new Date();
+        const monthId = typeof getMonthId === 'function'
+            ? getMonthId(refDate)
+            : `${refDate.getFullYear()}-${String(refDate.getMonth() + 1).padStart(2, '0')}`;
+        const periodLabel = typeof formatMonthName === 'function'
+            ? formatMonthName(refDate)
+            : monthId;
+
+        const outline = buildExecutivePdfOutline(monthId);
+        const snap = typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(monthId) : { netWorth: 0 };
+        const flow = typeof getMonthlyFlow === 'function' ? getMonthlyFlow(monthId, false) : { inc: 0, exp: 0, net: 0 };
+        const fmt = (v) => (typeof formatMoney === 'function' ? formatMoney(v) : `$ ${Math.round(v || 0).toLocaleString('es-CO')}`);
+
+        let modalEl = document.getElementById('executive-pdf-preview-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'executive-pdf-preview-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.style.zIndex = '2350';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.setAttribute('aria-labelledby', 'pdf-preview-modal-title');
+            document.body.appendChild(modalEl);
+        }
+
+        const sectionsHtml = outline.sections.map((s) => `
+            <div class="pdf-outline-row">
+                <span class="pdf-outline-num">${esc(s.num)}</span>
+                <div style="min-width:0; flex:1;">
+                    <strong>${esc(s.title)}</strong>
+                    <small>${esc(s.desc)}</small>
+                </div>
+            </div>
+        `).join('');
+
+        modalEl.innerHTML = `
+            <div class="modal-content sim-modal-shell" style="max-width:460px;">
+                <div class="sim-sheet-head">
+                    <div class="sim-sheet-head-copy">
+                        <h3 id="pdf-preview-modal-title">Informe Ejecutivo PDF</h3>
+                        <small>${esc(String(periodLabel || "").trim().replace(/^./, c => c.toUpperCase()))} · Generación 100% local en formato Carta/A4</small>
+                    </div>
+                    <button type="button" id="close-pdf-preview-modal" class="sim-close-x" aria-label="Cerrar">✕</button>
+                </div>
+
+                <div class="sim-sheet-body" style="gap:12px;">
+                    <div class="pdf-mock-sheet" aria-label="Vista ilustrativa del documento PDF">
+                        <div class="pdf-mock-header">
+                            <div>
+                                <span class="pdf-mock-brand">LUMEN · INFORME EJECUTIVO</span>
+                                <strong class="pdf-mock-period">${esc(String(periodLabel || "").trim().replace(/^./, c => c.toUpperCase()))}</strong>
+                            </div>
+                            <span class="pdf-mock-badge is-static">Muestra</span>
+                        </div>
+                        <div class="pdf-mock-kpis">
+                            <div class="pdf-mock-kpi">
+                                <small>Entradas</small>
+                                <strong class="positive privacy-sensitive">${esc(fmt(flow.inc))}</strong>
+                            </div>
+                            <div class="pdf-mock-kpi">
+                                <small>Salidas</small>
+                                <strong class="negative privacy-sensitive">${esc(fmt(flow.exp))}</strong>
+                            </div>
+                            <div class="pdf-mock-kpi">
+                                <small>Patrimonio</small>
+                                <strong class="privacy-sensitive">${esc(fmt(snap.netWorth))}</strong>
+                            </div>
+                        </div>
+                        <div class="pdf-mock-bars" aria-hidden="true">
+                            <span style="width:82%;"></span>
+                            <span style="width:64%;"></span>
+                            <span style="width:48%;"></span>
+                        </div>
+                    </div>
+
+                    <div class="pdf-outline-card">
+                        <span class="pdf-outline-kicker">Qué incluye tu documento</span>
+                        <div class="pdf-outline-list">${sectionsHtml}</div>
+                    </div>
+
+                    <div class="lumen-inline-guide-tip" style="margin:0;">
+                        <strong>Privacidad y guardado:</strong> el PDF se construye en tu dispositivo sin subir datos. Si usas Modo Privacidad, Lumen muestra las cifras solo durante la exportación y lo vuelve a activar al terminar. En el diálogo de impresión elige <b>Guardar como PDF</b>.
+                    </div>
+
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" id="btn-cancel-exec-pdf-preview" class="btn btn-secondary" style="min-height:42px; padding:0 14px; font-size:0.7812rem;">Volver</button>
+                        <button type="button" id="btn-confirm-exec-pdf-print" class="btn btn-primary" style="flex:1; min-height:42px; font-size:0.8125rem;">Generar / Guardar PDF</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const closePreview = () => modalEl.classList.add('hidden');
+        modalEl.querySelector('#close-pdf-preview-modal')?.addEventListener('click', closePreview);
+        modalEl.querySelector('#btn-cancel-exec-pdf-preview')?.addEventListener('click', closePreview);
+        modalEl.querySelector('#btn-confirm-exec-pdf-print')?.addEventListener('click', () => {
+            closePreview();
+            window._lumenPreparePrivacyForPdf?.();
+            window.generateExecutivePdfReport?.();
+        });
+        if (modalEl.dataset.bgBound !== '1') {
+            modalEl.dataset.bgBound = '1';
+            modalEl.addEventListener('click', (ev) => { if (ev.target === modalEl) closePreview(); });
+        }
+
+        modalEl.classList.remove('hidden');
+    };
+
+    window.addEventListener?.('lumen:vault-locked', () => {
+        document.getElementById('executive-pdf-preview-modal')?.remove();
+    });
+
+    globalThis.LumenPdfPreviewHelper = Object.freeze({
+        buildExecutivePdfOutline,
+        openExecutivePdfPreviewModal: window.openExecutivePdfPreviewModal
+    });
+})();
+/* FIX PDF R4 VAULT CLEAR */
+window.addEventListener?.('lumen:vault-locked', () => {
+    const rc = document.getElementById('print-report-container');
+    if (rc) rc.innerHTML = '';
+});

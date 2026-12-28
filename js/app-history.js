@@ -1284,6 +1284,12 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
         });
     }
 
+    if (window.LumenHistoryAmountFilter?.isActive?.()) {
+        filteredTxs = window.LumenHistoryAmountFilter.applyToTransactions(filteredTxs);
+    }
+    if (window.LumenHousehold?.isScopeFilterActive?.()) {
+        filteredTxs = window.LumenHousehold.applyScopeFilterToTransactions(filteredTxs);
+    }
     if (typeof renderHistoryTagsUI === 'function') {
         renderHistoryTagsUI(monthId, filteredTxs);
     }
@@ -3899,3 +3905,198 @@ globalThis.LumenAppHistory = Object.freeze({
     setBatchSelectMode,
     getBatchState: () => ({ isBatchSelectMode, selectedBatchIds })
 });
+/* === BLOQUE 3B: FILTRO POR RANGO DE MONTO EN MOVIMIENTOS === */
+(() => {
+    'use strict';
+
+    const PRESETS = Object.freeze({
+        lte50k:   Object.freeze({ min: null, max: 50000,   label: '≤ $ 50k' }),
+        '50k_200k': Object.freeze({ min: 50000, max: 200000, label: '$ 50k–$ 200k' }),
+        gt200k:   Object.freeze({ min: 200000, max: null,  label: '> $ 200k' }),
+        gt1m:     Object.freeze({ min: 1000000, max: null, label: '> $ 1M' })
+    });
+
+    const state = {
+        min: null,
+        max: null,
+        presetKey: '',
+        panelOpen: false
+    };
+
+    const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
+
+    const parseAmountFilterVal = (raw) => {
+        if (raw === null || raw === undefined) return null;
+        const txt = String(raw).trim();
+        if (!txt) return null;
+        let num = NaN;
+        if (typeof parseMoneyInput === 'function') {
+            num = parseMoneyInput(txt);
+        } else {
+            const clean = txt.replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.');
+            num = parseFloat(clean);
+        }
+        if (!Number.isFinite(num) || num < 0) return null;
+        return r2(num);
+    };
+
+    const getEffectiveTxAmount = (tx) => {
+        if (!tx || typeof tx !== 'object') return 0;
+        const base = tx.status === 'pending' ? (tx.budgetedAmount || tx.amount) : tx.amount;
+        return Math.max(0, r2(Number(base) || 0));
+    };
+
+    const matchesAmountRange = (tx, range = state) => {
+        const minV = (range && Number.isFinite(range.min)) ? range.min : null;
+        const maxV = (range && Number.isFinite(range.max)) ? range.max : null;
+        if (minV === null && maxV === null) return true;
+        const amt = getEffectiveTxAmount(tx);
+        if (minV !== null && amt < minV - 0.001) return false;
+        if (maxV !== null && amt > maxV + 0.001) return false;
+        return true;
+    };
+
+    const isActive = () => (state.min !== null || state.max !== null);
+
+    const applyToTransactions = (txList, rangeOverride = null) => {
+        if (!Array.isArray(txList)) return [];
+        const rng = rangeOverride || state;
+        const hasMin = rng && Number.isFinite(rng.min);
+        const hasMax = rng && Number.isFinite(rng.max);
+        if (!hasMin && !hasMax) return txList;
+        return txList.filter((t) => matchesAmountRange(t, rng));
+    };
+
+    const formatCompactShort = (v) => {
+        if (typeof formatCompact === 'function') return formatCompact(v);
+        if (v >= 1000000) return `$ ${r2(v / 1000000)}M`;
+        if (v >= 1000) return `$ ${Math.round(v / 1000)}k`;
+        return `$ ${Math.round(v)}`;
+    };
+
+    const buildToggleLabel = () => {
+        if (!isActive()) return 'Rango $';
+        if (state.presetKey && PRESETS[state.presetKey]) return PRESETS[state.presetKey].label;
+        if (state.min !== null && state.max !== null) return `${formatCompactShort(state.min)} – ${formatCompactShort(state.max)}`;
+        if (state.min !== null) return `≥ ${formatCompactShort(state.min)}`;
+        return `≤ ${formatCompactShort(state.max)}`;
+    };
+
+    const syncAmountFilterUI = () => {
+        if (typeof document === 'undefined') return;
+        const toggleBtn = document.getElementById('btn-toggle-amount-filter');
+        const panel = document.getElementById('history-amount-filter-panel');
+        if (toggleBtn) {
+            toggleBtn.textContent = buildToggleLabel();
+            toggleBtn.classList.toggle('active', isActive() || state.panelOpen);
+            toggleBtn.setAttribute('aria-expanded', state.panelOpen ? 'true' : 'false');
+        }
+        if (panel) {
+            panel.classList.toggle('hidden', !state.panelOpen);
+            panel.querySelectorAll('.history-amt-chip[data-amt-preset]').forEach((b) => {
+                b.classList.toggle('is-active', Boolean(state.presetKey) && b.getAttribute('data-amt-preset') === state.presetKey);
+            });
+        }
+    };
+
+    const setRange = ({ min = null, max = null, presetKey = '' } = {}, refresh = true) => {
+        let nextMin = Number.isFinite(min) ? r2(min) : null;
+        let nextMax = Number.isFinite(max) ? r2(max) : null;
+        if (nextMin !== null && nextMax !== null && nextMin > nextMax) {
+            const tmp = nextMin;
+            nextMin = nextMax;
+            nextMax = tmp;
+        }
+        state.min = nextMin;
+        state.max = nextMax;
+        state.presetKey = presetKey || '';
+        syncAmountFilterUI();
+        if (refresh && typeof updateDashboard === 'function') updateDashboard();
+    };
+
+    const reset = (refresh = true) => {
+        state.min = null;
+        state.max = null;
+        state.presetKey = '';
+        if (typeof document !== 'undefined') {
+            const minInp = document.getElementById('history-amt-min');
+            const maxInp = document.getElementById('history-amt-max');
+            if (minInp) minInp.value = '';
+            if (maxInp) maxInp.value = '';
+        }
+        syncAmountFilterUI();
+        if (refresh && typeof updateDashboard === 'function') updateDashboard();
+    };
+
+    const bindAmountFilterEvents = () => {
+        if (typeof document === 'undefined') return;
+        const toggleBtn = document.getElementById('btn-toggle-amount-filter');
+        const panel = document.getElementById('history-amount-filter-panel');
+        if (!toggleBtn || !panel || panel.dataset.amtBound === '1') return;
+        panel.dataset.amtBound = '1';
+
+        toggleBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.panelOpen = !state.panelOpen;
+            syncAmountFilterUI();
+        });
+
+        let inputDebounce = null;
+        const syncInputsToState = () => {
+            const minV = parseAmountFilterVal(document.getElementById('history-amt-min')?.value || '');
+            const maxV = parseAmountFilterVal(document.getElementById('history-amt-max')?.value || '');
+            setRange({ min: minV, max: maxV, presetKey: '' }, true);
+        };
+
+        ['history-amt-min', 'history-amt-max'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', () => {
+                clearTimeout(inputDebounce);
+                inputDebounce = setTimeout(syncInputsToState, 180);
+            });
+        });
+
+        panel.addEventListener('click', (ev) => {
+            const chip = ev.target.closest('.history-amt-chip[data-amt-preset]');
+            if (chip) {
+                const key = chip.getAttribute('data-amt-preset') || '';
+                const preset = PRESETS[key];
+                if (!preset) return;
+                if (state.presetKey === key) {
+                    reset(true);
+                    return;
+                }
+                const minInp = document.getElementById('history-amt-min');
+                const maxInp = document.getElementById('history-amt-max');
+                const fmtInp = (v) => (v === null ? '' : (typeof formatNumberInput === 'function' ? formatNumberInput(v) : String(v)));
+                if (minInp) minInp.value = fmtInp(preset.min);
+                if (maxInp) maxInp.value = fmtInp(preset.max);
+                setRange({ min: preset.min, max: preset.max, presetKey: key }, true);
+                return;
+            }
+            if (ev.target.closest('#btn-clear-amount-filter')) {
+                reset(true);
+            }
+        });
+
+        window.addEventListener('lumen:vault-locked', () => {
+            state.panelOpen = false;
+            reset(false);
+        });
+    };
+
+    globalThis.LumenHistoryAmountFilter = Object.freeze({
+        PRESETS,
+        parseAmountFilterVal,
+        matchesAmountRange,
+        applyToTransactions,
+        isActive,
+        getState: () => ({ ...state }),
+        setRange,
+        reset
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAmountFilterEvents, { once: true });
+        else bindAmountFilterEvents();
+    }
+})();

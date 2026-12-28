@@ -3373,3 +3373,85 @@ globalThis.LumenViewAhorro = Object.freeze({
     checkAutoMonthlyWelcomeRecap,
     initMonthlyRecapEntryPoints
 });
+/* === BLOQUE 1C: INICIADORES RAPIDOS DE BOLSILLOS === */
+(() => {
+    'use strict';
+
+    const LUMEN_POCKET_PRESETS = Object.freeze([
+        Object.freeze({ id: 'emergency', label: 'Fondo de respaldo', icon: 'shield', monthsAhead: 12 }),
+        Object.freeze({ id: 'travel', label: 'Viaje', icon: 'plane', monthsAhead: 6 }),
+        Object.freeze({ id: 'study', label: 'Estudio', icon: 'book-open', monthsAhead: 12 }),
+        Object.freeze({ id: 'home', label: 'Vivienda / Hogar', icon: 'home', monthsAhead: 24 }),
+        Object.freeze({ id: 'gear', label: 'Renovación / Equipo', icon: 'layers', monthsAhead: 6 })
+    ]);
+
+    const computePresetTargetDateIso = (monthsAhead = 6, baseDate = null) => {
+        const base = baseDate instanceof Date && !Number.isNaN(baseDate.getTime()) ? baseDate : new Date();
+        const mAdd = Math.max(1, parseInt(monthsAhead, 10) || 6);
+        const dt = new Date(base.getFullYear(), base.getMonth() + mAdd, Math.min(28, base.getDate()));
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
+    const mountPocketPresetsStrip = () => {
+        const strip = document.getElementById('new-pocket-presets-strip');
+        if (!strip || strip.dataset.presetsMounted === '1') return;
+        strip.dataset.presetsMounted = '1';
+
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+        const escA = window.escapeAttr || esc;
+        const iconFn = (k) => (typeof window.renderIcon === 'function' ? window.renderIcon(k, 13) : '');
+
+        strip.innerHTML = LUMEN_POCKET_PRESETS.map((p) => `
+            <button type="button" class="pocket-preset-chip" data-pocket-preset="${escA(p.id)}">
+                <span aria-hidden="true">${iconFn(p.icon)}</span>
+                <span>${esc(p.label)}</span>
+            </button>
+        `).join('');
+
+        strip.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('.pocket-preset-chip[data-pocket-preset]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-pocket-preset');
+            const preset = LUMEN_POCKET_PRESETS.find((x) => x.id === id);
+            if (!preset) return;
+
+            strip.querySelectorAll('.pocket-preset-chip').forEach((c) => c.classList.toggle('is-active', c === btn));
+
+            const nameInp = document.getElementById('new-pocket-name');
+            const dateInp = document.getElementById('new-pocket-date');
+            const goalInp = document.getElementById('new-pocket-goal');
+            if (nameInp) {
+                nameInp.value = preset.label;
+                nameInp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (typeof window.mountLumenIconPicker === 'function') {
+                window.mountLumenIconPicker('new-pocket-icon-picker', 'new-pocket-icon', preset.icon);
+            } else {
+                const iconHidden = document.getElementById('new-pocket-icon');
+                if (iconHidden) iconHidden.value = preset.icon;
+            }
+            if (dateInp && !dateInp.value) {
+                dateInp.value = computePresetTargetDateIso(preset.monthsAhead, typeof currentDate !== 'undefined' ? currentDate : new Date());
+                dateInp.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            goalInp?.focus();
+        });
+
+        document.getElementById('add-pocket-form')?.addEventListener('reset', () => {
+            strip.querySelectorAll('.pocket-preset-chip.is-active').forEach((c) => c.classList.remove('is-active'));
+        });
+    };
+
+    globalThis.LumenPocketPresetsHelper = Object.freeze({
+        LUMEN_POCKET_PRESETS,
+        computePresetTargetDateIso
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPocketPresetsStrip, { once: true });
+        else mountPocketPresetsStrip();
+    }
+})();

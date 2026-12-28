@@ -6445,11 +6445,34 @@ const runUnifiedTxAutoPredict = (sourceEl) => {
     const merchRaw = (document.getElementById('trans-merchant')?.value || '').trim();
     let bestCat = null, bestAcc = null;
 
-    if (merchRaw.length >= 2 && typeof predictTxDefaultsFromMerchant === 'function') {
+    if (typeof globalThis.LumenRules?.evaluateRulesForDraft === 'function' && (merchRaw.length >= 2 || descRaw.length >= 2)) {
+        const ruleHit = globalThis.LumenRules.evaluateRulesForDraft({
+            type: currentType,
+            merchant: merchRaw,
+            description: descRaw
+        });
+        if (ruleHit && ruleHit.matched) {
+            if (ruleHit.category) bestCat = `${ruleHit.category}::${ruleHit.subcategory || 'General'}`;
+            if (ruleHit.accountId) bestAcc = ruleHit.accountId;
+            if (ruleHit.tag) {
+                const tagInp = document.getElementById('trans-tags');
+                if (tagInp) {
+                    const curTags = String(tagInp.value || '').trim();
+                    const tagToken = `#${ruleHit.tag}`;
+                    if (!curTags.toLowerCase().includes(tagToken.toLowerCase())) {
+                        tagInp.value = curTags ? `${curTags} ${tagToken}` : tagToken;
+                        tagInp.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                }
+            }
+        }
+    }
+
+    if ((!bestCat || !bestAcc) && merchRaw.length >= 2 && typeof predictTxDefaultsFromMerchant === 'function') {
         const pred = predictTxDefaultsFromMerchant(merchRaw, currentType);
         if (pred) {
-            if (pred.category) bestCat = `${pred.category}::${pred.subcategory || 'General'}`;
-            if (pred.account) bestAcc = pred.account;
+            if (!bestCat && pred.category) bestCat = `${pred.category}::${pred.subcategory || 'General'}`;
+            if (!bestAcc && pred.account) bestAcc = pred.account;
         }
     }
 

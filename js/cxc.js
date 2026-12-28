@@ -1045,3 +1045,405 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
     Object.assign(globalThis, api);
     globalThis.LumenCxC = api;
 })();
+/* === BLOQUE 4: MOTOR PURO PRESTAMOS RAPIDOS (ME DEBEN | LE DEBO) === */
+(() => {
+    'use strict';
+
+    const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
+    const isLocked = () => Boolean(globalThis.LumenSecurity?.isVaultLocked?.());
+
+    const sanitizePersonName = (raw) => String(raw ?? '')
+        .replace(/[<>]/g, '')
+        .replace(/::/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 48);
+
+    const sanitizeNote = (raw) => String(raw ?? '')
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+
+    const buildSlug = (name) => sanitizePersonName(name)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9\s_-]/g, '')
+        .trim()
+        .replace(/\s+/g, '_')
+        .slice(0, 36) || 'Persona';
+
+    const buildQuickLoanAccountId = (direction, personName) => {
+        const slug = buildSlug(personName);
+        return direction === 'borrowed' ? `InformalDebt_${slug}` : `CxC_${slug}`;
+    };
+
+    const stripPrefixName = (rawName) => String(rawName || '')
+        .replace(/^(?:Me\s+debe:|Le\s+debo:)\s*/i, '')
+        .trim();
+
+    const formatTxDateStamp = (dateObj) => {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        try {
+            return `${d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+        } catch (_) {
+            return d.toISOString().slice(0, 10);
+        }
+    };
+
+    const resolveData = (dataOverride) => dataOverride || (typeof financeData !== 'undefined' ? financeData : null);
+
+    const resolveMonthId = (d) => {
+        if (typeof getMonthId === 'function') return getMonthId(d);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const allocId = (seedMs) => (typeof globalThis.allocUniqueTxId === 'function' ? globalThis.allocUniqueTxId(seedMs) : seedMs);
+
+    const persist = (data) => {
+        if (!data || isLocked() || data.isDemoMode) return false;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('myFinances', JSON.stringify(data));
+                return true;
+            }
+        } catch (_) {}
+        return false;
+    };
+
+    const createQuickLoanEntry = (payload = {}, dataOverride = null) => {
+        if (isLocked()) return { ok: false, reason: 'La bóveda está bloqueada.' };
+        const data = resolveData(dataOverride);
+        if (!data || !Array.isArray(data.customAccounts) || !Array.isArray(data.transactions)) {
+            return { ok: false, reason: 'Datos financieros no disponibles.' };
+        }
+
+        const direction = payload.direction === 'borrowed' ? 'borrowed' : 'lent';
+        const personName = sanitizePersonName(payload.personName || '');
+        const amount = r2(Number(payload.amount) || 0);
+        const note = sanitizeNote(payload.note || '');
+        const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.dueDate || '').trim())
+            ? String(payload.dueDate).trim()
+            : '';
+        const affectBankToday = payload.affectBankToday !== false;
+        const bankAccountId = String(payload.bankAccountId || '').trim();
+
+        if (personName.length < 2) {
+            return { ok: false, reason: 'Escribe el nombre de la persona (mínimo 2 letras).' };
+        }
+        if (amount <= 0) {
+            return { ok: false, reason: 'Ingresa un monto mayor a $ 0.' };
+        }
+
+        if (affectBankToday) {
+            const bankAcc = data.customAccounts.find((a) => a && !a.isArchived && String(a.id) === bankAccountId && !String(a.id).startsWith('CxC_'));
+            if (!bankAcc) {
+                return { ok: false, reason: 'Elige la cuenta donde entra o sale el dinero hoy.' };
+            }
+            if (direction === 'borrowed' && bankAcc.category !== 'asset') {
+                return { ok: false, reason: 'Para «Le debo», elige una cuenta de efectivo, ahorro o billetera donde recibiste el dinero.' };
+            }
+            if (direction === 'lent' && bankAcc.category !== 'asset' && bankAcc.category !== 'credit_card') {
+                return { ok: false, reason: 'Elige una cuenta bancaria, efectivo o tarjeta válida.' };
+            }
+        }
+
+        const now = payload.nowDate instanceof Date && !Number.isNaN(payload.nowDate.getTime()) ? payload.nowDate : new Date();
+        const mId = resolveMonthId(now);
+        const txId = allocId(now.getTime());
+        const dateStr = formatTxDateStamp(now);
+        const accId = buildQuickLoanAccountId(direction, personName);
+
+        let targetAcc = data.customAccounts.find((a) => a && String(a.id).toLowerCase() === accId.toLowerCase());
+
+        if (direction === 'lent') {
+            if (!targetAcc) {
+                targetAcc = {
+                    id: accId,
+                    name: `Me debe: ${personName}`,
+                    category: 'asset',
+                    isDefault: false,
+                    showWhenZero: false,
+                    isLiquid: false,
+                    excludeFromLiquidity: true,
+                    cxcDueDate: dueDate,
+                    isInformalLoan: true
+                };
+                data.customAccounts.push(targetAcc);
+            } else {
+                targetAcc.isArchived = false;
+                targetAcc.isInformalLoan = true;
+                if (dueDate) targetAcc.cxcDueDate = dueDate;
+            }
+
+            if (affectBankToday) {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: bankAccountId,
+                    toAccount: targetAcc.id,
+                    description: note ? `Préstamo a ${personName} · ${note}` : `Préstamo a ${personName}`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: false,
+                    cxcDueDate: dueDate,
+                    isInformalLoan: true
+                });
+            } else {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'income',
+                    status: 'closed',
+                    account: targetAcc.id,
+                    description: note ? `Saldo inicial · ${note}` : `Saldo inicial (Me debe ${personName})`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: true,
+                    cxcDueDate: dueDate,
+                    isInformalLoan: true
+                });
+            }
+            if (!dataOverride && typeof syncCxcRealizedIncomes === 'function') {
+                syncCxcRealizedIncomes(targetAcc.id);
+            }
+        } else {
+            const dueDay = dueDate ? Math.max(1, Math.min(31, parseInt(dueDate.slice(8, 10), 10) || 15)) : 15;
+            if (!targetAcc) {
+                targetAcc = {
+                    id: accId,
+                    name: `Le debo: ${personName}`,
+                    category: 'debt',
+                    debtType: 'fixed',
+                    isInformalLoan: true,
+                    isDefault: false,
+                    showWhenZero: false,
+                    hasCreditLimit: false,
+                    creditLimit: 0,
+                    debtOriginal: amount,
+                    debtTotalQuotes: 1,
+                    debtPaidQuotes: 0,
+                    debtRate: 0,
+                    debtRateType: 'monthly',
+                    debtMonthlyPayment: amount,
+                    payrollDeduction: false,
+                    cutoffDay: dueDay,
+                    paymentDay: dueDay,
+                    informalDueDate: dueDate,
+                    notifRule: 'default'
+                };
+                data.customAccounts.push(targetAcc);
+            } else {
+                targetAcc.isArchived = false;
+                targetAcc.isInformalLoan = true;
+                targetAcc.debtOriginal = r2((Number(targetAcc.debtOriginal) || 0) + amount);
+                if (dueDate) {
+                    targetAcc.informalDueDate = dueDate;
+                    targetAcc.paymentDay = dueDay;
+                }
+            }
+
+            if (affectBankToday) {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: targetAcc.id,
+                    toAccount: bankAccountId,
+                    description: note ? `Préstamo de ${personName} · ${note}` : `Préstamo de ${personName}`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: false,
+                    isInformalLoan: true
+                });
+            } else {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'expense',
+                    status: 'closed',
+                    account: targetAcc.id,
+                    description: note ? `Saldo inicial · ${note}` : `Saldo inicial (Le debo a ${personName})`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: true,
+                    isInformalLoan: true
+                });
+            }
+        }
+
+        if (!dataOverride) persist(data);
+        return {
+            ok: true,
+            direction,
+            accountId: targetAcc.id,
+            personName,
+            amount,
+            affectBankToday,
+            txId
+        };
+    };
+
+    const settleQuickLoanEntry = (payload = {}, dataOverride = null) => {
+        if (isLocked()) return { ok: false, reason: 'La bóveda está bloqueada.' };
+        const data = resolveData(dataOverride);
+        if (!data || !Array.isArray(data.customAccounts) || !Array.isArray(data.transactions)) {
+            return { ok: false, reason: 'Datos financieros no disponibles.' };
+        }
+
+        const accountId = String(payload.accountId || '').trim();
+        const acc = data.customAccounts.find((a) => a && String(a.id) === accountId);
+        if (!acc) return { ok: false, reason: 'Acuerdo no encontrado.' };
+
+        const isLent = String(acc.id).startsWith('CxC_');
+        const isBorrowed = acc.category === 'debt';
+        if (!isLent && !isBorrowed) return { ok: false, reason: 'Cuenta no elegible para liquidación rápida.' };
+
+        const amount = r2(Number(payload.amount) || 0);
+        if (amount <= 0) return { ok: false, reason: 'Ingresa un abono mayor a $ 0.' };
+
+        const affectBankToday = payload.affectBankToday !== false;
+        const bankAccountId = String(payload.bankAccountId || '').trim();
+        if (affectBankToday) {
+            const bankAcc = data.customAccounts.find((a) => a && !a.isArchived && String(a.id) === bankAccountId && !String(a.id).startsWith('CxC_'));
+            if (!bankAcc || (bankAcc.category !== 'asset' && bankAcc.category !== 'credit_card')) {
+                return { ok: false, reason: 'Selecciona una cuenta válida para registrar el pago.' };
+            }
+        }
+
+        const now = payload.nowDate instanceof Date && !Number.isNaN(payload.nowDate.getTime()) ? payload.nowDate : new Date();
+        const mId = resolveMonthId(now);
+        const txId = allocId(now.getTime());
+        const dateStr = formatTxDateStamp(now);
+        const personLabel = stripPrefixName(acc.name || acc.id);
+
+        if (isLent) {
+            if (affectBankToday) {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: acc.id,
+                    toAccount: bankAccountId,
+                    description: `Cobro a ${personLabel}`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: false,
+                    isInformalLoan: true
+                });
+            } else {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'expense',
+                    status: 'closed',
+                    account: acc.id,
+                    description: `Cierre sin movimiento bancario (${personLabel})`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: true,
+                    isInformalLoan: true
+                });
+            }
+            if (!dataOverride && typeof syncCxcRealizedIncomes === 'function') {
+                syncCxcRealizedIncomes(acc.id);
+            }
+        } else {
+            if (affectBankToday) {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'transfer',
+                    status: 'closed',
+                    account: bankAccountId,
+                    toAccount: acc.id,
+                    description: `Abono a ${personLabel}`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: false,
+                    isInformalLoan: true
+                });
+            } else {
+                data.transactions.push({
+                    id: txId,
+                    monthId: mId,
+                    type: 'income',
+                    status: 'closed',
+                    account: acc.id,
+                    description: `Cierre sin movimiento bancario (${personLabel})`,
+                    amount,
+                    date: dateStr,
+                    isAdjustment: true,
+                    isInformalLoan: true
+                });
+            }
+        }
+
+        if (!dataOverride) persist(data);
+        return { ok: true, accountId: acc.id, amount, txId, direction: isLent ? 'lent' : 'borrowed' };
+    };
+
+    const getQuickLoansSnapshot = (balancesOverride = null, dataOverride = null) => {
+        if (isLocked()) return { lent: [], borrowed: [], totalLent: 0, totalBorrowed: 0, netQuickLoans: 0 };
+        const data = resolveData(dataOverride);
+        if (!data || !Array.isArray(data.customAccounts)) {
+            return { lent: [], borrowed: [], totalLent: 0, totalBorrowed: 0, netQuickLoans: 0 };
+        }
+        const bals = balancesOverride
+            || (typeof currentBalances !== 'undefined' && currentBalances ? currentBalances : null)
+            || (typeof computeBalancesUpTo === 'function' ? computeBalancesUpTo(resolveMonthId(new Date())).bals : {});
+
+        const lent = [];
+        const borrowed = [];
+
+        data.customAccounts.forEach((acc) => {
+            if (!acc || acc.isArchived) return;
+            const idStr = String(acc.id || '');
+            const bal = r2(Number(bals[idStr] || 0));
+            if (bal <= 0.01) return;
+
+            if (idStr.startsWith('CxC_') && idStr !== 'CxC_Gastos_Acompanante') {
+                lent.push({
+                    accountId: idStr,
+                    personName: stripPrefixName(acc.name || idStr.replace(/^CxC_/, '').replace(/_/g, ' ')),
+                    balance: bal,
+                    dueDate: acc.cxcDueDate || '',
+                    direction: 'lent'
+                });
+            } else if (acc.category === 'debt' && (acc.isInformalLoan || idStr.startsWith('InformalDebt_'))) {
+                borrowed.push({
+                    accountId: idStr,
+                    personName: stripPrefixName(acc.name || idStr.replace(/^InformalDebt_/, '').replace(/_/g, ' ')),
+                    balance: bal,
+                    dueDate: acc.informalDueDate || '',
+                    direction: 'borrowed'
+                });
+            }
+        });
+
+        lent.sort((a, b) => b.balance - a.balance);
+        borrowed.sort((a, b) => b.balance - a.balance);
+        const totalLent = r2(lent.reduce((s, it) => s + it.balance, 0));
+        const totalBorrowed = r2(borrowed.reduce((s, it) => s + it.balance, 0));
+
+        return {
+            lent,
+            borrowed,
+            totalLent,
+            totalBorrowed,
+            netQuickLoans: r2(totalLent - totalBorrowed)
+        };
+    };
+
+    globalThis.LumenQuickLoans = Object.freeze({
+        sanitizePersonName,
+        buildQuickLoanAccountId,
+        createQuickLoanEntry,
+        settleQuickLoanEntry,
+        getQuickLoansSnapshot
+    });
+})();

@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.2-r41"></script>
-    <script src="demo-data.js?v=2.3.2-r41"></script>
-    <script src="demo-showcase.js?v=2.3.2-r41"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.2-r41"></script>
-    <script src="security.js?v=2.3.2-r41"></script>
-    <script src="theme.js?v=2.3.2-r41"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/views.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r41">
-    <link rel="stylesheet" href="css/components.css?v=2.3.2-r41">
+    <script src="demo-analytics.js?v=2.3.2-r86"></script>
+    <script src="demo-data.js?v=2.3.2-r86"></script>
+    <script src="demo-showcase.js?v=2.3.2-r86"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.2-r86"></script>
+    <script src="security.js?v=2.3.2-r86"></script>
+    <script src="theme.js?v=2.3.2-r86"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/views.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r86">
+    <link rel="stylesheet" href="css/components.css?v=2.3.2-r86">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -121,9 +121,6 @@
         overflow: hidden !important;
         background: var(--sp-bg) !important;
         background-color: var(--sp-bg-solid) !important;
-    }
-    html.is-android #lumen-splash-screen {
-        display: none !important;
     }
     #lumen-splash-screen {
         position: fixed;
@@ -1637,14 +1634,36 @@
                 <button type="button" class="pill-btn" data-filter="income">Ingresos</button>
                 <button type="button" class="pill-btn" data-filter="transfer">Transferencias</button>
                 <button type="button" class="pill-btn" data-filter="pending">Pendientes</button>
+                <button type="button" id="btn-toggle-amount-filter" class="pill-btn history-amt-toggle-btn" aria-expanded="false" aria-controls="history-amount-filter-panel">Rango $</button>
+            </div>
+
+            <div id="history-amount-filter-panel" class="history-amt-panel hidden" role="region" aria-label="Filtrar movimientos por rango de monto">
+                <div class="history-amt-presets" role="group" aria-label="Rangos rápidos de monto">
+                    <button type="button" class="history-amt-chip" data-amt-preset="lte50k">≤ $ 50 mil</button>
+                    <button type="button" class="history-amt-chip" data-amt-preset="50k_200k">$ 50 mil – $ 200 mil</button>
+                    <button type="button" class="history-amt-chip" data-amt-preset="gt200k">&gt; $ 200 mil</button>
+                    <button type="button" class="history-amt-chip" data-amt-preset="gt1m">&gt; $ 1 M</button>
+                </div>
+                <div class="history-amt-inputs-row">
+                    <div class="history-amt-field">
+                        <label for="history-amt-min">Mínimo ($)</label>
+                        <input type="text" id="history-amt-min" class="money-input" data-no-lumen-calc="1" inputmode="decimal" autocomplete="off" placeholder="Desde">
+                    </div>
+                    <div class="history-amt-field">
+                        <label for="history-amt-max">Máximo ($)</label>
+                        <input type="text" id="history-amt-max" class="money-input" data-no-lumen-calc="1" inputmode="decimal" autocomplete="off" placeholder="Hasta">
+                    </div>
+                    <button type="button" id="btn-clear-amount-filter" class="mini-action-btn history-amt-clear-btn">Limpiar</button>
+                </div>
             </div>
 
             <div class="section-head-row" style="margin-bottom:8px;">
                 <span id="history-section-title" style="font-size:0.8125rem; font-weight:700; color:var(--text-muted);">Historial del periodo</span>
                 <div style="display:inline-flex; align-items:center; gap:6px;">
                     <span id="history-count-badge" class="widget-badge neutral">0</span>
-                    <button type="button" id="btn-toggle-clear-mode" class="mini-action-btn" title="Conciliar extracto bancario">
+                    <button type="button" id="btn-toggle-clear-mode" class="mini-action-btn clear-mode-extract-btn" title="Compara con tu extracto bancario" aria-label="Compara con tu extracto bancario">
                         <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span class="clear-mode-extract-lbl">Compara con tu extracto</span>
                     </button>
                 </div>
             </div>
@@ -1653,7 +1672,7 @@
             <div id="history-tag-summary" class="glass-sub-box hidden"></div>
 
             <div id="clear-mode-banner" class="glass-sub-box hidden" style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; font-weight:700;">
-                <span>Modo conciliación activo</span>
+                <span>Compara con tu extracto · toca cada movimiento verificado</span>
                 <span id="clear-mode-count" class="positive">0 / 0</span>
             </div>
 
@@ -3017,6 +3036,10 @@
                 </summary>
                 <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-color);">
                     <form id="add-pocket-form" class="data-form">
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="font-size:0.6562rem; color:var(--text-muted);">Iniciadores rápidos (opcional)</label>
+                            <div id="new-pocket-presets-strip" class="pocket-presets-strip" role="group" aria-label="Iniciadores rápidos de bolsillo"></div>
+                        </div>
                         <div class="form-group">
                             <label for="new-pocket-name">Nombre del bolsillo</label>
                             <input type="text" id="new-pocket-name" placeholder="Ej. Fondo de emergencia, Viaje" required aria-label="Nombre del bolsillo">
@@ -3226,8 +3249,8 @@
                                     <input type="text" id="new-account-name" placeholder="Ej. Cuenta principal, Nómina" required>
                                 </div>
                                 <div class="form-group">
-                                    <label for="new-account-initial" id="new-account-initial-label">Saldo inicial ($)</label>
-                                    <input type="text" id="new-account-initial" class="money-input" inputmode="decimal" value="0,00">
+                                    <label for="new-account-initial" id="new-account-initial-label">Saldo inicial ($) <small style="font-weight:500; color:var(--text-muted);">(opcional)</small></label>
+                                    <input type="text" id="new-account-initial" class="money-input" inputmode="decimal" placeholder="Opcional · puedes definirlo luego">
                                 </div>
                             </div>
 
@@ -4063,7 +4086,7 @@
                         <input type="hidden" id="reconcile-mode-input" value="silent">
                         <label id="reconcile-input-label" style="display:flex; align-items:center; gap:6px; font-size:0.7188rem; color:var(--text-muted); margin-bottom:6px;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                            Ajustar saldo real:
+                            Compara con tu extracto (saldo real):
                         </label>
                         <div style="display:flex; gap:8px;">
                             <input type="text" id="reconcile-real-amount" class="money-input" inputmode="decimal" placeholder="Monto real ($)" required style="flex:1; min-width:0;" aria-label="Saldo real de conciliación">
@@ -4388,6 +4411,9 @@
                             <div class="form-group"><label>Día de Corte</label><input type="number" id="new-card-cutoff" min="1" max="31" placeholder="15" required></div>
                             <div class="form-group"><label>Día de Pago</label><input type="number" id="new-card-payment" min="1" max="31" placeholder="30" required></div>
                         </div>
+                        <div id="new-card-cycle-tip" class="lumen-inline-guide-tip">
+                            <strong>Corte vs. Pago:</strong> el corte cierra tu extracto del mes; el día de pago es tu fecha límite sin intereses de mora.
+                        </div>
                         <div class="form-row">
                             <div class="form-group"><label>Tasa Habitual (%)</label><input type="text" id="new-card-rate" inputmode="decimal" placeholder="Ej. 2,1"></div>
                             <div class="form-group">
@@ -4589,6 +4615,13 @@
                     </div>
                     <div id="debts-combined-legend" class="accounts-legend-grid"></div>
                 </section>
+                <button type="button" id="btn-open-quick-loans-from-debts" class="ql-entry-strip-btn" data-lumen-cmd="openQuickLoansModal" data-lumen-args='["borrowed"]'>
+                    <span class="ql-entry-copy">
+                        <strong>¿Préstamo informal sin intereses?</strong>
+                        <small>Regístralo en 3 toques dentro de A Favor › Le debo (amigos o familia)</small>
+                    </span>
+                    <span class="ql-entry-cta">Abrir ›</span>
+                </button>
 
                 <details class="card add-subcat-details" style="margin-top:0; padding:12px 15px; border:1px solid var(--border-color); margin-bottom:14px;">
                     <summary>
@@ -4813,12 +4846,17 @@
                 </button>
                 <div class="sim-sheet-head-copy">
                     <h3>A Favor (Por Cobrar)</h3>
-                    <small>Préstamos a terceros y saldos por cobrar</small>
+                    <small>Me deben, le debo (0 % interés) y ventas por cobrar</small>
                 </div>
                 <button type="button" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
             </div>
 
             <div id="debts-receivable-view" class="sim-sheet-body" style="gap:10px;">
+                <div id="receivables-direction-tabs" class="segmented-control recv-dir-tabs" role="tablist" aria-label="Tipo de préstamo entre personas">
+                    <button type="button" class="segmented-btn active" data-recv-dir="lent" role="tab" aria-selected="true">Me deben</button>
+                    <button type="button" class="segmented-btn" data-recv-dir="borrowed" role="tab" aria-selected="false">Le debo</button>
+                </div>
+                <div id="receivables-borrowed-pane" class="recv-borrowed-pane hidden"></div>
                 <!-- Tarjeta Maestra Hero de Cuentas por Cobrar -->
                 <section class="lumen-hero-card" aria-label="Resumen de dinero por cobrar">
                     <div class="hero-header-row">
@@ -5181,7 +5219,7 @@
                 </button>
                 <div class="sim-sheet-head-copy">
                     <h3>Gastos del Mes</h3>
-                    <small>Desglose por categoría</small>
+                    <small id="expenses-modal-subtitle">Desglose por categoría</small>
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                     <span id="expenses-month-badge" class="widget-badge">Mes</span>
@@ -5190,14 +5228,20 @@
             </div>
             <!-- Tarjeta Maestra Hero de Gastos del Mes -->
             <section class="lumen-hero-card" aria-label="Resumen de gastos del mes">
-                <span class="hero-kicker">Total gastado</span>
+                <span id="expenses-total-kicker" class="hero-kicker">Total gastado</span>
                 <strong id="expenses-total-amount" class="hero-amount privacy-sensitive">$ 0,00</strong>
                 <div class="accounts-hero-bar-track" aria-hidden="true">
                     <div id="expenses-combined-bar"></div>
                 </div>
                 <div id="expenses-combined-legend" class="accounts-legend-grid"></div>
             </section>
+            <div id="expenses-view-mode-switch" class="segmented-control exp-view-switch exp-view-switch-3" role="tablist" aria-label="Agrupar gastos del mes">
+                <button type="button" class="segmented-btn active" data-exp-view="category" role="tab" aria-selected="true">Categoría</button>
+                <button type="button" class="segmented-btn" data-exp-view="merchant" role="tab" aria-selected="false">Comercio</button>
+                <button type="button" class="segmented-btn" data-exp-view="paymethod" role="tab" aria-selected="false">Medio de pago</button>
+            </div>
             <div id="expenses-category-list"></div>
+            <div id="expenses-lumi-chips-box" class="exp-lumi-box hidden"></div>
         </div>
     </div>
 
@@ -5513,21 +5557,21 @@
 
     <!-- MODAL SALUD FINANCIERA Y CAPACIDAD DE ENDEUDAMIENTO -->
     <div id="health-modal" class="modal hidden" style="z-index: 1380;" role="dialog" aria-modal="true">
-        <div class="modal-content sim-modal-shell">
+        <div class="modal-content sim-modal-shell health-redesign-shell">
             <div class="sim-sheet-head">
                 <button type="button" id="back-health-modal-btn" class="sim-back-btn" aria-label="Volver" title="Volver">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </button>
                 <div class="sim-sheet-head-copy">
                     <h3>Salud Financiera</h3>
-                    <small>Diagnóstico por pilares y cupo libre</small>
+                    <small>Pilares, diagnóstico y simulador</small>
                 </div>
                 <button type="button" id="close-health-modal-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">✕</button>
             </div>
 
-            <div class="sim-sheet-body" style="gap:12px;">
-                <!-- Tarjeta Maestra Hero de Salud Financiera -->
-                <section class="lumen-hero-card" aria-label="Puntaje global de salud financiera">
+            <div class="sim-sheet-body health-sheet-body">
+                <!-- Tarjeta Maestra Hero Compacta -->
+                <section class="lumen-hero-card health-hero-compact" aria-label="Puntaje global de salud financiera">
                     <div class="health-hero-row">
                         <div class="health-hero-ring-wrap">
                             <svg class="ring-svg" viewBox="0 0 100 100">
@@ -5535,123 +5579,151 @@
                                 <circle id="health-modal-circle" class="ring-progress" cx="50" cy="50" r="42" style="stroke:var(--hero-accent); stroke-dasharray:263.9; stroke-dashoffset:263.9;"/>
                             </svg>
                             <div class="ring-center-text">
-                                <strong id="health-modal-score" style="font-size:1.375rem; color:var(--hero-ink);">--</strong>
-                                <small style="font-size:0.625rem; font-weight:700; color:var(--hero-muted);">/ 100</small>
+                                <strong id="health-modal-score" style="font-size:1.2rem; color:var(--hero-ink);">--</strong>
+                                <small style="font-size:0.58rem; font-weight:700; color:var(--hero-muted);">/ 100</small>
                             </div>
                         </div>
                         <div class="health-hero-copy">
-                            <span class="hero-kicker" style="margin:0;">Diagnóstico integral</span>
-                            <span id="health-modal-badge" class="widget-badge neutral">Faltan datos</span>
-                            <div id="health-trend-indicator" style="min-height:24px; display:flex; align-items:center;"></div>
+                            <div class="health-hero-top-line">
+                                <span class="hero-kicker" style="margin:0;">Diagnóstico integral</span>
+                                <div id="health-hero-lumi-slot" class="health-hero-lumi-slot"></div>
+                            </div>
+                            <div class="health-hero-status-row">
+                                <span id="health-modal-badge" class="widget-badge neutral">Faltan datos</span>
+                                <div id="health-trend-indicator" style="min-height:20px; display:flex; align-items:center;"></div>
+                            </div>
                         </div>
                     </div>
                 </section>
 
-                <div class="health-pillars-grid">
-                    <button type="button" class="health-pillar-btn" data-lumen-cmd="showHealthTip" data-lumen-args='["flow"]'>
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-bottom:2px;">
-                            <span class="entity-icon-box" style="width:32px; height:32px; border-radius:10px; --entity-soft:var(--sem-income-soft); --entity-fg:var(--sem-income);">
-                                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                            </span>
-                            <strong id="pillar-score-flow">0/100</strong>
-                        </div>
-                        <span style="font-size:0.8125rem; font-weight:800; color:var(--text-main);">Flujo</span>
-                        <small>Ingresos vs. gastos</small>
-                    </button>
-
-                    <button type="button" class="health-pillar-btn" data-lumen-cmd="showHealthTip" data-lumen-args='["liquidity"]'>
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-bottom:2px;">
-                            <span class="entity-icon-box" style="width:32px; height:32px; border-radius:10px; --entity-soft:var(--accent-soft); --entity-fg:var(--accent);">
-                                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
-                            </span>
-                            <strong id="pillar-score-liquidity">0/100</strong>
-                        </div>
-                        <span style="font-size:0.8125rem; font-weight:800; color:var(--text-main);">Liquidez</span>
-                        <small id="pillar-liquidity-desc">Fondo de reserva</small>
-                    </button>
-
-                    <button type="button" class="health-pillar-btn" data-lumen-cmd="showHealthTip" data-lumen-args='["debt"]'>
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-bottom:2px;">
-                            <span class="entity-icon-box" style="width:32px; height:32px; border-radius:10px; --entity-soft:var(--sem-danger-soft); --entity-fg:var(--sem-danger);">
-                                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
-                            </span>
-                            <strong id="pillar-score-debt">0/100</strong>
-                        </div>
-                        <span style="font-size:0.8125rem; font-weight:800; color:var(--text-main);">Deuda</span>
-                        <small>Carga mensual</small>
-                    </button>
-
-                    <button type="button" class="health-pillar-btn" data-lumen-cmd="showHealthTip" data-lumen-args='["networth"]'>
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin-bottom:2px;">
-                            <span class="entity-icon-box" style="width:32px; height:32px; border-radius:10px; --entity-soft:var(--accent-soft); --entity-fg:var(--accent);">
-                                <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                            </span>
-                            <strong id="pillar-score-networth">0/100</strong>
-                        </div>
-                        <span style="font-size:0.8125rem; font-weight:800; color:var(--text-main);">Patrimonio</span>
-                        <small>Activos vs. pasivos</small>
-                    </button>
+                <!-- Navegacion Minimalista de 3 Pestanas -->
+                <div id="health-tabs-seg" class="segmented-control health-tabs-3col" role="tablist" aria-label="Secciones de Salud Financiera">
+                    <button type="button" class="segmented-btn active" role="tab" data-htab="summary" aria-selected="true">Resumen</button>
+                    <button type="button" class="segmented-btn" role="tab" data-htab="diagnosis" aria-selected="false">Diagnóstico<span id="health-tab-diag-dot" class="health-tab-dot hidden" aria-hidden="true"></span></button>
+                    <button type="button" class="segmented-btn" role="tab" data-htab="simulate" aria-selected="false">Simular<span id="health-tab-sim-badge" class="health-tab-count hidden">0</span></button>
                 </div>
 
-                <div id="health-tip-box" class="glass-sub-box hidden">
-                    <strong id="health-tip-title" style="display:block; font-size:0.8125rem; margin-bottom:4px; color:var(--accent);"></strong>
-                    <p id="health-tip-desc" style="font-size:0.7188rem; color:var(--text-muted); line-height:1.42;"></p>
+                <!-- PESTANA 1: RESUMEN (Pilares + Siguiente Mejor Accion + Perfil Crediticio) -->
+                <div id="health-panel-summary" class="health-tab-panel" role="tabpanel">
+                    <div class="health-pillars-grid">
+                        <button type="button" class="health-pillar-btn" data-pillar-key="flow" data-lumen-cmd="showHealthTip" data-lumen-args='["flow"]'>
+                            <div class="health-pillar-top">
+                                <span class="entity-icon-box" style="width:28px; height:28px; border-radius:9px; --entity-soft:var(--sem-income-soft); --entity-fg:var(--sem-income);">
+                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                                </span>
+                                <strong id="pillar-score-flow">0/100</strong>
+                            </div>
+                            <span class="health-pillar-name">Flujo</span>
+                            <small>Ingresos vs. gastos</small>
+                        </button>
+
+                        <button type="button" class="health-pillar-btn" data-pillar-key="liquidity" data-lumen-cmd="showHealthTip" data-lumen-args='["liquidity"]'>
+                            <div class="health-pillar-top">
+                                <span class="entity-icon-box" style="width:28px; height:28px; border-radius:9px; --entity-soft:var(--accent-soft); --entity-fg:var(--accent);">
+                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
+                                </span>
+                                <strong id="pillar-score-liquidity">0/100</strong>
+                            </div>
+                            <span class="health-pillar-name">Liquidez</span>
+                            <small id="pillar-liquidity-desc">Fondo de reserva</small>
+                        </button>
+
+                        <button type="button" class="health-pillar-btn" data-pillar-key="debt" data-lumen-cmd="showHealthTip" data-lumen-args='["debt"]'>
+                            <div class="health-pillar-top">
+                                <span class="entity-icon-box" style="width:28px; height:28px; border-radius:9px; --entity-soft:var(--sem-danger-soft); --entity-fg:var(--sem-danger);">
+                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+                                </span>
+                                <strong id="pillar-score-debt">0/100</strong>
+                            </div>
+                            <span class="health-pillar-name">Deuda</span>
+                            <small>Carga mensual</small>
+                        </button>
+
+                        <button type="button" class="health-pillar-btn" data-pillar-key="networth" data-lumen-cmd="showHealthTip" data-lumen-args='["networth"]'>
+                            <div class="health-pillar-top">
+                                <span class="entity-icon-box" style="width:28px; height:28px; border-radius:9px; --entity-soft:var(--accent-soft); --entity-fg:var(--accent);">
+                                    <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                </span>
+                                <strong id="pillar-score-networth">0/100</strong>
+                            </div>
+                            <span class="health-pillar-name">Patrimonio</span>
+                            <small>Activos vs. pasivos</small>
+                        </button>
+                    </div>
+
+                    <div id="health-tip-box" class="glass-sub-box health-tip-card hidden">
+                        <div class="health-tip-head">
+                            <strong id="health-tip-title" style="font-size:0.8rem; color:var(--accent);"></strong>
+                            <button type="button" id="close-health-tip-btn" class="health-tip-close" aria-label="Cerrar detalle">✕</button>
+                        </div>
+                        <p id="health-tip-desc" style="font-size:0.7188rem; color:var(--text-muted); line-height:1.42; margin:0;"></p>
+                    </div>
                 </div>
 
-                <div class="card" style="padding:14px 15px; margin-bottom:12px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <strong style="font-size:0.8125rem; display:inline-flex; align-items:center; gap:6px; color:var(--text-main);">
-                            <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            <span>Análisis de endeudamiento</span>
-                        </strong>
-                        <span id="cap-usage-badge" class="widget-badge good">0% / 30%</span>
-                    </div>
-                    <div class="health-cap-track">
-                        <div id="cap-usage-bar" class="health-cap-fill" style="width:0%;"></div>
+                <!-- PESTANA 2: DIAGNOSTICO (Percepcion vs. Realidad + Fuga + Endeudamiento + Metas) -->
+                <div id="health-panel-diagnosis" class="health-tab-panel hidden" role="tabpanel">
+                    <div id="health-perception-slot" data-min-mode="essential"></div>
+
+                    <div id="health-capacity-card" class="card health-cap-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <strong style="font-size:0.8125rem; display:inline-flex; align-items:center; gap:6px; color:var(--text-main);">
+                                <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                                <span>Análisis de endeudamiento</span>
+                            </strong>
+                            <span id="cap-usage-badge" class="widget-badge good">0% / 30%</span>
+                        </div>
+                        <div class="health-cap-track">
+                            <div id="cap-usage-bar" class="health-cap-fill" style="width:0%;"></div>
+                        </div>
+
+                        <div>
+                            <div class="health-cap-row">
+                                <span id="cap-income-label">Nómina neta:</span>
+                                <strong id="cap-base-income" class="privacy-sensitive">$ 0</strong>
+                            </div>
+                            <div class="health-cap-row">
+                                <span>(-) Gastos fijos (Presupuesto):</span>
+                                <strong id="cap-fixed-expenses" class="negative privacy-sensitive">-$ 0</strong>
+                            </div>
+                            <div class="health-cap-row">
+                                <span>(-) Cuotas de deudas actuales:</span>
+                                <strong id="cap-committed-quota" class="negative privacy-sensitive">-$ 0</strong>
+                            </div>
+                            <div class="health-cap-row" style="padding-top:7px; border-bottom:none;">
+                                <strong style="color:var(--text-main); font-size:0.7812rem;">Flujo libre real (Efectivo):</strong>
+                                <strong id="cap-available-quota" class="privacy-sensitive" style="font-size:0.8438rem;">$ 0</strong>
+                            </div>
+                        </div>
+
+                        <div id="cap-loan-estimate" class="health-estimate-box"></div>
                     </div>
 
-                    <div>
-                        <div class="health-cap-row">
-                            <span id="cap-income-label">Nómina neta:</span>
-                            <strong id="cap-base-income" class="privacy-sensitive">$ 0</strong>
-                        </div>
-                        <div class="health-cap-row">
-                            <span>(-) Gastos fijos (Presupuesto):</span>
-                            <strong id="cap-fixed-expenses" class="negative privacy-sensitive">-$ 0</strong>
-                        </div>
-                        <div class="health-cap-row">
-                            <span>(-) Cuotas de deudas actuales:</span>
-                            <strong id="cap-committed-quota" class="negative privacy-sensitive">-$ 0</strong>
-                        </div>
-                        <div class="health-cap-row" style="padding-top:8px;">
-                            <strong style="color:var(--text-main); font-size:0.7812rem;">Flujo libre real (Efectivo):</strong>
-                            <strong id="cap-available-quota" class="privacy-sensitive" style="font-size:0.8438rem;">$ 0</strong>
-                        </div>
-                    </div>
-
-                    <div id="cap-loan-estimate" class="health-estimate-box"></div>
+                    <details id="health-goals-accordion" class="changelog-accordion" style="margin-bottom:0;">
+                        <summary>
+                            <span style="display:inline-flex; align-items:center; gap:7px; color:var(--text-main);">
+                                <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                                <span>Personalizar metas de salud</span>
+                            </span>
+                            <span>▾</span>
+                        </summary>
+                        <form id="health-goals-form" class="data-form" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-color);">
+                            <div class="form-row">
+                                <div class="form-group"><label>Margen ahorro (%)</label><input type="number" id="health-goal-margin" min="1" max="80" value="15"></div>
+                                <div class="form-group"><label>Reserva (Meses)</label><input type="number" id="health-goal-liquidity" min="1" max="24" step="0.5" value="3"></div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group"><label>Tope deuda (%)</label><input type="number" id="health-goal-debt" min="5" max="60" value="30"></div>
+                                <div class="form-group"><label>Crec. patrimonio (%)</label><input type="number" id="health-goal-networth" min="1" max="100" value="10"></div>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Guardar metas</button>
+                        </form>
+                    </details>
                 </div>
 
-                <details class="changelog-accordion" style="margin-bottom:0;">
-                    <summary>
-                        <span style="display:inline-flex; align-items:center; gap:7px; color:var(--text-main);">
-                            <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-                            <span>Personalizar metas de salud</span>
-                        </span>
-                        <span>▾</span>
-                    </summary>
-                    <form id="health-goals-form" class="data-form" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-color);">
-                        <div class="form-row">
-                            <div class="form-group"><label>Margen ahorro (%)</label><input type="number" id="health-goal-margin" min="1" max="80" value="15"></div>
-                            <div class="form-group"><label>Reserva (Meses)</label><input type="number" id="health-goal-liquidity" min="1" max="24" step="0.5" value="3"></div>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-group"><label>Tope deuda (%)</label><input type="number" id="health-goal-debt" min="5" max="60" value="30"></div>
-                            <div class="form-group"><label>Crec. patrimonio (%)</label><input type="number" id="health-goal-networth" min="1" max="100" value="10"></div>
-                        </div>
-                        <button type="submit" class="btn btn-primary" style="width:100%;">Guardar metas</button>
-                    </form>
-                </details>
+                <!-- PESTANA 3: SIMULAR (Laboratorio Que pasaria si directo en 1 toque) -->
+                <div id="health-panel-simulate" class="health-tab-panel hidden" role="tabpanel">
+                    <div id="health-whatif-slot" data-min-mode="essential"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -5820,6 +5892,55 @@
                                 <div class="profile-menu-text">
                                     <strong>Alertas y Calendario</strong>
                                     <small id="menu-notifications-sub">Días de aviso y avisos de presupuesto</small>
+                                </div>
+                            </div>
+                            <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                        </button>
+
+                        <button type="button" class="profile-menu-btn" id="menu-quick-capture-btn" data-lumen-cmd="openExternalQuickCaptureGuide">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:rgba(16,185,129,0.14); color:#059669;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Captura rápida móvil</strong>
+                                    <small id="menu-quick-capture-sub">Apple Pay (Atajos iOS) y Compartir en Android</small>
+                                </div>
+                            </div>
+                            <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                        </button>
+                        <button type="button" class="profile-menu-btn" id="menu-android-widgets-btn" data-lumen-cmd="openAndroidWidgetsShowcase">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:var(--accent-soft); color:var(--accent);">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Widgets en pantalla de inicio</strong>
+                                    <small id="menu-android-widgets-sub">4 accesos nativos privados para Android</small>
+                                </div>
+                            </div>
+                            <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                        </button>
+                        <button type="button" class="profile-menu-btn" id="menu-classification-rules-btn" data-lumen-cmd="openClassificationRulesModal">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:rgba(139,92,246,0.14); color:#7c3aed;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Reglas de clasificación</strong>
+                                    <small id="menu-classification-rules-sub">Asigna categoría, cuenta o #etiqueta al instante</small>
+                                </div>
+                            </div>
+                            <span class="profile-menu-arrow" aria-hidden="true">›</span>
+                        </button>
+                        <button type="button" class="profile-menu-btn" id="menu-household-space-btn" data-lumen-cmd="openHouseholdSpaceModal">
+                            <div class="profile-row-main">
+                                <span class="profile-menu-icon" style="background:rgba(16,185,129,0.14); color:#059669;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+                                </span>
+                                <div class="profile-menu-text">
+                                    <strong>Espacio Hogar / Pareja</strong>
+                                    <small id="menu-household-space-sub">Opcional · Reparte gastos en pareja sin nube</small>
                                 </div>
                             </div>
                             <span class="profile-menu-arrow" aria-hidden="true">›</span>
@@ -9174,59 +9295,63 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.2-r41"></script>
-    <script src="core.js?v=2.3.2-r41"></script>
-    <script src="js/nomina-co.js?v=2.3.2-r41"></script>
-    <script src="js/creditos.js?v=2.3.2-r41"></script>
-    <script src="js/puntaje-crediticio.js?v=2.3.2-r41"></script>
-    <script src="js/rotativos.js?v=2.3.2-r41"></script>
-    <script src="js/proyecciones.js?v=2.3.2-r41"></script>
-    <script src="js/estadisticas.js?v=2.3.2-r41"></script>
-    <script src="js/recurrentes.js?v=2.3.2-r41"></script>
-    <script src="js/cxc.js?v=2.3.2-r41"></script>
-    <script src="js/viajes.js?v=2.3.2-r41"></script>
-    <script src="js/banca-co.js?v=2.3.2-r41"></script>
-    <script src="js/onboarding.js?v=2.3.2-r41"></script>
-    <script src="js/calculations.js?v=2.3.2-r41"></script>
-    <script src="js/info.js?v=2.3.2-r41"></script>
-    <script src="ui.js?v=2.3.2-r41"></script>
-    <script src="app.js?v=2.3.2-r41"></script>
-    <script src="js/app-auth-modals.js?v=2.3.2-r41"></script>
-    <script src="js/app-dashboard.js?v=2.3.2-r41"></script>
-    <script src="js/app-history.js?v=2.3.2-r41"></script>
-    <script src="js/app-omnimodal.js?v=2.3.2-r41"></script>
-    <script src="js/app-native-fx.js?v=2.3.2-r41"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.2-r41"></script>
-    <script src="js/app-tx-packs.js?v=2.3.2-r41"></script>
-    <script src="js/view-nomina.js?v=2.3.2-r41"></script>
-    <script src="js/view-ahorro.js?v=2.3.2-r41"></script>
-    <script src="js/view-recurrentes.js?v=2.3.2-r41"></script>
-    <script src="js/view-presupuesto.js?v=2.3.2-r41"></script>
-    <script src="js/view-cuentas.js?v=2.3.2-r41"></script>
-    <script src="js/view-simuladores.js?v=2.3.2-r41"></script>
-    <script src="js/view-activos.js?v=2.3.2-r41"></script>
-    <script src="js/view-analitica.js?v=2.3.2-r41"></script>
-    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r41"></script>
-    <script src="modules.js?v=2.3.2-r41"></script>
-    <script src="js/view-viajes.js?v=2.3.2-r41"></script>
-    <script src="js/view-bento-ui.js?v=2.3.2-r41"></script>
-    <script src="js/view-transactions.js?v=2.3.2-r41"></script>
-    <script src="js/view-onboarding.js?v=2.3.2-r41"></script>
-    <script src="js/view-perfil.js?v=2.3.2-r41"></script>
-    <script src="js/telemetry.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-security.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-nlp.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-memory.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-drafts.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-analytics.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-decisions.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-planner.js?v=2.3.2-r41"></script>
-    <script src="js/assistant.js?v=2.3.2-r41"></script>
-    <script src="js/lumi-evolution.js?v=2.3.2-r41"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.2-r41"></script>
-    <script src="js/jsqr.min.js?v=2.3.2-r41"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r41"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.2-r41"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.2-r41"></script>
+    <script src="js/db.js?v=2.3.2-r86"></script>
+    <script src="core.js?v=2.3.2-r86"></script>
+    <script src="js/nomina-co.js?v=2.3.2-r86"></script>
+    <script src="js/creditos.js?v=2.3.2-r86"></script>
+    <script src="js/puntaje-crediticio.js?v=2.3.2-r86"></script>
+    <script src="js/rotativos.js?v=2.3.2-r86"></script>
+    <script src="js/proyecciones.js?v=2.3.2-r86"></script>
+    <script src="js/estadisticas.js?v=2.3.2-r86"></script>
+    <script src="js/recurrentes.js?v=2.3.2-r86"></script>
+    <script src="js/cxc.js?v=2.3.2-r86"></script>
+    <script src="js/viajes.js?v=2.3.2-r86"></script>
+    <script src="js/banca-co.js?v=2.3.2-r86"></script>
+    <script src="js/onboarding.js?v=2.3.2-r86"></script>
+    <script src="js/reglas.js?v=2.3.2-r86"></script>
+    <script src="js/hogar.js?v=2.3.2-r86"></script>
+    <script src="js/calculations.js?v=2.3.2-r86"></script>
+    <script src="js/info.js?v=2.3.2-r86"></script>
+    <script src="ui.js?v=2.3.2-r86"></script>
+    <script src="app.js?v=2.3.2-r86"></script>
+    <script src="js/app-auth-modals.js?v=2.3.2-r86"></script>
+    <script src="js/app-dashboard.js?v=2.3.2-r86"></script>
+    <script src="js/app-history.js?v=2.3.2-r86"></script>
+    <script src="js/app-omnimodal.js?v=2.3.2-r86"></script>
+    <script src="js/app-native-fx.js?v=2.3.2-r86"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.2-r86"></script>
+    <script src="js/app-tx-packs.js?v=2.3.2-r86"></script>
+    <script src="js/view-nomina.js?v=2.3.2-r86"></script>
+    <script src="js/view-ahorro.js?v=2.3.2-r86"></script>
+    <script src="js/view-recurrentes.js?v=2.3.2-r86"></script>
+    <script src="js/view-presupuesto.js?v=2.3.2-r86"></script>
+    <script src="js/view-cuentas.js?v=2.3.2-r86"></script>
+    <script src="js/view-reglas.js?v=2.3.2-r86"></script>
+    <script src="js/view-hogar.js?v=2.3.2-r86"></script>
+    <script src="js/view-simuladores.js?v=2.3.2-r86"></script>
+    <script src="js/view-activos.js?v=2.3.2-r86"></script>
+    <script src="js/view-analitica.js?v=2.3.2-r86"></script>
+    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r86"></script>
+    <script src="modules.js?v=2.3.2-r86"></script>
+    <script src="js/view-viajes.js?v=2.3.2-r86"></script>
+    <script src="js/view-bento-ui.js?v=2.3.2-r86"></script>
+    <script src="js/view-transactions.js?v=2.3.2-r86"></script>
+    <script src="js/view-onboarding.js?v=2.3.2-r86"></script>
+    <script src="js/view-perfil.js?v=2.3.2-r86"></script>
+    <script src="js/telemetry.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-security.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-nlp.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-memory.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-drafts.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-analytics.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-decisions.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-planner.js?v=2.3.2-r86"></script>
+    <script src="js/assistant.js?v=2.3.2-r86"></script>
+    <script src="js/lumi-evolution.js?v=2.3.2-r86"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.2-r86"></script>
+    <script src="js/jsqr.min.js?v=2.3.2-r86"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r86"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.2-r86"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.2-r86"></script>
 </body>
 </html>

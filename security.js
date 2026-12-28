@@ -81,6 +81,17 @@
     // --- 2. ESCUDO REACTIVO DEL DOM Y CONVERSOR CSP-SAFE (SIN EVAL NI LISTENERS SUELTOS) ---
     const BLOCKED_TAGS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'APPLET', 'BASE', 'META', 'LINK', 'FOREIGNOBJECT', 'ANIMATE', 'SET']);
     const ALLOWED_CMD_NAMES = new Set([
+        'openDiagnosticBaselineModal',
+        'jumpFromDiagnosticAction',
+        'toggleHealthWhatIfLab',
+        'applyHealthWhatIfSelection',
+        'openCardPurchaseMutationModal',
+        'openExternalQuickCaptureGuide',
+        'openAndroidWidgetsShowcase',
+        'openClassificationRulesModal',
+        'openQuickLoansModal',
+        'openHouseholdSpaceModal',
+        'openPendingExternalDraftFlow',
             'openTaxYearTransitionModal',
         'previewTax2027PushFlow',
         'setLumenMode',
@@ -334,6 +345,10 @@
         'viajes.js',
         'banca-co.js',
         'onboarding.js',
+        'reglas.js',
+        'view-reglas.js',
+        'hogar.js',
+        'view-hogar.js',
         'info.js',
         'ui.js',
         'app.js',
@@ -663,7 +678,7 @@
         if (!cleaned || typeof cleaned !== 'object' || Array.isArray(cleaned)) {
             throw new Error('Estructura de datos financieros invalida.');
         }
-        ['transactions', 'customAccounts', 'pockets', 'subscriptions', 'fixedAssets', 'templates', 'dismissedAlerts', 'plannerExtras'].forEach((arrKey) => {
+        ['transactions', 'customAccounts', 'pockets', 'subscriptions', 'fixedAssets', 'templates', 'dismissedAlerts', 'plannerExtras', 'classificationRules'].forEach((arrKey) => {
             if (!Array.isArray(cleaned[arrKey])) {
                 cleaned[arrKey] = [];
             }
@@ -680,8 +695,83 @@
         if (!cleaned.tripMode || typeof cleaned.tripMode !== 'object' || Array.isArray(cleaned.tripMode)) {
             cleaned.tripMode = { active: false, name: '', tag: '', budget: 0, isolateBudget: true };
         }
+        if (!cleaned.householdSpace || typeof cleaned.householdSpace !== 'object' || Array.isArray(cleaned.householdSpace)) {
+            cleaned.householdSpace = { active: false, name: 'Nuestro Hogar', myName: '', partnerName: '', scheme: 'split_50_50', mySharePct: 50, myMonthlyIncomeRef: 0, partnerMonthlyIncomeRef: 0, fundMonthlyTarget: 0, deviceMode: 'single_device', partnerEntries: [], settlements: [] };
+        }
         if (!cleaned.exchangeRates || typeof cleaned.exchangeRates !== 'object' || Array.isArray(cleaned.exchangeRates)) {
             cleaned.exchangeRates = { USD: 4150, EUR: 4420 };
+        }
+        if (cleaned.diagnosticBaseline !== undefined) {
+            const db = cleaned.diagnosticBaseline;
+            if (!db || typeof db !== 'object' || Array.isArray(db)) {
+                delete cleaned.diagnosticBaseline;
+            } else {
+                const clampCop = (v) => {
+                    const n = Number(v);
+                    return (Number.isFinite(n) && n >= 0) ? Math.min(1e13, Math.round(n * 100) / 100) : 0;
+                };
+                cleaned.diagnosticBaseline = {
+                    declaredIncome: clampCop(db.declaredIncome),
+                    declaredExpenses: clampCop(db.declaredExpenses),
+                    declaredDiscretionary: clampCop(db.declaredDiscretionary),
+                    declaredSavings: clampCop(db.declaredSavings),
+                    monthId: typeof db.monthId === 'string' ? db.monthId.slice(0, 12) : '',
+                    source: typeof db.source === 'string' ? db.source.slice(0, 24) : 'manual',
+                    updatedAt: typeof db.updatedAt === 'string' ? db.updatedAt.slice(0, 32) : ''
+                };
+            }
+        }
+        if (cleaned.preferences && cleaned.preferences.walletCardAliases !== undefined) {
+            const rawMap = cleaned.preferences.walletCardAliases;
+            const safeMap = {};
+            const blockedKeys = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
+            if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+                Object.keys(rawMap).slice(0, 40).forEach((k) => {
+                    const cleanK = String(k || '').trim().slice(0, 60);
+                    const cleanV = typeof rawMap[k] === 'string' ? rawMap[k].trim().slice(0, 80) : '';
+                    if (cleanK && cleanV && !blockedKeys.has(cleanK) && !blockedKeys.has(cleanV)) {
+                        Object.defineProperty(safeMap, cleanK, { value: cleanV, enumerable: true, configurable: true, writable: true });
+                    }
+                });
+            }
+            cleaned.preferences.walletCardAliases = safeMap;
+        }
+        if (Array.isArray(cleaned.transactions)) {
+            const allowedMutKinds = new Set(['extra_capital', 'settle_item', 'reterm']);
+            cleaned.transactions.forEach((tx) => {
+                if (!tx || typeof tx !== 'object' || tx.installmentMutations === undefined) return;
+                if (!Array.isArray(tx.installmentMutations)) {
+                    delete tx.installmentMutations;
+                    return;
+                }
+                const validMuts = [];
+                tx.installmentMutations.slice(0, 40).forEach((m) => {
+                    if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+                    const kind = String(m.kind || '');
+                    if (!allowedMutKinds.has(kind)) return;
+                    const amt = Number(m.amount);
+                    const newRem = parseInt(m.newRemainingInstallments, 10);
+                    const newRate = Number(m.newRate);
+                    const basePaid = parseInt(m.basePaid, 10);
+                    const baseExtra = Number(m.baseExtra);
+                    validMuts.push({
+                        id: typeof m.id === 'string' ? m.id.slice(0, 48) : '',
+                        date: typeof m.date === 'string' ? m.date.slice(0, 16) : '',
+                        effectiveMonthId: typeof m.effectiveMonthId === 'string' ? m.effectiveMonthId.slice(0, 10) : '',
+                        kind,
+                        amount: (Number.isFinite(amt) && amt >= 0) ? Math.min(1e13, Math.round(amt * 100) / 100) : 0,
+                        basePaid: (Number.isFinite(basePaid) && basePaid >= 0) ? Math.min(240, basePaid) : 0,
+                        baseExtra: (Number.isFinite(baseExtra) && baseExtra >= 0) ? Math.min(1e13, Math.round(baseExtra * 100) / 100) : 0,
+                        mode: m.mode === 'reduce_quota' ? 'reduce_quota' : 'reduce_term',
+                        linkedTransferId: (m.linkedTransferId !== undefined && m.linkedTransferId !== null) ? String(m.linkedTransferId).slice(0, 64) : '',
+                        newRemainingInstallments: (Number.isFinite(newRem) && newRem >= 1) ? Math.min(240, newRem) : 0,
+                        newRate: (Number.isFinite(newRate) && newRate >= 0) ? Math.min(300, Math.round(newRate * 10000) / 10000) : 0,
+                        newRateType: m.newRateType === 'annual' ? 'annual' : 'monthly'
+                    });
+                });
+                if (validMuts.length > 0) tx.installmentMutations = validMuts;
+                else delete tx.installmentMutations;
+            });
         }
         if (cleaned.categories !== undefined) {
             if (!cleaned.categories || typeof cleaned.categories !== 'object' || Array.isArray(cleaned.categories)) {
@@ -1589,6 +1679,7 @@
         vaultUnlocked = true;
         resetAuthLockout();
         if (shouldHydrate) hydrateRuntimeState();
+        try { globalThis.dispatchEvent?.(new CustomEvent('lumen:vault-unlocked')); } catch {}
     };
 
     const syncDisabledAuthRecord = () => {

@@ -68,7 +68,7 @@
             p.push(`<div class="lumi-evo-table" style="margin:10px 0 8px;padding:8px 11px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-color);">${rh}</div>`);
         }
         if (c.highlights?.length) p.push(c.highlights.map((h) => `<div style="margin-top:5px;">\u2022 ${h}</div>`).join(""));
-        if (c.recommendation) p.push(`<div style="margin-top:10px;padding:8px 11px;border-radius:10px;background:var(--accent-soft);border-left:3px solid var(--accent);font-size:0.7813rem;"><b>Prioridad sugerida:</b> ${esc(c.recommendation)}</div>`);
+        if (c.recommendation) p.push(`<div style="margin-top:10px;padding:8px 11px;border-radius:10px;background:var(--accent-soft);border-left:3px solid var(--accent);font-size:0.7813rem;"><b>Sugerencia:</b> ${esc(c.recommendation)}</div>`);
         return { title: c.title, answer: p.join(""), intentId: c.intentId, actions: [...c.actions], quickOptions: [...c.quickOptions], provenance: c.provenance, dataContract: c };
     };
     const LumiContractEngine = Object.freeze({ createContract, renderContract, verifyNarrativeNumericInvariants, getLastContract: () => lastContract, registerLocalNarrativeAdapter: (fn) => { narrativeAdapter = typeof fn === "function" ? fn : null; } });
@@ -692,7 +692,15 @@
         if (isLock() || isPriv()) { stopSpeaking(); return false; }
         if (!forceManual && typeof globalThis.isLumiPrefEnabled === "function" && !globalThis.isLumiPrefEnabled("speakReplies")) return false;
         if (typeof globalThis.speechSynthesis === "undefined" || typeof globalThis.SpeechSynthesisUtterance !== "function") return false;
-        const clean = String(bodyHtml || "").replace(/<svg[\s\S]*?<\/svg>/gi, " ").replace(/<br\s*\/?>|<\/div>|<\/p>|<\/li>/gi, ". ").replace(/<[^>]+>/g, " ").replace(/\u2022|\u00b7|\u2192|\u2197/g, ", ").replace(/\s+/g, " ").trim().slice(0, 460);
+        let ttsSrc = String(bodyHtml || "");
+        if (ttsSrc.includes("lumi-acc-card") && typeof DOMParser !== "undefined") {
+            try {
+                const d = new DOMParser().parseFromString(`<div>${ttsSrc}</div>`, "text/html");
+                d.querySelectorAll(".lumi-acc-tabs, .lumi-acc-pane:not(.is-active), .lumi-mbar-detail:not(.is-active), .lumi-cat-sub, .lumi-txf-bar").forEach((n) => n.remove());
+                ttsSrc = d.body.innerHTML;
+            } catch (_e) {}
+        }
+        const clean = ttsSrc.replace(/<svg[\s\S]*?<\/svg>/gi, " ").replace(/<br\s*\/?>|<\/div>|<\/p>|<\/li>/gi, ". ").replace(/<[^>]+>/g, " ").replace(/\u2022|\u00b7|\u2192|\u2197/g, ", ").replace(/\s+/g, " ").trim().slice(0, 460);
         const full = [cleanLbl(titleStr), clean].filter(Boolean).join(". ");
         if (!full || full.includes("****")) return false;
         try { globalThis.speechSynthesis.cancel(); const u = new globalThis.SpeechSynthesisUtterance(full); u.lang = "es-CO"; u.rate = 1.04; globalThis.speechSynthesis.speak(u); return true; } catch (_e) { return false; }
@@ -721,19 +729,39 @@
         };
         [
             { sel: "#account-detail-view", id: "lumi-ctx-btn-acc-detail", dyn: accPrompt, lbl: "Analizar cuenta con Lumi" },
-            { sel: "#health-modal .modal-content", id: "lumi-ctx-btn-health", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?", lbl: "Profundizar con Lumi" },
-            { sel: "#debt-planner-modal .modal-content", id: "lumi-ctx-btn-debt-plan", q: "\u00bfCu\u00e1l es mi plan de salida de deudas?", lbl: "Consultar estrategia a Lumi" },
+            { sel: "#health-modal", id: "lumi-ctx-btn-health", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?", lbl: "Profundizar con Lumi", heroSlot: "#health-hero-lumi-slot", shortLbl: "Lumi" },
+            { sel: "#debt-planner-modal", id: "lumi-ctx-btn-debt-plan", q: "\u00bfCu\u00e1l es mi plan de salida de deudas?", lbl: "Consultar estrategia a Lumi" },
             { sel: "#profile-tax-params-view", id: "lumi-ctx-btn-tax", q: "\u00bfDebo declarar renta seg\u00fan mis topes UVT?", lbl: "Auditar Renta y 4\u00d71000 con Lumi" }
         ].forEach((c) => {
+            const rootEl = document.querySelector(c.sel); if (!rootEl) return;
+            if (c.heroSlot) {
+                const slot = rootEl.querySelector(c.heroSlot);
+                if (slot) {
+                    const existing = document.getElementById(c.id);
+                    if (existing && existing.parentNode === slot) return;
+                    if (existing) existing.closest(".lumi-ctx-trigger-row")?.remove() || existing.remove();
+                    const b = document.createElement("button");
+                    b.type = "button"; b.id = c.id;
+                    b.className = "lumi-ctx-trigger-btn health-hero-lumi-pill";
+                    b.title = c.lbl;
+                    b.innerHTML = `${SP_SVG}<span>${esc(c.shortLbl || "Lumi")}</span>`;
+                    b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); openLumiWithContext(typeof c.dyn === "function" ? c.dyn() : c.q); });
+                    slot.innerHTML = "";
+                    slot.appendChild(b);
+                    return;
+                }
+            }
             if (document.getElementById(c.id)) return;
-            const host = document.querySelector(c.sel); if (!host) return;
-            const w = document.createElement("div"); w.className = "lumi-ctx-trigger-row"; w.style.cssText = "display:flex;justify-content:flex-end;margin:6px 0 8px;";
+            const bodyHost = rootEl.matches?.(".sim-sheet-body, .profile-body")
+                ? rootEl
+                : (rootEl.querySelector?.(".sim-sheet-body, .profile-body") || rootEl);
+            const w = document.createElement("div"); w.className = "lumi-ctx-trigger-row";
             const b = document.createElement("button"); b.type = "button"; b.id = c.id; b.className = "lumi-ctx-trigger-btn"; b.innerHTML = `${SP_SVG}<span>${esc(c.lbl)}</span>`;
             b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); openLumiWithContext(typeof c.dyn === "function" ? c.dyn() : c.q); });
             w.appendChild(b);
-            const hd = host.querySelector?.(".sim-sheet-head, .modal-header, .lumen-hero-card");
-            if (hd?.nextSibling && hd.parentNode?.insertBefore) hd.parentNode.insertBefore(w, hd.nextSibling);
-            else if (typeof host.prepend === "function") host.prepend(w);
+            const hero = Array.from(bodyHost.children || []).find((ch) => ch.classList?.contains("lumen-hero-card"));
+            if (hero && hero.parentNode === bodyHost) bodyHost.insertBefore(w, hero.nextSibling);
+            else if (typeof bodyHost.prepend === "function") bodyHost.prepend(w);
         });
     };
 
@@ -811,4 +839,595 @@
         else setTimeout(boot, 60);
     }
     Object.assign(evo, { speakLumiText, stopSpeaking, openLumiWithContext, mountContextualModuleTriggers, buildPdfExecutiveVerdictHtml });
+})();
+
+// === FASE R44: TABLERO INTERACTIVO CON GRAFICAS Y TABLAS POR CUENTA ===
+(() => {
+    'use strict';
+    const evo = globalThis.LumiEvolution;
+    if (!evo || !evo.LumiContractEngine) return;
+    const SP_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>';
+    const MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const MONTHS_SH = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+    const getFin = (o = null) => o || (typeof financeData !== "undefined" ? financeData : globalThis.financeData) || null;
+    const getNow = (o = null) => (o instanceof Date && !Number.isNaN(o.getTime())) ? o : ((typeof currentDate !== "undefined" && currentDate instanceof Date) ? new Date(currentDate) : (globalThis.currentDate instanceof Date ? new Date(globalThis.currentDate) : new Date()));
+    const r2 = (v) => { const fn = typeof round2 === "function" ? round2 : globalThis.round2; return typeof fn === "function" ? fn(v) : Math.round((Number(v) || 0) * 100) / 100; };
+    const esc = (v) => (typeof globalThis.escapeHtml === "function" ? globalThis.escapeHtml(v) : String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
+    const norm = (s) => (globalThis.LumiNlpCore?.normalizeText ? globalThis.LumiNlpCore.normalizeText(s) : String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u00bf?\u00a1!.,;:()]/g, " ").replace(/\s+/g, " ").trim());
+    const cleanLbl = (s) => { if (globalThis.LumiNlpCore?.cleanRawLabel) return globalThis.LumiNlpCore.cleanRawLabel(s); const fn = typeof stripLeadingEmoji === "function" ? stripLeadingEmoji : globalThis.stripLeadingEmoji; return (typeof fn === "function" ? fn(String(s || "")) : String(s || "")).trim(); };
+    const getMId = (dt) => { const fn = typeof getMonthId === "function" ? getMonthId : globalThis.getMonthId; return typeof fn === "function" ? fn(dt) : dt.toISOString().slice(0, 7); };
+    const getTxMId = (t) => { const fn = typeof getTxMonthId === "function" ? getTxMonthId : globalThis.getTxMonthId; return typeof fn === "function" ? fn(t) : String(t?.monthId || ""); };
+    const isPriv = () => Boolean((typeof isPrivacyMode !== "undefined" && isPrivacyMode) || globalThis.isPrivacyMode || (typeof localStorage !== "undefined" && localStorage.getItem("myFinancesPrivacyMode") === "true"));
+    const chartsEnabled = () => (typeof globalThis.isLumiPrefEnabled === "function" ? globalThis.isLumiPrefEnabled("charts") !== false : true);
+    const fmtRaw = (v) => { if (isPriv()) return "$ ****"; const fn = typeof formatMoney === "function" ? formatMoney : globalThis.formatMoney; return typeof fn === "function" ? fn(r2(v)) : ("$ " + Math.round(r2(v)).toLocaleString("es-CO")); };
+    const fmtCompactRaw = (v) => { if (isPriv()) return "$ ****"; const fn = typeof formatCompact === "function" ? formatCompact : globalThis.formatCompact; if (typeof fn === "function") return fn(r2(v)); const a = Math.abs(r2(v)); if (a >= 1000000) return "$ " + (r2(v) / 1000000).toFixed(2).replace(".", ",") + "M"; if (a >= 1000) return "$ " + Math.round(r2(v) / 1000) + "k"; return fmtRaw(v); };
+    const escRx = (s) => String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    let pendingCtxAcc = { id: "", at: 0 };
+    if (typeof window !== "undefined" && window.addEventListener) {
+        window.addEventListener("lumen:vault-locked", () => { pendingCtxAcc = { id: "", at: 0 }; });
+    }
+
+    const parseAnyTimestamp = (val) => {
+        if (val === null || val === undefined || val === "") return null;
+        if (typeof val === "number" || /^\d{9,14}$/.test(String(val).trim())) {
+            const n = Number(val);
+            const d = new Date(n < 10000000000 ? n * 1000 : n);
+            return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(val);
+        return Number.isNaN(d.getTime()) ? null : d;
+    };
+
+    const formatShortDateObj = (dt) => (!(dt instanceof Date) || Number.isNaN(dt.getTime())) ? "" : `${dt.getDate()} ${MONTHS_SH[dt.getMonth()].toLowerCase()}`;
+
+    const getEffectiveTxDate = (t, refNow) => {
+        const effFn = typeof getTxEffectiveDateObj === "function" ? getTxEffectiveDateObj : globalThis.getTxEffectiveDateObj;
+        if (typeof effFn === "function") {
+            const d = effFn(t, refNow);
+            if (d instanceof Date && !Number.isNaN(d.getTime())) return d;
+        }
+        if (t?.dateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(t.dateIso))) return new Date(`${t.dateIso}T12:00:00`);
+        return parseAnyTimestamp(t?.id) || refNow;
+    };
+
+    const friendlyMonthName = (mId, refNow) => {
+        const parts = String(mId || "").split("-");
+        if (parts.length !== 2) return "este mes";
+        const yr = parseInt(parts[0], 10), mIdx = parseInt(parts[1], 10) - 1;
+        const mName = MONTHS_ES[mIdx] || "este mes";
+        return (yr && refNow instanceof Date && yr !== refNow.getFullYear()) ? `${mName} ${yr}` : mName;
+    };
+
+    const cleanMovementConcept = (t) => {
+        let base = cleanLbl(t?.merchant || t?.description || t?.category || "Movimiento")
+            .replace(/\s*\((?:Compra\s+total|Gasto\s+compartido|Parte\s+\d+|Split|Ref\.?|1Q|2Q)[^)]*\)?.*$/i, "")
+            .replace(/\s*\(\d{4}\)$/g, "").trim();
+        if (base.length > 32) {
+            base = base.slice(0, 31).trim();
+            if (base.lastIndexOf("(") > base.lastIndexOf(")")) base = base.slice(0, base.lastIndexOf("(")).trim();
+            base += "\u2026";
+        }
+        return base || "Movimiento";
+    };
+
+    const buildLast4MonthIds = (curMId) => {
+        const [yS, mS] = String(curMId).split("-").map(Number);
+        const y = yS || 2026, m = (mS || 12) - 1, list = [];
+        for (let i = 3; i >= 0; i--) {
+            const dt = new Date(y, m - i, 1, 12, 0, 0);
+            list.push({ id: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`, shortLbl: MONTHS_SH[dt.getMonth()], fullLbl: `${MONTHS_SH[dt.getMonth()]} ${dt.getFullYear()}` });
+        }
+        return list;
+    };
+
+    const analyzeAccountComprehensive = (acc, d, curMId, currentBal, refNow) => {
+        const accId = String(acc.id);
+        const isLiab = acc.category === "credit_card" || acc.category === "debt";
+        const isCxc = accId.startsWith("CxC_");
+        const months4 = buildLast4MonthIds(curMId);
+        const mBuckets = new Map(months4.map((m) => [m.id, { ...m, inAmt: 0, outAmt: 0, inCnt: 0, outCnt: 0 }]));
+        const todayMid = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate(), 12, 0, 0).getTime();
+        const dailyDelta30 = new Array(30).fill(0);
+        let pendingOut = 0, pendingCount = 0, deferredActiveCount = 0, deferredRemBalance = 0;
+        const catMap = new Map(), recentAll = [];
+
+        (Array.isArray(d?.transactions) ? d.transactions : []).forEach((t) => {
+            if (!t || t.isDeleted || (t.isSharedTrip && t.paidBy === "companion")) return;
+            const fromMatch = String(t.account || "") === accId, toMatch = String(t.toAccount || "") === accId;
+            if (!fromMatch && !toMatch) return;
+            const amt = r2(t.status === "pending" ? (t.budgetedAmount || t.amount || 0) : (t.amount || 0));
+            if (amt <= 0) return;
+            const txM = getTxMId(t);
+            if (t.status === "pending") {
+                if (fromMatch && (t.type === "expense" || t.type === "transfer") && txM <= curMId) { pendingOut = r2(pendingOut + amt); pendingCount++; }
+                return;
+            }
+            const effDt = getEffectiveTxDate(t, refNow);
+            const dayMid = new Date(effDt.getFullYear(), effDt.getMonth(), effDt.getDate(), 12, 0, 0).getTime();
+            const daysAgo = Math.round((todayMid - dayMid) / 86400000);
+            let signedDelta = 0;
+            if (!isLiab) {
+                if (t.type === "income" && fromMatch) signedDelta = amt;
+                else if (t.type === "expense" && fromMatch) signedDelta = -r2(amt + r2(t.surchargeAmount || 0));
+                else if (t.type === "transfer") signedDelta = toMatch ? amt : -r2(amt + r2(t.extraCharges || 0));
+            } else {
+                if (t.type === "expense" && fromMatch) signedDelta = amt;
+                else if (t.type === "income" && fromMatch) signedDelta = -amt;
+                else if (t.type === "transfer") signedDelta = fromMatch ? amt : -amt;
+            }
+            if (daysAgo >= 0 && daysAgo < 30 && signedDelta !== 0) dailyDelta30[29 - daysAgo] = r2(dailyDelta30[29 - daysAgo] + signedDelta);
+            if (t.isAdjustment && !t.isDebtRestructure) return;
+
+            let kind = "out";
+            if (!isLiab && !isCxc) kind = (t.type === "income" || (t.type === "transfer" && toMatch)) ? "in" : "out";
+            else if (isLiab) kind = (t.type === "income" || (t.type === "transfer" && toMatch)) ? "in" : "out";
+            else kind = ((t.type === "transfer" && fromMatch) || (t.type === "expense" && fromMatch)) ? "in" : "out";
+
+            const catClean = t.isGmfTax ? "4\u00d71000 (GMF)" : (t.isAccountMgmtFee ? "Cuota de manejo" : (t.type === "transfer" ? (toMatch ? "Transferencia recibida" : "Transferencia enviada") : (cleanLbl(t.category || "General") || "General")));
+            recentAll.push({ tx: t, amt, kind, effDt, catClean, sortKey: effDt.getTime() || Number(t.id) || 0 });
+
+            if (isLiab && fromMatch && t.type === "expense") {
+                const inst = Math.max(1, parseInt(t.installments, 10) || 1), paidI = Math.max(0, parseInt(t.paidInstallments, 10) || 0);
+                if (inst > 1 && paidI < inst) { deferredActiveCount++; deferredRemBalance = r2(deferredRemBalance + r2((amt * (inst - paidI)) / inst)); }
+            }
+            const mb = mBuckets.get(txM);
+            if (mb) { if (kind === "in") { mb.inAmt = r2(mb.inAmt + amt); mb.inCnt++; } else { mb.outAmt = r2(mb.outAmt + amt); mb.outCnt++; } }
+            if (txM === curMId && kind === "out") {
+                const prev = catMap.get(catClean) || { name: catClean, total: 0, count: 0, maxAmt: 0, maxDesc: "" };
+                prev.total = r2(prev.total + amt); prev.count += 1;
+                if (amt >= prev.maxAmt) { prev.maxAmt = amt; prev.maxDesc = cleanMovementConcept(t); }
+                catMap.set(catClean, prev);
+            }
+        });
+
+        const series30 = new Array(30).fill(0);
+        series30[29] = r2(currentBal);
+        for (let i = 29; i >= 1; i--) series30[i - 1] = r2(series30[i] - dailyDelta30[i]);
+        recentAll.sort((a, b) => (b.sortKey - a.sortKey) || ((Number(b.tx.id) || 0) - (Number(a.tx.id) || 0)));
+        const topCats = Array.from(catMap.values()).sort((a, b) => b.total - a.total).slice(0, 5);
+        const curBucket = mBuckets.get(curMId) || { inAmt: 0, outAmt: 0, inCnt: 0, outCnt: 0 };
+
+        let upcomingSubs = 0, upcomingSubsCnt = 0;
+        const startMs = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate()).getTime();
+        const recCopFn = typeof getRecurringAmountInCOP === "function" ? getRecurringAmountInCOP : globalThis.getRecurringAmountInCOP;
+        (Array.isArray(d?.subscriptions) ? d.subscriptions : []).forEach((s) => {
+            if (!s || s.status !== "active" || s.type === "income" || String(s.account || "") !== accId || !s.nextBillingDate) return;
+            const diff = Math.round((new Date(`${s.nextBillingDate}T12:00:00`).getTime() - startMs) / 86400000);
+            if (diff >= -2 && diff <= 15) { upcomingSubs = r2(upcomingSubs + (typeof recCopFn === "function" ? recCopFn(s) : r2(s.amount))); upcomingSubsCnt++; }
+        });
+
+        return {
+            inMonth: curBucket.inAmt, outMonth: curBucket.outAmt, inCount: curBucket.inCnt, outCount: curBucket.outCnt,
+            pendingOut, pendingCount, upcomingSubs, upcomingSubsCnt, deferredActiveCount, deferredRemBalance,
+            series30, months4Data: months4.map((m) => mBuckets.get(m.id)), topCats, recent6: recentAll.slice(0, 6)
+        };
+    };
+
+    // Constructores HTML compactos (total childNodes <= 275 en peor caso, muy por debajo de MAX_TOTAL_NODES = 320)
+    const buildSparkline30dHtml = (series30, isLiability = false) => {
+        if (!Array.isArray(series30) || series30.length < 2) return "";
+        const priv = isPriv(), vals = priv ? series30.map(() => 50) : series30;
+        let minV = vals[0], maxV = vals[0], minIdx = 0, maxIdx = 0;
+        for (let i = 1; i < vals.length; i++) { if (vals[i] < minV) { minV = vals[i]; minIdx = i; } if (vals[i] > maxV) { maxV = vals[i]; maxIdx = i; } }
+        const span = (maxV - minV) > 0.01 ? (maxV - minV) : 1;
+        const W = 260, padX = 6, topY = 9, botY = 58, usableW = W - padX * 2, usableH = botY - topY;
+        const toX = (i) => Math.round((padX + (i / (vals.length - 1)) * usableW) * 10) / 10;
+        const toY = (v) => (priv || Math.abs(maxV - minV) <= 0.01) ? Math.round(((topY + botY) / 2) * 10) / 10 : Math.round((botY - ((v - minV) / span) * usableH) * 10) / 10;
+        const pts = vals.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+        const areaPts = `${toX(0)},${botY + 4} ${pts} ${toX(vals.length - 1)},${botY + 4}`;
+        const midY = Math.round(((topY + botY) / 2) * 10) / 10;
+        const strokeCol = isLiability ? "var(--sem-alert)" : "var(--accent)", areaCol = isLiability ? "var(--sem-alert-soft)" : "var(--accent-soft)";
+        const svgHtml = chartsEnabled()
+            ? `<svg class="lumi-acc-spark-svg" width="260" height="68" viewBox="0 0 260 68" aria-hidden="true"><line x1="${padX}" y1="${midY}" x2="${W - padX}" y2="${midY}" stroke="var(--border-color)" stroke-width="1"/><polygon points="${areaPts}" fill="${areaCol}"/><polyline points="${pts}" fill="none" stroke="${strokeCol}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>${(!priv && Math.abs(maxV - minV) > 0.01) ? `<circle cx="${toX(minIdx)}" cy="${toY(minV)}" r="2.6" fill="var(--sem-danger)"/><circle cx="${toX(maxIdx)}" cy="${toY(maxV)}" r="2.6" fill="var(--sem-income)"/>` : ""}<circle cx="${toX(vals.length - 1)}" cy="${toY(vals[vals.length - 1])}" r="3.6" fill="${strokeCol}"/></svg>`
+            : "";
+        const sVal = series30[0], eVal = series30[series30.length - 1], rMin = Math.min(...series30), rMax = Math.max(...series30);
+        const d30 = r2(eVal - sVal), dSign = d30 > 0 ? "+" : (d30 < 0 ? "-" : "");
+        return `<div class="lumi-acc-box"><div class="lumi-acc-box-head"><b>${isLiability ? "Evoluci\u00f3n deuda (30d)" : "L\u00ednea de tendencia (30d)"}</b><small class="privacy-sensitive">${esc(`${dSign}${fmtCompactRaw(Math.abs(d30))} vs. 30d`)}</small></div>${svgHtml}<div class="lumi-acc-spark-foot"><span class="privacy-sensitive">${esc(`30d: ${fmtCompactRaw(sVal)}`)}</span><span class="privacy-sensitive">${esc(`Rango: ${fmtCompactRaw(rMin)} \u2013 ${fmtCompactRaw(rMax)}`)}</span><b class="privacy-sensitive">${esc(`Hoy: ${fmtCompactRaw(eVal)}`)}</b></div></div>`;
+    };
+
+    const buildInteractive4MonthsBarsHtml = (months4Data, inLabel = "Entradas", outLabel = "Salidas") => {
+        const priv = isPriv(); let maxAmt = 1;
+        months4Data.forEach((m) => { maxAmt = Math.max(maxAmt, m.inAmt, m.outAmt); });
+        const toH = (val) => (priv ? (val > 0 ? 22 : 4) : (val <= 0 ? 3 : Math.max(5, Math.round((val / maxAmt) * 40))));
+        const cols = months4Data.map((m, idx) => `<div class="lumi-mbar-col lumi-mbar-idx-${idx}${idx === months4Data.length - 1 ? " is-active" : ""}"><span class="lumi-mbar-pair"><i class="lumi-mbar-b is-in" style="height:${toH(m.inAmt)}px;"></i><i class="lumi-mbar-b is-out" style="height:${toH(m.outAmt)}px;"></i></span><small class="lumi-mbar-lbl">${esc(m.shortLbl)}</small></div>`).join("");
+        const dets = months4Data.map((m, idx) => {
+            const net = r2(m.inAmt - m.outAmt), sign = net >= 0 ? "+" : "-", cnt = m.inCnt + m.outCnt;
+            return `<div class="lumi-mbar-detail lumi-mbar-d-${idx}${idx === months4Data.length - 1 ? " is-active" : ""}"><b class="privacy-sensitive">${esc(`${m.fullLbl} \u00b7 ${cnt} mov. \u00b7 Balance ${sign}${fmtRaw(Math.abs(net))}`)}</b><small class="privacy-sensitive">${esc(`${inLabel}: ${fmtRaw(m.inAmt)} \u00b7 ${outLabel}: ${fmtRaw(m.outAmt)}`)}</small></div>`;
+        }).join("");
+        return `<div class="lumi-acc-box"><div class="lumi-acc-box-head"><b>Comparativo 4 meses</b><small>Toca un mes</small></div><div class="lumi-mbar-stage">${cols}</div>${dets}</div>`;
+    };
+
+    const buildInteractiveCategoriesPaneHtml = (topCats, totalOutMonth, mName, emptyText) => {
+        if (!topCats.length || totalOutMonth <= 0) return `<div class="lumi-acc-box"><small>${esc(emptyText)}</small></div>`;
+        const priv = isPriv();
+        const items = topCats.map((c, idx) => {
+            const pct = Math.max(1, Math.min(100, Math.round((c.total / totalOutMonth) * 100))), avg = r2(c.total / Math.max(1, c.count)), open = idx === 0;
+            return `<div class="lumi-cat-item${open ? " is-open" : ""}"><div class="lumi-cat-top"><b class="lumi-cat-name">${open ? "\u25be " : "\u25b8 "}${esc(c.name)}</b><span class="lumi-cat-amt privacy-sensitive">${esc(`${fmtRaw(c.total)} (${priv ? "**%" : `${pct}%`})`)}</span></div><div class="lumi-cat-bar"><i class="lumi-cat-fill" style="width:${priv ? 50 : pct}%;"></i></div><small class="lumi-cat-sub privacy-sensitive">${esc(`${c.count} mov. \u00b7 Prom. ${fmtCompactRaw(avg)} \u00b7 Mayor: ${c.maxDesc.slice(0, 18)} (${fmtCompactRaw(c.maxAmt)})`)}</small></div>`;
+        }).join("");
+        return `<div class="lumi-acc-box-head"><b>Principales salidas en ${esc(mName)}</b><small>Toca para desglosar</small></div><div class="lumi-cat-list">${items}</div>`;
+    };
+
+    const buildInteractiveTransactionsPaneHtml = (recent6, inWord = "Entradas", outWord = "Salidas") => {
+        if (!recent6.length) return `<div class="lumi-acc-box"><small>A\u00fan no hay movimientos cerrados registrados en este producto.</small></div>`;
+        const inCnt = recent6.filter((r) => r.kind === "in").length, outCnt = recent6.filter((r) => r.kind === "out").length;
+        const rows = recent6.map((it) => {
+            const dtStr = formatShortDateObj(it.effDt), sign = it.kind === "in" ? "+" : "-";
+            return `<div class="lumi-tx-row is-${it.kind}"><div class="lumi-tx-left"><b class="lumi-tx-title">${esc(cleanMovementConcept(it.tx))}</b><small class="lumi-tx-meta">${esc(dtStr ? `${dtStr} \u00b7 ${it.catClean}` : it.catClean)}</small></div><b class="lumi-tx-amt is-${it.kind} privacy-sensitive">${esc(`${sign}${fmtRaw(it.amt)}`)}</b></div>`;
+        }).join("");
+        return `<div class="lumi-txf-bar"><b>\u00daltimos ${recent6.length} mov.</b><div class="lumi-txf-pills"><span class="lumi-txf-chip lumi-txf-all is-active">Todos (${recent6.length})</span><span class="lumi-txf-chip lumi-txf-in">${esc(inWord)} (${inCnt})</span><span class="lumi-txf-chip lumi-txf-out">${esc(outWord)} (${outCnt})</span></div></div><div class="lumi-tx-table">${rows}<small class="lumi-tx-empty-msg">Sin movimientos de este tipo entre los m\u00e1s recientes.</small></div>`;
+    };
+
+    const renderRecBoxHtml = (recText) => recText ? `<div class="lumi-acc-rec"><b>Sugerencia:</b> ${esc(recText)}</div>` : "";
+    const attachMeta = (payload, acc) => ({ ...payload, intentId: "H-ACCOUNT-ANALYSIS", copilotMeta: { family: acc.category === "credit_card" ? "tarjetas" : (acc.category === "debt" ? "deudas" : "cuentas"), inheritableEntities: ["cuentaOCard"] }, accountEntity: { id: acc.id, name: acc.name, category: acc.category } });
+
+    const buildAccountDeepAnalysisResponse = (acc, dataObj = null, refDate = null) => {
+        const d = getFin(dataObj) || {}, now = getNow(refDate), curMId = getMId(now), mName = friendlyMonthName(curMId, now);
+        const snapFn = typeof computeBalancesUpTo === "function" ? computeBalancesUpTo : globalThis.computeBalancesUpTo;
+        const snap = typeof snapFn === "function" ? snapFn(curMId) : { bals: {} };
+        const nm = cleanLbl(acc.name || acc.id), bal = r2(snap?.bals?.[acc.id] || 0), st = analyzeAccountComprehensive(acc, d, curMId, bal, now), priv = isPriv();
+
+        // A. CUENTA POR COBRAR (CxC_)
+        if (String(acc.id).startsWith("CxC_")) {
+            const debtor = nm.replace(/^Me debe:\s*/i, "").trim() || nm;
+            const outs = (d.transactions || []).filter((t) => t && !t.isDeleted && String(t.toAccount) === String(acc.id));
+            let ageDays = 0, lastConcept = "gasto compartido";
+            if (outs.length > 0) {
+                const oldest = outs.reduce((m, c) => ((Number(c.id) || 0) < (Number(m.id) || 0) ? c : m), outs[0]);
+                ageDays = Math.max(0, Math.round((now.getTime() - getEffectiveTxDate(oldest, now).getTime()) / 86400000));
+                lastConcept = cleanMovementConcept(oldest);
+            }
+            const actions = [];
+            if (bal > 100) {
+                const remTxt = priv ? `Hola ${debtor}, te recuerdo nuestro pendiente por ${lastConcept}.` : `Hola ${debtor}, te comparto el recordatorio del saldo pendiente por ${fmtRaw(bal)} (${lastConcept}). \u00a1Gracias!`;
+                const tok = evo.getInternalStoreTokenFn?.()?.({ draftKind: "copy_cxc_reminder", reminderText: remTxt, debtor });
+                if (tok) actions.push({ cmd: "openLumiDraftTxFlow", args: [tok], label: `Copiar cobro a ${debtor.slice(0, 12)}`, icon: "check", variant: "primary" });
+            }
+            actions.push({ cmd: "openReceivablesModal", args: [], label: "Ver cartera CxC", icon: "layers", variant: "secondary" });
+            const badgeCls = bal <= 0 ? "is-good" : (ageDays >= 30 ? "is-warn" : "is-accent");
+            const paneOv = `<div class="lumi-acc-kv-table"><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Nuevos cargos (${esc(mName)})</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(st.outMonth)} (${st.outCount})`)}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Abonos recibidos (${esc(mName)})</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(st.inMonth)} (${st.inCount})`)}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Concepto m\u00e1s antiguo</span><b class="lumi-acc-kv-val">${esc(lastConcept.slice(0, 24))}</b></div></div>`;
+            const rec = bal > 0 && ageDays >= 30 ? `Supera los 30 d\u00edas (${ageDays}d); env\u00eda el recordatorio para recuperar esa liquidez este mes.` : (bal > 0 ? "Acuerda una fecha estimada de pago para integrarla a tu flujo." : "Cuenta saldada sin pendientes.");
+            const html = `<div class="lumi-acc-card"><div class="lumi-acc-badges"><span class="lumi-acc-badge">Cuenta por cobrar</span><span class="lumi-acc-badge ${badgeCls}">${esc(bal <= 0 ? "Al d\u00eda" : `Antig\u00fcedad: ${ageDays} d\u00edas`)}</span></div><div class="lumi-acc-hero"><div class="lumi-acc-hero-main"><small class="lumi-acc-hero-kicker">Saldo a tu favor</small><strong class="lumi-acc-hero-val privacy-sensitive">${esc(fmtRaw(Math.max(0, bal)))}</strong></div></div><div class="lumi-acc-tabs is-3"><span class="lumi-acc-tab lumi-tab-k-overview is-active">Panorama</span><span class="lumi-acc-tab lumi-tab-k-trend">Tendencia</span><span class="lumi-acc-tab lumi-tab-k-txs">Movimientos</span></div><div class="lumi-acc-pane lumi-pane-k-overview is-active">${paneOv}</div><div class="lumi-acc-pane lumi-pane-k-trend">${buildInteractive4MonthsBarsHtml(st.months4Data, "Abonos", "Cargos")}</div><div class="lumi-acc-pane lumi-pane-k-txs">${buildInteractiveTransactionsPaneHtml(st.recent6, "Abonos", "Cargos")}</div>${renderRecBoxHtml(rec)}</div>`;
+            return attachMeta({ title: `An\u00e1lisis CxC \u00b7 ${debtor}`, answer: html, actions, quickOptions: [{ label: "Todas mis cuentas por cobrar", query: "\u00bfQui\u00e9n me debe plata?" }] }, acc);
+        }
+
+        // B. TARJETA DE CREDITO
+        if (acc.category === "credit_card") {
+            const debtBal = Math.max(0, bal), limit = Math.max(0, r2(acc.creditLimit || 0)), avail = limit > 0 ? Math.max(0, r2(limit - debtBal)) : 0, utilPct = limit > 0 ? Math.round((debtBal / limit) * 100) : 0;
+            const minFn = typeof calculateCardMinPaymentEstimate === "function" ? calculateCardMinPaymentEstimate : globalThis.calculateCardMinPaymentEstimate;
+            const advFn = typeof evaluateBestCreditCardForPurchase === "function" ? evaluateBestCreditCardForPurchase : globalThis.evaluateBestCreditCardForPurchase;
+            const thisAdv = (typeof advFn === "function" ? advFn(100000, 1, now)?.cards : null)?.find?.((c) => String(c.id || c.account?.id) === String(acc.id));
+            const graceDays = Number(thisAdv?.graceDays || thisAdv?.daysToPay || 0), nextPayVal = r2((typeof minFn === "function" ? minFn(acc, debtBal, now)?.totalMinPayment : 0) || 0);
+            const rateVal = Number(acc.rate ?? acc.debtRate ?? 0), rateUnit = (acc.rateType === "monthly" || acc.debtRateType === "MV") ? "% M.V." : "% E.A.";
+            const badges = [];
+            if (acc.cutoffDay || acc.paymentDay) badges.push(`<span class="lumi-acc-badge">Corte d\u00eda ${esc(String(acc.cutoffDay || "-"))} \u00b7 Pago d\u00eda ${esc(String(acc.paymentDay || "-"))}</span>`);
+            if (graceDays > 0) badges.push(`<span class="lumi-acc-badge is-good">${graceDays}d al 0% hoy</span>`);
+            if (rateVal > 0) badges.push(`<span class="lumi-acc-badge">${esc(String(rateVal))}${rateUnit}</span>`);
+            const meterCls = utilPct >= 70 ? " is-danger" : (utilPct > 30 ? " is-warn" : "");
+            const cupoBox = limit > 0 ? `<div class="lumi-acc-box"><div class="lumi-acc-box-head"><b>Uso de cupo (${priv ? "**%" : `${utilPct}%`})</b><small>Ideal \u2264 30%</small></div><div class="lumi-acc-meter-track"><i class="lumi-acc-meter-fill${meterCls}" style="width:${priv ? 35 : Math.min(100, Math.max(2, utilPct))}%;"></i></div><div class="lumi-acc-dual-legend"><span class="privacy-sensitive">${esc(`Disponible: ${fmtRaw(avail)}`)}</span><span class="privacy-sensitive">${esc(`Cupo: ${fmtCompactRaw(limit)}`)}</span></div></div>` : "";
+            const kv = `<div class="lumi-acc-kv-table"><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Pago est. pr\u00f3x. corte</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(fmtRaw(nextPayVal))}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Compras en ${esc(mName)}</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(st.outMonth)} (${st.outCount})`)}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Abonos en ${esc(mName)}</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(st.inMonth)} (${st.inCount})`)}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Compras a cuotas activas</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(st.deferredActiveCount === 0 ? "0 (todo a 1 cuota)" : `${st.deferredActiveCount} (${fmtCompactRaw(st.deferredRemBalance)})`)}</b></div></div>`;
+            const rec = utilPct >= 50 ? `Uso en ${utilPct}% (ideal \u2264 30%); un abono antes del d\u00eda ${acc.cutoffDay || "de corte"} liberar\u00e1 margen.` : (st.deferredActiveCount > 0 ? `Tienes ${st.deferredActiveCount} ${st.deferredActiveCount === 1 ? "compra diferida" : "compras diferidas"} con inter\u00e9s; simula abajo un abono extra.` : "Mant\u00e9n tus compras a 1 cuota para aprovechar el 0% de inter\u00e9s.");
+            const simAmt = Math.max(100000, Math.min(debtBal > 0 ? Math.round(debtBal * 0.25 / 50000) * 50000 : 300000, 1000000)) || 300000;
+            const html = `<div class="lumi-acc-card"><div class="lumi-acc-badges">${badges.join("")}</div><div class="lumi-acc-hero"><div class="lumi-acc-hero-main"><small class="lumi-acc-hero-kicker">Deuda actual</small><strong class="lumi-acc-hero-val privacy-sensitive">${esc(fmtRaw(debtBal))}</strong></div><div class="lumi-acc-hero-side"><span class="lumi-acc-net-pill ${debtBal === 0 ? "is-pos" : ""}">${debtBal === 0 ? "Libre de deuda" : (limit > 0 ? `${priv ? "**%" : `${utilPct}%`} del cupo` : "Activa")}</span></div></div><div class="lumi-acc-tabs"><span class="lumi-acc-tab lumi-tab-k-overview is-active">Panorama</span><span class="lumi-acc-tab lumi-tab-k-trend">Tendencia</span><span class="lumi-acc-tab lumi-tab-k-cats">Rubros</span><span class="lumi-acc-tab lumi-tab-k-txs">Movimientos</span></div><div class="lumi-acc-pane lumi-pane-k-overview is-active">${cupoBox}${kv}</div><div class="lumi-acc-pane lumi-pane-k-trend">${buildSparkline30dHtml(st.series30, true)}${buildInteractive4MonthsBarsHtml(st.months4Data, "Abonos", "Compras")}</div><div class="lumi-acc-pane lumi-pane-k-cats">${buildInteractiveCategoriesPaneHtml(st.topCats, st.outMonth, mName, `Sin consumos en ${mName}.`)}</div><div class="lumi-acc-pane lumi-pane-k-txs">${buildInteractiveTransactionsPaneHtml(st.recent6, "Abonos", "Compras")}</div>${renderRecBoxHtml(rec)}</div>`;
+            return attachMeta({ title: `An\u00e1lisis de Tarjeta \u00b7 ${nm}`, answer: html, actions: [{ cmd: "openCardAdvisorModal", args: [], label: "Mejor tarjeta hoy", icon: "card", variant: "primary" }, { cmd: "openCardsOverviewFlow", args: [], label: "Ver tarjetas", icon: "layers", variant: "secondary" }], quickOptions: [...(debtBal > 0 ? [{ label: `Simular abono de ${fmtCompactRaw(simAmt)}`, query: `\u00bfQu\u00e9 pasa si abono ${simAmt} a ${nm}?` }] : []), { label: "\u00bfCon qu\u00e9 tarjeta pago hoy?", query: "\u00bfCon qu\u00e9 tarjeta me conviene pagar hoy?" }] }, acc);
+        }
+
+        // C. PRESTAMO / CREDITO / CUPO ROTATIVO
+        if (acc.category === "debt") {
+            const debtBal = Math.max(0, bal), isRev = acc.debtType === "revolving";
+            const liabFn = typeof getNextUnpaidLiabilityCycle === "function" ? getNextUnpaidLiabilityCycle : globalThis.getNextUnpaidLiabilityCycle;
+            const nextDue = debtBal > 0 && typeof liabFn === "function" ? liabFn(acc, debtBal, now, 3) : null;
+            const quotaEst = r2(nextDue?.amount || acc.monthlyQuota || 0), rateVal = Number(acc.rate ?? acc.debtRate ?? 0), rateUnit = (acc.rateType === "monthly" || acc.debtRateType === "MV") ? "% M.V." : "% E.A.";
+            const mRate = rateVal > 0 ? ((acc.rateType === "monthly" || acc.debtRateType === "MV") ? (rateVal / 100) : (Math.pow(1 + rateVal / 100, 1 / 12) - 1)) : 0, estInt = r2(debtBal * mRate);
+            const simAmt = Math.max(100000, Math.min(debtBal > 0 ? Math.round(debtBal * 0.15 / 50000) * 50000 : 300000, 1500000)) || 300000;
+            const badges = [`<span class="lumi-acc-badge is-accent">${isRev ? "Cupo rotativo" : (acc.payrollDeduction ? "Libranza n\u00f3mina" : "Pr\u00e9stamo")}</span>`];
+            if (rateVal > 0) badges.push(`<span class="lumi-acc-badge">${esc(String(rateVal))}${rateUnit}</span>`);
+            if (acc.paymentDay) badges.push(`<span class="lumi-acc-badge">Pago d\u00eda ${esc(String(acc.paymentDay))}</span>`);
+            const paneOv = `<div class="lumi-acc-kv-table"><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Pr\u00f3xima cuota est.</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(quotaEst)}${nextDue?.diffDays !== undefined ? ` (en ${nextDue.diffDays}d)` : ""}`)}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Inter\u00e9s mensual aprox.</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(rateVal > 0 ? fmtRaw(estInt) : "Configura tasa")}</b></div><div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Abonos en ${esc(mName)}</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(st.inMonth)} (${st.inCount})`)}</b></div></div>`;
+            const rec = debtBal > 0 ? "Destinar excedentes a reducir plazo recorta directamente los intereses futuros (Ley 1555)." : "Obligaci\u00f3n saldada en $ 0; redirige esa cuota hacia ahorro o a otra deuda.";
+            const html = `<div class="lumi-acc-card"><div class="lumi-acc-badges">${badges.join("")}</div><div class="lumi-acc-hero"><div class="lumi-acc-hero-main"><small class="lumi-acc-hero-kicker">Saldo por pagar</small><strong class="lumi-acc-hero-val privacy-sensitive">${esc(fmtRaw(debtBal))}</strong></div></div><div class="lumi-acc-tabs is-3"><span class="lumi-acc-tab lumi-tab-k-overview is-active">Panorama</span><span class="lumi-acc-tab lumi-tab-k-trend">Tendencia</span><span class="lumi-acc-tab lumi-tab-k-txs">Movimientos</span></div><div class="lumi-acc-pane lumi-pane-k-overview is-active">${paneOv}</div><div class="lumi-acc-pane lumi-pane-k-trend">${buildSparkline30dHtml(st.series30, true)}${buildInteractive4MonthsBarsHtml(st.months4Data, "Abonos", "Cargos")}</div><div class="lumi-acc-pane lumi-pane-k-txs">${buildInteractiveTransactionsPaneHtml(st.recent6, "Abonos", "Cargos")}</div>${renderRecBoxHtml(rec)}</div>`;
+            return attachMeta({ title: `An\u00e1lisis de Cr\u00e9dito \u00b7 ${nm}`, answer: html, actions: [{ cmd: "openDebtPlannerFlow", args: [], label: "Plan salida deudas", icon: "trending-up", variant: "primary" }, { cmd: "openDebtsOverviewFlow", args: [], label: "Ver pr\u00e9stamos", icon: "layers", variant: "secondary" }], quickOptions: debtBal > 0 ? [{ label: `Simular abono de ${fmtCompactRaw(simAmt)}`, query: `\u00bfQu\u00e9 pasa si abono ${simAmt} a ${nm}?` }] : [] }, acc);
+        }
+
+        // D. CUENTA LIQUIDA / AHORROS / CORRIENTE / BILLETERA / EFECTIVO / FX
+        let totalLiq = 0;
+        (Array.isArray(d.customAccounts) ? d.customAccounts : []).forEach((a) => {
+            if (a && a.category === "asset" && !String(a.id).startsWith("CxC_") && !a.excludeFromLiquidity && !a.isArchived) totalLiq = r2(totalLiq + Math.max(0, r2(snap?.bals?.[a.id] || 0)));
+        });
+        const liqSharePct = (totalLiq > 0 && bal > 0 && !acc.excludeFromLiquidity) ? Math.round((bal / totalLiq) * 1000) / 10 : 0;
+        const accCurr = String(acc.currency || "COP").trim().toUpperCase();
+        const natFn = typeof computeNativeAccountBalance === "function" ? computeNativeAccountBalance : globalThis.computeNativeAccountBalance;
+        const fxFmtFn = typeof formatForeignCurrency === "function" ? formatForeignCurrency : globalThis.formatForeignCurrency;
+        const natInfo = ((accCurr === "USD" || accCurr === "EUR") && typeof natFn === "function") ? natFn(acc, curMId, null) : null;
+
+        const gmfInfoFn = typeof getGmfAccountInfo === "function" ? getGmfAccountInfo : globalThis.LumenBancaCO?.getGmfAccountInfo;
+        const gmfUsedFn = typeof getMonthlyGmfUsedOutflows === "function" ? getMonthlyGmfUsedOutflows : globalThis.LumenBancaCO?.getMonthlyGmfUsedOutflows;
+        const gmfMaxFn  = typeof evaluateAccountGmfMaxOutflow === "function" ? evaluateAccountGmfMaxOutflow : globalThis.LumenBancaCO?.evaluateAccountGmfMaxOutflow;
+        const remProjFn = typeof calculateRemuneratedAccountProjection === "function" ? calculateRemuneratedAccountProjection : globalThis.LumenBancaCO?.calculateRemuneratedAccountProjection;
+        const mgmtFn    = typeof evaluateAccountMgmtFeeCycle === "function" ? evaluateAccountMgmtFeeCycle : globalThis.LumenBancaCO?.evaluateAccountMgmtFeeCycle;
+
+        const gmfInfo = typeof gmfInfoFn === "function" ? gmfInfoFn(acc) : null;
+        const gmfUsed = (gmfInfo?.applies && typeof gmfUsedFn === "function") ? r2(gmfUsedFn(acc.id, now)) : 0;
+        const gmfRemCap = (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0) ? Math.max(0, r2(gmfInfo.monthlyCapCop - gmfUsed)) : 0;
+        const gmfUsedPct = (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0) ? Math.min(100, Math.round((gmfUsed / gmfInfo.monthlyCapCop) * 100)) : 0;
+        const maxOutEval = (gmfInfo?.applies && bal > 0 && typeof gmfMaxFn === "function") ? gmfMaxFn({ accountId: acc.id, attemptedAmount: bal, type: "transfer", dateObj: now }) : null;
+        const remProj = (acc.isRemunerated && typeof remProjFn === "function") ? remProjFn(acc, Math.max(0, bal)) : null;
+        const mgmtSt = typeof mgmtFn === "function" ? mgmtFn(acc, curMId, snap, now) : null;
+
+        const badges = [];
+        if (gmfInfo?.label) badges.push(`<span class="lumi-acc-badge is-accent">${esc(gmfInfo.label)}</span>`);
+        if (acc.isDefault) badges.push(`<span class="lumi-acc-badge">\u2605 Predeterminada</span>`);
+        const recDt = parseAnyTimestamp(acc.lastReconciledAt);
+        if (recDt) {
+            const isSameDay = recDt.getFullYear() === now.getFullYear() && recDt.getMonth() === now.getMonth() && recDt.getDate() === now.getDate();
+            badges.push(`<span class="lumi-acc-badge is-good">\u2713 ${isSameDay ? "Cuadrada hoy" : `Arqueo ${formatShortDateObj(recDt)}`}</span>`);
+        } else {
+            badges.push(`<span class="lumi-acc-badge is-warn">Sin arqueo a\u00fan</span>`);
+        }
+        if (remProj?.enabled && remProj.rateEA > 0) badges.push(`<span class="lumi-acc-badge is-good">${esc(String(remProj.rateEA))}% E.A.</span>`);
+
+        const netMonth = r2(st.inMonth - st.outMonth), netCls = netMonth > 0 ? "is-pos" : (netMonth < 0 ? "is-neg" : ""), netSign = netMonth > 0 ? "+" : (netMonth < 0 ? "-" : "");
+        const shareTxt = (natInfo && typeof fxFmtFn === "function") ? fxFmtFn(natInfo.nativeBalance, accCurr) : (acc.excludeFromLiquidity ? "Reserva aislada" : (totalLiq > 0 ? `${priv ? "**%" : `${String(liqSharePct).replace(".", ",")}%`} de tu liquidez` : "Liquidez activa"));
+
+        const sumFlow = st.inMonth + st.outMonth, inW = priv ? 50 : (sumFlow > 0 ? Math.max(6, Math.min(94, Math.round((st.inMonth / sumFlow) * 100))) : 50);
+        const flowBox = `<div class="lumi-acc-box"><div class="lumi-acc-box-head"><b>Flujo de ${esc(mName)}</b><small>${st.inCount + st.outCount} mov. cerrados</small></div><div class="lumi-acc-dual-bar"><i class="lumi-acc-seg-in" style="width:${inW}%;"></i><i class="lumi-acc-seg-out" style="width:${100 - inW}%;"></i></div><div class="lumi-acc-dual-legend"><span class="lumi-acc-leg-in privacy-sensitive">${esc(`Entradas: ${fmtRaw(st.inMonth)} (${st.inCount})`)}</span><span class="lumi-acc-leg-out privacy-sensitive">${esc(`Salidas: ${fmtRaw(st.outMonth)} (${st.outCount})`)}</span></div></div>`;
+
+        let gmfBox = "";
+        if (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0) {
+            const gmfMeterCls = gmfUsedPct >= 90 ? " is-danger" : (gmfUsedPct >= 75 ? " is-warn" : "");
+            gmfBox = `<div class="lumi-acc-box"><div class="lumi-acc-box-head"><b>Escudo 4\u00d71000 (${gmfInfo.capUvt} UVT)</b><small>${priv ? "**%" : `${gmfUsedPct}%`} usado</small></div><div class="lumi-acc-meter-track"><i class="lumi-acc-meter-fill${gmfMeterCls}" style="width:${priv ? 30 : Math.max(2, gmfUsedPct)}%;"></i></div><div class="lumi-acc-dual-legend"><span class="privacy-sensitive">${esc(`Libre: ${fmtRaw(gmfRemCap)}`)}</span><span class="privacy-sensitive">${esc(`Usado: ${fmtCompactRaw(gmfUsed)}`)}</span></div></div>`;
+        }
+
+        const extraRows = [];
+        if (gmfInfo?.applies && gmfInfo.monthlyCapCop === 0 && bal > 0 && maxOutEval?.ok && maxOutEval.maxPlan) extraRows.push(`<div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Retiro m\u00e1x. hoy (con 4\u00d71000)</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(maxOutEval.maxPlan.integerAmount)} (GMF ${fmtCompactRaw(maxOutEval.maxPlan.gmfIntegerBankRounded)})`)}</b></div>`);
+        if (st.topCats[0]) extraRows.push(`<div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Mayor destino en ${esc(mName)}</span><b class="lumi-acc-kv-val">${esc(`${st.topCats[0].name} (${priv ? "**%" : `${st.outMonth > 0 ? Math.round((st.topCats[0].total / st.outMonth) * 100) : 0}%`})`)}</b></div>`);
+        if (remProj?.enabled && remProj.rateEA > 0) extraRows.push(`<div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Rendimiento neto (${remProj.rateEA}% E.A.)</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`+${fmtRaw(remProj.monthlyNet)} / mes`)}</b></div>`);
+        const upcomingLoad = r2(st.pendingOut + st.upcomingSubs);
+        if (upcomingLoad > 0) extraRows.push(`<div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Cobros pr\u00f3ximos (15d)</span><b class="lumi-acc-kv-val privacy-sensitive">${esc(`${fmtRaw(upcomingLoad)} (${st.pendingCount + st.upcomingSubsCnt})`)}</b></div>`);
+        if (mgmtSt?.enabled) extraRows.push(`<div class="lumi-acc-kv-row"><span class="lumi-acc-kv-lbl">Cuota de manejo</span><b class="lumi-acc-kv-val">${esc(mgmtSt.waived ? (mgmtSt.waiverLabel || "Exonerada") : (mgmtSt.status === "pending" ? `${fmtRaw(mgmtSt.amount)} (d\u00eda ${mgmtSt.day})` : "Cobrada"))}</b></div>`);
+
+        const kvBlock = extraRows.length ? `<div class="lumi-acc-kv-table">${extraRows.slice(0, 4).join("")}</div>` : "";
+        const paneOverview = flowBox + gmfBox + kvBlock;
+        const paneTrend = buildSparkline30dHtml(st.series30, false) + buildInteractive4MonthsBarsHtml(st.months4Data, "Entradas", "Salidas");
+        const paneCats = buildInteractiveCategoriesPaneHtml(st.topCats, st.outMonth, mName, `A\u00fan no registras salidas desde ${nm} en ${mName}.`);
+        const paneTxs = buildInteractiveTransactionsPaneHtml(st.recent6, "Entradas", "Salidas");
+
+        let rec = "Cuenta conciliada y con margen saludable para tus operaciones del mes.";
+        if (upcomingLoad > bal && upcomingLoad > 0) rec = `Tienes cobros pr\u00f3ximos vinculados por ${fmtRaw(upcomingLoad)}, superando el disponible actual por ${fmtRaw(upcomingLoad - Math.max(0, bal))}; fondea la diferencia antes del vencimiento.`;
+        else if (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0 && bal > gmfRemCap && bal > 0) rec = `Tu saldo supera el cupo exento restante (${fmtRaw(gmfRemCap)}); eso es lo m\u00e1ximo que puedes mover este mes sin pagar 4\u00d71000.`;
+        else if (gmfInfo?.applies && gmfInfo.monthlyCapCop === 0 && st.outMonth >= 500000) rec = "Esta cuenta grava 4\u00d71000 desde el primer peso; prioriza pagos a terceros desde tu cuenta exenta de 350 UVT.";
+        else if (!acc.isRemunerated && bal >= 2500000 && acc.id !== "Efectivo" && accCurr === "COP") rec = `Concentras ${priv ? "gran parte" : `${String(liqSharePct).replace(".", ",")}%`} de tu liquidez aqu\u00ed sin tasa % E.A. activa; si el banco te renta, act\u00edvala en la cuenta o mueve el excedente a un bolsillo remunerado.`;
+        else if (!recDt && bal > 0) rec = `Verifica este saldo en tu app bancaria y pulsa \u00abCuadra hoy\u00bb en el detalle de ${nm} para dejar certificado tu arqueo.`;
+        else if (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0 && bal > 0) rec = `Todo tu saldo disponible cabe dentro de tu tope restante libre de 4\u00d71000 (${fmtRaw(gmfRemCap)}) para el resto de ${mName}.`;
+
+        const html = `<div class="lumi-acc-card"><div class="lumi-acc-badges">${badges.slice(0, 4).join("")}</div><div class="lumi-acc-hero"><div class="lumi-acc-hero-main"><small class="lumi-acc-hero-kicker">Saldo disponible hoy</small><strong class="lumi-acc-hero-val privacy-sensitive">${esc(fmtRaw(bal))}</strong></div><div class="lumi-acc-hero-side"><span class="lumi-acc-net-pill ${netCls} privacy-sensitive">${esc(`${netSign}${fmtCompactRaw(Math.abs(netMonth))} en ${mName}`)}</span><small class="lumi-acc-share-lbl">${esc(shareTxt)}</small></div></div><div class="lumi-acc-tabs"><span class="lumi-acc-tab lumi-tab-k-overview is-active">Panorama</span><span class="lumi-acc-tab lumi-tab-k-trend">Tendencia</span><span class="lumi-acc-tab lumi-tab-k-cats">Destinos</span><span class="lumi-acc-tab lumi-tab-k-txs">Movimientos</span></div><div class="lumi-acc-pane lumi-pane-k-overview is-active">${paneOverview}</div><div class="lumi-acc-pane lumi-pane-k-trend">${paneTrend}</div><div class="lumi-acc-pane lumi-pane-k-cats">${paneCats}</div><div class="lumi-acc-pane lumi-pane-k-txs">${paneTxs}</div>${renderRecBoxHtml(rec)}</div>`;
+
+        return attachMeta({
+            title: `An\u00e1lisis de Cuenta \u00b7 ${nm}`,
+            answer: html,
+            actions: [
+                { cmd: "openQuickTxFlow", args: ["expense"], label: "Registrar movimiento (+)", icon: "plus", variant: "primary" },
+                ...(gmfInfo?.applies ? [{ cmd: "openGmfCalculatorFlow", args: [], label: "Calculadora 4\u00d71000", icon: "calculator", variant: "secondary" }] : [])
+            ],
+            quickOptions: [
+                { label: "Ver mi Libre Seguro Hoy", query: "\u00bfCu\u00e1nto es mi Libre Seguro Hoy?" },
+                { label: "Distribuir quincena", query: "Distribuir quincena" }
+            ]
+        }, acc);
+    };
+
+    const handleAccountCardInteraction = (ev) => {
+        const t = ev.target;
+        if (!t || typeof t.closest !== "function") return;
+        const card = t.closest(".lumi-acc-card");
+        if (!card) return;
+
+        const tabEl = t.closest(".lumi-acc-tab");
+        if (tabEl && card.contains(tabEl)) {
+            ev.preventDefault(); ev.stopPropagation();
+            const m = (tabEl.className || "").match(/lumi-tab-k-([a-z0-9]+)/);
+            if (!m) return;
+            card.querySelectorAll(".lumi-acc-tab").forEach((el) => el.classList.toggle("is-active", el === tabEl));
+            card.querySelectorAll(".lumi-acc-pane").forEach((el) => el.classList.toggle("is-active", el.classList.contains(`lumi-pane-k-${m[1]}`)));
+            return;
+        }
+        const colEl = t.closest(".lumi-mbar-col");
+        if (colEl && card.contains(colEl)) {
+            ev.preventDefault(); ev.stopPropagation();
+            const m = (colEl.className || "").match(/lumi-mbar-idx-(\d+)/);
+            if (!m) return;
+            const box = colEl.closest(".lumi-acc-box") || card;
+            box.querySelectorAll(".lumi-mbar-col").forEach((el) => el.classList.toggle("is-active", el === colEl));
+            box.querySelectorAll(".lumi-mbar-detail").forEach((el) => el.classList.toggle("is-active", el.classList.contains(`lumi-mbar-d-${m[1]}`)));
+            return;
+        }
+        const catEl = t.closest(".lumi-cat-item");
+        if (catEl && card.contains(catEl)) {
+            ev.preventDefault(); ev.stopPropagation();
+            const nowOpen = catEl.classList.toggle("is-open");
+            const nmEl = catEl.querySelector(".lumi-cat-name");
+            if (nmEl) nmEl.textContent = (nowOpen ? "\u25be " : "\u25b8 ") + String(nmEl.textContent || "").replace(/^[\u25be\u25b8]\s*/, "");
+            return;
+        }
+        const fChip = t.closest(".lumi-txf-chip");
+        if (fChip && card.contains(fChip)) {
+            ev.preventDefault(); ev.stopPropagation();
+            const pane = fChip.closest(".lumi-acc-pane") || card, table = pane.querySelector(".lumi-tx-table");
+            if (!table) return;
+            pane.querySelectorAll(".lumi-txf-chip").forEach((b) => b.classList.toggle("is-active", b === fChip));
+            const isIn = fChip.classList.contains("lumi-txf-in"), isOut = fChip.classList.contains("lumi-txf-out");
+            table.classList.toggle("filter-in", isIn); table.classList.toggle("filter-out", isOut);
+            const vis = Array.from(table.querySelectorAll(".lumi-tx-row")).filter((r) => (isIn ? r.classList.contains("is-in") : (isOut ? r.classList.contains("is-out") : true)));
+            table.querySelector(".lumi-tx-empty-msg")?.classList.toggle("is-shown", vis.length === 0);
+        }
+    };
+
+    if (typeof document !== "undefined" && !document._lumiAccInteractiveBound) {
+        document._lumiAccInteractiveBound = true;
+        document.addEventListener("click", handleAccountCardInteraction, true);
+    }
+
+    const matchTargetAccountForAnalysis = (rawQ, dataObj) => {
+        const d = getFin(dataObj);
+        const accs = Array.isArray(d?.customAccounts) ? d.customAccounts.filter((a) => a && a.id && a.id !== "__PAYROLL_DEDUCTION__" && !a.isVirtualPayroll) : [];
+        if (!accs.length) return null;
+        if (pendingCtxAcc.id && (Date.now() - pendingCtxAcc.at) < 6000) {
+            const hitCtx = accs.find((a) => String(a.id) === String(pendingCtxAcc.id));
+            pendingCtxAcc = { id: "", at: 0 };
+            if (hitCtx && /^analiza\s+mi\s+(?:cuenta|tarjeta|cr[e\u00e9]dito|cobro)\b/i.test(String(rawQ || "").trim())) return hitCtx;
+        }
+        const expanded = globalThis.LumiNlpCore?.expandUserAliases ? (globalThis.LumiNlpCore.expandUserAliases(rawQ, d)?.expandedText || rawQ) : rawQ;
+        const q = norm(expanded);
+        if (!q || q.length < 6) return null;
+        const wantsCard = /\btarjeta\b/.test(q), wantsDebt = /\b(?:credito|prestamo|libranza|cupo\s+rotativo)\b/.test(q), wantsCxc = /\b(?:por\s+cobrar|cxc)\b/.test(q);
+        const candidates = accs.map((acc) => {
+            const clean = cleanLbl(acc.name || acc.id), nFull = norm(clean), nShort = norm(clean.replace(/^Me debe:\s*/i, "").trim());
+            return { acc, nFull, nShort, len: Math.max(nFull.length, nShort.length) };
+        }).filter((c) => c.len >= 2).sort((a, b) => b.len - a.len);
+        const hits = [];
+        for (const c of candidates) {
+            const rxFull = c.nFull ? new RegExp(`(?:^|\\s)${escRx(c.nFull)}(?:\\s|$)`) : null;
+            const rxShort = (c.nShort && c.nShort !== c.nFull && c.nShort.length >= 3) ? new RegExp(`(?:^|\\s)${escRx(c.nShort)}(?:\\s|$)`) : null;
+            if ((rxFull && rxFull.test(q)) || (rxShort && rxShort.test(q))) hits.push(c);
+        }
+        if (!hits.length) return null;
+        const topGroup = hits.filter((h) => h.len === hits[0].len);
+        let chosen = hits[0];
+        if (topGroup.length > 1) {
+            if (wantsCard) chosen = topGroup.find((h) => h.acc.category === "credit_card") || chosen;
+            else if (wantsDebt) chosen = topGroup.find((h) => h.acc.category === "debt") || chosen;
+            else if (wantsCxc) chosen = topGroup.find((h) => String(h.acc.id).startsWith("CxC_")) || chosen;
+            else chosen = topGroup.find((h) => h.acc.category === "asset" && !String(h.acc.id).startsWith("CxC_")) || chosen;
+        }
+        if (hits.some((h) => h.acc.id !== chosen.acc.id && !chosen.nFull.includes(h.nFull))) return null;
+        const qRest = q.replace(new RegExp(escRx(chosen.nFull), "g"), " ").replace(/\s+/g, " ").trim();
+        if (/\b(?:registra|registrame|registrar|anota|apunta|agrega|ingresa|pague|compre|transfiere|pasa|mueve|traslada|rebalancea|divide|borra|elimina|edita|modifica|crea|abre|programa|simula|abono|abonar|difiero|diferir|cuotas|vs|versus|conviene\s+mas|primero)\b/.test(qRest)) return null;
+        if (/\d{4,}|\b\d+\s*(?:mil|k|millon|millones|usd|eur|dolares|euros)\b/.test(qRest)) return null;
+        const okIntent = /\b(?:analiza|analizar|diagnostico|radiografia|estado\s+de|resumen\s+de|como\s+(?:va|esta|anda)|saldo|disponible|cuanto\s+tengo|cuanta\s+plata\s+tengo|movimientos|historial|transacciones|actividad|ultimos\s+movimientos|movimientos\s+recientes)\b/.test(qRest);
+        return okIntent ? chosen.acc : null;
+    };
+
+    const prevResolveEvo = evo.tryResolveEvolutionQuery;
+    evo.tryResolveEvolutionQuery = (rawQ, dataObj, refNow) => {
+        const prevOut = typeof prevResolveEvo === "function" ? prevResolveEvo(rawQ, dataObj, refNow) : null;
+        if (prevOut) return prevOut;
+        const targetAcc = matchTargetAccountForAnalysis(rawQ, dataObj);
+        return targetAcc ? buildAccountDeepAnalysisResponse(targetAcc, dataObj, refNow) : null;
+    };
+
+    const resolveActiveAccountObj = () => {
+        const ctxId = (typeof document !== "undefined" ? document.getElementById("reconcile-account-id")?.value : "") || globalThis._lumenCurrentDetailCtx?.accountId || "";
+        return ctxId ? ((getFin()?.customAccounts || []).find((a) => String(a?.id) === String(ctxId)) || null) : null;
+    };
+    const getAccountBtnMeta = (acc) => {
+        if (!acc) return { label: "Analizar cuenta con Lumi", query: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?" };
+        const nm = cleanLbl(acc.name || acc.id);
+        if (acc.category === "credit_card") return { label: "Analizar tarjeta con Lumi", query: `Analiza mi tarjeta ${nm}` };
+        if (acc.category === "debt") return { label: "Analizar cr\u00e9dito con Lumi", query: `Analiza mi cr\u00e9dito ${nm}` };
+        if (String(acc.id).startsWith("CxC_")) return { label: "Analizar cobro con Lumi", query: `Analiza mi cuenta por cobrar ${nm}` };
+        return { label: "Analizar cuenta con Lumi", query: `Analiza mi cuenta ${nm}` };
+    };
+    const syncAccountDetailTriggerUI = (accOverride = null) => {
+        if (typeof document === "undefined") return;
+        const btn = document.getElementById("lumi-ctx-btn-acc-detail"); if (!btn) return;
+        const acc = accOverride || resolveActiveAccountObj(), meta = getAccountBtnMeta(acc);
+        const span = btn.querySelector("span"); if (span) span.textContent = meta.label;
+        if (acc?.id) btn.setAttribute("data-acc-id", String(acc.id));
+    };
+
+    const mountAlignedContextualTriggers = () => {
+        if (typeof document === "undefined" || typeof document.querySelector !== "function") return;
+        const accHost = document.querySelector("#account-detail-view");
+        if (accHost) {
+            const existingAccBtn = document.getElementById("lumi-ctx-btn-acc-detail");
+            const anchor = accHost.querySelector("#detail-account-rename-box") || accHost.querySelector(".detail-acc-head-row");
+            const targetParent = anchor?.parentNode || accHost.querySelector(".sim-sheet-body") || accHost;
+            if (existingAccBtn && existingAccBtn.parentElement?.parentNode !== targetParent) existingAccBtn.closest(".lumi-ctx-trigger-row")?.remove();
+            if (!document.getElementById("lumi-ctx-btn-acc-detail") && targetParent) {
+                const w = document.createElement("div"); w.className = "lumi-ctx-trigger-row is-account-detail";
+                const b = document.createElement("button"); b.type = "button"; b.id = "lumi-ctx-btn-acc-detail"; b.className = "lumi-ctx-trigger-btn";
+                b.innerHTML = `${SP_SVG}<span>Analizar cuenta con Lumi</span>`;
+                b.addEventListener("click", (ev) => {
+                    ev.preventDefault(); ev.stopPropagation();
+                    const acc = resolveActiveAccountObj();
+                    if (acc?.id) pendingCtxAcc = { id: String(acc.id), at: Date.now() };
+                    evo.openLumiWithContext(getAccountBtnMeta(acc).query);
+                });
+                w.appendChild(b);
+                if (anchor && anchor.parentNode === targetParent) targetParent.insertBefore(w, anchor.nextSibling);
+                else if (typeof targetParent.prepend === "function") targetParent.prepend(w);
+            }
+            syncAccountDetailTriggerUI();
+        }
+        [
+            { modalSel: "#health-modal", id: "lumi-ctx-btn-health", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?", lbl: "Profundizar con Lumi", heroSlot: "#health-hero-lumi-slot", shortLbl: "Lumi" },
+            { modalSel: "#debt-planner-modal", id: "lumi-ctx-btn-debt-plan", q: "\u00bfCu\u00e1l es mi plan de salida de deudas?", lbl: "Consultar estrategia a Lumi" },
+            { modalSel: "#profile-tax-params-view", id: "lumi-ctx-btn-tax", q: "\u00bfDebo declarar renta este a\u00f1o?", lbl: "Auditar Renta y 4\u00d71000 con Lumi" }
+        ].forEach((cfg) => {
+            const rootEl = document.querySelector(cfg.modalSel); if (!rootEl) return;
+            if (cfg.heroSlot) {
+                const slot = rootEl.querySelector(cfg.heroSlot);
+                if (slot) {
+                    const oldBtn = document.getElementById(cfg.id);
+                    if (oldBtn && oldBtn.parentNode === slot) return;
+                    if (oldBtn) {
+                        const rowWrap = oldBtn.closest(".lumi-ctx-trigger-row");
+                        if (rowWrap) rowWrap.remove();
+                        else oldBtn.remove();
+                    }
+                    const b = document.createElement("button");
+                    b.type = "button"; b.id = cfg.id;
+                    b.className = "lumi-ctx-trigger-btn health-hero-lumi-pill";
+                    b.title = cfg.lbl;
+                    b.innerHTML = `${SP_SVG}<span>${esc(cfg.shortLbl || "Lumi")}</span>`;
+                    b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); evo.openLumiWithContext(cfg.q); });
+                    slot.innerHTML = "";
+                    slot.appendChild(b);
+                    return;
+                }
+            }
+            const bodyEl = rootEl.matches?.(".profile-body, .sim-sheet-body") ? rootEl : (rootEl.querySelector?.(".sim-sheet-body, .profile-body, .modal-content") || rootEl);
+            const oldBtn = document.getElementById(cfg.id);
+            if (oldBtn && oldBtn.parentElement?.parentNode !== bodyEl) {
+                const rowWrap = oldBtn.closest(".lumi-ctx-trigger-row");
+                if (rowWrap) rowWrap.remove();
+                else oldBtn.remove();
+            }
+            if (document.getElementById(cfg.id)) return;
+            const w = document.createElement("div"); w.className = "lumi-ctx-trigger-row";
+            const b = document.createElement("button"); b.type = "button"; b.id = cfg.id; b.className = "lumi-ctx-trigger-btn";
+            b.innerHTML = `${SP_SVG}<span>${esc(cfg.lbl)}</span>`;
+            b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); evo.openLumiWithContext(cfg.q); });
+            w.appendChild(b);
+            const hero = Array.from(bodyEl.children || []).find((ch) => ch.classList?.contains("lumen-hero-card"));
+            if (hero && hero.parentNode === bodyEl) bodyEl.insertBefore(w, hero.nextSibling);
+            else if (typeof bodyEl.prepend === "function") bodyEl.prepend(w);
+        });
+    };
+
+    const bindOpenAccountDetailHook = () => {
+        if (typeof globalThis.openAccountDetail === "function" && !globalThis.openAccountDetail._lumiR44Wrapped) {
+            const orig = globalThis.openAccountDetail;
+            const wrapped = function (accountId, ...rest) {
+                const out = orig.apply(this, [accountId, ...rest]);
+                mountAlignedContextualTriggers();
+                syncAccountDetailTriggerUI((getFin()?.customAccounts || []).find((a) => String(a?.id) === String(accountId)) || null);
+                return out;
+            };
+            wrapped._lumiR44Wrapped = true;
+            globalThis.openAccountDetail = wrapped;
+        }
+    };
+
+    evo.mountContextualModuleTriggers = mountAlignedContextualTriggers;
+    evo.buildAccountDeepAnalysisResponse = buildAccountDeepAnalysisResponse;
+    evo.syncAccountDetailTriggerUI = syncAccountDetailTriggerUI;
+    evo._handleAccountCardInteraction = handleAccountCardInteraction;
+
+    if (typeof document !== "undefined") {
+        const run = () => setTimeout(() => { mountAlignedContextualTriggers(); bindOpenAccountDetailHook(); }, 70);
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
+        else run();
+    }
 })();

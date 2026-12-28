@@ -281,7 +281,7 @@
 }
 
 #health-modal .glass-sub-box,
-#cat-months-modal .glass-sub-box,
+#cat-months-modal .glass-sub-box:not(.pe-sub-acc),
 #pocket-history-modal .glass-sub-box {
     background-color: var(--surface-subtle) !important;
     border: 1px solid var(--border-color) !important;

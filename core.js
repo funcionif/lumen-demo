@@ -512,6 +512,10 @@ const normalizeLumenPreferences = (prefsObj) => {
         if (p.calcOptions.cardUnassignedPaymentRule !== 'single_first') p.calcOptions.cardUnassignedPaymentRule = 'fifo';
         if (Number(p.calcOptions.cdtYearBase) !== 365) p.calcOptions.cdtYearBase = 360;
     }
+    if (p.showPerceptionCard === undefined) p.showPerceptionCard = true;
+    if (p.walletCardAliases !== undefined && (!p.walletCardAliases || typeof p.walletCardAliases !== 'object' || Array.isArray(p.walletCardAliases))) {
+        p.walletCardAliases = {};
+    }
     return p;
 };
 
@@ -715,6 +719,11 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     budget_basic: 'essential',
     budget_savings_goal: 'essential',
     health_basic: 'essential',
+    health_perception_reality: 'essential',
+    quick_external_capture: 'essential',
+    classification_rules: 'essential',
+    quick_loans: 'essential',
+    household_space: 'essential',
     trash: 'essential',
     backup_core: 'essential',
     security_core: 'essential',
@@ -739,6 +748,8 @@ const LUMEN_FEATURE_MIN_MODE = Object.freeze({
     debt_restructure: 'intermediate',
     credit_score_estimator: 'intermediate',
     health_pillars: 'intermediate',
+    health_what_if_lab: 'essential',
+    cards_item_mutations: 'intermediate',
     analytics_intermediate: 'intermediate',
     trip_basic: 'intermediate',
     tx_templates: 'intermediate',
@@ -1072,6 +1083,8 @@ window.reloadFinanceDataFromStorage = () => {
     if (!Array.isArray(financeData.templates)) financeData.templates = [];
     if (!Array.isArray(financeData.dismissedAlerts)) financeData.dismissedAlerts = [];
     if (!Array.isArray(financeData.plannerExtras)) financeData.plannerExtras = [];
+    if (!Array.isArray(financeData.classificationRules)) financeData.classificationRules = [];
+    if (!financeData.householdSpace || typeof financeData.householdSpace !== 'object' || Array.isArray(financeData.householdSpace)) financeData.householdSpace = { active: false, name: 'Nuestro Hogar', myName: '', partnerName: '', scheme: 'split_50_50', mySharePct: 50, myMonthlyIncomeRef: 0, partnerMonthlyIncomeRef: 0, fundMonthlyTarget: 0, deviceMode: 'single_device', partnerEntries: [], settlements: [] };
     if (!financeData.categoryBudgets || typeof financeData.categoryBudgets !== 'object') financeData.categoryBudgets = {};
     if (!financeData.healthGoals || typeof financeData.healthGoals !== 'object') {
         financeData.healthGoals = { margin: 15, liquidity: 3, debt: 30, networth: 10 };

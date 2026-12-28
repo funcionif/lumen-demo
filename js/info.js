@@ -264,9 +264,9 @@ function openUniversalInfoModal(sectionKey) {
                     <p style="margin-bottom:14px;"><b>4x1000 Exacto, Radar DIAN y Dividendos:</b> Controla topes exentos de 350 UVT y 65 UVT (con cálculo inverso), vigila tus topes de declaración (4.500 y 1.400 UVT en 2026; 1.040 UVT en ingresos y 720 UVT en RLG desde 2027), liquida aparte tus <i>Dividendos</i> (10% sobre 300 UVT) y exporta el <b>Paquete para el Contador</b>.</p>
 
                     <h4 style="color:var(--accent); font-size:0.8125rem; margin:0 0 8px 0; border-bottom:1px solid var(--border-color); padding-bottom:4px; display:flex; align-items:center; gap:6px;">
-                        ${typeof renderIcon === 'function' ? renderIcon('database', 16) : ''} 8. Copiloto Lumi (64 Habilidades), Excel, Respaldos y Cierre Anual
+                        ${typeof renderIcon === 'function' ? renderIcon('database', 16) : ''} 8. Copiloto Lumi (habilidades locales), Excel, Respaldos y Cierre Anual
                     </h4>
-                    <p style="margin-bottom:8px;"><b>Copiloto Lumi y Salud Financiera:</b> 64 habilidades 100% offline para auditar gastos por comercio, cuentas remuneradas, meta de ahorro, anomalías de 90 días, <i>Libre Seguro Hoy</i> y simulaciones, junto al puntaje de Salud Financiera (0–100) y 7 gráficas SVG.</p>
+                    <p style="margin-bottom:8px;"><b>Copiloto Lumi y Salud Financiera:</b> habilidades locales 100% offline para auditar gastos por comercio, cuentas remuneradas, meta de ahorro, anomalías de 90 días, <i>Libre Seguro Hoy</i> y simulaciones, junto al puntaje de Salud Financiera (0–100) y 7 gráficas SVG.</p>
                     <p style="margin-bottom:0;"><b>Respaldos Íntegros, Excel Cifrado Opcional y .lumen-pack:</b> Tus copias <code>.lumen</code> incluyen <b>manifiesto de integridad</b> y restauración selectiva de comprobantes. En <i>Copia de Seguridad</i> exporta movimientos a Excel (<code>;</code> Latam o <code>,</code> Estándar) en <code>.csv</code> libre o protegido con contraseña (<code>.lumen-csv</code>), comparte recortes familiares o de viaje con <code>.lumen-pack</code> sin duplicados, y archiva años cerrados cifrados en <code>IndexedDB</code>.</p>
                 </div>
             `
@@ -300,7 +300,7 @@ function openUniversalInfoModal(sectionKey) {
                     <h4 style="color:var(--accent); font-size:0.7812rem; margin:12px 0 6px 0;">3. Naturaleza estrictamente referencial y exención integral de asesoría y responsabilidad</h4>
                     <p style="margin-bottom:8px;"><b>Lumen es exclusivamente una herramienta tecnológica de apoyo organizativo y cálculo matemático referencial.</b> Función IF no es una entidad bancaria, establecimiento de crédito, cooperativa financiera, sociedad fiduciaria, operador de información crediticia (central de riesgo) ni firma de asesoría financiera, crediticia, laboral, contable, jurídica, tributaria o de inversión.</p>
                     <div style="background:var(--bg-body); border-left:3px solid var(--accent); padding:9px 11px; border-radius:8px; margin-bottom:8px;">
-                        <b>DESCARGO INTEGRAL — DATOS MANUALES Y VOLUNTARIOS:</b> Toda la información, cálculos, proyecciones, estimaciones, puntajes, diagnósticos, alertas, tablas, comparativas, respuestas de <b>Lumi</b>, reportes PDF y exportaciones en Lumen se generan <b>única y exclusivamente con base en los datos, saldos, tasas, fechas y parámetros ingresados manual y voluntariamente por el usuario</b>. <b>NO reemplazan la realidad económica o jurídica del usuario, los extractos o contratos bancarios, los reportes oficiales de centrales de riesgo, las resoluciones de la Superfinanciera, los desprendibles de nómina ni la información exógena de la DIAN.</b>
+                        <b>DESCARGO INTEGRAL · DATOS MANUALES Y VOLUNTARIOS:</b> Toda la información, cálculos, proyecciones, estimaciones, puntajes, diagnósticos, alertas, tablas, comparativas, respuestas de <b>Lumi</b>, reportes PDF y exportaciones en Lumen se generan <b>única y exclusivamente con base en los datos, saldos, tasas, fechas y parámetros ingresados manual y voluntariamente por el usuario</b>. <b>NO reemplazan la realidad económica o jurídica del usuario, los extractos o contratos bancarios, los reportes oficiales de centrales de riesgo, las resoluciones de la Superfinanciera, los desprendibles de nómina ni la información exógena de la DIAN.</b>
                     </div>
                     <ul style="margin:0 0 8px 18px; padding:0;">
                         <li style="margin-bottom:5px;"><b>Perfil Crediticio Estimado (150–950) y Simulador:</b> Modelo heurístico estrictamente local y educativo. <b>NO</b> proviene de ninguna central de riesgo ni operador de información financiera (Ley 1266 de 2008 / Ley 2157 de 2021), no conoce antecedentes no digitados por el usuario ni constituye garantía de aprobación, cupo o tasa bancaria.</li>
@@ -416,6 +416,13 @@ function openUniversalInfoModal(sectionKey) {
                 <details class="changelog-accordion" data-changelog-v232="1" open>
                     <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.2 • Pagos más Claros, Perfil Crediticio y Mayor Velocidad (Actual)</span><span>▾</span></summary>
                     <ul data-v232-full="1">
+                        <li><b>Nuevo • Espacio Hogar / Pareja (100% Local-First):</b> Configura tu espacio compartido en 4 pasos con 5 esquemas de reparto (50/50, proporcional a tu salario neto real de nómina, % fijo, fondo común o solo visibilidad), acceso único en <i>Mi Perfil › Espacio Hogar / Pareja</i>, switch <i>Solo mío | Del hogar | Sorpresa</i> en <code>(+)</code>, filtro en <i>Movimientos</i>, intercambio cifrado <code>.lumen-pack</code> para 2 celulares, liquidación mensual <i>DIAN-safe</i> y consultas en Lumi.</li>
+                        <li><b>Nuevo • Reglas de Clasificación y Bandeja «Capturas por confirmar»:</b> Crea criterios locales por comercio o alerta con prioridad y probador en vivo, recibe borradores en Inicio con explicación transparente del motivo, soporte 100% local para Atajos en iPhone (Apple Pay, SMS y Correo) y lector opcional de alertas en Android cifrado con <i>Android Keystore</i>.</li>
+                        <li><b>Mejora • A Favor evolucionado (Me deben | Le debo):</b> Dentro de <i>A Favor (Por Cobrar)</i> ahora gestionas también préstamos informales al 0% que debes (<i>Le debo</i>), con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos integrados a tu balance.</li>
+                        <li><b>Mejora • Onboarding 60s, Presupuesto Asistido y Análisis por Comercio:</b> Autogenerador cuadrado de presupuesto, contexto histórico (mes pasado y mediana 3M) sobre la calculadora, estado <i>Definir saldo</i> en cuentas nuevas, vista <i>Categoría | Comercio | Medio de pago</i> (flujo real de caja con cuotas TC, préstamos y libranzas) con chips a Lumi, filtro <i>Rango $</i> en Movimientos, <i>Compara con tu extracto</i> y vista previa ilustrativa del Informe PDF.</li>
+                        <li><b>Nuevo • Percepción vs. Realidad y Fuga silenciosa:</b> En <i>Salud Financiera</i> compara en 20 segundos lo que crees ganar, gastar y ahorrar contra tus registros reales y destapa costos invisibles (<code>4×1000</code>, cuotas de manejo, seguros e intereses).</li>
+                        <li><b>Nuevo • Laboratorio ejecutable «Qué pasaría si»:</b> Enciende y combina recortes sobre tus suscripciones, gastos variables y abonos a deudas en <i>Salud Financiera</i> para ver en vivo el impacto en tu puntaje e intereses, y aplica tu selección en un toque.</li>
+                        <li><b>Nuevo • Tarjetas por compra y Preferencias de Captura rápida móvil:</b> Nueva barra bicolor <i>Este corte vs. Cuotas futuras</i>, gestión individual de cada compra diferida (liquidar, abonar capital o rediferir sin alterar meses pasados) y <i>Captura rápida móvil</i> en <i>Mi Perfil</i> con elección de entrega (<i>Abrir (+) al instante</i> o <i>Bandeja en Inicio</i>) y filtros por canal.</li>
                         <li><b>Nuevo • Copiloto Lumi 2.0:</b> Consola <i>Intelligence Hub</i> (<i>Foco</i> e <i>Hilo</i>, 4 pilares y panel acoplable en PC), borradores compuestos en RAM (compartido CxC, Split, USD/EUR, cola SMS, rebalanceo y 4×1000), Ritual de Quincena, Auditoría de fugas/cobros (+30d), Compromisos cifrados, voz nativa Android sin <code>RECORD_AUDIO</code>, TTS con silencio en Privacidad y Dictamen Ejecutivo PDF.</li>
                         <li><b>Nuevo • Transición guiada 2027 (Ley de Rescate Económico):</b> Recorrido interactivo de 4 pasos (con aviso el 1 de enero) para elegir cuándo activar 2027 dejando tu cierre 2026 intacto, con Salud progresiva (4% a 6,5%), Retefuente desde 65 UVT (tramo 9%), exención Fuerza Pública, modo Contratista/Independiente (PILA abr-2027), Radar DIAN 2027 (ingresos 1.040 UVT) y Cédula de Dividendos (10% sobre 300 UVT).</li>
                         <li><b>Nuevo • Perfil Crediticio Estimado (150–950):</b> Calcula un rango referencial en tu equipo (sin centrales), con explicación en <i>Solicitudes de crédito (90d)</i> y menú desplegable de escenarios en el simulador.</li>
@@ -1012,11 +1019,13 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 sec.className = 'glass-sub-box';
                 sec.style.cssText = 'margin-top:10px; font-size:0.75rem; line-height:1.48; color:var(--text-muted);';
                 sec.innerHTML = `
-                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de transparencia v${APP_VERSION} (SFC voluntaria y Perfil Crediticio 100% local)</strong>
+                    <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de transparencia v${APP_VERSION} (100% Local-First)</strong>
                     • <b>Referencia TIBC / Usura SFC (Opcional):</b> Solo se consulta <code>datos.gov.co/pare-7x5i</code> vía <code>GET</code> de solo lectura cuando pulsas manualmente <i>Consultar TIBC oficial</i>, sin enviar saldos, tasas ni datos personales.<br>
-                    • <b>Perfil Crediticio Estimado (150–950):</b> Tanto el cálculo como los 3 datos opcionales de calibración viven exclusivamente cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
-                    • <b>Copiloto Lumi 2.0 (RAM y voz sin RECORD_AUDIO):</b> El chat, simulaciones y borradores/colas SMS viven solo en memoria RAM volátil; en Android el dictado usa el panel del sistema sin permiso <code>RECORD_AUDIO</code>, la voz TTS se silencia en <i>Modo Privacidad</i> y solo los alias/compromisos que confirmes se cifran en tu bóveda.<br>
-                • <b>Titular y responsable:</b> Función IF • República de Colombia.
+                    • <b>Perfil Crediticio Estimado (150–950):</b> Cálculo y calibración opcional cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
+                    • <b>Copiloto Lumi 2.0 (RAM y voz sin RECORD_AUDIO):</b> Chat, simulaciones y borradores viven en RAM volátil; en Android el dictado usa el panel del sistema sin permiso <code>RECORD_AUDIO</code>, la voz TTS se silencia en <i>Modo Privacidad</i> y solo alias/compromisos confirmados se cifran en tu bóveda.<br>
+                    • <b>Captura rápida móvil y Lector opcional Android (sin READ_SMS):</b> En iPhone (Atajos de Apple Pay, SMS y Correo) y Android (<i>Compartir → Lumen</i> / <code>lumen://quick-draft</code>) todo se procesa en local. En Android, el lector opcional de notificaciones (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>, desactivado por defecto) filtra solo alertas financieras con monto en RAM, descarta chats/OTP y cifra temporalmente en <b>Android Keystore (MODE_PRIVATE, máx. 20 alertas / 48 h)</b> hasta que desbloquees Lumen. Jamás envía notificaciones a servidores y se purga al pausar.<br>
+                    • <b>Reglas, A Favor y Espacio Hogar:</b> Tus reglas locales, registros <i>Me deben / Le debo</i> y <i>Espacio Hogar / Pareja</i> se cifran con <b>AES-256-GCM</b> al activar PIN/Clave Maestra. Los paquetes <code>.lumen-pack</code> de 2 celulares se cifran con contraseña y excluyen gastos personales y gastos marcados como <i>Sorpresa</i>.<br>
+                    • <b>Titular y responsable:</b> Función IF • República de Colombia.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1031,8 +1040,9 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                     <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de exención de responsabilidad v${APP_VERSION}</strong>
                     • Lumen es una herramienta estrictamente referencial que opera únicamente con los datos ingresados manual y voluntariamente por el usuario.<br>
                     • El <i>Perfil Crediticio Estimado (150–950)</i>, la referencia voluntaria de <i>TIBC/Usura SFC</i>, los asesores de <i>Refinanciación</i>, <i>Compra de Cartera</i>, <i>Ley 1555</i>, <i>4×1000</i>, <i>Nómina</i>, <i>DIAN</i> y <i>Lumi</i> no reemplazan reportes oficiales, resoluciones vigentes, extractos bancarios ni asesoría profesional.<br>
-                    • <b>Confirmación obligatoria en Lumi:</b> Ningún borrador preparado por texto, voz o lote SMS modifica tus saldos sin tu revisión y confirmación manual en el formulario oficial.<br>
-                • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
+                    • <b>Confirmación obligatoria (Lumi y Captura móvil):</b> Ningún borrador por texto, voz, Atajos de iOS, <i>Compartir</i> o el lector opcional de notificaciones Android (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>) modifica tus saldos sin tu revisión y confirmación manual.<br>
+                    • <b>Reglas, A Favor (Me deben / Le debo) y Espacio Hogar / Pareja:</b> Las reglas aplican criterios creados por ti; los préstamos informales al 0% no constituyen pagarés; <i>Espacio Hogar</i> y sus paquetes <code>.lumen-pack</code> son exclusivamente cuentas organizativas entre personas sin crear vínculo jurídico ni asesoría tributaria.<br>
+                    • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1049,6 +1059,26 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                     <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el nuevo Copiloto Lumi 2.0 (Intelligence Hub, voz, rituales y borradores compuestos)?</span><span>▾</span></summary>
                     <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Intelligence Hub (Foco e Hilo):</b> En <b>Foco</b> ves tu anillo de ritmo mensual y 3 indicadores interactivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i> de tarjeta); en <b>Hilo</b> recibes respuestas diferenciadas en <i>Conversación, Análisis, Simulación y Acción</i>, y en pantallas anchas (≥ 1200 px / <i>Lumen en PC</i>) puedes acoplar Lumi como panel lateral fijo.<br>• <b>4 Pilares y Dock Triádico:</b> Filtra sugerencias entre <i>Analizar · Simular · Planificar · Actuar</i> o usa los 3 botones circulares inferiores (<i>Teclado plegable</i>, <i>Micrófono directo</i> sin permiso <code>RECORD_AUDIO</code> en Android y <i>Módulos 2×2</i>), además de lectura en voz alta opcional (se silencia sola en <i>Modo Privacidad</i>).<br>• <b>Borradores compuestos y Rituales:</b> Prepara en RAM <i>Gastos Compartidos (CxC)</i>, <i>Divisiones (Split)</i>, gastos en <i>USD / EUR</i>, <i>colas de lotes SMS</i> pegados en el chat, <i>rebalanceos de presupuesto</i>, <i>Bolsillos</i>, <i>Recurrentes</i> y <i>CDTs</i> con <i>Escudo preventivo 4×1000</i> (nada se guarda sin tu confirmación). En <i>Planificar</i> usa <b>Distribuir quincena</b>, <b>Fugas y cobros +30d</b>, fija <b>Compromisos cifrados</b> y consulta el <b>Dictamen Ejecutivo</b> en tu Resumen de Cierre y PDF.</p>
                 </details>
+                    <details class="changelog-accordion" data-help-structura4="1" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo uso «Percepción vs. Realidad», el Laboratorio «Qué pasaría si» y la gestión por compra en Tarjetas?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Percepción vs. Realidad y Fuga silenciosa:</b> Abre <b>Salud Financiera</b> y configura tu estimación mensual (o usa <i>Sugerir base</i>). Lumen contrasta tus 4 cifras contra tu contabilidad real y suma tus costos silenciosos (<code>4×1000</code>, manejo, seguros e intereses) con acceso directo para corregirlos.<br>• <b>Laboratorio «Qué pasaría si»:</b> En <b>Salud Financiera</b> pulsa <b>Simular</b> para encender/apagar pausas de suscripciones, recortes en categorías variables o un abono extra a tu deuda más cara. Al pulsar <b>Aplicar selección</b>, Lumen pausa los recordatorios locales, ajusta tus topes y, si elegiste abono, abre <b>(+)</b> prellenado.<br>• <b>Barra bicolor y compra individual en Tarjetas:</b> Al abrir una tarjeta verás <b>Este corte vs. Cuotas futuras</b>; en <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar el 100%, abonar capital a esa sola compra o rediferir su saldo restante sin alterar extractos pasados (con opción de deshacer).</p>
+                    </details>
+                    <details class="changelog-accordion" data-help-quickcap="1" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo configuro la Captura rápida móvil (iPhone Atajos, Compartir y lector opcional Android)?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Entra a <b>Mi Perfil › Captura rápida móvil</b>; Lumen detecta tu dispositivo y te permite elegir si cada captura abre <b>(+) al instante</b> o espera en <b>Capturas por confirmar</b> en Inicio, además de activar o pausar cada canal.<br>• <b>En iPhone (3 canales en Atajos):</b> Configura automatizaciones locales de <b>Apple Pay (Wallet)</b>, <b>SMS bancario</b> (<code>&amp;sms=</code>) o <b>Correo bancario</b> (<code>&amp;mail=</code>) usando <i>Codificar URL</i> antes de <i>Abrir URL</i>. Todo ocurre en tu iPhone sin servidores.<br>• <b>En Android:</b> Usa <b>Compartir → Lumen</b>, rutinas locales <code>lumen://quick-draft</code> o activa de forma opcional el <b>Lector local de alertas bancarias</b> (con aviso pedagógico previo, sin permiso <code>READ_SMS</code> y cola cifrada en <i>Android Keystore</i>). Chats personales y claves OTP se descartan en RAM al instante.</p>
+                    </details>
+                    <details class="changelog-accordion" data-help-hogar="1" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona Espacio Hogar / Pareja (5 esquemas, Sorpresa y 2 celulares)?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Actívalo de forma opcional desde <b>Mi Perfil › Espacio Hogar / Pareja</b> (asistente guiado de 4 pasos).<br>• <b>5 esquemas de reparto:</b> <i>50/50</i>, <i>Proporcional al ingreso neto</i> (lee tu <b>Salario Neto Base</b> exacto de Nómina CO en un toque), <i>% fijo a medida</i>, <i>Fondo común fijo</i> o <i>Solo visibilidad</i>.<br>• <b>En (+) y Movimientos:</b> Mientras esté activo, al registrar un gasto verás <b>Solo mío | Del hogar | Sorpresa</b> (los gastos <i>Sorpresa</i> quedan solo en tus cuentas y jamás se exportan), y en <i>Movimientos</i> podrás filtrar por alcance.<br>• <b>2 celulares y Saldar mes DIAN-safe:</b> Exporta e importa paquetes mensuales <code>.lumen-pack</code> cifrados con contraseña (deduplicados automáticamente). <b>Saldar mes</b> registra reembolsos sin inflar tus ingresos fiscales y puedes consultar tu balance en <b>Lumi</b> (<i>"¿Cómo vamos en el espacio hogar?"</i>).</p>
+                    </details>
+                    <details class="changelog-accordion" data-help-rules="1" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funcionan las Reglas de clasificación y «Capturas por confirmar»?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">En <b>Mi Perfil › Reglas de clasificación</b> defines criterios locales con prioridad (ej. <i>si contiene "D1" → Alimentación › Mercado + #despensa</i>) y puedes probarlos al instante en el <b>Probador local en vivo</b>.<br>• Cada captura externa o alerta bancaria consulta primero tus reglas, luego tu historial y alias de tarjetas, y muestra el motivo exacto antes de guardar.<br>• Ningún borrador de <b>Capturas por confirmar</b> en Inicio modifica tus saldos sin tu confirmación manual.</p>
+                    </details>
+                    <details class="changelog-accordion" data-help-b134="1" style="margin-bottom:6px;">
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Dónde están «Le debo», Por comercio, Rango $ y las mejoras de Presupuesto?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>A Favor (Me deben | Le debo):</b> En <b>Menú › Deudas y Cobros › A Favor (Por Cobrar)</b> alternas entre lo que te deben y los préstamos informales al 0% que debes, con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos.<br>• <b>Por comercio y Movimientos:</b> En <b>Gastos del Mes</b> usa las pestañas <b>Categoría | Comercio | Medio de pago</b> (en <i>Medio de pago</i> ves cuotas de TC, préstamos, libranzas y gastos directos por cuenta sin doble conteo); en <b>Movimientos</b> aplica el filtro <b>Rango $</b> y verifica renglones con <b>Compara con tu extracto</b>; antes de generar tu reporte verás <b>Qué incluye tu informe PDF</b>.<br>• <b>Onboarding 60s y Presupuesto:</b> Al editar un tope ves <i>Gastaste el mes pasado</i> y tu <i>Mediana 3 meses</i> sobre la calculadora; las cuentas nuevas sin saldo muestran <i>Definir saldo</i> para no distorsionar tu disponible.</p>
+                    </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el cambio a 2027 (Ley de Rescate), Fuerza Pública, Contratistas y Dividendos?</span><span>▾</span></summary>
                         <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Tú eliges cuándo activar 2027:</b> Lumen mantiene tu <b>2026 (Ley 2277)</b> intacto hasta que confirmes el cambio en el recorrido de 4 pasos (se activa por aviso el 1 de enero o en <b>Perfil › Parámetros Legales › Revisar y activar</b>), guardando 2026 en historial para Renta y Contador.<br>• <b>Nómina 2027:</b> Aplica Salud progresiva (4% hasta 3 SMMLV y hasta 6,5% en salarios altos) y Retefuente desde <b>65 UVT (9%)</b>. Al activar 2027 se habilitan en <i>Configurar Nómina</i> el modo <b>Contratista / Independiente</b> (IBC 40%, ARL y PILA retenida desde abril 2027) y el switch <b>Fuerza Pública</b> (exento del tramo del 9%).<br>• <b>Dividendos y Radar DIAN 2027:</b> Registra dividendos en <b>(+) › Ingreso › Rendimientos › Dividendos</b>; Lumen los liquida en su cédula propia (<b>0% hasta 300 UVT y 10% exceso</b>) y ajusta el tope de ingresos brutos a <b>1.040 UVT</b>. Recuerda confirmar los valores definitivos de decretos y resolución UVT.</p>
@@ -1261,7 +1291,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                         </span>
                         <div>
                             <h3 id="lumen-legal-update-title" style="margin:0; font-size:15.5px; line-height:1.25;">Actualizamos nuestras políticas</h3>
-                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 23 de diciembre de 2026</p>
+                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 27 de diciembre de 2026</p>
                         </div>
                     </div>
                 </div>
@@ -1283,7 +1313,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                                 <b>Perfil Crediticio Estimado 100% local:</b> se calcula exclusivamente en tu dispositivo (con cifrado <b>AES-256-GCM</b> si activaste PIN) y <b>nunca</b> consulta ni reporta a centrales de riesgo.
                             </li>
                             <li>
-                                <b>Control total y privacidad (Ley 1581 de 2012):</b> tus finanzas siguen siendo 100% Local-First y puedes activar o desactivar las estadísticas agregadas anónimas (sin saldos, montos ni <code>AD_ID</code>) en <b>Mi Perfil › Seguridad y Privacidad</b>.
+                                <b>Captura rápida, lector opcional Android y Espacio Hogar:</b> sin permiso <code>READ_SMS</code>; el lector local opcional de notificaciones en Android (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>, desactivado por defecto) cifra en <i>Android Keystore</i> y se purga al pausar. <i>Espacio Hogar</i> y <code>.lumen-pack</code> excluyen gastos personales y <i>Sorpresa</i>; puedes ajustar las estadísticas anónimas (sin <code>AD_ID</code>) en <b>Mi Perfil › Seguridad y Privacidad</b>.
                             </li>
                         </ul>
                     </div>
@@ -1458,7 +1488,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
         if (!fileUrl || typeof fetch !== 'function') return null;
 
         const sep = fileUrl.includes('?') ? '&' : '?';
-        const verParam = '2.3.2-r41';
+        const verParam = '2.3.2-r44';
         const res = await fetch(`${fileUrl}${sep}v=${verParam}`, { cache: 'no-cache' });
         if (!res.ok) return null;
 
@@ -1675,7 +1705,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
             pieces: [
                 { mx: 68, my: 106, dx: 126, dy: 82, title: 'Disponible Total y Moneda Secundaria', mode: 'Esencial', what: 'Suma tu liquidez real inmediata (efectivo, cuentas de ahorro/corrientes y billeteras marcadas en Liquidez Total). Si activaste USD o EUR como moneda secundaria, muestra debajo su equivalencia aproximada.', where: 'Tarjeta superior en Tu resumen; tócala para ver el desglose cuenta por cuenta.', jump: 'accounts', jumpLabel: 'Ver Cuentas' },
                 { mx: 162, my: 121, dx: 198, dy: 96, title: 'Libre Seguro Hoy y Margen Diario', mode: 'Esencial', what: 'Resta de tu liquidez tus pagos recurrentes pendientes del ciclo, cuotas próximas y ritmo de presupuesto para decirte cuánto puedes gastar hoy sin descuadrarte, más tu margen diario hasta la próxima quincena o nómina.', where: 'Debajo de Disponible Total en Tu resumen.', jump: 'home', jumpLabel: 'Ir a Tu resumen' },
-                { mx: 118, my: 144, dx: 160, dy: 124, title: 'Ingresos, Gastos y Deudas a Favor (CxC)', mode: 'Esencial', what: 'Muestra tus ingresos y gastos reales del ciclo (excluyendo transferencias entre tus propias cuentas y reembolsos) junto al acceso directo a lo que terceros te deben (Por cobrar).', where: 'Base de la tarjeta protagonista en Tu resumen.', jump: 'cxc', jumpLabel: 'Abrir Deudas a Favor' },
+                { mx: 118, my: 144, dx: 160, dy: 124, title: 'Ingresos, Gastos y A Favor (Me deben / Le debo)', mode: 'Esencial', what: 'Muestra tus ingresos y gastos reales del ciclo (excluyendo transferencias entre tus propias cuentas y reembolsos) junto al acceso directo a A Favor (lo que te deben y tus préstamos informales al 0%).', where: 'Base de la tarjeta protagonista en Tu resumen.', jump: 'cxc', jumpLabel: 'Abrir Deudas a Favor' },
                 { mx: 118, my: 75, dx: 214, dy: 50, title: 'Vencimientos ≤ 3 Días, Viaje y Excedentes', mode: 'Esencial', what: 'Franja inteligente que aparece solo cuando hay vencimientos en 3 días o menos, un Modo Viaje activo, señales del Pulso Diario o excedentes libres del mes anterior por asignar.', where: 'Parte superior de Tu resumen.', jump: 'notifications', jumpLabel: 'Configurar Alertas' },
                 { mx: 118, my: 195, dx: 290, dy: 88, title: 'Gastos de la Semana (Lun–Dom)', mode: 'Esencial', what: 'Compara tu consumo de los 7 días de la semana contra la semana previa. Al tocar cualquier barra diaria saltas directo a los movimientos de esa fecha.', where: ' Debajo de Disponible Total en móvil (y a su derecha en escritorio).', jump: 'movements', jumpLabel: 'Ver Movimientos' },
                 { mx: 198, my: 30, dx: 330, dy: 20, title: 'Modo Privacidad (****), Campana y Perfil', mode: 'Esencial', what: 'El ojo oculta al instante todos los saldos con asteriscos (tecla P en PC); la campana reúne tus alertas locales; y tu avatar abre Perfil y Configuración.', where: 'Barra superior derecha en toda la app.', jump: 'profile', jumpLabel: 'Abrir Perfil y Configuración' },
@@ -1713,12 +1743,12 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 <rect x="276" y="174" width="80" height="20" rx="6" fill="var(--accent)"/>
             `),
             pieces: [
-                { mx: 170, my: 82, dx: 295, dy: 42, title: 'Plantillas 1 Toque y Extractor SMS Offline', mode: 'Intermedio', what: 'Carga gastos repetitivos con un toque o pega el texto del SMS/notificación bancaria (notificaciones o SMS de tu banco o billetera digital) para extraer monto, comercio y fecha 100% sin conexión.', where: 'Franja de chips debajo del selector Gasto / Ingreso / Transferencia en (+).', jump: 'new_tx', jumpLabel: 'Abrir Nuevo movimiento' },
+                { mx: 170, my: 82, dx: 295, dy: 42, title: 'Plantillas, Extractor SMS, Reglas y Capturas por confirmar', mode: 'Intermedio', what: 'Carga gastos con un toque, pega alertas bancarias offline o recibe borradores locales (Atajos iOS, Compartir o lector opcional Android) clasificados primero con tus Reglas de clasificación.', where: 'Franja de chips debajo del selector Gasto / Ingreso / Transferencia en (+).', jump: 'new_tx', jumpLabel: 'Abrir Nuevo movimiento' },
                 { mx: 84, my: 114, dx: 295, dy: 69, title: 'Calculadora (+10%) y Multimoneda Congelada', mode: 'Esencial', what: 'Opera sumas/divisiones en el monto (con botón +10% para propinas) y cambia entre COP, USD, EUR o divisa de viaje congelando la tasa histórica aplicada (editable) sin alterar compras pasadas cuando cambie la TRM.', where: 'Tarjeta del monto en (+). En Alertas y Calendario puedes activar que (+) abra directo en el monto.', jump: 'new_tx', jumpLabel: 'Probar calculadora' },
                 { mx: 120, my: 149, dx: 295, dy: 98, title: 'Cuenta, Categoría Predictiva, 4×1000 y Duplicados', mode: 'Esencial', what: 'Sugiere categoría según lo que escribes, muestra saldo/cupo real, calcula el 4×1000 (con ajuste inverso si vacías la cuenta), lanza tips de Lumi en vivo y avisa si ya existe un registro igual ese día.', where: 'Selectores Cuenta / Tarjeta y Categoría en (+).', jump: 'new_tx', jumpLabel: 'Registrar en (+)' },
                 { mx: 120, my: 177, dx: 295, dy: 122, title: 'Descripción, Comercio / Lugar y Autocompletar', mode: 'Intermedio', what: 'Separa el detalle de la compra del Comercio / Lugar (ej. supermercado, restaurante, transporte) con chips predictivos para consultar luego tus gastos por establecimiento. La memoria de autocompletar se pausa o limpia en Perfil.', where: 'Campos Descripción y Comercio / Lugar dentro de (+).', jump: 'new_tx', jumpLabel: 'Probar en (+)' },
                 { mx: 187, my: 205, dx: 335, dy: 146, title: 'Foto de Recibo AES-256 y Escaneo OCR Offline', mode: 'Intermedio', what: 'Adjunta la foto comprimida de tu factura cifrada con AES-256-GCM (viaja incluida en tus respaldos .lumen). En Android, pulsa "Leer datos" para extraer monto, comercio y fecha por OCR local sin internet.', where: 'Botón Recibo junto a la fecha en (+) o soltando una imagen en PC.', jump: 'new_tx', jumpLabel: 'Adjuntar recibo' },
-                { mx: 120, my: 232, dx: 295, dy: 160, title: 'Split Re-editable, Compartido, Vueltos y Reembolso', mode: 'Intermedio', what: 'Divide en varias categorías o cuentas (Split con botón Editar grupo), cobra la parte de terceros (Gasto Compartido → CxC), redondea vueltos a un bolsillo o marca un Ingreso como Reembolso/Cashback sin inflar DIAN.', where: 'Desplegable Opciones adicionales en (+) y switch Reembolso en Ingreso.', jump: 'new_tx', jumpLabel: 'Ver opciones adicionales' },
+                { mx: 120, my: 232, dx: 295, dy: 160, title: 'Split, Compartido, Espacio Hogar (Sorpresa) y Reembolso', mode: 'Intermedio', what: 'Divide gastos (Split), cobra a terceros (CxC), marca Solo mío | Del hogar | Sorpresa si activaste Espacio Hogar, redondea vueltos o marca un Ingreso como Reembolso/Cashback sin inflar DIAN.', where: 'Desplegable Opciones adicionales en (+) y switch Reembolso en Ingreso.', jump: 'new_tx', jumpLabel: 'Ver opciones adicionales' },
                 { mx: 50, my: 260, dx: 253, dy: 184, title: 'Ráfaga (+ Otro), Programados e Ingreso Diferible', mode: 'Esencial', what: 'Guarda varios recibos seguidos con "+ Otro", agenda pagos futuros como Pendientes (con alarma .ics) o difiere tu sueldo de fin de mes al presupuesto del próximo ciclo sin alterar tu saldo bancario hoy.', where: 'Pie de guardado en (+) y opción de ciclo en la pestaña Ingreso.', jump: 'new_tx', jumpLabel: 'Abrir (+)' }
             ]
         },
@@ -1749,9 +1779,9 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 <rect x="252" y="150" width="86" height="46" rx="9" fill="var(--accent-soft)"/>
             `),
             pieces: [
-                { mx: 120, my: 57, dx: 154, dy: 54, title: '5 Vistas en Movimientos, Arrastre y TC Caja', mode: 'Esencial', what: 'Consulta tu historial en vista Diario, Calendario, Semanal, Mensual o Total; activa Arrastre del saldo previo y alterna entre TC: Consumo (fecha de compra) y TC: Caja (pago del extracto).', where: 'Pestaña Movimientos en la barra flotante.', jump: 'movements', jumpLabel: 'Abrir Movimientos' },
-                { mx: 38, my: 186, dx: 166, dy: 173, title: 'Conciliación Tap-to-Clear (✓), Lotes y Papelera', mode: 'Esencial', what: 'Puntea con (✓) cada renglón verificado contra tu extracto bancario, confirma varios Pendientes por lote, fusiona etiquetas en el Gestor de #Etiquetas y restaura en cascada desde Papelera.', where: 'Controles superiores de Movimientos y Menú › Papelera.', jump: 'movements', jumpLabel: 'Conciliar historial' },
-                { mx: 84, my: 84, dx: 280, dy: 54, title: 'Presupuesto en $ o % y 4 Escalas de Tiempo', mode: 'Intermedio', what: 'Fija topes globales o por categoría/subcategoría en pesos o como % automático de tus ingresos, y léelos en escala Mensual, Diaria, Semanal o Anual con alertas al 80% y 100%.', where: 'Pestaña Presupuesto en la barra flotante.', jump: 'budget', jumpLabel: 'Ir a Presupuesto' },
+                { mx: 120, my: 57, dx: 154, dy: 54, title: '5 Vistas en Movimientos, Rango $, Alcance y TC Caja', mode: 'Esencial', what: 'Consulta en Diario, Calendario, Semanal, Mensual o Total; filtra por Rango $ o alcance Espacio Hogar (si está activo); activa Arrastre y alterna entre TC: Consumo y TC: Caja.', where: 'Pestaña Movimientos en la barra flotante.', jump: 'movements', jumpLabel: 'Abrir Movimientos' },
+                { mx: 38, my: 186, dx: 166, dy: 173, title: 'Conciliación Tap-to-Clear (✓), Lotes y Papelera', mode: 'Esencial', what: 'Usa «Compara con tu extracto» punteando con (✓) cada renglón verificado, confirma varios Pendientes por lote, fusiona etiquetas en el Gestor de #Etiquetas y restaura en cascada desde Papelera.', where: 'Controles superiores de Movimientos y Menú › Papelera.', jump: 'movements', jumpLabel: 'Conciliar historial' },
+                { mx: 84, my: 84, dx: 280, dy: 54, title: 'Presupuesto en $ o % y 4 Escalas de Tiempo', mode: 'Intermedio', what: 'Fija topes en pesos o % de tus ingresos viendo en vivo «Gastaste el mes pasado» y «Mediana 3 meses» sobre la calculadora, con alcance mensual o anual y alertas al 80% y 100%.', where: 'Pestaña Presupuesto en la barra flotante.', jump: 'budget', jumpLabel: 'Ir a Presupuesto' },
                 { mx: 146, my: 102, dx: 230, dy: 72, title: 'Aguja Hoy, Rollover, Sobregiro y Calibrador', mode: 'Intermedio', what: 'Compara tu ejecución contra el marcador Hoy, arrastra saldos (Rollover +, +/- o limpio), usa Cubrir sobregiro en 1 toque entre categorías y ajusta límites irreales con el Calibrador por medianas.', where: 'Pestaña Presupuesto › barra maestra y menú Opciones.', jump: 'budget', jumpLabel: 'Calibrar Presupuesto' },
                 { mx: 120, my: 140, dx: 150, dy: 118, title: 'Meta de Ahorro, Macrogrupos, 24 Íconos y Migración', mode: 'Intermedio', what: 'Sigue tu Meta de Ahorro del Mes, agrupa por Macrogrupos, elige entre 24 íconos SVG, archiva subcategorías temporales o promueve Subcategorías ↔ Categorías migrando su historial.', where: 'Pestaña Presupuesto › Meta de ahorro y edición de categorías.', jump: 'budget', jumpLabel: 'Gestionar Categorías' },
                 { mx: 70, my: 235, dx: 278, dy: 118, title: 'Pagos Recurrentes en Doble Vía y Auto-Pago', mode: 'Intermedio', what: 'Arriendo, servicios y suscripciones (semanales a anuales, en COP/USD/EUR) reservan su cupo automáticamente en Presupuesto (prorrateado o en el mes de cobro) con bandeja de auto-pago supervisado.', where: 'Menú › Recurrentes.', jump: 'recurring', jumpLabel: 'Abrir Recurrentes' },
@@ -1811,7 +1841,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 180, my: 94, dx: 182, dy: 94, title: 'Convenios de Manejo, Sobrecupo y Vencimiento MM/AA', mode: 'Intermedio', what: 'Exonera la cuota de manejo por convenio fijo, número de compras o ingresos mínimos recibidos en el ciclo; alerta por sobrecupo y avisa antes del vencimiento MM/AA listando suscripciones asociadas.', where: 'Botón de ajustes dentro del detalle de cada Tarjeta de Crédito.', jump: 'cards', jumpLabel: 'Configurar Convenios' },
                 { mx: 74, my: 143, dx: 254, dy: 66, title: 'Préstamos Fijos, Educativos y Cargos de Seguro', mode: 'Esencial', what: 'Modela créditos de consumo/vehículo/hipotecarios y educativos por semestre, admitiendo tasas de hasta 4 decimales, cargos fijos mensuales de seguro/otros, libranza, tabla completa y recibos .txt.', where: 'Menú › Deudas y Cobros › Préstamos.', jump: 'debts', jumpLabel: 'Abrir Préstamos' },
                 { mx: 176, my: 143, dx: 306, dy: 94, title: 'Cupos Rotativos, BNPL (financiación a plazos) y Fianza', mode: 'Experto', what: 'Calcula con precisión cupos reutilizables y BNPL incluyendo Fianza / Aval + IVA (19%) tanto sumada al capital como descontada al desembolso.', where: 'Menú › Deudas y Cobros › + Nuevo Préstamo o Cupo.', jump: 'debts', jumpLabel: 'Registrar Cupo / BNPL' },
-                { mx: 120, my: 193, dx: 214, dy: 139, title: 'Deudas a Favor (CxC), Créditos Puente y PDF', mode: 'Experto', what: 'Lleva cuentas por cobrar por préstamos propios, ventas a crédito, gastos compartidos o por prestar el cupo de tu tarjeta (trasladando cuotas e intereses al deudor), con recordatorios, castigo y Estado de Cuenta PDF.', where: 'Menú › Deudas y Cobros › A Favor (o píldora Por cobrar en Inicio).', jump: 'cxc', jumpLabel: 'Abrir Deudas a Favor' },
+                { mx: 120, my: 193, dx: 214, dy: 139, title: 'A Favor (Me deben | Le debo 0%), Créditos Puente y PDF', mode: 'Experto', what: 'Alterna entre Me deben (préstamos, ventas a crédito, gastos compartidos y cupos prestados con Estado de Cuenta PDF) y Le debo (préstamos informales al 0% con opción de afectar tu saldo bancario hoy y abonos rápidos).', where: 'Menú › Deudas y Cobros › A Favor (o píldora Por cobrar en Inicio).', jump: 'cxc', jumpLabel: 'Abrir Deudas a Favor' },
                 { mx: 70, my: 236, dx: 150, dy: 180, title: 'Simulador Abono Extra: Reducir Plazo vs. Cuota', mode: 'Intermedio', what: 'Antes de abonar a capital en cualquier préstamo o tarjeta, compara exactamente cuántos meses e intereses te ahorras reduciendo plazo frente a reduciendo cuota mensual.', where: 'Dentro del detalle de cada préstamo o tarjeta.', jump: 'debts', jumpLabel: 'Simular Abono Extra' },
                 { mx: 170, my: 236, dx: 278, dy: 180, title: 'Planificador Avalancha / Bola de Nieve + Primas', mode: 'Experto', what: 'Construye tu hoja de ruta para salir de deudas combinando tu presupuesto extra mensual con inyecciones de primas salariales y excluyendo obligaciones al 0%.', where: 'Menú › Asesores Inteligentes o botón Planificador en Préstamos.', jump: 'debt_planner', jumpLabel: 'Abrir Planificador' }
             ]
@@ -1844,8 +1874,8 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 120, my: 133, dx: 150, dy: 126, title: '¿Con qué Tarjeta Pago Hoy? y Compra en Horas', mode: 'Intermedio', what: 'El asesor de tarjetas te indica cuál plástico tiene hoy más días al 0% tras su corte; y Compra Inteligente traduce cualquier precio a cuántas horas reales de tu trabajo equivale.', where: 'Menú › Asesores Inteligentes.', jump: 'card_advisor', jumpLabel: 'Abrir Asesores' },
                 { mx: 70, my: 183, dx: 278, dy: 126, title: 'Refinanciación, Compra de Cartera, Crédito y Banco A vs. B', mode: 'Intermedio', what: 'Renegocia una obligación sin perder historial, traslada deudas a otro préstamo o tarjeta validando cupo, simula créditos con conversión % E.A. ↔ % M.V. y referencia voluntaria SFC, o compara dos ofertas lado a lado.', where: 'Menú › Asesores Inteligentes y detalle de cada tarjeta o préstamo.', jump: 'buyout', jumpLabel: 'Abrir Asesores de Deuda' },
                 { mx: 170, my: 183, dx: 144, dy: 175, title: 'Perfil Crediticio (150–950), Ahorro y Ruteador 4×1000', mode: 'Intermedio', what: 'Consulta tu estimación crediticia 100% local con simulador de impacto (sin centrales de riesgo), proyecta ahorro compuesto y verifica con el ruteador 4×1000 desde cuál de tus cuentas pagas menos GMF hoy.', where: 'Menú › Asesores Inteligentes y Salud Financiera.', jump: 'gmf_calc', jumpLabel: 'Abrir Calculadoras' },
-                { mx: 84, my: 232, dx: 224, dy: 175, title: '7 Gráficas SVG, Gasto Hormiga y Matriz Anual 12M', mode: 'Esencial', what: 'Analiza Patrimonio, Flujo, Balance, Ritmo Diario, Dona de Categorías, #Etiquetas y Gasto Hormiga, además del Control Anual Matricial de 12 meses (Presupuesto vs. Real).', where: 'Menú › Reportes y Gráficos (y botón Matriz Anual en Presupuesto).', jump: 'analytics', jumpLabel: 'Abrir Reportes y Gráficos' },
-                { mx: 180, my: 232, dx: 304, dy: 175, title: 'Resumen del Mes (Recap) y Reporte PDF Ejecutivo A4', mode: 'Intermedio', what: 'Revisa el balance narrativo de tus logros del mes y genera un Reporte PDF Ejecutivo limpio en formato A4 listo para guardar o imprimir (incluso desde Modo Oscuro o AMOLED).', where: 'Menú › Asesores › Resumen del Mes y botón PDF en Reportes y Gráficos.', jump: 'recap', jumpLabel: 'Ver Resumen del Mes' }
+                { mx: 84, my: 232, dx: 224, dy: 175, title: '7 Gráficas SVG, Por Comercio y Matriz Anual 12M', mode: 'Esencial', what: 'Analiza Patrimonio, Flujo, Balance, Ritmo Diario, Dona, #Etiquetas, Gasto Hormiga y las vistas Categoría | Comercio | Medio de pago en Gastos del Mes (con chips a Lumi), además de la Matriz Anual 12M.', where: 'Menú › Reportes y Gráficos (y botón Matriz Anual en Presupuesto).', jump: 'analytics', jumpLabel: 'Abrir Reportes y Gráficos' },
+                { mx: 180, my: 232, dx: 304, dy: 175, title: 'Resumen del Mes (Recap) y Reporte PDF Ejecutivo A4', mode: 'Intermedio', what: 'Revisa el balance narrativo de tus logros del mes y genera un Reporte PDF Ejecutivo limpio en A4 (con vista previa «Qué incluye tu informe PDF») listo para guardar o imprimir incluso desde Modo Oscuro o AMOLED.', where: 'Menú › Asesores › Resumen del Mes y botón PDF en Reportes y Gráficos.', jump: 'recap', jumpLabel: 'Ver Resumen del Mes' }
             ]
         },
         {
@@ -1903,13 +1933,13 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 170, my: 121, dx: 326, dy: 77, title: 'Personalización Visual (Estudio Armónico WCAG AA)', mode: 'Esencial', what: 'Alterna entre Claro, Oscuro y Negro AMOLED, personaliza colores del Hero, acento, lienzo y colores mate por entidad con contraste legible garantizado y ajusta la velocidad de animaciones.', where: 'Perfil › Personalización Visual.', jump: 'theme', jumpLabel: 'Personalizar Colores' },
                 { mx: 120, my: 174, dx: 295, dy: 109, title: 'Bóveda AES-256-GCM, Biometría y Código IF-XXXX-XX', mode: 'Esencial', what: 'Cifra en disco con 210.000 iteraciones usando PIN, Clave Maestra alfanumérica y Huella/Face ID, con bloqueo a los 30 s, escudo anti-capturas Android y código local de recuperación IF-XXXX-XX.', where: 'Perfil › Seguridad y PIN.', jump: 'security', jumpLabel: 'Abrir Seguridad y PIN' },
                 { mx: 70, my: 229, dx: 264, dy: 141, title: 'Respaldo .lumen con Fotos y Restauración Selectiva', mode: 'Esencial', what: 'Exporta toda tu bóveda cifrada (incluyendo fotos de recibos y manifiesto verificador de integridad) y restaura eligiendo exactamente qué módulos recuperar con protección anti-errores.', where: 'Perfil › Copia de Seguridad › Exportar / Restaurar.', jump: 'backup', jumpLabel: 'Abrir Copia de Seguridad' },
-                { mx: 170, my: 218, dx: 326, dy: 141, title: 'Excel (.csv / .lumen-csv) y Paquete .lumen-pack', mode: 'Intermedio', what: 'Descarga movimientos en Excel (.csv Latam ; o Estándar ,) libre o en sobre cifrado (.lumen-csv), importa plantillas masivas o comparte un mes/viaje/cuenta con .lumen-pack sin duplicados.', where: 'Perfil › Copia de Seguridad.', jump: 'backup', jumpLabel: 'Exportar / Compartir' },
+                { mx: 170, my: 218, dx: 326, dy: 141, title: 'Excel (.csv / .lumen-csv) y Paquete .lumen-pack', mode: 'Intermedio', what: 'Descarga movimientos en Excel (.csv Latam ; o Estándar ,) libre o en sobre cifrado (.lumen-csv), importa plantillas masivas o comparte un mes, viaje o los gastos del hogar (excluyendo personales y Sorpresa) con .lumen-pack cifrado sin duplicados.', where: 'Perfil › Copia de Seguridad.', jump: 'backup', jumpLabel: 'Exportar / Compartir' },
                 { mx: 170, my: 244, dx: 295, dy: 175, title: 'Cierre de Año en IndexedDB y Estado de Memoria', mode: 'Experto', what: 'Archiva años cerrados cifrados en IndexedDB (con buscador instantáneo y opción de restaurar el año) y audita el espacio ocupado en Centro de Ayuda › Estado de Memoria.', where: 'Perfil › Copia de Seguridad › Cierre de Año y Centro de Ayuda.', jump: 'storage', jumpLabel: 'Ver Estado de Memoria' }
             ]
         },
         {
             id: 'lumi_pc_desktop',
-            label: '9. Asistente Lumi (64) y Lumen en PC',
+            label: '9. Asistente Lumi y Lumen en PC',
             drawMobile: () => wrapMobilePhoneFrame(`
                 <rect x="22" y="50" width="196" height="58" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-opacity="0.5"/>
                 <rect x="22" y="114" width="142" height="24" rx="10" fill="var(--surface-subtle)"/>
@@ -1926,7 +1956,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 <rect x="94" y="166" width="242" height="28" rx="8" fill="var(--surface-subtle)"/>
             `),
             pieces: [
-                { mx: 78, my: 78, dx: 246, dy: 72, title: 'Asistente Lumi: 64 Habilidades 100% Offline', mode: 'Esencial', what: 'Responde sin internet sobre tu Libre Seguro Hoy, cuánto gastaste en un comercio o #etiqueta, anomalías de 90 días, qué tarjeta usar, simulaciones de CDT/crédito, cuentas remuneradas y nómina.', where: 'Ícono de destellos (✦) en la barra flotante.', jump: 'lumi', jumpLabel: 'Hablar con Lumi' },
+                { mx: 78, my: 78, dx: 246, dy: 72, title: 'Asistente Lumi: 100% Offline (incluye Espacio Hogar)', mode: 'Esencial', what: 'Responde sin internet sobre tu Libre Seguro Hoy, comercios, #etiquetas, tu balance en Espacio Hogar (H-69), anomalías de 90 días, qué tarjeta usar, simulaciones de CDT/crédito, cuentas remuneradas y nómina.', where: 'Ícono de destellos (✦) en la barra flotante.', jump: 'lumi', jumpLabel: 'Hablar con Lumi' },
                 { mx: 170, my: 126, dx: 304, dy: 72, title: 'Chips Contextuales y Puente entre Modos', mode: 'Esencial', what: 'Lumi adapta sus preguntas rápidas a la pantalla que estás mirando y, si preguntas por una herramienta de un modo superior (ej. prima o 4×1000 estando en Esencial), te ofrece activarlo en 1 toque.', where: 'Dentro del panel de Lumi.', jump: 'lumi', jumpLabel: 'Probar sugerencias' },
                 { mx: 63, my: 215, dx: 126, dy: 82, title: 'Lumen en PC en Android (Wi-Fi o Hotspot sin Internet)', mode: 'Esencial', what: 'En la app Android levanta un puente local directo: escaneas 1 QR (o abres la IP local) en el navegador del PC, digitas 6 dígitos y sincroniza en vivo incluso con Hotspot sin datos móviles.', where: 'Menú › Lumen en PC.', jump: 'pc_bridge', jumpLabel: 'Abrir Lumen en PC' },
                 { mx: 110, my: 215, dx: 184, dy: 100, title: 'Lumen en PC en iPhone / iPad (app instalada · WebRTC P2P con QR)', mode: 'Esencial', what: 'Conecta tu iPhone o iPad con el PC en la misma red Wi-Fi mediante túnel directo WebRTC sin servidores externos, escaneando el QR entre pantallas o en 1 toque con AirDrop / Portapapeles.', where: 'Menú › Lumen en PC (abriendo en el computador el enlace que allí se indica).', jump: 'pc_bridge', jumpLabel: 'Conectar con PC' },
@@ -2466,14 +2496,14 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
                 { id: 'wk_rec', title: 'Registrar tirillas o notificaciones pendientes con SMS / Foto OCR', sub: 'Usa el botón (+ Otro) para anotar varios gastos seguidos en segundos.' },
                 { id: 'wk_bar', title: 'Revisar Gastos de la Semana y tu Libre Seguro Hoy', sub: 'Comprueba tu margen diario disponible hasta la próxima quincena o nómina.' },
                 { id: 'wk_arq', title: 'Marcar arqueo ("✓ Cuadra hoy") en tu cuenta principal y efectivo', sub: 'Mantiene tus saldos 100% fieles a la realidad bancaria.' },
-                { id: 'wk_cxc', title: 'Revisar cobros pendientes en Deudas a Favor (CxC)', sub: 'Comparte un recordatorio o estado de cuenta a tiempo.' }
+                { id: 'wk_cxc', title: 'Revisar A Favor (Me deben | Le debo) y tu Espacio Hogar', sub: 'Comparte un recordatorio o estado de cuenta a tiempo.' }
             ]
         },
         {
             id: 'monthly',
             label: '3. Cierre y arranque de mes',
             items: [
-                { id: 'mo_clear', title: 'Puntear extractos de cuentas y tarjetas con Tap-to-Clear (✓)', sub: 'Detecta cuotas de manejo no exoneradas, seguros o suscripciones olvidadas.' },
+                { id: 'mo_clear', title: 'Usar «Compara con tu extracto» (✓) y saldar Espacio Hogar', sub: 'Detecta cuotas de manejo no exoneradas, seguros o suscripciones olvidadas.' },
                 { id: 'mo_sob', title: 'Cubrir sobregiros en Presupuesto y revisar Gastos Hormiga', sub: 'Si tus hábitos cambiaron, usa el Calibrador por medianas para el nuevo mes.' },
                 { id: 'mo_yield', title: 'Abonar rendimientos de Cuentas Remuneradas (% E.A.), Bolsillos y CDTs', sub: 'Verifica también si quedaron excedentes libres del mes anterior por asignar.' },
                 { id: 'mo_recap', title: 'Revisar Salud Financiera (0–100), Proyección 30d y Resumen del Mes', sub: 'Sigue la Siguiente Mejor Acción (NBA) sugerida según tus 4 pilares.' },
@@ -2511,6 +2541,10 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         { term: 'Fianza / Aval + IVA (19%) y Cargos Fijos', plain: 'Costo de garantía frecuente en cupos BNPL (financiación a plazos) o libranzas que puede sumarse al crédito o descontarse del desembolso, junto a seguros mensuales fijos.' },
         { term: 'Refinanciación vs. Compra de Cartera', plain: 'Refinanciación o rediferido renegocia plazo/tasa dentro de una sola obligación existente sin perder historial; Compra de Cartera traslada una o varias deudas hacia otro préstamo o tarjeta de crédito.' },
         { term: 'TIBC y Tasa de Usura Referencial (SFC)', plain: 'La Tasa de Interés Bancario Corriente certificada por la Superfinanciera varía por modalidad y vigencia; 1,5 × IBC marca la referencia de usura (no aplica a vivienda/hipotecario). En Lumen es una consulta voluntaria opcional y meramente referencial.' },
+        { term: 'Espacio Hogar / Pareja y .lumen-pack', plain: 'Módulo opcional (Mi Perfil › Espacio Hogar / Pareja) para llevar gastos compartidos en 1 o 2 celulares con 5 esquemas de reparto (incluye lectura exacta de tu salario neto de nómina), gastos privados «Sorpresa», filtro en Movimientos, intercambio cifrado .lumen-pack y liquidación mensual DIAN-safe.' },
+        { term: 'Reglas de clasificación y Capturas por confirmar', plain: 'Reglas locales con prioridad (Mi Perfil › Reglas de clasificación) que sugieren categoría, cuenta y #etiqueta a partir del comercio o texto bancario. Los borradores esperan en la bandeja «Capturas por confirmar» en Inicio hasta tu aprobación manual.' },
+        { term: 'A Favor: Me deben | Le debo (0%)', plain: 'Evolución de A Favor (Por Cobrar): además de cobros a terceros, ventas a crédito y cupos prestados, ahora incluye la pestaña «Le debo» para préstamos informales sin intereses con interruptor «Afectar mi saldo bancario hoy».' },
+        { term: 'Captura rápida móvil y Lector local (Android Keystore)', plain: 'En iPhone admite 3 canales locales en Atajos (Apple Pay, SMS y Correo). En Android suma Compartir → Lumen, rutinas lumen://quick-draft y un lector opcional de notificaciones (BIND_NOTIFICATION_LISTENER_SERVICE) que descarta chats/OTP en RAM y cifra alertas con Android Keystore sin permiso READ_SMS.' },
         { term: 'Perfil Crediticio Estimado (150–950)', plain: 'Estimación matemática 100% local basada en puntualidad, uso de cupos, antigüedad y mezcla según tus registros manuales. No consulta centrales de riesgo ni garantiza aprobaciones bancarias.' },
         { term: 'Avalancha, Bola de Nieve y Ley 1555', plain: 'Avalancha prioriza la deuda con mayor tasa; Bola de Nieve la de menor saldo. La Ley 1555 de 2012 (referencial) permite prepagos sin penalidad en créditos de consumo en pesos ≤ 880 SMMLV en entidades vigiladas.' },
         { term: 'Conciliación Tap-to-Clear (✓) y Arqueo', plain: 'Tap-to-Clear puntea cada transacción ya validada contra tu extracto bancario. El Arqueo ("✓ Cuadra hoy") registra fecha y hora en que verificaste que el saldo total de la cuenta es exacto.' },
@@ -2570,7 +2604,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             ]
         },
         {
-            title: '7. Tarjetas de Crédito, Préstamos, BNPL con Fianza y Deudas a Favor (CxC)',
+            title: '7. Tarjetas de Crédito, Préstamos, BNPL con Fianza y A Favor (Me deben | Le debo)',
             paragraphs: [
                 '<b>Tarjetas de Crédito y Convenios Bancarios:</b> Controla corte y pago, extractos proyectados a 6 meses, pago de extracto o abono extraordinario a una compra puntual, exoneración de cuota de manejo por convenio o metas de compras/ingresos, seguro de deudores, alertas de sobrecupo y vencimiento <code>MM/AA</code> con aviso de suscripciones atadas.',
                 '<b>Préstamos Fijos, Educativos y Cupos Rotativos / BNPL:</b> Administra créditos ordinarios, libranzas, créditos educativos por semestre y cupos de compra a plazos (BNPL) con tasas de hasta 4 decimales, <b>cargos fijos mensuales de seguro/otros</b>, <b>Fianza / Aval + IVA 19%</b> (sumada o descontada al desembolso), tabla de amortización completa y recibos <code>.txt</code>.',
@@ -2607,9 +2641,9 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             ]
         },
         {
-            title: '12. Asistente Lumi (64), Respaldos, Excel, .lumen-pack y Lumen en PC',
+            title: '12. Asistente Lumi, Reglas, Espacio Hogar, Respaldos y Lumen en PC',
             paragraphs: [
-                '<b>Asistente Lumi Offline, Respaldos y Cierre de Año:</b> Consulta 64 habilidades locales en Lumi (comercios, anomalías de 90 días, deudas, ahorro, nómina y puente entre modos). Exporta respaldos <code>.lumen</code> con fotos y <b>Restauración Selectiva</b>, descarga o importa Excel (<code>.csv</code> libre o sobre cifrado <code>.lumen-csv</code>), comparte gastos familiares con <code>.lumen-pack</code> sin duplicados y archiva años anteriores cifrados en <code>IndexedDB</code>.',
+                '<b>Asistente Lumi Offline, Respaldos y Cierre de Año:</b> Consulta habilidades locales locales en Lumi (comercios, anomalías de 90 días, deudas, ahorro, nómina y puente entre modos). Exporta respaldos <code>.lumen</code> con fotos y <b>Restauración Selectiva</b>, descarga o importa Excel (<code>.csv</code> libre o sobre cifrado <code>.lumen-csv</code>), comparte gastos familiares con <code>.lumen-pack</code> sin duplicados y archiva años anteriores cifrados en <code>IndexedDB</code>.',
                 '<b>Lumen en PC y Escritorio Bento:</b> Conecta Android (Wi-Fi o Hotspot) o app instalada en iPhone/iPad (WebRTC P2P con QR) con cifrado <b>X25519 + ChaCha20-Poly1305</b>, código de 6 dígitos y cero datos en disco. En escritorio disfruta barra lateral izquierda, dock flotante derecho, paneles laterales derechos, Drag &amp; Drop y atajos <code>Ctrl+K</code>, <code>N</code>, <code>/</code>, <code>P</code> y <code>Esc</code>.'
             ]
         }
@@ -2714,3 +2748,520 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
     }
 })();
 // === LUMEN_GUIDE_ENGINE_END ===
+
+// === STRUCTURA_4_GUIDE_ENRICHMENT_R50 ===
+(() => {
+    'use strict';
+    const ext = globalThis.LUMEN_GUIDE_EXTRA_DATA;
+    if (!ext || typeof ext !== 'object' || ext._structura4Enriched) return;
+    ext._structura4Enriched = true;
+
+    if (Array.isArray(ext.novelties)) {
+        ext.novelties.unshift(
+            {
+                q: '¿Cómo funcionan «Percepción vs. Realidad», la Fuga silenciosa y el Laboratorio «Qué pasaría si»?',
+                a: '• <b>Percepción vs. Realidad:</b> En <b>Salud Financiera</b> registra en 20 segundos cuánto crees ganar, gastar, destinar a antojos y ahorrar. Lumen contrasta tus cifras contra tu contabilidad real y revela tu <b>Fuga financiera silenciosa</b> (<code>4×1000</code>, cuotas de manejo, seguros e intereses).<br>• <b>Laboratorio «Qué pasaría si»:</b> Pulsa <b>Simular</b> en <b>Salud Financiera</b> para encender o combinar pausas de suscripciones, recortes en categorías variables y abonos a deudas, viendo en vivo el cambio en tu puntaje, fondo de reserva e intereses antes de aplicar la selección.'
+            },
+            {
+                q: '¿Cómo gestiono una compra puntual de mi Tarjeta y cómo activo la Captura rápida móvil?',
+                a: '• <b>Barra bicolor y compra puntual:</b> Cada tarjeta muestra <b>Este corte vs. Cuotas futuras</b>. En <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar esa compra, hacer un abono parcial (reducir cuotas o cuota mensual) o rediferir solo esa línea sin alterar meses pasados.<br>• <b>Captura rápida móvil:</b> En <b>Mi Perfil › Captura rápida móvil</b> (con detección automática de iPhone, Android o PC) obtienes la URL para automatizar <b>Apple Pay</b> en Atajos de iPhone o usar <b>Compartir → Lumen</b> en Android sin permisos de SMS y con bóveda <i>Fail-Closed</i>.'
+            }
+        );
+    }
+
+    if (Array.isArray(ext.cases) && ext.cases.length > 0) {
+        const sample = ext.cases[0];
+        const qKey = ['q', 'question', 'title', 'titulo'].find((k) => k in sample) || 'q';
+        const aKey = ['a', 'answer', 'plain', 'body', 'desc', 'steps', 'html'].find((k) => k in sample) || 'a';
+        const makeCase = (catLabel, minM, modeLbl, kws, titleTxt, bodyHtml) => {
+            const obj = {};
+            Object.keys(sample).forEach((k) => {
+                if (k === qKey) obj[k] = titleTxt;
+                else if (k === aKey) obj[k] = bodyHtml;
+                else if (/^(?:cat|category|categoria|group|tag)$/i.test(k)) obj[k] = catLabel;
+                else if (/^mode$/i.test(k)) obj[k] = modeLbl;
+                else if (/^minMode$/i.test(k)) obj[k] = minM;
+                else if (Array.isArray(sample[k])) obj[k] = kws;
+                else if (typeof sample[k] === 'string') obj[k] = '';
+                else obj[k] = sample[k];
+            });
+            return obj;
+        };
+        ext.cases.unshift(
+            makeCase(
+                'Salud Financiera', 'essential', 'Esencial',
+                ['percepcion', 'realidad', 'fuga', 'silenciosa', 'simular', 'que pasaria si', 'suscripciones'],
+                'Quiero comparar lo que creo gastar contra mi realidad o simular recortes en «Qué pasaría si»',
+                'Abre <b>Salud Financiera</b>: en <b>Lo que crees vs. Tu realidad</b> toca <i>Configurar mi estimación</i> para detectar desvíos y tu <i>Fuga silenciosa</i> (4×1000, manejo, seguros e intereses). Debajo, pulsa <b>Simular</b> en el laboratorio <b>«Qué pasaría si»</b> para probar combinaciones de suscripciones, topes variables y abono a deudas, y luego toca <b>Aplicar selección</b>.'
+            ),
+            makeCase(
+                'Tarjetas y Captura', 'essential', 'Esencial',
+                ['apple pay', 'atajos', 'shortcuts', 'compartir', 'android', 'rediferir', 'abonar compra', 'cuotas futuras'],
+                'Quiero abonar/rediferir una sola compra de mi tarjeta o registrar pagos de Apple Pay / comprobantes compartidos',
+                '• <b>Una sola compra en Tarjeta:</b> Abre tu tarjeta → <i>Compras a cuotas</i> → <b>Abonar / Ajustar cuotas</b> para liquidarla al 100%, abonar capital o rediferirla sin alterar meses pasados.<br>• <b>Pagos móviles:</b> Ve a <b>Mi Perfil › Captura rápida móvil</b> para copiar tu URL de <i>Atajos (Apple Pay)</i> en iPhone o usar <b>Compartir → Lumen</b> desde comprobantes en Android; todo llega en memoria RAM y se abre en <b>(+)</b> tras desbloquear tu bóveda.'
+            )
+        );
+    }
+
+    if (Array.isArray(ext.glossary) && ext.glossary.length > 0) {
+        const gSample = ext.glossary[0];
+        const tKey = ['term', 't', 'termino', 'title', 'name', 'q'].find((k) => k in gSample) || 'term';
+        const dKey = ['plain', 'def', 'd', 'definition', 'definicion', 'a', 'desc', 'body'].find((k) => k in gSample) || 'plain';
+        const makeGloss = (catLabel, termTxt, defTxt) => {
+            const obj = {};
+            Object.keys(gSample).forEach((k) => {
+                if (k === tKey) obj[k] = termTxt;
+                else if (k === dKey) obj[k] = defTxt;
+                else if (/^(?:cat|category|tag|where|donde)$/i.test(k)) obj[k] = catLabel;
+                else if (/^mode$/i.test(k)) obj[k] = 'Esencial';
+                else if (typeof gSample[k] === 'string') obj[k] = '';
+                else obj[k] = gSample[k];
+            });
+            return obj;
+        };
+        ext.glossary.unshift(
+            makeGloss('Salud Financiera', 'Fuga Financiera Silenciosa', 'Suma mensual y anualizada de costos evitables o financieros detectados en tus movimientos y productos: 4×1000 (GMF), cuotas de manejo no exoneradas, seguros de deudores e intereses.'),
+            makeGloss('Salud Financiera', 'Laboratorio «Qué pasaría si»', 'Simulador ejecutable dentro de Salud Financiera que permite activar palancas reales (pausar suscripciones, ajustar categorías variables y abonar a deudas) midiendo en RAM el efecto cruzado antes de aplicar cambios.'),
+            makeGloss('Tarjetas de Crédito', 'Rediferido por compra individual', 'Ajuste del plazo restante y tasa aplicado únicamente a una compra diferida específica desde el corte vigente en adelante, conservando intactos los extractos de meses anteriores y con opción de deshacer.'),
+            makeGloss('Captura Rápida', 'Captura rápida móvil (Apple Pay / Compartir)', 'Recepción 100% local de borradores desde Atajos de iPhone (Wallet/Apple Pay) o desde el menú Compartir → Lumen en Android sin permisos de SMS, retenida en RAM hasta desbloquear tu bóveda.')
+        );
+    }
+
+    if (Array.isArray(ext.chapters) && ext.chapters.length > 0) {
+        const chSample = ext.chapters[0];
+        const arrKey = Object.keys(chSample).find((k) => Array.isArray(chSample[k]) && typeof chSample[k][0] === 'string');
+        if (arrKey) {
+            const healthCh = ext.chapters.find((c) => /salud|diagn[oó]stico|anal[ií]tica/i.test(String(c?.title || c?.name || '')));
+            const healthBullets = [
+                '<b>Percepción vs. Realidad y Fuga silenciosa:</b> Contrasta tu estimación mensual de ingresos, gastos, antojos y ahorro frente a tu contabilidad real e identifica cobros invisibles (4×1000, manejo, seguros e intereses).',
+                '<b>Laboratorio ejecutable «Qué pasaría si»:</b> Combina pausas de suscripciones, recortes de topes variables y abonos a tu deuda más cara con cálculo cruzado en RAM y aplicación controlada en un toque.'
+            ];
+            if (healthCh && Array.isArray(healthCh[arrKey])) healthCh[arrKey].unshift(...healthBullets);
+
+            const cardsCh = ext.chapters.find((c) => /tarjeta|cr[eé]dito|deuda/i.test(String(c?.title || c?.name || '')));
+            const cardBullets = [
+                '<b>Barra bicolor «Este corte vs. Cuotas futuras» y gestión por compra:</b> Visualiza qué parte de la deuda vence en este corte frente al saldo diferido futuro y gestiona cada compra individual (liquidar, abonar capital o rediferir sin tocar meses pasados).'
+            ];
+            if (cardsCh && Array.isArray(cardsCh[arrKey])) cardsCh[arrKey].unshift(...cardBullets);
+
+            const quickCh = ext.chapters.find((c) => /captura|registro|perfil|privacidad|seguridad/i.test(String(c?.title || c?.name || '')));
+            const quickBullets = [
+                '<b>Captura rápida móvil (Mi Perfil):</b> Detecta tu dispositivo para ofrecer Atajos de Apple Pay en iPhone o Compartir → Lumen / rutinas en Android sin nube ni permisos de SMS, con aprendizaje cifrado de alias de tarjetas.'
+            ];
+            if (quickCh && Array.isArray(quickCh[arrKey])) quickCh[arrKey].unshift(...quickBullets);
+        }
+    }
+})();
+
+/* === INDICADORES DE NOVEDADES V2.3.2 === */
+(() => {
+    'use strict';
+
+    const STORAGE_KEY = 'lumen_whatsnew_seen_v232';
+    const BADGE_LABEL = 'Nuevo';
+    const ITEMS = [
+        {
+            id: 'household_space',
+            targets: [{ selector: '#menu-household-space-btn', style: 'pill', parent: 'profile' }]
+        },
+        {
+            id: 'classification_rules',
+            targets: [{ selector: '#menu-classification-rules-btn', style: 'pill', parent: 'profile' }]
+        },
+        {
+            id: 'quick_capture_mobile',
+            targets: [{ selector: '#menu-quick-capture-btn', style: 'pill', parent: 'profile' }]
+        },
+        {
+            id: 'dian_radar_2027',
+            targets: [
+                { selector: '#menu-dian-radar-btn', style: 'dot-inline', parent: 'profile', beforeSel: '#menu-dian-status-badge' },
+                { selector: '#drawer-dian-radar', style: 'dot-icon', rowGlow: true, parent: 'drawer_config' }
+            ]
+        },
+        {
+            id: 'tax_params_2027',
+            targets: [
+                { selector: '#menu-tax-params-btn', style: 'dot-inline', parent: 'profile', beforeSel: '#menu-tax-uvt-badge' },
+                { selector: '#drawer-tax', style: 'dot-icon', rowGlow: true, parent: 'drawer_config' }
+            ]
+        },
+        {
+            id: 'credit_score_232',
+            targets: [
+                {
+                    selector: '#drawer-credit-score',
+                    container: '#drawer-advisors-sublist',
+                    textRe: /perfil\s+crediticio|puntaje\s+crediticio/i,
+                    style: 'dot-icon',
+                    rowGlow: true,
+                    parent: 'drawer_advisors'
+                }
+            ]
+        },
+        {
+            id: 'debt_refinance_232',
+            targets: [{ selector: '#drawer-debt-refinance', style: 'dot-icon', rowGlow: true, parent: 'drawer_advisors' }]
+        },
+        {
+            id: 'portfolio_buyout_tc',
+            targets: [{ selector: '#drawer-portfolio-buyout', style: 'dot-icon', rowGlow: true, parent: 'drawer_advisors' }]
+        },
+        {
+            id: 'receivables_borrowed_entry',
+            targets: [{ selector: '#drawer-receivables', style: 'dot-icon', rowGlow: true, parent: 'drawer_debts' }]
+        },
+        {
+            id: 'health_232_entry',
+            targets: [{ selector: '#drawer-health', style: 'pill', parent: 'drawer' }]
+        },
+        {
+            id: 'expenses_232_entry',
+            targets: [{ selector: '#drawer-expenses', style: 'dot-icon', parent: 'drawer' }]
+        },
+        {
+            id: 'lumi_v2_dock',
+            targets: [{ selector: '#btn-open-lumi, .nav-item-lumi', style: 'dot-corner', glow: false }]
+        },
+        {
+            id: 'exp_merchant_tab',
+            targets: [{ selector: '#expenses-view-mode-switch [data-exp-view="merchant"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'exp_paymethod_tab',
+            targets: [{ selector: '#expenses-view-mode-switch [data-exp-view="paymethod"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'recv_borrowed_tab',
+            targets: [{ selector: '#receivables-modal [data-recv-dir="borrowed"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'health_diag_tab',
+            targets: [{ selector: '#health-tabs-seg [data-htab="diagnosis"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'health_sim_tab',
+            targets: [{ selector: '#health-tabs-seg [data-htab="simulate"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'mov_amount_range',
+            targets: [{ selector: '#btn-toggle-amount-filter', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'mov_extract_cmp',
+            targets: [{ selector: '#btn-toggle-clear-mode', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'analytics_pdf_btn',
+            targets: [{ selector: '#btn-print-pdf-report', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'debts_refi_quick',
+            targets: [{ selector: '#btn-debts-open-refinance', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'cards_refi_quick',
+            targets: [{ selector: '#btn-cards-open-refinance', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'tax_transition_inline',
+            targets: [{ selector: '#btn-open-tax-transition-inline', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'full_payoff_mode',
+            targets: [{ selector: '[data-target-select="transfer-payment-mode"]', style: 'dot-tab', glow: true }]
+        }
+    ];
+
+    const PARENTS = {
+        profile: { selector: '#profile-trigger-btn', style: 'dot-corner' },
+        drawer: { selector: '#open-drawer-btn', style: 'dot-corner' },
+        drawer_advisors: { selector: '#drawer-advisors-group > .drawer-accordion-trigger', style: 'dot-icon' },
+        drawer_debts: { selector: '.drawer-accordion-trigger[data-target="drawer-debts-sub"]', style: 'dot-icon' },
+        drawer_config: { selector: '.drawer-accordion-trigger[data-target="drawer-config-sub"]', style: 'dot-icon' }
+    };
+
+    const readSeen = () => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            return new Set(Array.isArray(raw) ? raw.map(String) : []);
+        } catch (_) {
+            return new Set();
+        }
+    };
+
+    const writeSeen = (setObj) => {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(setObj)));
+        } catch (_) {}
+    };
+
+    let seenSet = readSeen();
+
+    const safeQueryAll = (selector) => {
+        if (!selector || typeof document === 'undefined' || !document.querySelectorAll) return [];
+        try {
+            return Array.from(document.querySelectorAll(selector));
+        } catch (_) {
+            return [];
+        }
+    };
+
+    const resolveTargetElements = (t) => {
+        let els = safeQueryAll(t.selector);
+        if (els.length === 0 && t.container && t.textRe) {
+            const box = safeQueryAll(t.container)[0];
+            if (box && box.querySelectorAll) {
+                els = Array.from(box.querySelectorAll('button, a')).filter((el) => t.textRe.test(String(el.textContent || '')));
+            }
+        }
+        return els;
+    };
+
+    const ensureHostPosition = (el) => {
+        if (!el || !el.classList) return;
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+            try {
+                if (window.getComputedStyle(el).position === 'static') {
+                    el.classList.add('lumen-new-dot-host');
+                }
+            } catch (_) {
+                el.classList.add('lumen-new-dot-host');
+            }
+        } else {
+            el.classList.add('lumen-new-dot-host');
+        }
+    };
+
+    const findArrowAnchor = (el, beforeSel) => {
+        if (!el || !el.querySelector) return null;
+        if (beforeSel) {
+            const exact = el.querySelector(beforeSel);
+            if (exact) return exact;
+        }
+        const candidates = ['.profile-menu-arrow', '.drawer-chevron', '.drawer-item-arrow', '.drawer-sub-arrow'];
+        for (let i = 0; i < candidates.length; i++) {
+            const hit = el.querySelector(candidates[i]);
+            if (hit) return hit;
+        }
+        return null;
+    };
+
+    const insertBeforeAnchor = (el, node, beforeSel) => {
+        if (!el || !node) return;
+        const anchor = findArrowAnchor(el, beforeSel);
+        if (anchor && anchor.parentNode && typeof anchor.parentNode.insertBefore === 'function') {
+            anchor.parentNode.insertBefore(node, anchor);
+        } else if (typeof el.appendChild === 'function') {
+            el.appendChild(node);
+        }
+    };
+
+    const clearNodeDecor = (el, badgeId, isParent) => {
+        if (!el) return;
+        const attr = isParent ? 'data-lumen-new-parent' : 'data-lumen-new-badge';
+        const old = el.querySelectorAll ? Array.from(el.querySelectorAll('[' + attr + '="' + badgeId + '"]')) : [];
+        old.forEach((n) => n.remove && n.remove());
+        if (!isParent) {
+            el.classList?.remove('lumen-new-glow');
+            el.classList?.remove('lumen-new-row-glow');
+            el.classList?.remove('lumen-has-new-pill');
+        }
+    };
+
+    const clearForeignParentDots = (el, keepKey) => {
+        if (!el || !el.querySelectorAll) return;
+        const all = Array.from(el.querySelectorAll('[data-lumen-new-parent]'));
+        all.forEach((n) => {
+            const val = n.getAttribute ? n.getAttribute('data-lumen-new-parent') : '';
+            if (val !== keepKey) n.remove && n.remove();
+        });
+    };
+
+    const applyDecor = (el, badgeId, style, beforeSel, glow, rowGlow, isParent) => {
+        if (!el) return;
+        const attr = isParent ? 'data-lumen-new-parent' : 'data-lumen-new-badge';
+        const exists = el.querySelector ? el.querySelector('[' + attr + '="' + badgeId + '"]') : null;
+        if (exists) {
+            if (style === 'pill') insertBeforeAnchor(el, exists, beforeSel);
+            return;
+        }
+
+        if (style === 'pill') {
+            const pill = document.createElement('span');
+            pill.className = 'lumen-new-pill';
+            pill.textContent = BADGE_LABEL;
+            pill.setAttribute(attr, badgeId);
+            pill.setAttribute('aria-hidden', 'true');
+            el.classList?.add('lumen-has-new-pill');
+            insertBeforeAnchor(el, pill, beforeSel);
+            return;
+        }
+
+        const dot = document.createElement('span');
+        dot.setAttribute(attr, badgeId);
+        dot.setAttribute('aria-hidden', 'true');
+
+        if (style === 'dot-icon') {
+            const iconHost = el.querySelector ? el.querySelector('.drawer-icon-box') : null;
+            if (iconHost) {
+                iconHost.classList?.add('lumen-new-dot-host');
+                dot.className = 'lumen-new-dot is-icon' + (isParent ? ' is-parent' : '');
+                iconHost.appendChild(dot);
+            } else {
+                ensureHostPosition(el);
+                dot.className = 'lumen-new-dot is-corner' + (isParent ? ' is-parent' : '');
+                el.appendChild(dot);
+            }
+            if (rowGlow && !isParent) el.classList?.add('lumen-new-row-glow');
+            return;
+        }
+
+        if (style === 'dot-inline') {
+            dot.className = 'lumen-new-dot is-inline' + (isParent ? ' is-parent' : '');
+            insertBeforeAnchor(el, dot, beforeSel);
+        } else if (style === 'dot-corner') {
+            ensureHostPosition(el);
+            dot.className = 'lumen-new-dot is-corner' + (isParent ? ' is-parent' : '');
+            el.appendChild(dot);
+        } else {
+            ensureHostPosition(el);
+            dot.className = 'lumen-new-dot is-tab' + (isParent ? ' is-parent' : '');
+            el.appendChild(dot);
+        }
+        if (glow && !isParent) el.classList?.add('lumen-new-glow');
+    };
+
+    const syncAll = () => {
+        if (typeof document === 'undefined' || !document.body) return;
+        const parentPending = new Map();
+
+        ITEMS.forEach((item) => {
+            const isSeen = seenSet.has(item.id);
+            item.targets.forEach((t) => {
+                const els = resolveTargetElements(t);
+                if (!isSeen && t.parent) {
+                    parentPending.set(t.parent, true);
+                    if (t.parent === 'drawer_advisors' || t.parent === 'drawer_debts' || t.parent === 'drawer_config') {
+                        parentPending.set('drawer', true);
+                    }
+                }
+                els.forEach((el) => {
+                    if (isSeen) {
+                        clearNodeDecor(el, item.id, false);
+                    } else {
+                        applyDecor(el, item.id, t.style, t.beforeSel, Boolean(t.glow), Boolean(t.rowGlow), false);
+                    }
+                });
+            });
+        });
+
+        Object.keys(PARENTS).forEach((pKey) => {
+            const pCfg = PARENTS[pKey];
+            const els = safeQueryAll(pCfg.selector);
+            const hasPending = Boolean(parentPending.get(pKey));
+            els.forEach((el) => {
+                clearForeignParentDots(el, pKey);
+                if (hasPending) {
+                    applyDecor(el, pKey, pCfg.style, pCfg.beforeSel, false, false, true);
+                } else {
+                    clearNodeDecor(el, pKey, true);
+                }
+            });
+        });
+    };
+
+    const markSeen = (itemId) => {
+        const key = String(itemId || '');
+        if (!key || seenSet.has(key)) return false;
+        seenSet.add(key);
+        writeSeen(seenSet);
+        syncAll();
+        return true;
+    };
+
+    const resetAll = () => {
+        seenSet = new Set();
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+        syncAll();
+        return true;
+    };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', (ev) => {
+            const target = ev && ev.target;
+            if (!target || typeof target.closest !== 'function') return;
+
+            let touchedItem = false;
+            ITEMS.forEach((item) => {
+                if (seenSet.has(item.id)) return;
+                const hit = item.targets.some((t) => {
+                    if (target.closest(t.selector)) return true;
+                    if (t.container && t.textRe) {
+                        const btn = target.closest('button, a');
+                        if (btn && btn.closest(t.container) && t.textRe.test(String(btn.textContent || ''))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                if (hit) {
+                    seenSet.add(item.id);
+                    touchedItem = true;
+                }
+            });
+            if (touchedItem) {
+                writeSeen(seenSet);
+                syncAll();
+            }
+
+            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn')) {
+                syncAll();
+                setTimeout(syncAll, 70);
+                setTimeout(syncAll, 260);
+            }
+        }, true);
+
+        document.addEventListener('change', (ev) => {
+            const el = ev && ev.target;
+            if (el && el.id === 'transfer-payment-mode' && el.value === 'full_payoff') {
+                markSeen('full_payoff_mode');
+            }
+        }, true);
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => {
+                syncAll();
+                setTimeout(syncAll, 350);
+                setTimeout(syncAll, 1100);
+            }, { once: true });
+        } else {
+            syncAll();
+            setTimeout(syncAll, 350);
+            setTimeout(syncAll, 1100);
+        }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('lumen:vault-unlocked', () => {
+            seenSet = readSeen();
+            setTimeout(syncAll, 120);
+            setTimeout(syncAll, 450);
+        });
+        window.addEventListener('lumen:mode-changed', () => setTimeout(syncAll, 90));
+        window.addEventListener('load', () => setTimeout(syncAll, 300), { once: true });
+    }
+
+    if (typeof globalThis !== 'undefined') {
+        globalThis.LumenWhatsNew = Object.freeze({
+            storageKey: STORAGE_KEY,
+            getSeen: () => Array.from(seenSet),
+            markSeen,
+            sync: syncAll,
+            resetAll,
+            listIds: () => ITEMS.map((i) => i.id)
+        });
+    }
+})();

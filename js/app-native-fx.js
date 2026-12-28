@@ -2412,7 +2412,7 @@ window.renderStarterChecklistCard = () => {
                     <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
                         <span class="starter-step-check">${step.done ? checkSvg : ''}</span>
                         <div style="min-width:0; flex:1;">
-                            <strong style="display:block; font-size:0.75rem; color:var(--text-main); ${step.done ? 'text-decoration:line-through;' : ''}">${esc(step.title)}</strong>
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><strong style="font-size:0.75rem; color:var(--text-main); ${step.done ? 'text-decoration:line-through;' : ''}">${esc(step.title)}</strong>${(!step.done && step.eta) ? `<span class="starter-step-eta-pill">${esc(step.eta)}</span>` : ''}</div>
                             <small style="display:block; font-size:0.6562rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(step.subtitle)}</small>
                         </div>
                     </div>
@@ -3826,5 +3826,1787 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         open: openCalcSheetFor,
         close: closeCalcSheet,
         isOpen: isCalcOpen
+    });
+})();
+
+// ============================================================
+// ENTREGA 4 (V2.3.2): RECEPTOR LOCAL DE PAGOS MOVILES
+// Apple Pay / Atajos iOS (App instalada ?qd=1) + Android Compartir / Deep Link
+// 100% Local-First | Fail-Closed en RAM | Cero permisos SMS
+// ============================================================
+(() => {
+    'use strict';
+
+    const DRAFT_TTL_MS = 120000;
+    const BLOCKED_ALIAS_KEYS = new Set([
+        '__proto__', 'proto', 'prototype', 'constructor',
+        'tostring', 'valueof', 'hasownproperty', 'isprototypeof',
+        'propertyisenumerable', 'tolocalestring',
+        '__definegetter__', '__definesetter__', '__lookupgetter__', '__lookupsetter__'
+    ]);
+
+    const isBlockedAlias = (rawVal, normVal = '') => {
+        const rLow = String(rawVal || '').trim().toLowerCase();
+        const nLow = String(normVal || '').trim().toLowerCase();
+        if (!rLow) return true;
+        if (/__/.test(rLow) || (nLow && /__/.test(nLow))) return true;
+        return BLOCKED_ALIAS_KEYS.has(rLow) || (nLow ? BLOCKED_ALIAS_KEYS.has(nLow) : false);
+    };
+
+    let _queuedDraft = null;
+    let _queuedAtMs = 0;
+    let _draftObserver = null;
+    let _draftPollTimer = null;
+    let _draftExpireTimer = null;
+    let _activeUnmatchedAlias = '';
+    let _wasReadyOnce = false;
+    const INBOX_TTL_MS = 30 * 60 * 1000;
+    const MAX_INBOX_ITEMS = 12;
+    const MAX_RECENT_LOG = 10;
+    let _pendingInbox = [];
+    let _recentCapturesLog = [];
+    let _activeInboxDraftId = '';
+    let _inboxSeq = 0;
+
+    const SOURCE_BADGES = Object.freeze({
+        apple_pay: 'Apple Pay',
+        ios_sms: 'SMS (iPhone)',
+        ios_mail: 'Correo (iPhone)',
+        android_share: 'Comprobante',
+        android_deeplink: 'Rutina Android',
+        android_notif: 'Notificación local',
+        shortcut: 'Atajo local',
+        external: 'Captura móvil'
+    });
+
+    const DEFAULT_QC_SOURCES = Object.freeze({
+        apple_pay: true,
+        ios_sms: true,
+        ios_mail: true,
+        android_share: true,
+        android_deeplink: true,
+        android_notif: true
+    });
+
+    const getQuickCapturePrefs = () => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) {
+            return { deliveryMode: 'auto', sources: { ...DEFAULT_QC_SOURCES } };
+        }
+        const raw = financeData.preferences?.quickCapturePrefs;
+        const rawSrc = (raw && typeof raw.sources === 'object' && !Array.isArray(raw.sources)) ? raw.sources : {};
+        const sources = {};
+        Object.keys(DEFAULT_QC_SOURCES).forEach((k) => {
+            sources[k] = rawSrc[k] !== false;
+        });
+        return {
+            deliveryMode: raw?.deliveryMode === 'inbox' ? 'inbox' : 'auto',
+            sources
+        };
+    };
+
+    const saveQuickCapturePrefs = (patch = {}) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return false;
+        const cur = getQuickCapturePrefs();
+        const next = {
+            deliveryMode: (patch.deliveryMode === 'inbox' || patch.deliveryMode === 'auto') ? patch.deliveryMode : cur.deliveryMode,
+            sources: { ...cur.sources }
+        };
+        if (patch.sources && typeof patch.sources === 'object') {
+            Object.keys(DEFAULT_QC_SOURCES).forEach((k) => {
+                if (Object.prototype.hasOwnProperty.call(patch.sources, k)) {
+                    next.sources[k] = Boolean(patch.sources[k]);
+                }
+            });
+        }
+        if (!financeData.preferences || typeof financeData.preferences !== 'object') financeData.preferences = {};
+        financeData.preferences.quickCapturePrefs = next;
+        if (!financeData.isDemoMode) {
+            try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+        }
+        return true;
+    };
+
+    const isSourceAllowedByPrefs = (sourceKey) => {
+        const k = String(sourceKey || '').trim();
+        if (!Object.prototype.hasOwnProperty.call(DEFAULT_QC_SOURCES, k)) return true;
+        const prefs = getQuickCapturePrefs();
+        return prefs.sources[k] !== false;
+    };
+
+    const prunePendingInbox = () => {
+        const now = Date.now();
+        _pendingInbox = _pendingInbox.filter((it) => it && (now - it.createdAt) <= INBOX_TTL_MS);
+    };
+
+    const recordCaptureLog = (inboxId, draft, statusLabel = 'En bandeja', reason = '') => {
+        const existing = _recentCapturesLog.find((r) => r.inboxId === inboxId);
+        if (existing) {
+            existing.status = statusLabel;
+            if (reason) existing.reason = reason;
+            existing.updatedAt = Date.now();
+            return;
+        }
+        _recentCapturesLog.unshift({
+            inboxId,
+            source: draft.source || 'external',
+            merchant: draft.merchant || draft.description || 'Movimiento',
+            amount: Number(draft.amount || 0),
+            currency: draft.currency || 'COP',
+            status: statusLabel,
+            reason: reason || '',
+            updatedAt: Date.now()
+        });
+        if (_recentCapturesLog.length > MAX_RECENT_LOG) {
+            _recentCapturesLog.length = MAX_RECENT_LOG;
+        }
+    };
+
+    const esc = (s) => (typeof window.escapeHtml === 'function'
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const cleanField = (raw, maxLen = 80) => String(raw ?? '')
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+
+    const normalizeAliasKey = (raw) => cleanField(raw, 60)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s*.-]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const parseAmountFlexible = (rawVal, currency = 'COP') => {
+        if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+            return rawVal > 0 ? Math.min(1e13, Math.round(rawVal * 100) / 100) : 0;
+        }
+        let s = String(rawVal ?? '').trim().replace(/[^\d.,]/g, '');
+        if (!s) return 0;
+
+        const hasComma = s.includes(',');
+        const hasDot = s.includes('.');
+
+        if (hasComma && hasDot) {
+            const lastComma = s.lastIndexOf(',');
+            const lastDot = s.lastIndexOf('.');
+            if (lastComma > lastDot) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (hasComma) {
+            const parts = s.split(',');
+            if (parts.length === 2 && parts[1].length <= 2) {
+                s = parts[0] + '.' + parts[1];
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (hasDot) {
+            const parts = s.split('.');
+            const lastLen = parts[parts.length - 1].length;
+            if (parts.length > 2 || (lastLen === 3 && currency === 'COP')) {
+                s = s.replace(/\./g, '');
+            } else if (lastLen === 3 && Number(parts[0]) >= 1) {
+                s = s.replace(/\./g, '');
+            }
+        }
+
+        const n = parseFloat(s);
+        return (Number.isFinite(n) && n > 0) ? Math.min(1e13, Math.round(n * 100) / 100) : 0;
+    };
+
+    const fallbackParseRawBankText = (rawText) => {
+        const text = cleanField(rawText, 1000);
+        if (!text) return { amount: 0, merchant: '', accountHint: '', inferredType: 'expense', currency: 'COP', dateStr: '' };
+
+        let currency = 'COP';
+        if (/\b(USD|US\$|D[O\u00d3]LARES?)\b/i.test(text)) currency = 'USD';
+        else if (/\b(EUR|\u20ac|EUROS?)\b/i.test(text)) currency = 'EUR';
+
+        let amount = 0;
+        const amtMatch = text.match(/(?:COP|USD|US\$|EUR|\$|\u20ac)\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)/i)
+            || text.match(/\bpor\s+\$?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)/i);
+        if (amtMatch && amtMatch[1]) {
+            amount = parseAmountFlexible(amtMatch[1], currency);
+        }
+
+        const isIncome = /\b(recibiste|te\s+envi[o\u00f3]|abono\s+a\s+tu\s+cuenta|consignaci[o\u00f3]n|reembolso|devoluci[o\u00f3]n|pago\s+de\s+n[o\u00f3]mina|transferencia\s+recibida)\b/i.test(text)
+            && !/\b(compra|pagaste|retiro|enviaste)\b/i.test(text);
+
+        let merchant = '';
+        const mMatch = text.match(/\b(?:en|a|comercio|establecimiento)\s+([A-Z\u00c1\u00c9\u00cd\u00d3\u00da\u00d1a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f10-9&'.\- ]{2,44}?)(?=\s+(?:el\s+\d|con\s+|desde\s+|por\s+|el\s+d[i\u00ed]a|tarj|t\.|cta|cuenta|ref|aprob)|[.,;\n]|$)/i);
+        if (mMatch && mMatch[1]) merchant = cleanField(mMatch[1], 56);
+
+        let accountHint = '';
+        const bankPatterns = [
+            [/\bnu(?:\s*bank|\s*gold|\s*pl[a\u00e1]stica)?\b/i, 'Nu'],
+            [/\bnequi\b/i, 'Nequi'],
+            [/\bdaviplata\b/i, 'DaviPlata'],
+            [/\bbancolombia\b/i, 'Bancolombia'],
+            [/\bdavivienda\b/i, 'Davivienda'],
+            [/\brappi\s*card|rappipay\b/i, 'Rappi'],
+            [/\bfalabella\b/i, 'Falabella'],
+            [/\bbbva\b/i, 'BBVA'],
+            [/\buala|ual[a\u00e1]\b/i, 'Uala'],
+            [/\blulo\b/i, 'Lulo'],
+            [/\bbogot[a\u00e1]\b/i, 'Bogota'],
+            [/\boccidente\b/i, 'Occidente'],
+            [/\bscotiabank|colpatria\b/i, 'Colpatria']
+        ];
+        for (const [re, label] of bankPatterns) {
+            if (re.test(text)) { accountHint = label; break; }
+        }
+
+        return {
+            amount,
+            merchant,
+            accountHint,
+            inferredType: isIncome ? 'income' : 'expense',
+            currency,
+            dateStr: ''
+        };
+    };
+
+    const parseExternalQuickDraftParams = (searchStr = '') => {
+        const raw = String(searchStr || '').trim();
+        if (!raw) return null;
+        const q = raw.startsWith('?') ? raw.slice(1) : raw;
+        let params;
+        try { params = new URLSearchParams(q); } catch (_) { return null; }
+
+        const hasSmsParam = params.has('sms');
+        const hasMailParam = params.has('mail');
+        const hasTrigger = params.get('qd') === '1'
+            || params.get('quickDraft') === '1'
+            || params.has('amt')
+            || params.has('amount')
+            || params.has('raw')
+            || hasSmsParam
+            || hasMailParam
+            || params.has('shareText');
+        if (!hasTrigger) return null;
+
+        const rawText = cleanField(params.get('raw') || params.get('sms') || params.get('mail') || params.get('shareText') || params.get('text') || '', 1000);
+        const currRaw = String(params.get('curr') || params.get('currency') || '').toUpperCase().trim();
+        const currency = (currRaw === 'USD' || currRaw === 'EUR' || currRaw === 'COP') ? currRaw : '';
+        const typeRaw = String(params.get('type') || '').toLowerCase().trim();
+        const type = (typeRaw === 'income' || typeRaw === 'transfer' || typeRaw === 'expense') ? typeRaw : '';
+        const amount = parseAmountFlexible(params.get('amt') || params.get('amount') || '', currency || 'COP');
+        const merchant = cleanField(params.get('m') || params.get('merchant') || '', 60);
+        const card = cleanField(params.get('card') || params.get('account') || '', 60);
+        const description = cleanField(params.get('desc') || params.get('description') || merchant, 80);
+        const fallbackSrc = hasSmsParam ? 'ios_sms' : (hasMailParam ? 'ios_mail' : 'apple_pay');
+        const source = cleanField(params.get('src') || params.get('source') || fallbackSrc, 24) || fallbackSrc;
+        const queueOnly = params.get('queue') === '1' || params.get('inbox') === '1';
+
+        if (!rawText && amount <= 0 && !merchant) return null;
+
+        return parseExternalReceiptPayload({
+            source,
+            rawText,
+            type,
+            currency,
+            amount,
+            merchant,
+            card,
+            description,
+            queueOnly
+        });
+    };
+
+    const parseExternalReceiptPayload = (inputObj) => {
+        if (!inputObj || typeof inputObj !== 'object') return null;
+        const source = cleanField(inputObj.source || 'external', 24) || 'external';
+        const rawText = cleanField(inputObj.rawText || inputObj.text || '', 1000);
+
+        let parsedRaw = null;
+        if (rawText) {
+            if (typeof globalThis.parseBankNotificationText === 'function') {
+                try { parsedRaw = globalThis.parseBankNotificationText(rawText); } catch (_) { parsedRaw = null; }
+            }
+            const fb = fallbackParseRawBankText(rawText);
+            if (!parsedRaw || (!parsedRaw.amount && !parsedRaw.merchant)) {
+                parsedRaw = fb;
+            } else {
+                if (!parsedRaw.amount && fb.amount) parsedRaw.amount = fb.amount;
+                if (!parsedRaw.merchant && fb.merchant) parsedRaw.merchant = fb.merchant;
+                if (!parsedRaw.accountHint && fb.accountHint) parsedRaw.accountHint = fb.accountHint;
+                if (!parsedRaw.currency && fb.currency) parsedRaw.currency = fb.currency;
+            }
+        }
+
+        const currRaw = String(inputObj.currency || parsedRaw?.currency || 'COP').toUpperCase().trim();
+        const currency = (currRaw === 'USD' || currRaw === 'EUR') ? currRaw : 'COP';
+        const explicitAmount = parseAmountFlexible(inputObj.amount ?? 0, currency);
+        const amount = explicitAmount > 0 ? explicitAmount : parseAmountFlexible(parsedRaw?.amount ?? 0, currency);
+        const merchant = cleanField(inputObj.merchant || parsedRaw?.merchant || '', 60);
+        const card = cleanField(inputObj.card || inputObj.accountHint || parsedRaw?.accountHint || '', 60);
+        const typeRaw = String(inputObj.type || parsedRaw?.inferredType || 'expense').toLowerCase().trim();
+        const type = (typeRaw === 'income' || typeRaw === 'transfer') ? typeRaw : 'expense';
+        const description = cleanField(inputObj.description || merchant || (rawText ? rawText.slice(0, 56) : ''), 80);
+        const dateStr = cleanField(inputObj.dateStr || parsedRaw?.dateStr || '', 16);
+
+        if (amount <= 0 && !merchant && !rawText) return null;
+
+        return {
+            source,
+            type,
+            currency,
+            amount,
+            merchant,
+            card,
+            description,
+            dateStr,
+            rawText: rawText.slice(0, 320),
+            queueOnly: Boolean(inputObj.queueOnly)
+        };
+    };
+
+    const resolveWalletCardAccountId = (cardHint = '') => {
+        const cleanHint = cleanField(cardHint, 60);
+        if (!cleanHint || typeof financeData === 'undefined' || !financeData) return '';
+        const accs = (Array.isArray(financeData.customAccounts) ? financeData.customAccounts : [])
+            .filter((a) => a && !a.isArchived && (a.category === 'credit_card' || a.category === 'asset'));
+        if (accs.length === 0) return '';
+
+        const normHint = normalizeAliasKey(cleanHint);
+        const aliases = financeData.preferences?.walletCardAliases;
+        if (aliases && typeof aliases === 'object' && !Array.isArray(aliases)) {
+            if (Object.prototype.hasOwnProperty.call(aliases, normHint)) {
+                const mappedId = String(aliases[normHint] || '');
+                if (accs.some((a) => String(a.id) === mappedId)) return mappedId;
+            }
+            for (const [k, v] of Object.entries(aliases)) {
+                if (normalizeAliasKey(k) === normHint && accs.some((a) => String(a.id) === String(v))) {
+                    return String(v);
+                }
+            }
+        }
+
+        const stripFn = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji : ((s) => String(s || ''));
+        const exact = accs.find((a) => normalizeAliasKey(stripFn(a.name || '')) === normHint);
+        if (exact) return String(exact.id);
+
+        const containsMatch = accs.find((a) => {
+            const normAcc = normalizeAliasKey(stripFn(a.name || ''));
+            return normAcc.length >= 2 && (normHint.includes(normAcc) || normAcc.includes(normHint));
+        });
+        if (containsMatch) return String(containsMatch.id);
+
+        const hintTokens = normHint.split(' ').filter((w) => w.length >= 2);
+        if (hintTokens.length > 0) {
+            let best = null;
+            let bestScore = 0;
+            accs.forEach((a) => {
+                const normAcc = normalizeAliasKey(stripFn(a.name || ''));
+                let score = 0;
+                hintTokens.forEach((tok) => { if (normAcc.includes(tok)) score += 1; });
+                if (a.category === 'credit_card' && score > 0) score += 0.25;
+                if (score > bestScore) { bestScore = score; best = a; }
+            });
+            if (best && bestScore >= 1) return String(best.id);
+        }
+        return '';
+    };
+
+    const saveWalletCardAlias = (cardHint, accountId) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return false;
+        const normKey = normalizeAliasKey(cardHint);
+        const cleanAccId = cleanField(accountId, 80);
+        if (!normKey || !cleanAccId || isBlockedAlias(cardHint, normKey) || isBlockedAlias(cleanAccId, cleanAccId)) return false;
+        if (!financeData.preferences || typeof financeData.preferences !== 'object') financeData.preferences = {};
+        if (!financeData.preferences.walletCardAliases || typeof financeData.preferences.walletCardAliases !== 'object' || Array.isArray(financeData.preferences.walletCardAliases)) {
+            financeData.preferences.walletCardAliases = {};
+        }
+        Object.defineProperty(financeData.preferences.walletCardAliases, normKey, {
+            value: cleanAccId,
+            enumerable: true,
+            configurable: true,
+            writable: true
+        });
+        try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+        return true;
+    };
+
+    const removeWalletCardAlias = (aliasKey) => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined' || !financeData) return false;
+        const map = financeData.preferences?.walletCardAliases;
+        if (!map || typeof map !== 'object') return false;
+        const cleanK = String(aliasKey || '');
+        if (isBlockedAlias(cleanK, cleanK)) return false;
+        if (Object.prototype.hasOwnProperty.call(map, cleanK)) {
+            delete map[cleanK];
+            try { localStorage.setItem('myFinances', JSON.stringify(financeData)); } catch (_) {}
+            return true;
+        }
+        return false;
+    };
+
+    const clearQueuedDraft = () => {
+        _queuedDraft = null;
+        _queuedAtMs = 0;
+        if (_draftObserver) { _draftObserver.disconnect(); _draftObserver = null; }
+        if (_draftPollTimer) { clearInterval(_draftPollTimer); _draftPollTimer = null; }
+        if (_draftExpireTimer) { clearTimeout(_draftExpireTimer); _draftExpireTimer = null; }
+    };
+
+    const isAppReadyForExternalDraft = () => {
+        if (typeof document === 'undefined' || !document.body || document.readyState !== 'complete') return false;
+        const splashEl = document.getElementById('lumen-splash-screen');
+        if (splashEl && splashEl.dataset.dismissed !== '1') return false;
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) return false;
+        if (document.body.classList.contains('app-locked')) return false;
+        const authOverlay = document.getElementById('auth-overlay');
+        if (authOverlay && !authOverlay.classList.contains('hidden')) return false;
+        return typeof window.openOmniModal === 'function';
+    };
+
+    const renderAliasLearnPillInOmni = (cardAliasRaw) => {
+        if (typeof document === 'undefined') { _activeUnmatchedAlias = ''; return; }
+        const txForm = document.getElementById('transaction-form');
+        if (!txForm) return;
+        let box = document.getElementById('tx-wallet-alias-learn-box');
+        const cleanAlias = cleanField(cardAliasRaw, 50);
+        if (!cleanAlias) {
+            _activeUnmatchedAlias = '';
+            if (box) { box.innerHTML = ''; box.classList.add('hidden'); }
+            return;
+        }
+        _activeUnmatchedAlias = cleanAlias;
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'tx-wallet-alias-learn-box';
+            box.className = 'eqc-alias-learn-box';
+            const accGroup = document.getElementById('account')?.closest('.form-group');
+            if (accGroup && accGroup.parentElement) accGroup.insertAdjacentElement('afterend', box);
+            else txForm.prepend(box);
+        }
+        box.classList.remove('hidden');
+        box.innerHTML = `
+            <label class="eqc-alias-learn-label">
+                <input type="checkbox" id="tx-wallet-alias-learn-check" checked />
+                <span>Recordar <b>\u00ab${esc(cleanAlias)}\u00bb</b> para la cuenta elegida en pr\u00f3ximos pagos m\u00f3viles</span>
+            </label>
+        `;
+    };
+
+    const explainExternalDraftClassification = (draft) => {
+        if (!draft || globalThis.LumenSecurity?.isVaultLocked?.()) {
+            return { categoryFull: '', categoryLabel: '', accountId: '', accountName: '', tag: '', matchedRuleId: '', reason: '' };
+        }
+        const stripFn = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji : ((s) => String(s || ''));
+        let categoryFull = '';
+        let categoryLabel = '';
+        let accountId = '';
+        let tag = '';
+        let matchedRuleId = '';
+        const reasons = [];
+
+        if (draft.type !== 'transfer' && typeof globalThis.LumenRules?.evaluateRulesForDraft === 'function') {
+            const rHit = globalThis.LumenRules.evaluateRulesForDraft({
+                type: draft.type,
+                merchant: draft.merchant || '',
+                description: draft.description || '',
+                rawText: draft.rawText || ''
+            });
+            if (rHit && rHit.matched) {
+                matchedRuleId = rHit.ruleId || 'rule';
+                if (rHit.category) {
+                    categoryFull = `${rHit.category}::${rHit.subcategory || 'General'}`;
+                    categoryLabel = rHit.subcategory && rHit.subcategory !== 'General'
+                        ? `${stripFn(rHit.category)} › ${rHit.subcategory}`
+                        : stripFn(rHit.category);
+                }
+                if (rHit.accountId) accountId = rHit.accountId;
+                if (rHit.tag) tag = rHit.tag;
+                reasons.push(rHit.reason || 'Regla local aplicada');
+            }
+        }
+
+        if (!accountId && draft.card) {
+            accountId = resolveWalletCardAccountId(draft.card);
+            if (accountId) {
+                const accObj = typeof getAccountObj === 'function' ? getAccountObj(accountId) : null;
+                const cleanAcc = accObj ? stripFn(accObj.name || accountId) : accountId;
+                reasons.push(`Medio vinculado: ${cleanAcc}`);
+            }
+        }
+
+        if (draft.type !== 'transfer' && !categoryFull && draft.merchant) {
+            if (typeof predictTxDefaultsFromMerchant === 'function') {
+                try {
+                    const pred = predictTxDefaultsFromMerchant(draft.merchant, draft.type);
+                    if (pred && pred.category) {
+                        categoryFull = `${pred.category}::${pred.subcategory || 'General'}`;
+                        categoryLabel = pred.subcategory && pred.subcategory !== 'General'
+                            ? `${stripFn(pred.category)} › ${pred.subcategory}`
+                            : stripFn(pred.category);
+                        reasons.push(`Sugerido por tu historial · ${categoryLabel}`);
+                    }
+                    if (!accountId && pred?.account) accountId = pred.account;
+                } catch (_) {}
+            }
+            if (!categoryFull && typeof predictCategory === 'function') {
+                try {
+                    const pCat = predictCategory(draft.merchant, draft.type) || '';
+                    if (pCat) {
+                        categoryFull = pCat;
+                        const [cN, sN] = pCat.split('::');
+                        categoryLabel = (sN && sN !== 'General') ? `${stripFn(cN)} › ${sN}` : stripFn(cN);
+                        reasons.push(`Clasificación sugerida · ${categoryLabel}`);
+                    }
+                } catch (_) {}
+            }
+        }
+
+        const accObjFinal = accountId && typeof getAccountObj === 'function' ? getAccountObj(accountId) : null;
+        const accountName = accObjFinal ? stripFn(accObjFinal.name || accountId) : accountId;
+        if (reasons.length === 0) {
+            reasons.push(draft.merchant ? 'Comercio nuevo · elige categoría en (+)' : 'Borrador listo · confirma los datos en (+)');
+        }
+
+        return {
+            categoryFull,
+            categoryLabel,
+            accountId,
+            accountName,
+            tag,
+            matchedRuleId,
+            reason: reasons.join(' · ')
+        };
+    };
+
+    const renderCaptureReasonInOmni = (draft, explanation) => {
+        const txForm = document.getElementById('transaction-form');
+        if (!txForm) return;
+        let box = document.getElementById('tx-capture-reason-box');
+        if (!draft || !explanation || !explanation.reason) {
+            box?.remove();
+            return;
+        }
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'tx-capture-reason-box';
+            box.className = 'tx-capture-reason-box';
+            const heroCard = document.getElementById('tx-hero-amount-card');
+            if (heroCard && heroCard.parentElement) heroCard.insertAdjacentElement('afterend', box);
+            else txForm.prepend(box);
+        }
+        const srcLabel = SOURCE_BADGES[draft.source] || 'Captura móvil';
+        const canCreateRule = Boolean(draft.merchant && !explanation.matchedRuleId && typeof window.openClassificationRulesModal === 'function');
+        box.innerHTML = `
+            <div class="tx-capture-reason-copy">
+                <span class="tx-capture-src-badge">${esc(srcLabel)}</span>
+                <small>${esc(explanation.reason)}</small>
+            </div>
+            ${canCreateRule ? `<button type="button" class="mini-action-btn tx-capture-rule-btn" data-make-rule="1">+ Regla</button>` : ''}
+        `;
+        box.querySelector('[data-make-rule]')?.addEventListener('click', () => {
+            window.openClassificationRulesModal?.({
+                pattern: draft.merchant,
+                txType: draft.type === 'income' ? 'income' : 'expense',
+                field: 'any',
+                categoryFull: explanation.categoryFull || ''
+            });
+        });
+    };
+
+    const renderCaptureInboxCard = () => {
+        if (typeof document === 'undefined') return;
+        const dashContainer = document.getElementById('dashboard-widgets-container');
+        let card = document.getElementById('lumen-capture-inbox-card');
+
+        if (
+            !dashContainer ||
+            globalThis.LumenSecurity?.isVaultLocked?.() ||
+            (typeof activeMainTab !== 'undefined' && activeMainTab !== 'home') ||
+            (typeof isDashboardEditMode !== 'undefined' && isDashboardEditMode)
+        ) {
+            card?.remove();
+            return;
+        }
+
+        prunePendingInbox();
+        if (_pendingInbox.length === 0) {
+            card?.remove();
+            return;
+        }
+
+        if (!card && dashContainer.parentElement) {
+            card = document.createElement('section');
+            card.id = 'lumen-capture-inbox-card';
+            card.className = 'capture-inbox-card';
+            dashContainer.parentElement.insertBefore(card, dashContainer);
+        }
+        if (!card) return;
+
+        const fmtAmt = (d) => {
+            const val = Number(d.amount || 0);
+            if (val <= 0) return 'Sin monto';
+            if (d.currency && d.currency !== 'COP') {
+                return `${d.currency} ${val.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            }
+            return typeof formatMoney === 'function' ? formatMoney(val) : `$ ${Math.round(val).toLocaleString('es-CO')}`;
+        };
+
+        const rowsHtml = _pendingInbox.map((item) => {
+            const d = item.draft;
+            const ex = explainExternalDraftClassification(d);
+            item.explanation = ex;
+            const title = d.merchant || d.description || 'Captura recibida';
+            const srcBadge = SOURCE_BADGES[d.source] || 'Captura';
+            const showRuleBtn = Boolean(d.merchant && !ex.matchedRuleId && typeof window.openClassificationRulesModal === 'function');
+            return `
+                <div class="capture-inbox-row" data-inbox-id="${esc(item.inboxId)}">
+                    <div class="capture-inbox-row-top">
+                        <div class="capture-inbox-row-title">
+                            <span class="tx-capture-src-badge">${esc(srcBadge)}</span>
+                            <strong>${esc(title)}</strong>
+                        </div>
+                        <strong class="capture-inbox-amt privacy-sensitive ${d.type === 'income' ? 'positive' : ''}">${esc(fmtAmt(d))}</strong>
+                    </div>
+                    <small class="capture-inbox-reason">${esc(ex.reason)}</small>
+                    <div class="capture-inbox-actions">
+                        <button type="button" class="mini-action-btn capture-inbox-btn-primary" data-inbox-act="review">Revisar en (+)</button>
+                        ${showRuleBtn ? `<button type="button" class="mini-action-btn" data-inbox-act="rule">+ Regla</button>` : ''}
+                        <button type="button" class="mini-action-btn capture-inbox-btn-muted" data-inbox-act="dismiss">Descartar</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        card.innerHTML = `
+            <div class="capture-inbox-head">
+                <div class="capture-inbox-head-left">
+                    <span class="capture-inbox-count">${_pendingInbox.length}</span>
+                    <div>
+                        <strong>Capturas por confirmar</strong>
+                        <small>Borradores locales en memoria · ningún saldo cambia hasta confirmar</small>
+                    </div>
+                </div>
+                <button type="button" class="mini-action-btn" data-inbox-clear="1" style="font-size:0.6562rem; padding:4px 8px;">Limpiar</button>
+            </div>
+            <div class="capture-inbox-list">${rowsHtml}</div>
+        `;
+
+        card.onclick = (ev) => {
+            if (ev.target.closest('[data-inbox-clear]')) {
+                ev.stopPropagation();
+                _pendingInbox.forEach((it) => recordCaptureLog(it.inboxId, it.draft, 'Descartado'));
+                _pendingInbox = [];
+                _activeInboxDraftId = '';
+                card.remove();
+                return;
+            }
+            const btn = ev.target.closest('[data-inbox-act]');
+            if (!btn) return;
+            ev.stopPropagation();
+            const row = btn.closest('[data-inbox-id]');
+            const id = row?.getAttribute('data-inbox-id') || '';
+            const item = _pendingInbox.find((it) => it.inboxId === id);
+            if (!item) return;
+            const act = btn.getAttribute('data-inbox-act');
+            if (act === 'review') {
+                applyExternalDraftToOmniModal(item.draft, item.inboxId);
+            } else if (act === 'rule') {
+                window.openClassificationRulesModal?.({
+                    pattern: item.draft.merchant || item.draft.description || '',
+                    txType: item.draft.type === 'income' ? 'income' : 'expense',
+                    field: 'any'
+                });
+            } else if (act === 'dismiss') {
+                _pendingInbox = _pendingInbox.filter((it) => it.inboxId !== id);
+                if (_activeInboxDraftId === id) _activeInboxDraftId = '';
+                recordCaptureLog(id, item.draft, 'Descartado');
+                renderCaptureInboxCard();
+            }
+        };
+    };
+
+    window.renderCaptureInboxCard = renderCaptureInboxCard;
+
+    const applyExternalDraftToOmniModal = (draft, inboxId = '') => {
+        if (!draft || typeof window.openOmniModal !== 'function' || globalThis.LumenSecurity?.isVaultLocked?.()) return false;
+        _wasReadyOnce = true;
+        _activeInboxDraftId = inboxId || '';
+
+        if (document.visibilityState === 'visible') {
+            document.body?.classList.remove('app-bg-shield');
+        }
+        if (typeof closeSideDrawer === 'function') closeSideDrawer();
+
+        const explanation = explainExternalDraftClassification(draft);
+        const matchedAccId = explanation.accountId || '';
+        const isFx = Boolean(draft.currency && draft.currency !== 'COP');
+        const predictedCat = explanation.categoryFull || '';
+
+        const sourceTitles = {
+            apple_pay: 'Pago con Apple Pay',
+            ios_sms: 'Alerta SMS (iPhone)',
+            ios_mail: 'Correo bancario (iPhone)',
+            android_share: 'Comprobante compartido',
+            android_deeplink: 'Captura r\u00e1pida m\u00f3vil',
+            shortcut: 'Atajo r\u00e1pido'
+        };
+
+        window.openOmniModal({
+            mode: 'create',
+            type: draft.type,
+            title: sourceTitles[draft.source] || 'Captura r\u00e1pida',
+            amount: (!isFx && draft.amount > 0) ? draft.amount : '',
+            account: matchedAccId || '',
+            category: predictedCat || '',
+            description: draft.description || draft.merchant || '',
+            merchant: draft.merchant || '',
+            status: 'closed',
+            installments: 1
+        });
+
+        if (isFx) {
+            if (typeof window.setActiveTxCurrency === 'function') {
+                window.setActiveTxCurrency(draft.currency, { preserveAmount: false, clearOnSwitch: false });
+            }
+            const amtEl = document.getElementById('amount');
+            if (amtEl && draft.amount > 0) {
+                amtEl.value = typeof formatNumberInput === 'function' ? formatNumberInput(draft.amount, 2) : String(draft.amount);
+                amtEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+
+        if (explanation.tag) {
+            const tagInp = document.getElementById('trans-tags');
+            if (tagInp) {
+                const curT = String(tagInp.value || '').trim();
+                const tok = `#${explanation.tag}`;
+                if (!curT.toLowerCase().includes(tok.toLowerCase())) {
+                    tagInp.value = curT ? `${curT} ${tok}` : tok;
+                    tagInp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            }
+        }
+
+        if (draft.merchant) {
+            const descEl = document.getElementById('description');
+            if (descEl) descEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        if (draft.dateStr) {
+            const dateEl = document.getElementById('trans-date');
+            if (dateEl) {
+                dateEl.value = draft.dateStr;
+                dateEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        if (draft.card && !matchedAccId) {
+            renderAliasLearnPillInOmni(draft.card);
+        } else {
+            renderAliasLearnPillInOmni('');
+        }
+
+        renderCaptureReasonInOmni(draft, explanation);
+
+        if (typeof window.showToast === 'function') {
+            const via = SOURCE_BADGES[draft.source] || 'captura móvil';
+            window.showToast(`Borrador listo (${via}). Revisa y guarda.`);
+        }
+        return true;
+    };
+
+    const pushDraftToInbox = (draft) => {
+        prunePendingInbox();
+        const now = Date.now();
+        const dup = _pendingInbox.find((it) => (now - it.createdAt) < 4000
+            && it.draft.source === draft.source
+            && it.draft.amount === draft.amount
+            && it.draft.merchant === draft.merchant);
+        if (dup) return dup;
+
+        const inboxId = `cap_${++_inboxSeq}_${Math.random().toString(36).slice(2, 6)}`;
+        const explanation = explainExternalDraftClassification(draft);
+        const item = { inboxId, draft, explanation, createdAt: now };
+        _pendingInbox.unshift(item);
+        if (_pendingInbox.length > MAX_INBOX_ITEMS) _pendingInbox.length = MAX_INBOX_ITEMS;
+        recordCaptureLog(inboxId, draft, 'En bandeja', explanation.reason);
+        return item;
+    };
+
+    const tryFlushQueuedDraft = () => {
+        if (!isAppReadyForExternalDraft()) return;
+        renderCaptureInboxCard();
+        if (!_queuedDraft) return;
+        if ((Date.now() - _queuedAtMs) > DRAFT_TTL_MS) {
+            clearQueuedDraft();
+            return;
+        }
+        const nextItem = _queuedDraft;
+        clearQueuedDraft();
+        if (nextItem.draft && !nextItem.draft.queueOnly) {
+            setTimeout(() => applyExternalDraftToOmniModal(nextItem.draft, nextItem.inboxId || ''), 160);
+        }
+    };
+
+    const enqueueExternalDraft = (payloadOrJson, opts = {}) => {
+        let obj = payloadOrJson;
+        if (typeof payloadOrJson === 'string') {
+            try { obj = JSON.parse(payloadOrJson); } catch (_) { obj = { source: 'android_share', rawText: payloadOrJson }; }
+        }
+        const draft = parseExternalReceiptPayload(obj);
+        if (!draft) return false;
+        if (opts && opts.queueOnly) draft.queueOnly = true;
+        if (!(opts && opts.bypassSourceFilter) && !isSourceAllowedByPrefs(draft.source)) {
+            recordCaptureLog(`skip_${++_inboxSeq}`, draft, 'Omitido por filtro', 'Canal pausado en Captura rápida');
+            return false;
+        }
+        if (getQuickCapturePrefs().deliveryMode === 'inbox') {
+            draft.queueOnly = true;
+        }
+
+        const item = pushDraftToInbox(draft);
+        const readyNow = isAppReadyForExternalDraft();
+
+        if (readyNow) {
+            renderCaptureInboxCard();
+            const txModalOpen = Boolean(document.getElementById('transaction-modal') && !document.getElementById('transaction-modal').classList.contains('hidden'));
+            if (draft.queueOnly || txModalOpen) {
+                window.showLumenToast?.('Captura agregada a tu bandeja en Inicio.', 'info');
+                return true;
+            }
+            requestAnimationFrame(() => applyExternalDraftToOmniModal(item.draft, item.inboxId));
+            return true;
+        }
+
+        clearQueuedDraft();
+        _queuedDraft = item;
+        _queuedAtMs = Date.now();
+        _draftExpireTimer = setTimeout(clearQueuedDraft, DRAFT_TTL_MS);
+
+        if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+            _draftObserver = new MutationObserver(tryFlushQueuedDraft);
+            if (document.body) _draftObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+            const authOv = document.getElementById('auth-overlay');
+            if (authOv) _draftObserver.observe(authOv, { attributes: true, attributeFilter: ['class'] });
+        }
+        _draftPollTimer = setInterval(tryFlushQueuedDraft, 220);
+        return true;
+    };
+
+    const captureUrlQuickDraftOnBoot = () => {
+        if (typeof window === 'undefined' || !window.location) return false;
+        const searchStr = String(window.location.search || '');
+        if (!searchStr) return false;
+        const draft = parseExternalQuickDraftParams(searchStr);
+        if (!draft) return false;
+
+        try {
+            if (typeof window.history?.replaceState === 'function') {
+                const cleanUrl = `${window.location.pathname || '/'}${window.location.hash || ''}`;
+                window.history.replaceState(null, '', cleanUrl);
+            }
+        } catch (_) {}
+
+        return enqueueExternalDraft(draft);
+    };
+
+    // Punto de entrada directo con ACK para MainActivity.java (Android Share / Deep Link)
+    window.__lumenReceiveExternalDraft = (rawJson) => {
+        return enqueueExternalDraft(rawJson) ? 'ACK' : 'IGNORED';
+    };
+
+    window.openPendingExternalDraftFlow = () => {
+        tryFlushQueuedDraft();
+    };
+
+    // Guardar alias aprendido al confirmar el formulario (+)
+    if (typeof document !== 'undefined') {
+        document.addEventListener('submit', (ev) => {
+            if (!ev.target || ev.target.id !== 'transaction-form') return;
+            if (_activeUnmatchedAlias) {
+                const chk = document.getElementById('tx-wallet-alias-learn-check');
+                const accSel = document.getElementById('account');
+                if (chk?.checked && accSel?.value) {
+                    saveWalletCardAlias(_activeUnmatchedAlias, accSel.value);
+                }
+                renderAliasLearnPillInOmni('');
+            }
+            if (_activeInboxDraftId) {
+                const doneId = _activeInboxDraftId;
+                const doneItem = _pendingInbox.find((it) => it.inboxId === doneId);
+                _pendingInbox = _pendingInbox.filter((it) => it.inboxId !== doneId);
+                _activeInboxDraftId = '';
+                if (doneItem) recordCaptureLog(doneId, doneItem.draft, 'Confirmado');
+                document.getElementById('tx-capture-reason-box')?.remove();
+                setTimeout(renderCaptureInboxCard, 60);
+            }
+        }, true);
+
+        document.addEventListener('lumen:tx-modal-close', () => {
+            renderAliasLearnPillInOmni('');
+            document.getElementById('tx-capture-reason-box')?.remove();
+            _activeInboxDraftId = '';
+            renderCaptureInboxCard();
+        });
+    }
+
+    const detectQuickCapturePlatform = () => {
+        try {
+            const capPlat = String(window.Capacitor?.getPlatform?.() || '').toLowerCase();
+            if (capPlat === 'android') return 'android';
+            if (capPlat === 'ios') return 'ios';
+        } catch (_) {}
+        const ua = String(navigator?.userAgent || '');
+        const platStr = String(navigator?.platform || '');
+        const touchPts = Number(navigator?.maxTouchPoints || 0);
+        if ((typeof IS_ANDROID_ENV !== 'undefined' && IS_ANDROID_ENV) || /android/i.test(ua)) return 'android';
+        if ((typeof IS_IOS_ENV !== 'undefined' && IS_IOS_ENV) || /iphone|ipad|ipod/i.test(ua) || (platStr === 'MacIntel' && touchPts > 1)) return 'ios';
+        return 'desktop';
+    };
+
+    const syncQuickCaptureMenuSubtitle = () => {
+        if (typeof document === 'undefined') return;
+        const subEl = document.getElementById('menu-quick-capture-sub');
+        if (!subEl) return;
+        const p = detectQuickCapturePlatform();
+        if (p === 'ios') subEl.textContent = 'Apple Pay autom\u00e1tico con Atajos (iPhone)';
+        else if (p === 'android') subEl.textContent = 'Compartir comprobantes y rutinas en Android';
+        else subEl.textContent = 'Apple Pay (iPhone) y Compartir en Android';
+    };
+
+    const resolveShortcutBaseUrl = () => {
+        try {
+            const loc = window.location;
+            if (loc && loc.protocol === 'https:' && loc.hostname && loc.hostname !== 'localhost') {
+                return `${loc.origin}${loc.pathname}`;
+            }
+        } catch (_) {}
+        return 'https://funcionif.co/lumen/';
+    };
+
+    window.openExternalQuickCaptureGuide = () => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+        const detectedPlat = detectQuickCapturePlatform();
+        const baseUrl = resolveShortcutBaseUrl();
+        const iosPayTemplate  = `${baseUrl}?qd=1&src=apple_pay&amt=[Monto]&m=[Comercio]&card=[Tarjeta]`;
+        const iosSmsTemplate  = `${baseUrl}?qd=1&src=ios_sms&sms=[Texto del mensaje]`;
+        const iosMailTemplate = `${baseUrl}?qd=1&src=ios_mail&mail=[Contenido del correo]&queue=1`;
+        const androidTemplate = 'lumen://quick-draft?amt=[Monto]&m=[Comercio]&card=[Tarjeta]';
+
+        const helpIcon = typeof window.renderIcon === 'function'
+            ? window.renderIcon('help', 14)
+            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+
+        let modalEl = document.getElementById('external-quick-capture-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'external-quick-capture-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.style.zIndex = '1480';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            modalEl.innerHTML = `
+                <div class="modal-content sim-modal-shell" style="max-width:470px;">
+                    <div class="sim-sheet-head">
+                        <div class="sim-sheet-head-copy">
+                            <h3>Captura r\u00e1pida m\u00f3vil</h3>
+                            <small id="eqc-modal-subtitle">100% local \u00b7 Sin nube ni servidores</small>
+                        </div>
+                        <div class="rules-head-actions">
+                            <button type="button" id="eqc-help-toggle-btn" class="sim-close-x rules-help-btn" title="\u00bfC\u00f3mo funciona?" aria-label="\u00bfC\u00f3mo funciona la captura r\u00e1pida m\u00f3vil?">?</button>
+                            <button type="button" id="close-eqc-modal-btn" class="sim-close-x btn-close-modal" aria-label="Cerrar">\u2715</button>
+                        </div>
+                    </div>
+                    <div class="sim-sheet-body" style="gap:12px;">
+                        <details id="eqc-how-it-works-guide" class="pe-ia-guide rules-guide-accordion">
+                            <summary>
+                                <span style="display:inline-flex; align-items:center; gap:6px;">
+                                    ${helpIcon}
+                                    <span>\u00bfC\u00f3mo funciona?</span>
+                                </span>
+                                <span style="color:var(--text-muted);">\u25be</span>
+                            </summary>
+                            <div class="rules-guide-content">
+                                <p class="rules-guide-lead">
+                                    Recibe alertas de compras directamente en tu tel\u00e9fono sin conectar contrase\u00f1as bancarias ni subir tus mensajes a servidores externos.
+                                </p>
+                                <div class="rules-example-card">
+                                    <span class="rules-example-kicker">Ejemplo paso a paso</span>
+                                    <div class="rules-example-step">
+                                        <span class="rules-example-num">1</span>
+                                        <div>
+                                            <strong>Llega una compra o alerta local</strong>
+                                            <small>Desde Apple Pay / Atajos en iPhone o Compartir / Rutinas en Android entra el texto: <i>\u00abCompra por $ 36.400 en D1 con Nu\u00bb</i>.</small>
+                                        </div>
+                                    </div>
+                                    <div class="rules-example-step">
+                                        <span class="rules-example-num">2</span>
+                                        <div>
+                                            <strong>Lumen clasifica en tu dispositivo</strong>
+                                            <small>Aplica primero tus <b>Reglas de clasificaci\u00f3n</b>, luego tus alias de tarjeta y tu historial, y te explica el motivo exacto.</small>
+                                        </div>
+                                    </div>
+                                    <div class="rules-example-step">
+                                        <span class="rules-example-num">3</span>
+                                        <div>
+                                            <strong>T\u00fa confirmas antes de tocar saldos</strong>
+                                            <small>Abre <b>(+)</b> prellenado o espera en <b>Capturas por confirmar</b> en Inicio. Ning\u00fan saldo cambia sin tu toque final.</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <section class="eqc-card eqc-prefs-card">
+                            <div class="eqc-card-head">
+                                <h4>Preferencias de recepci\u00f3n local</h4>
+                                <small class="eqc-desc" style="margin:0;">Elige c\u00f3mo entregar las capturas y qu\u00e9 canales mantener activos.</small>
+                            </div>
+                            <div class="segmented-control" id="eqc-delivery-switch" role="tablist" aria-label="Modo de entrega de capturas">
+                                <button type="button" class="segmented-btn active" data-eqc-delivery="auto" role="tab">Abrir (+) al instante</button>
+                                <button type="button" class="segmented-btn" data-eqc-delivery="inbox" role="tab">Bandeja en Inicio</button>
+                            </div>
+                            <div class="eqc-source-toggles" id="eqc-source-toggles-row"></div>
+                        </section>
+
+                        <div id="eqc-desktop-switcher" class="eqc-plat-bar hidden">
+                            <div class="eqc-plat-tabs" role="tablist">
+                                <button type="button" class="eqc-plat-btn active" data-eqc-tab="android">Android</button>
+                                <button type="button" class="eqc-plat-btn" data-eqc-tab="ios">iPhone (Atajos)</button>
+                            </div>
+                            <small class="eqc-plat-note">En tu celular, Lumen muestra autom\u00e1ticamente solo la gu\u00eda de tu dispositivo.</small>
+                        </div>
+
+                        <section id="eqc-card-ios" class="eqc-card">
+                            <div class="eqc-card-head">
+                                <span class="eqc-badge">iPhone \u00b7 3 canales locales</span>
+                                <h4>Atajos autom\u00e1ticos (Sin servidores)</h4>
+                            </div>
+                            <div class="eqc-ios-subtabs" role="tablist" aria-label="Canales de Atajos iPhone">
+                                <button type="button" class="eqc-ios-subtab active" data-ios-ch="pay">Apple Pay</button>
+                                <button type="button" class="eqc-ios-subtab" data-ios-ch="sms">SMS bancario</button>
+                                <button type="button" class="eqc-ios-subtab" data-ios-ch="mail">Correo bancario</button>
+                            </div>
+
+                            <div id="eqc-ios-panel-pay" class="eqc-ios-panel">
+                                <ol class="eqc-steps">
+                                    <li>Abre <b>Atajos</b> en tu iPhone \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Transacci\u00f3n</b> (Wallet).</li>
+                                    <li>Marca tus tarjetas y activa <b>Ejecutar de inmediato</b>.</li>
+                                    <li>Agrega <b>Abrir URL</b> y pega esta plantilla reemplazando las variables de la transacci\u00f3n:</li>
+                                </ol>
+                                <div class="eqc-code-box" id="eqc-ios-url-code"></div>
+                                <div class="eqc-btn-row">
+                                    <button type="button" id="btn-eqc-copy-ios" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Apple Pay</button>
+                                    <button type="button" id="btn-eqc-test-ios" class="mini-action-btn" style="padding:9px 11px;">Probar</button>
+                                </div>
+                            </div>
+
+                            <div id="eqc-ios-panel-sms" class="eqc-ios-panel hidden">
+                                <ol class="eqc-steps">
+                                    <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Mensaje</b>, filtra los remitentes de tu banco (ej. palabra <i>Compra</i> o <i>Pagaste</i>).</li>
+                                    <li>Agrega <b>Codificar URL</b> sobre el contenido del mensaje (para cuidar signos <code>$</code> y espacios).</li>
+                                    <li>Agrega <b>Abrir URL</b> con esta plantilla local:</li>
+                                </ol>
+                                <div class="eqc-code-box" id="eqc-ios-sms-code"></div>
+                                <div class="eqc-btn-row">
+                                    <button type="button" id="btn-eqc-copy-ios-sms" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL SMS</button>
+                                    <button type="button" id="btn-eqc-test-ios-sms" class="mini-action-btn" style="padding:9px 11px;">Probar en bandeja</button>
+                                </div>
+                            </div>
+
+                            <div id="eqc-ios-panel-mail" class="eqc-ios-panel hidden">
+                                <ol class="eqc-steps">
+                                    <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Correo electr\u00f3nico</b>, elige los remitentes de alertas de tus bancos.</li>
+                                    <li>Agrega <b>Codificar URL</b> con el contenido del correo y luego <b>Abrir URL</b> con esta plantilla (llega directo a tu bandeja en Inicio):</li>
+                                </ol>
+                                <div class="eqc-code-box" id="eqc-ios-mail-code"></div>
+                                <div class="eqc-btn-row">
+                                    <button type="button" id="btn-eqc-copy-ios-mail" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Correo</button>
+                                    <button type="button" id="btn-eqc-test-ios-mail" class="mini-action-btn" style="padding:9px 11px;">Probar correo</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section id="eqc-card-android" class="eqc-card">
+                            <div class="eqc-card-head">
+                                <span class="eqc-badge is-android">Android \u00b7 100% en tu dispositivo</span>
+                                <h4>Compartir comprobantes y Rutinas</h4>
+                            </div>
+                            <ol class="eqc-steps">
+                                <li><b>Compartir directo:</b> en cualquier mensaje o comprobante de <b>Nequi, Bancolombia, DaviPlata o Nu</b>, toca <b>Compartir \u2192 Lumen</b>.</li>
+                                <li><b>Rutinas (Modos y Rutinas / Tasker):</b> dispara este enlace profundo local sin usar internet:</li>
+                            </ol>
+                            <div class="eqc-code-box" id="eqc-and-url-code"></div>
+                            <div class="eqc-btn-row">
+                                <button type="button" id="btn-eqc-test-and" class="btn btn-primary" style="flex:1; font-size:0.75rem; padding:9px 10px;">Probar comprobante</button>
+                                <button type="button" id="btn-eqc-test-inbox" class="mini-action-btn" style="padding:9px 10px;">A bandeja</button>
+                                <button type="button" id="btn-eqc-copy-and" class="mini-action-btn" style="padding:9px 10px;">Copiar</button>
+                            </div>
+                            <div id="eqc-android-notif-slot"></div>
+                        </section>
+
+                        <section class="eqc-card">
+                            <div class="eqc-card-head">
+                                <h4>Tarjetas vinculadas (Alias guardados)</h4>
+                                <small class="eqc-desc" style="margin:0;">Lumen aprende el nombre de tus tarjetas en pagos m\u00f3viles la primera vez que confirmas una compra.</small>
+                            </div>
+                            <div id="eqc-aliases-list" class="eqc-aliases-list"></div>
+                        </section>
+
+                        <section class="eqc-card">
+                            <div class="eqc-card-head">
+                                <h4>Actividad reciente de esta sesi\u00f3n</h4>
+                                <small class="eqc-desc" style="margin:0;">Historial vol\u00e1til en memoria RAM \u00b7 se borra autom\u00e1ticamente al bloquear Lumen.</small>
+                            </div>
+                            <div id="eqc-recent-log-list" class="eqc-aliases-list"></div>
+                        </section>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modalEl);
+
+            const closeEqc = () => modalEl.classList.add('hidden');
+            modalEl.addEventListener('click', (e) => {
+                if (e.target === modalEl) closeEqc();
+            });
+            modalEl.querySelector('#close-eqc-modal-btn')?.addEventListener('click', closeEqc);
+            modalEl.querySelector('#eqc-help-toggle-btn')?.addEventListener('click', () => {
+                const guide = modalEl.querySelector('#eqc-how-it-works-guide');
+                if (guide) {
+                    const willOpen = !guide.hasAttribute('open');
+                    if (willOpen) guide.setAttribute('open', '');
+                    else guide.removeAttribute('open');
+                    if (willOpen) guide.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            });
+
+            const copyText = async (txt, msg) => {
+                try {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText(txt);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = txt;
+                        ta.style.cssText = 'position:fixed;opacity:0;';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    }
+                    if (typeof window.showToast === 'function') window.showToast(msg);
+                } catch (_) {}
+            };
+
+            modalEl.querySelector('#eqc-delivery-switch')?.addEventListener('click', (ev) => {
+                const btn = ev.target.closest('[data-eqc-delivery]');
+                if (!btn) return;
+                const nextMode = btn.getAttribute('data-eqc-delivery') === 'inbox' ? 'inbox' : 'auto';
+                saveQuickCapturePrefs({ deliveryMode: nextMode });
+                modalEl._renderPrefsUI?.();
+            });
+
+            modalEl.querySelector('#eqc-source-toggles-row')?.addEventListener('click', (ev) => {
+                const chip = ev.target.closest('[data-eqc-src-toggle]');
+                if (!chip) return;
+                const key = chip.getAttribute('data-eqc-src-toggle') || '';
+                const cur = getQuickCapturePrefs();
+                saveQuickCapturePrefs({ sources: { [key]: !cur.sources[key] } });
+                modalEl._renderPrefsUI?.();
+            });
+
+            modalEl.querySelector('#eqc-desktop-switcher')?.addEventListener('click', (ev) => {
+                const tabBtn = ev.target.closest('[data-eqc-tab]');
+                if (!tabBtn) return;
+                const chosen = tabBtn.getAttribute('data-eqc-tab') === 'ios' ? 'ios' : 'android';
+                modalEl._applyPlatformView?.('desktop', chosen);
+            });
+
+            modalEl.querySelector('.eqc-ios-subtabs')?.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-ios-ch]');
+                if (!b) return;
+                const ch = b.getAttribute('data-ios-ch') || 'pay';
+                modalEl.querySelectorAll('.eqc-ios-subtab').forEach((x) => x.classList.toggle('active', x.getAttribute('data-ios-ch') === ch));
+                ['pay', 'sms', 'mail'].forEach((k) => {
+                    modalEl.querySelector(`#eqc-ios-panel-${k}`)?.classList.toggle('hidden', k !== ch);
+                });
+            });
+
+            modalEl.querySelector('#btn-eqc-copy-ios')?.addEventListener('click', () => copyText(modalEl.dataset.iosTpl || iosPayTemplate, 'Plantilla Apple Pay copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-ios-sms')?.addEventListener('click', () => copyText(modalEl.dataset.iosSmsTpl || iosSmsTemplate, 'Plantilla SMS para iPhone copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-ios-mail')?.addEventListener('click', () => copyText(modalEl.dataset.iosMailTpl || iosMailTemplate, 'Plantilla Correo para iPhone copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-and')?.addEventListener('click', () => copyText(androidTemplate, 'Enlace local lumen:// copiado.'));
+
+            modalEl.querySelector('#btn-eqc-test-ios')?.addEventListener('click', () => {
+                closeEqc();
+                document.getElementById('profile-modal')?.classList.add('hidden');
+                enqueueExternalDraft({ source: 'apple_pay', type: 'expense', currency: 'COP', amount: 27000, merchant: 'Juan Valdez', card: 'Nu Apple Pay' }, { bypassSourceFilter: true });
+            });
+            modalEl.querySelector('#btn-eqc-test-ios-sms')?.addEventListener('click', () => {
+                closeEqc();
+                document.getElementById('profile-modal')?.classList.add('hidden');
+                window.switchMainTab?.('home');
+                enqueueExternalDraft({ source: 'ios_sms', rawText: 'Banco: Compra aprobada por $ 36.400 en D1 CHAPINERO con tarjeta Nu.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
+            });
+            modalEl.querySelector('#btn-eqc-test-ios-mail')?.addEventListener('click', () => {
+                closeEqc();
+                document.getElementById('profile-modal')?.classList.add('hidden');
+                window.switchMainTab?.('home');
+                enqueueExternalDraft({ source: 'ios_mail', rawText: 'Alerta bancaria: Pagaste $ 68.900 en FARMATODO con tu tarjeta Bancolombia.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
+            });
+            modalEl.querySelector('#btn-eqc-test-and')?.addEventListener('click', () => {
+                closeEqc();
+                document.getElementById('profile-modal')?.classList.add('hidden');
+                enqueueExternalDraft({ source: 'android_share', rawText: 'Bancolombia le informa Compra por $ 48.500 en EXITO COLOMBIA con su tarjeta.' }, { bypassSourceFilter: true });
+            });
+            modalEl.querySelector('#btn-eqc-test-inbox')?.addEventListener('click', () => {
+                closeEqc();
+                document.getElementById('profile-modal')?.classList.add('hidden');
+                window.switchMainTab?.('home');
+                enqueueExternalDraft({ source: 'android_share', rawText: 'Nequi: Pagaste $ 24.900 en JUAN VALDEZ el 27/12/2026.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
+            });
+
+            modalEl.querySelector('#eqc-aliases-list')?.addEventListener('click', (ev) => {
+                const delBtn = ev.target.closest('[data-del-alias]');
+                if (!delBtn) return;
+                const key = delBtn.getAttribute('data-del-alias') || '';
+                if (removeWalletCardAlias(key)) {
+                    modalEl._renderAliasesList?.();
+                    if (typeof window.showToast === 'function') window.showToast('Alias eliminado.');
+                }
+            });
+        }
+
+        const renderPrefsUI = () => {
+            const prefs = getQuickCapturePrefs();
+            modalEl.querySelectorAll('[data-eqc-delivery]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-eqc-delivery') === prefs.deliveryMode);
+            });
+            const row = modalEl.querySelector('#eqc-source-toggles-row');
+            if (!row) return;
+            const visibleSources = detectedPlat === 'ios'
+                ? [['apple_pay', 'Apple Pay'], ['ios_sms', 'SMS'], ['ios_mail', 'Correo']]
+                : (detectedPlat === 'android'
+                    ? [['android_share', 'Compartir'], ['android_deeplink', 'Rutinas'], ['android_notif', 'Notificaciones']]
+                    : [['apple_pay', 'Apple Pay'], ['ios_sms', 'SMS iOS'], ['ios_mail', 'Correo iOS'], ['android_share', 'Compartir'], ['android_notif', 'Notif. Android']]);
+
+            row.innerHTML = visibleSources.map(([k, lbl]) => {
+                const on = prefs.sources[k] !== false;
+                return `<button type="button" class="eqc-src-chip ${on ? 'is-on' : ''}" data-eqc-src-toggle="${esc(k)}" aria-pressed="${on ? 'true' : 'false'}">${on ? '\u2713 ' : ''}${esc(lbl)}</button>`;
+            }).join('');
+        };
+
+        const applyPlatformView = (plat, desktopTab = 'android') => {
+            const swEl = modalEl.querySelector('#eqc-desktop-switcher');
+            const iosCard = modalEl.querySelector('#eqc-card-ios');
+            const andCard = modalEl.querySelector('#eqc-card-android');
+            const subEl = modalEl.querySelector('#eqc-modal-subtitle');
+
+            if (plat === 'ios') {
+                swEl?.classList.add('hidden');
+                iosCard?.classList.remove('hidden');
+                andCard?.classList.add('hidden');
+                if (subEl) subEl.textContent = 'Detectado: iPhone \u00b7 Apple Pay, SMS y Correo 100% local';
+            } else if (plat === 'android') {
+                swEl?.classList.add('hidden');
+                iosCard?.classList.add('hidden');
+                andCard?.classList.remove('hidden');
+                if (subEl) subEl.textContent = 'Detectado: Android \u00b7 100% local sin nube';
+            } else {
+                swEl?.classList.remove('hidden');
+                const showIos = desktopTab === 'ios';
+                iosCard?.classList.toggle('hidden', !showIos);
+                andCard?.classList.toggle('hidden', showIos);
+                swEl?.querySelectorAll('[data-eqc-tab]').forEach((b) => {
+                    b.classList.toggle('active', b.getAttribute('data-eqc-tab') === (showIos ? 'ios' : 'android'));
+                });
+                if (subEl) subEl.textContent = 'Vista escritorio \u00b7 100% local sin servidores';
+            }
+        };
+
+        const renderAliasesList = () => {
+            const listEl = modalEl.querySelector('#eqc-aliases-list');
+            if (!listEl) return;
+            const aliases = financeData?.preferences?.walletCardAliases || {};
+            const entries = Object.entries(aliases);
+            if (entries.length === 0) {
+                listEl.innerHTML = '<small class="eqc-empty">A\u00fan no tienes alias vinculados. Aparecer\u00e1n aqu\u00ed cuando confirmes tu primer pago m\u00f3vil.</small>';
+                return;
+            }
+            const stripFn = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji : ((s) => String(s || ''));
+            listEl.innerHTML = entries.map(([alias, accId]) => {
+                const acc = typeof getAccountObj === 'function' ? getAccountObj(accId) : null;
+                const accName = acc ? stripFn(acc.name || accId) : accId;
+                return `
+                    <div class="eqc-alias-row">
+                        <span><b>${esc(alias)}</b> \u2192 ${esc(accName)}</span>
+                        <button type="button" class="mini-action-btn" data-del-alias="${esc(alias)}">Quitar</button>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const renderRecentLog = () => {
+            const logEl = modalEl.querySelector('#eqc-recent-log-list');
+            if (!logEl) return;
+            if (_recentCapturesLog.length === 0) {
+                logEl.innerHTML = '<small class="eqc-empty">A\u00fan no se han recibido capturas externas en esta sesi\u00f3n.</small>';
+                return;
+            }
+            logEl.innerHTML = _recentCapturesLog.map((r) => {
+                const tStr = new Date(r.updatedAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+                const aStr = r.amount > 0 ? (typeof formatMoney === 'function' ? formatMoney(r.amount) : `$ ${Math.round(r.amount).toLocaleString('es-CO')}`) : '';
+                return `<div class="eqc-alias-row"><span><b>${esc(r.merchant)}</b>${aStr ? ` \u00b7 <span class="privacy-sensitive">${esc(aStr)}</span>` : ''}<br><small style="color:var(--text-muted);">${esc(SOURCE_BADGES[r.source] || 'Captura')} \u00b7 ${esc(tStr)}</small></span><span class="tx-capture-src-badge">${esc(r.status)}</span></div>`;
+            }).join('');
+        };
+
+        modalEl._applyPlatformView = applyPlatformView;
+        modalEl._renderAliasesList = renderAliasesList;
+        modalEl._renderPrefsUI = renderPrefsUI;
+        modalEl.dataset.iosTpl = iosPayTemplate;
+        modalEl.dataset.iosSmsTpl = iosSmsTemplate;
+        modalEl.dataset.iosMailTpl = iosMailTemplate;
+        modalEl.querySelector('#eqc-ios-url-code').textContent = iosPayTemplate;
+        modalEl.querySelector('#eqc-ios-sms-code').textContent = iosSmsTemplate;
+        modalEl.querySelector('#eqc-ios-mail-code').textContent = iosMailTemplate;
+        modalEl.querySelector('#eqc-and-url-code').textContent = androidTemplate;
+
+        renderPrefsUI();
+        applyPlatformView(detectedPlat, 'android');
+        renderAliasesList();
+        renderRecentLog();
+        if (typeof window._mountAndroidNotifListenerCard === 'function') {
+            window._mountAndroidNotifListenerCard(modalEl.querySelector('#eqc-android-notif-slot'));
+        }
+        modalEl.classList.remove('hidden');
+    };
+    const bootExternalDraftReceiver = async () => {
+        syncQuickCaptureMenuSubtitle();
+        captureUrlQuickDraftOnBoot();
+        const plugin = window.Capacitor?.Plugins?.LumenWidgets || null;
+        if (plugin && typeof plugin.consumePendingExternalDraft === 'function') {
+            try {
+                const res = await plugin.consumePendingExternalDraft();
+                if (res && res.payload) enqueueExternalDraft(res.payload);
+            } catch (_) {}
+        }
+        tryFlushQueuedDraft();
+    };
+
+    globalThis.addEventListener?.('lumen:vault-unlocked', tryFlushQueuedDraft);
+    globalThis.addEventListener?.('lumen:vault-locked', () => {
+        renderAliasLearnPillInOmni('');
+        if (typeof document !== 'undefined') {
+            document.getElementById('tx-capture-reason-box')?.remove();
+            document.getElementById('lumen-capture-inbox-card')?.remove();
+            document.getElementById('external-quick-capture-modal')?.classList.add('hidden');
+        }
+        _pendingInbox = [];
+        _recentCapturesLog = [];
+        _activeInboxDraftId = '';
+        if (_wasReadyOnce) clearQueuedDraft();
+    });
+
+    if (typeof window !== 'undefined' && typeof window.updateDashboard === 'function' && !window.updateDashboard._captureInboxWrapped) {
+        const _prevDashInbox = window.updateDashboard;
+        const wrappedInboxDash = function (...args) {
+            const res = _prevDashInbox.apply(this, args);
+            renderCaptureInboxCard();
+            return res;
+        };
+        wrappedInboxDash._captureInboxWrapped = true;
+        window.updateDashboard = wrappedInboxDash;
+    }
+    window.addEventListener?.('focus', tryFlushQueuedDraft);
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'complete') {
+            setTimeout(bootExternalDraftReceiver, 140);
+        } else {
+            window.addEventListener('load', () => setTimeout(bootExternalDraftReceiver, 140), { once: true });
+        }
+    }
+
+    const externalCaptureApi = Object.freeze({
+        detectQuickCapturePlatform,
+        parseExternalQuickDraftParams,
+        parseExternalReceiptPayload,
+        resolveWalletCardAccountId,
+        saveWalletCardAlias,
+        removeWalletCardAlias,
+        enqueueExternalDraft,
+        explainExternalDraftClassification,
+        getPendingInboxSnapshot: () => _pendingInbox.map((it) => ({ ...it })),
+        renderCaptureInboxCard,
+        getQuickCapturePrefs,
+        saveQuickCapturePrefs,
+        isSourceAllowedByPrefs
+    });
+    globalThis.LumenExternalCapture = externalCaptureApi;
+})();
+/* === BLOQUE 1C: VITRINA WIDGETS ANDROID EN PERFIL === */
+(() => {
+    'use strict';
+
+    const detectWidgetsPlatform = (uaOverride = null, isCapOverride = null) => {
+        const ua = String(uaOverride !== null ? uaOverride : (typeof navigator !== 'undefined' ? navigator.userAgent : '')).toLowerCase();
+        const isCap = isCapOverride !== null ? Boolean(isCapOverride) : Boolean(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.());
+        if (isCap) return /iphone|ipad|ipod/.test(ua) ? 'ios' : 'android';
+        if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+        if (/android/.test(ua)) return 'android';
+        return 'desktop';
+    };
+
+    const LUMEN_ANDROID_WIDGETS_CATALOG = Object.freeze([
+        Object.freeze({
+            id: 'quick_actions',
+            size: '4×1',
+            title: 'Accesos rápidos',
+            desc: 'Registra un gasto, ingreso o abre Lumi con un toque desde tu pantalla de inicio sin exponer cifras.',
+            badge: 'Sin saldos visibles'
+        }),
+        Object.freeze({
+            id: 'safe_today',
+            size: '4×2',
+            title: 'Pulso diario · Libre Seguro Hoy',
+            desc: 'Muestra tu margen diario seguro con botón de ojo discreto para ocultar o revelar la cifra al instante.',
+            badge: 'Ojo discreto'
+        }),
+        Object.freeze({
+            id: 'budget_pulse',
+            size: '4×2',
+            title: 'Presupuesto del mes',
+            desc: 'Visualiza tu avance mensual de gastos frente al tope activo y entra directo a Presupuesto.',
+            badge: 'Tiempo real'
+        }),
+        Object.freeze({
+            id: 'upcoming_bills',
+            size: '4×2',
+            title: 'Próximos vencimientos',
+            desc: 'Recuerda tus pagos fijos y tarjetas cercanas para evitar recargos de mora.',
+            badge: 'Calendario local'
+        })
+    ]);
+
+    const syncAndroidWidgetsProfileRow = () => {
+        const btn = document.getElementById('menu-android-widgets-btn');
+        const sub = document.getElementById('menu-android-widgets-sub');
+        if (!btn) return;
+        const plat = detectWidgetsPlatform();
+        if (plat === 'ios') {
+            btn.classList.add('hidden');
+            return;
+        }
+        btn.classList.remove('hidden');
+        if (sub) {
+            sub.textContent = plat === 'android'
+                ? 'Fija tus 4 widgets privados de Lumen en tu escritorio'
+                : 'Vista previa de los 4 widgets nativos de Lumen en Android';
+        }
+    };
+
+    window.openAndroidWidgetsShowcase = () => {
+        if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
+        const plat = detectWidgetsPlatform();
+        const esc = window.escapeHtml || ((s) => String(s ?? ''));
+
+        let modalEl = document.getElementById('android-widgets-showcase-modal');
+        if (!modalEl) {
+            modalEl = document.createElement('div');
+            modalEl.id = 'android-widgets-showcase-modal';
+            modalEl.className = 'modal hidden';
+            modalEl.style.zIndex = '1485';
+            modalEl.setAttribute('role', 'dialog');
+            modalEl.setAttribute('aria-modal', 'true');
+            document.body.appendChild(modalEl);
+        }
+
+        const cardsHtml = LUMEN_ANDROID_WIDGETS_CATALOG.map((w) => `
+            <div class="aw-card">
+                <div class="aw-card-top">
+                    <strong>${esc(w.title)}</strong>
+                    <span class="aw-size-pill">${esc(w.size)}</span>
+                </div>
+                <p>${esc(w.desc)}</p>
+                <span class="aw-priv-pill">${esc(w.badge)}</span>
+            </div>
+        `).join('');
+
+        const desktopBanner = plat === 'desktop'
+            ? `<div class="lumen-inline-guide-tip" style="margin-bottom:10px;"><strong>Solo en app Android:</strong> estos widgets se agregan desde la pantalla de inicio de tu celular Android con Lumen instalado.</div>`
+            : '';
+
+        modalEl.innerHTML = `
+            <div class="modal-content sim-modal-shell" style="max-width:460px;">
+                <div class="sim-sheet-head">
+                    <div class="sim-sheet-head-copy">
+                        <h3>Widgets en pantalla de inicio</h3>
+                        <small>4 widgets nativos privados · almacenamiento local</small>
+                    </div>
+                    <button type="button" id="close-android-widgets-showcase" class="sim-close-x" aria-label="Cerrar">✕</button>
+                </div>
+                <div style="padding:2px 2px 6px 2px;">
+                    ${desktopBanner}
+                    <div class="aw-grid">${cardsHtml}</div>
+                    <div class="aw-steps-box">
+                        <strong>Cómo agregarlos en tu teléfono Android</strong>
+                        <ol>
+                            <li>Mantén presionado un espacio libre en la pantalla de inicio.</li>
+                            <li>Toca <b>Widgets</b> y busca <b>Lumen</b> en la lista.</li>
+                            <li>Arrastra el widget que prefieras y usa el ícono de ojo si deseas ocultar tus cifras.</li>
+                        </ol>
+                    </div>
+                    <div class="aw-privacy-note">
+                        Los widgets operan en espacio privado del dispositivo (<code>MODE_PRIVATE</code>), nunca suben datos a la nube y respetan tu Modo Privacidad.
+                    </div>
+                </div>
+            </div>
+        `;
+
+        modalEl.querySelector('#close-android-widgets-showcase')?.addEventListener('click', () => {
+            modalEl.classList.add('hidden');
+        });
+        if (modalEl.dataset.bgBound !== '1') {
+            modalEl.dataset.bgBound = '1';
+            modalEl.addEventListener('click', (ev) => {
+                if (ev.target === modalEl) modalEl.classList.add('hidden');
+            });
+        }
+        modalEl.classList.remove('hidden');
+    };
+
+    const bootAndroidWidgetsShowcase = () => {
+        syncAndroidWidgetsProfileRow();
+        window.addEventListener('lumen:vault-locked', () => {
+            document.getElementById('android-widgets-showcase-modal')?.remove();
+        });
+    };
+
+    globalThis.LumenAndroidWidgetsHelper = Object.freeze({
+        detectWidgetsPlatform,
+        LUMEN_ANDROID_WIDGETS_CATALOG,
+        syncAndroidWidgetsProfileRow
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAndroidWidgetsShowcase, { once: true });
+        else bootAndroidWidgetsShowcase();
+    }
+})();
+/* === BLOQUE 6B: PUENTE LECTOR LOCAL DE NOTIFICACIONES ANDROID === */
+(() => {
+    'use strict';
+
+    const esc = (s) => (window.escapeHtml
+        ? window.escapeHtml(String(s ?? ''))
+        : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+    const getNotifPlugin = () => window.Capacitor?.Plugins?.LumenNotifCapture || null;
+
+    const consumeAndroidNotifQueueIfUnlocked = async () => {
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) return 0;
+        const plugin = getNotifPlugin();
+        if (!plugin || typeof plugin.consumeEncryptedQueue !== 'function') return 0;
+        try {
+            const st = typeof plugin.getStatus === 'function' ? await plugin.getStatus() : { enabled: true };
+            if (!st || !st.enabled) return 0;
+            const res = await plugin.consumeEncryptedQueue();
+            const drafts = Array.isArray(res?.drafts) ? res.drafts : [];
+            let ingested = 0;
+            drafts.forEach((it) => {
+                if (!it || !it.rawText) return;
+                const ok = window.LumenExternalCapture?.enqueueExternalDraft?.({
+                    source: 'android_notif',
+                    rawText: String(it.rawText),
+                    queueOnly: true
+                }, { queueOnly: true });
+                if (ok) ingested += 1;
+            });
+            if (ingested > 0) {
+                window.renderCaptureInboxCard?.();
+                window.showLumenToast?.(
+                    ingested === 1
+                        ? '1 alerta bancaria lista en Capturas por confirmar.'
+                        : `${ingested} alertas bancarias listas en Capturas por confirmar.`,
+                    'info'
+                );
+            }
+            return ingested;
+        } catch (_) {
+            return 0;
+        }
+    };
+
+    const openNotificationDisclosureModal = (onProceed) => {
+        if (window.LumenSecurity?.isVaultLocked?.()) return;
+        let modal = document.getElementById('lumen-notif-disclosure-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'lumen-notif-disclosure-modal';
+            modal.className = 'modal hidden';
+            modal.style.zIndex = '2400';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            document.body.appendChild(modal);
+        }
+
+        modal.innerHTML = `
+            <div class="modal-content sim-modal-shell" style="max-width:440px;">
+                <div class="sim-sheet-head">
+                    <div class="sim-sheet-head-copy">
+                        <h3>Permiso local de notificaciones</h3>
+                        <small>Opcional · 100% dentro de tu teléfono Android</small>
+                    </div>
+                    <button type="button" id="close-notif-disc-modal" class="sim-close-x" aria-label="Cerrar">✕</button>
+                </div>
+                <div class="sim-sheet-body" style="gap:11px;">
+                    <div class="rules-example-card">
+                        <span class="rules-example-kicker">Qué lee y qué ignora Lumen</span>
+                        <div class="rules-example-step">
+                            <span class="rules-example-num">1</span>
+                            <div>
+                                <strong>Solo alertas financieras con monto</strong>
+                                <small>Reconoce avisos de <b>SMS bancarios</b>, <b>Google Wallet</b>, apps de bancos colombianos (Bancolombia, Nequi, Nu, DaviPlata, Lulo, Rappi) y correos bancarios.</small>
+                            </div>
+                        </div>
+                        <div class="rules-example-step">
+                            <span class="rules-example-num">2</span>
+                            <div>
+                                <strong>Chats y claves descartados en RAM</strong>
+                                <small>WhatsApp, Telegram, redes sociales, códigos OTP y notificaciones personales se ignoran al instante sin tocar disco.</small>
+                            </div>
+                        </div>
+                        <div class="rules-example-step">
+                            <span class="rules-example-num">3</span>
+                            <div>
+                                <strong>Cifrado con Android Keystore y cero nube</strong>
+                                <small>Si tu bóveda está bloqueada, el borrador se cifra en el chip de seguridad de tu teléfono y pasa a <b>Capturas por confirmar</b> cuando desbloqueas Lumen. Jamás sale del dispositivo.</small>
+                            </div>
+                        </div>
+                    </div>
+                    <small class="rules-guide-footnote">• En la pantalla de Android que se abrirá, activa <b>Lumen • Lectura local de alertas</b> y regresa aquí para encender el interruptor. Puedes revocarlo en cualquier momento.</small>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" id="btn-cancel-notif-disc" class="btn btn-secondary" style="min-height:40px; padding:0 14px; font-size:0.7812rem;">Ahora no</button>
+                        <button type="button" id="btn-accept-notif-disc" class="btn btn-primary" style="flex:1; min-height:40px; font-size:0.8125rem;">Entendido, abrir ajustes</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const closeM = () => modal.classList.add('hidden');
+        modal.querySelector('#close-notif-disc-modal')?.addEventListener('click', closeM);
+        modal.querySelector('#btn-cancel-notif-disc')?.addEventListener('click', closeM);
+        modal.querySelector('#btn-accept-notif-disc')?.addEventListener('click', () => {
+            closeM();
+            if (typeof onProceed === 'function') onProceed();
+        });
+        if (modal.dataset.bgBound !== '1') {
+            modal.dataset.bgBound = '1';
+            modal.addEventListener('click', (ev) => { if (ev.target === modal) closeM(); });
+        }
+        modal.classList.remove('hidden');
+    };
+
+    window._mountAndroidNotifListenerCard = async (slotEl) => {
+        if (!slotEl || window.LumenSecurity?.isVaultLocked?.()) return;
+        const plugin = getNotifPlugin();
+
+        if (!plugin) {
+            slotEl.innerHTML = `
+                <div class="eqc-notif-native-box">
+                    <div class="eqc-notif-native-head">
+                        <strong>Lectura automática local (App Android)</strong>
+                        <span class="tx-capture-src-badge">Opcional</span>
+                    </div>
+                    <small>En la app instalada de Android puedes activar opcionalmente el lector local cifrado con <b>Android Keystore</b> para capturar SMS, Google Wallet, notificaciones bancarias y correos sin servidores ni permiso <code>READ_SMS</code>.</small>
+                </div>
+            `;
+            return;
+        }
+
+        const renderStatusCard = async () => {
+            let st = { permissionGranted: false, enabled: false, queuedCount: 0 };
+            try { st = await plugin.getStatus(); } catch (_) {}
+
+            const badgeTxt = st.enabled
+                ? (st.queuedCount > 0 ? `Activo · ${st.queuedCount} en cola` : 'Activo · Cifrado')
+                : (st.permissionGranted ? 'Pausado' : 'Desactivado');
+
+            slotEl.innerHTML = `
+                <div class="eqc-notif-native-box ${st.enabled ? 'is-active' : ''}">
+                    <div class="eqc-notif-native-head">
+                        <div>
+                            <strong>Lector local de alertas bancarias</strong>
+                            <small>SMS, Google Wallet, bancos y correo · Android Keystore</small>
+                        </div>
+                        <span class="tx-capture-src-badge">${esc(badgeTxt)}</span>
+                    </div>
+                    <div class="eqc-btn-row" style="margin-top:8px;">
+                        ${!st.permissionGranted
+                            ? `<button type="button" id="btn-eqc-grant-notif" class="btn btn-primary" style="flex:1; font-size:0.75rem; padding:8px 10px;">Activar lectura local</button>`
+                            : `<button type="button" id="btn-eqc-toggle-notif" class="btn ${st.enabled ? 'btn-secondary' : 'btn-primary'}" style="flex:1; font-size:0.75rem; padding:8px 10px;">${st.enabled ? 'Pausar lectura local' : 'Reanudar lectura local'}</button>
+                               <button type="button" id="btn-eqc-open-notif-sys" class="mini-action-btn" style="padding:8px 10px;">Ajustes Android</button>`}
+                    </div>
+                </div>
+            `;
+
+            slotEl.querySelector('#btn-eqc-grant-notif')?.addEventListener('click', () => {
+                openNotificationDisclosureModal(async () => {
+                    try {
+                        await plugin.openNotificationAccessSettings();
+                        setTimeout(async () => {
+                            try {
+                                const check = await plugin.getStatus();
+                                if (check?.permissionGranted) {
+                                    await plugin.setEnabled({ enabled: true });
+                                }
+                                renderStatusCard();
+                            } catch (_) {}
+                        }, 1200);
+                    } catch (_) {
+                        window.showLumenToast?.('Abre Ajustes › Acceso a notificaciones y habilita Lumen.', 'info');
+                    }
+                });
+            });
+
+            slotEl.querySelector('#btn-eqc-toggle-notif')?.addEventListener('click', async () => {
+                try {
+                    const nextOn = !st.enabled;
+                    const upd = await plugin.setEnabled({ enabled: nextOn });
+                    if (upd?.enabled) {
+                        window.showLumenToast?.('Lectura local activada (100% cifrada en tu equipo).', 'success');
+                        consumeAndroidNotifQueueIfUnlocked();
+                    } else {
+                        window.showLumenToast?.('Lectura local pausada y cola temporal purgada.', 'info');
+                    }
+                    renderStatusCard();
+                } catch (_) {}
+            });
+
+            slotEl.querySelector('#btn-eqc-open-notif-sys')?.addEventListener('click', () => {
+                plugin.openNotificationAccessSettings().catch(() => {});
+            });
+        };
+
+        await renderStatusCard();
+    };
+
+    window.addEventListener?.('lumen:vault-unlocked', () => {
+        setTimeout(consumeAndroidNotifQueueIfUnlocked, 250);
+    });
+    window.addEventListener?.('focus', () => {
+        setTimeout(consumeAndroidNotifQueueIfUnlocked, 250);
+    });
+    window.addEventListener?.('lumen:vault-locked', () => {
+        document.getElementById('lumen-notif-disclosure-modal')?.remove();
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'complete') setTimeout(consumeAndroidNotifQueueIfUnlocked, 400);
+        else window.addEventListener('load', () => setTimeout(consumeAndroidNotifQueueIfUnlocked, 400), { once: true });
+    }
+
+    globalThis.LumenAndroidNotifBridge = Object.freeze({
+        consumeAndroidNotifQueueIfUnlocked,
+        openNotificationDisclosureModal
     });
 })();

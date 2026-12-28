@@ -2347,3 +2347,36 @@ body.no-animations .lumen-mode-option-card {
 body.no-animations #profile-modal .profile-hero-card.is-account-trigger {
     transition: none;
 }
+/* === FIX IOS VIDEO R1: OVERFLOW + DOCK === */
+html {
+ overflow-x: clip !important;
+ overscroll-behavior-x: none;
+ overscroll-behavior-y: none;
+}
+body:not(.app-locked):not(.drawer-open) {
+ overflow-x: clip !important;
+ overscroll-behavior-x: none;
+ overscroll-behavior-y: none;
+}
+main,
+#home-hybrid-view,
+#movements-page-view,
+#budget-page-view,
+#cards-page-view {
+ overflow-x: clip;
+ overscroll-behavior-x: none;
+}
+.filter-pills-row,
+.tx-templates-scroll,
+.table-responsive,
+.annual-table-scroll {
+ overscroll-behavior-x: contain;
+}
+.top-bar,
+.bottom-nav,
+.lumen-tab-bar {
+ transform: translate3d(0, 0, 0);
+ -webkit-transform: translate3d(0, 0, 0);
+ backface-visibility: hidden;
+ -webkit-backface-visibility: hidden;
+}

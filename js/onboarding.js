@@ -152,12 +152,26 @@
             Object.freeze({ id: 'srv_aseo', label: 'Aseo / Otro', category: 'Vivienda y Servicios', subcategory: 'Aseo', defaultDay: 22, cycle: 'monthly', allowCycleToggle: true, icon: 'layers' }),
             Object.freeze({ id: 'srv_unificado', label: 'Recibo unificado (Ej. EPM)', category: 'Vivienda y Servicios', subcategory: 'Servicios Públicos', defaultDay: 16, cycle: 'monthly', allowCycleToggle: false, icon: 'receipt' })
         ]),
-        variableBudgets: Object.freeze([
-            Object.freeze({ id: 'mercado', label: 'Mercado y supermercado', category: 'Alimentación', subcategory: 'Mercado', icon: 'shopping-bag' }),
-            Object.freeze({ id: 'restaurantes', label: 'Restaurantes y domicilios', category: 'Alimentación', subcategory: 'Restaurantes y Salidas', icon: 'utensils' }),
-            Object.freeze({ id: 'transporte_var', label: 'Transporte diario / Gasolina', category: 'Transporte', subcategory: 'Movilidad Diaria', icon: 'car' }),
-            Object.freeze({ id: 'personales', label: 'Compras y gastos personales', category: 'Compras', subcategory: 'Gastos Personales', icon: 'layers' })
+        essentialBudgets: Object.freeze([
+            Object.freeze({ id: 'vivienda', label: 'Vivienda y arriendo', hint: 'Arriendo, cuota o administración', category: 'Vivienda y Servicios', subcategory: 'Arriendo', icon: 'home', weight: 0.30 }),
+            Object.freeze({ id: 'servicios', label: 'Servicios públicos e internet', hint: 'Luz, agua, gas, internet y plan celular', category: 'Vivienda y Servicios', subcategory: 'Servicios Públicos', icon: 'zap', weight: 0.10 }),
+            Object.freeze({ id: 'mercado', label: 'Mercado y supermercado', hint: 'Despensa y compras del hogar', category: 'Alimentación', subcategory: 'Mercado', icon: 'shopping-bag', weight: 0.22 }),
+            Object.freeze({ id: 'transporte_var', label: 'Transporte / Gasolina', hint: 'Pasajes, apps de movilidad o combustible', category: 'Transporte', subcategory: 'Movilidad Diaria', icon: 'car', weight: 0.12 }),
+            Object.freeze({ id: 'salud', label: 'Salud y bienestar', hint: 'Medicamentos, citas o gimnasio', category: 'Salud', subcategory: 'General', icon: 'stethoscope', weight: 0.06 }),
+            Object.freeze({ id: 'restaurantes', label: 'Restaurantes y domicilios', hint: 'Comidas por fuera, cafés y domicilios', category: 'Alimentación', subcategory: 'Restaurantes y Salidas', icon: 'utensils', weight: 0.08 }),
+            Object.freeze({ id: 'entretenimiento', label: 'Entretenimiento y planes', hint: 'Salidas, cine y suscripciones', category: 'Entretenimiento', subcategory: 'Salidas', icon: 'film', weight: 0.06 }),
+            Object.freeze({ id: 'personales', label: 'Compras y gastos personales', hint: 'Ropa, cuidado personal y otros', category: 'Compras', subcategory: 'Gastos Personales', icon: 'layers', weight: 0.06 })
         ]),
+        standardVariableBudgets: Object.freeze([
+            Object.freeze({ id: 'mercado', label: 'Mercado y supermercado', category: 'Alimentación', subcategory: 'Mercado', icon: 'shopping-bag', weight: 0.42 }),
+            Object.freeze({ id: 'restaurantes', label: 'Restaurantes y domicilios', category: 'Alimentación', subcategory: 'Restaurantes y Salidas', icon: 'utensils', weight: 0.18 }),
+            Object.freeze({ id: 'transporte_var', label: 'Transporte diario / Gasolina', category: 'Transporte', subcategory: 'Movilidad Diaria', icon: 'car', weight: 0.22 }),
+            Object.freeze({ id: 'personales', label: 'Compras y gastos personales', category: 'Compras', subcategory: 'Gastos Personales', icon: 'layers', weight: 0.18 })
+        ]),
+        get variableBudgets() {
+            const activeMode = typeof globalThis.getLumenMode === 'function' ? globalThis.getLumenMode() : 'expert';
+            return activeMode === 'essential' ? this.essentialBudgets : this.standardVariableBudgets;
+        },
         get exploreModules() {
             const activeMode = typeof globalThis.getLumenMode === 'function' ? globalThis.getLumenMode() : 'expert';
             if (activeMode === 'essential') {
@@ -738,6 +752,15 @@
             financeData.preferences = {};
         }
         financeData.preferences.quickStartCompleted = true;
+    const pendingSavGoal = round2(Number(payload.savingsTargetMonthly || globalThis._qsPendingSavingsGoal || 0));
+    if (pendingSavGoal > 0) {
+        financeData.preferences.monthlySavingsGoal = pendingSavGoal;
+    }
+    const pendingOrigin = String(payload.onboardingOrigin || globalThis._selectedOnboardingOrigin || '').trim();
+    if (pendingOrigin && LUMEN_ONBOARDING_ORIGINS.some(o => o.id === pendingOrigin)) {
+        financeData.preferences.onboardingOrigin = pendingOrigin;
+    }
+    delete globalThis._qsPendingSavingsGoal;
 
         localStorage.setItem('myFinances', JSON.stringify(financeData));
 
@@ -763,6 +786,118 @@
     globalThis.LUMEN_QUICK_START_CATALOG = LUMEN_QUICK_START_CATALOG;
     globalThis.getQuickStartGmfPolicy = getQuickStartGmfPolicy;
     globalThis.previewQuickStartLaborSalary = previewQuickStartLaborSalary;
+    const LUMEN_ONBOARDING_ORIGINS = Object.freeze([
+        Object.freeze({
+            id: 'zero',
+            label: 'Primera vez',
+            recommendedMode: 'essential',
+            hint: 'Base recomendada: Modo Esencial, enfoque directo y sin configuración técnica.'
+        }),
+        Object.freeze({
+            id: 'notes',
+            label: 'Notas o papel',
+            recommendedMode: 'essential',
+            hint: 'Base recomendada: Modo Esencial, registro ágil con calculadora local y balance diario.'
+        }),
+        Object.freeze({
+            id: 'other_app',
+            label: 'Vengo de otra app',
+            recommendedMode: 'intermediate',
+            hint: 'Base recomendada: Modo Intermedio, incluye recurrentes, tarjetas a cuotas y bolsillos.'
+        }),
+        Object.freeze({
+            id: 'excel',
+            label: 'Hoja de cálculo',
+            recommendedMode: 'expert',
+            hint: 'Base recomendada: Modo Experto, habilita importación CSV, matriz anual 12M y Lumen en PC.'
+        })
+    ]);
+
+    const buildQuickStartSuggestedBudget = ({
+        netIncome = 0,
+        fixedTotal = 0,
+        savingsPct = 20,
+        variableItems = null
+    } = {}) => {
+        const cleanIncome = Math.max(0, round2(Number(netIncome) || 0));
+        const cleanFixed = Math.max(0, round2(Number(fixedTotal) || 0));
+        const rawPct = Number(savingsPct);
+        const targetPct = Number.isFinite(rawPct) ? Math.max(0, Math.min(60, Math.round(rawPct))) : 20;
+        const catalogVars = Array.isArray(variableItems) && variableItems.length > 0
+            ? variableItems
+            : (LUMEN_QUICK_START_CATALOG.variableBudgets || []);
+
+        if (cleanIncome <= 0 || catalogVars.length === 0) {
+            return {
+                ok: false,
+                netIncome: cleanIncome,
+                fixedTotal: cleanFixed,
+                savingsPct: targetPct,
+                effectiveSavingsPct: 0,
+                savingsTarget: 0,
+                availableForVariables: 0,
+                cappedByFixed: false,
+                items: []
+            };
+        }
+
+        const freeAfterFixed = Math.max(0, round2(cleanIncome - cleanFixed));
+        const desiredSavings = round2(cleanIncome * (targetPct / 100));
+        const savingsTarget = Math.min(freeAfterFixed, Math.round(desiredSavings / 1000) * 1000);
+        const cappedByFixed = desiredSavings > freeAfterFixed + 1;
+        const availableForVariables = Math.max(0, round2(freeAfterFixed - savingsTarget));
+
+        const defaultWeights = {
+            mercado: 0.42,
+            restaurantes: 0.18,
+            transporte_var: 0.22,
+            personales: 0.18
+        };
+        const rawWeights = catalogVars.map((v) => {
+            const w = (Number.isFinite(Number(v.weight)) && Number(v.weight) > 0) ? Number(v.weight) : defaultWeights[v.id];
+            return Number.isFinite(w) && w > 0 ? w : (1 / catalogVars.length);
+        });
+        const weightSum = rawWeights.reduce((acc, w) => acc + w, 0) || 1;
+        const stepUnit = availableForVariables >= 100000 ? 10000 : (availableForVariables >= 10000 ? 1000 : 1);
+
+        const items = catalogVars.map((v, idx) => {
+            const share = rawWeights[idx] / weightSum;
+            const approx = Math.floor((availableForVariables * share) / stepUnit) * stepUnit;
+            return {
+                id: v.id,
+                label: v.label,
+                category: v.category,
+                subcategory: v.subcategory,
+                pctOfVariables: Math.round(share * 100),
+                amount: Math.max(0, round2(approx))
+            };
+        });
+
+        const assignedSum = round2(items.reduce((acc, it) => acc + it.amount, 0));
+        const remainder = round2(availableForVariables - assignedSum);
+        if (items.length > 0 && Math.abs(remainder) > 0) {
+            items[0].amount = Math.max(0, round2(items[0].amount + remainder));
+        }
+
+        const totalAllocated = round2(cleanFixed + savingsTarget + items.reduce((acc, it) => acc + it.amount, 0));
+        const effectiveSavingsPct = cleanIncome > 0 ? round2((savingsTarget / cleanIncome) * 100) : 0;
+
+        return {
+            ok: true,
+            netIncome: cleanIncome,
+            fixedTotal: cleanFixed,
+            savingsPct: targetPct,
+            effectiveSavingsPct,
+            savingsTarget,
+            availableForVariables,
+            totalAllocated,
+            cappedByFixed,
+            items
+        };
+    };
+
+    globalThis.LUMEN_ONBOARDING_ORIGINS = LUMEN_ONBOARDING_ORIGINS;
+    globalThis.buildQuickStartSuggestedBudget = buildQuickStartSuggestedBudget;
     globalThis.commitQuickStartWizard = commitQuickStartWizard;
 
     const evaluateStarterChecklist = () => {
@@ -804,6 +939,7 @@
             ? {
                 id: 'step_account',
                 title: 'Arma tu base en 1 minuto',
+                eta: '1 min',
                 subtitle: step1Subtitle,
                 actionKey: 'quick_start',
                 actionLabel: 'Iniciar',
@@ -812,6 +948,7 @@
             : {
                 id: 'step_account',
                 title: 'Configura tu cuenta principal y saldo',
+                eta: '1 min',
                 subtitle: 'Agrega tu banco, billetera o efectivo real',
                 actionKey: 'accounts',
                 actionLabel: 'Cuentas',
@@ -823,6 +960,7 @@
         let goalStep = {
             id: 'goal_budget',
             title: 'Define tus topes del mes',
+            eta: '1 min',
             subtitle: activeMode === 'essential'
                 ? 'Fija un tope global o límites simples por categoría'
                 : 'Pagos fijos en recurrentes o gastos diarios',
@@ -836,6 +974,7 @@
             goalStep = {
                 id: 'goal_debts',
                 title: 'Registra tu tarjeta o préstamo',
+                eta: '1 min',
                 subtitle: activeMode === 'essential'
                     ? 'Lleva al día tu saldo usado y fecha de pago'
                     : 'Con día de corte y pago para proyectar cuotas',
@@ -849,6 +988,7 @@
             goalStep = {
                 id: 'goal_savings',
                 title: 'Crea tu primer bolsillo de ahorro',
+                eta: '1 min',
                 subtitle: 'Separa tus metas del dinero de gasto diario',
                 actionKey: 'savings',
                 actionLabel: 'Crear bolsillo',
@@ -860,6 +1000,7 @@
             goalStep = {
                 id: 'goal_payroll',
                 title: 'Configura tu salario y prestaciones',
+                eta: '1 min',
                 subtitle: 'Calcula neto, prima, cesantías y retención',
                 actionKey: 'payroll',
                 actionLabel: 'Configurar',
@@ -880,6 +1021,7 @@
             {
                 id: 'step_tx',
                 title: 'Registra tu primer gasto o ingreso',
+            eta: '30 s',
                 subtitle: 'Toca (+) y anótalo en menos de 5 segundos',
                 actionKey: 'new_tx',
                 actionLabel: 'Registrar',
@@ -889,6 +1031,7 @@
             {
                 id: 'step_protect',
                 title: 'Activa tus avisos de vencimiento',
+            eta: '30 s',
                 subtitle: 'Recibe alertas locales sin exponer tus saldos',
                 actionKey: 'notifications',
                 actionLabel: 'Revisar',
@@ -922,6 +1065,8 @@
         LUMEN_QUICK_START_CATALOG,
         getQuickStartGmfPolicy,
         previewQuickStartLaborSalary,
+        LUMEN_ONBOARDING_ORIGINS,
+        buildQuickStartSuggestedBudget,
         commitQuickStartWizard,
         evaluateStarterChecklist
     });

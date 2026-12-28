@@ -1751,17 +1751,15 @@ const initAuthUI = async (forceLock = false) => {
     const splashEl = document.getElementById('lumen-splash-screen');
     if (splashEl && !splashEl.dataset.dismissed) {
         splashEl.dataset.dismissed = '1';
-        const isAndroidApp = document.documentElement.classList.contains('is-android') || (
-            /Android/i.test(navigator.userAgent || '') && (
-                window.Capacitor?.isNativePlatform?.() ||
-                window.matchMedia?.('(display-mode: standalone)')?.matches
-            )
-        );
-        const skipAnim = forceLock || isAndroidApp || document.body.classList.contains('no-animations');
+        const skipAnim = forceLock || document.body.classList.contains('no-animations');
         if (skipAnim) {
             splashEl.remove();
         } else {
-            await new Promise((resolve) => setTimeout(resolve, 950));
+            const elapsedMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+                ? performance.now()
+                : 0;
+            const remainingMs = Math.max(150, 1100 - elapsedMs);
+            await new Promise((resolve) => setTimeout(resolve, remainingMs));
             splashEl.classList.add('splash-hide');
             setTimeout(() => splashEl.remove(), 380);
         }

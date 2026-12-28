@@ -5499,3 +5499,493 @@ globalThis.LumenViewPresupuesto = Object.freeze({
         bootSavingsAndPctComplement();
     }
 })();
+
+/* === BLOQUE 1B: REFERENCIAS HISTORICAS Y ALCANCE EN PRESUPUESTO === */
+(() => {
+    'use strict';
+
+    const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
+    const esc = (s) => (window.escapeHtml ? window.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const fmtM = (v) => (typeof window.formatMoney === 'function'
+        ? window.formatMoney(Number(v) || 0)
+        : ('$ ' + Math.round(Number(v) || 0).toLocaleString('es-CO')));
+    const fmtNumInp = (v) => (typeof window.formatNumberInput === 'function'
+        ? window.formatNumberInput(Number(v) || 0)
+        : String(Math.round(Number(v) || 0)));
+    const parseM = (v) => (typeof window.parseMoneyInput === 'function'
+        ? window.parseMoneyInput(v)
+        : (parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')) || 0));
+
+    const buildMonthId = (y, mIdx) => `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+
+    const monthNameEs = (y, mIdx) => {
+        const d = new Date(y, mIdx, 1);
+        const raw = d.toLocaleDateString('es-CO', { month: 'long' });
+        return raw ? (raw.charAt(0).toUpperCase() + raw.slice(1)) : '';
+    };
+
+    const computeCategoryHistoryReference = (catName, type = 'expense', refDate = null, dataRef = null) => {
+        const data = dataRef || (typeof financeData !== 'undefined' ? financeData : null);
+        if (!catName || !data || !Array.isArray(data.transactions)) {
+            return { ready: false, prevMonthAmount: 0, prevMonthLabel: '', median3m: 0, sampleCount: 0, months: [] };
+        }
+        const baseD = refDate instanceof Date && !Number.isNaN(refDate.getTime())
+            ? refDate
+            : (typeof viewDate !== 'undefined' && viewDate instanceof Date ? viewDate : new Date());
+
+        const targets = [];
+        for (let k = 1; k <= 3; k++) {
+            const d = new Date(baseD.getFullYear(), baseD.getMonth() - k, 1);
+            targets.push({
+                monthId: buildMonthId(d.getFullYear(), d.getMonth()),
+                label: monthNameEs(d.getFullYear(), d.getMonth()),
+                amount: 0
+            });
+        }
+        const byMonth = Object.create(null);
+        targets.forEach((t) => { byMonth[t.monthId] = t; });
+
+        data.transactions.forEach((tx) => {
+            if (!tx || tx.isDeleted || tx.isAdjustment || tx.isTripIsolated) return;
+            if (tx.isSharedTrip && tx.paidBy === 'companion') return;
+            const closed = typeof window.isTxClosed === 'function' ? window.isTxClosed(tx) : (tx.status !== 'pending');
+            if (!closed) return;
+
+            const txM = typeof window.getTxMonthId === 'function' ? window.getTxMonthId(tx) : String(tx.monthId || '');
+            const bucket = byMonth[txM];
+            if (!bucket) return;
+
+            const amt = Math.max(0, r2(tx.amount || 0));
+            if (amt <= 0) return;
+
+            if (type === 'expense') {
+                if (tx.isCxcWriteOff || String(tx.account || '').startsWith('CxC_')) return;
+                if (tx.type === 'expense' && tx.category === catName) {
+                    bucket.amount = r2(bucket.amount + amt);
+                } else if (tx.type === 'income' && (tx.isRefund || tx.refundCategory) && tx.refundCategory === catName) {
+                    bucket.amount = Math.max(0, r2(bucket.amount - amt));
+                }
+            } else if (type === 'income') {
+                if (typeof window.isCreditSaleTx === 'function' && window.isCreditSaleTx(tx)) return;
+                if (tx.type === 'income' && !(tx.isRefund || tx.refundCategory) && tx.category === catName) {
+                    bucket.amount = r2(bucket.amount + amt);
+                }
+            }
+        });
+
+        const prev = targets[0];
+        const activeSamples = targets.map((t) => t.amount).filter((v) => v > 0).sort((a, b) => a - b);
+        let median3m = 0;
+        if (activeSamples.length === 1) {
+            median3m = activeSamples[0];
+        } else if (activeSamples.length === 2) {
+            median3m = r2((activeSamples[0] + activeSamples[1]) / 2);
+        } else if (activeSamples.length === 3) {
+            median3m = activeSamples[1];
+        }
+        const medianSuggested = median3m >= 10000 ? Math.round(median3m / 1000) * 1000 : r2(median3m);
+
+        return {
+            ready: prev.amount > 0 || activeSamples.length > 0,
+            prevMonthAmount: r2(prev.amount),
+            prevMonthLabel: prev.label,
+            median3m: r2(medianSuggested),
+            sampleCount: activeSamples.length,
+            months: targets
+        };
+    };
+
+    const computeScopedYearMonths = ({
+        existingMonths = [],
+        fallbackGeneral = 0,
+        newValue = 0,
+        scope = 'all',
+        startMonthIdx = 0
+    } = {}) => {
+        const cleanVal = Math.max(0, r2(newValue));
+        const cleanFallback = Math.max(0, r2(fallbackGeneral));
+        const idx = Math.max(0, Math.min(11, parseInt(startMonthIdx, 10) || 0));
+        const base = [];
+        for (let i = 0; i < 12; i++) {
+            const cur = Array.isArray(existingMonths) && Number.isFinite(Number(existingMonths[i]))
+                ? Math.max(0, r2(existingMonths[i]))
+                : cleanFallback;
+            base.push(cur);
+        }
+        if (scope === 'this_month') {
+            base[idx] = cleanVal;
+            return base;
+        }
+        if (scope === 'from_this_month') {
+            for (let i = idx; i < 12; i++) base[i] = cleanVal;
+            return base;
+        }
+        for (let i = 0; i < 12; i++) base[i] = cleanVal;
+        return base;
+    };
+
+    let _editScopeCtx = null;
+
+    const captureCurrentCatLimitsSnapshot = () => {
+        const monthlyChk = document.getElementById('cat-is-monthly-check');
+        const genInp = document.getElementById('cat-general-limit-input');
+        const wasMonthly = Boolean(monthlyChk?.checked);
+        const initialGeneral = Math.max(0, parseM(genInp?.value || '0'));
+        const months = [];
+        for (let i = 0; i < 12; i++) {
+            const mInp = document.getElementById(`b-m-${i}`);
+            months.push(wasMonthly && mInp ? Math.max(0, parseM(mInp.value)) : initialGeneral);
+        }
+        return { wasMonthly, initialGeneral, months };
+    };
+
+    const computeEditableFloor = (catName, type, yearNum) => {
+        if (type !== 'expense' || typeof financeData === 'undefined' || typeof getCategoryBudgetStatus !== 'function') return 0;
+        const catObj = (financeData.categories?.expense || []).find((c) => c && c.name === catName);
+        if (!catObj) return 0;
+        const mIdx = (typeof viewDate !== 'undefined' && viewDate) ? viewDate.getMonth() : new Date().getMonth();
+        const stNow = getCategoryBudgetStatus(catObj, null, mIdx, yearNum);
+        let subsSum = 0;
+        (catObj.subcategories || []).forEach((s) => {
+            if (s && !s.isArchived) {
+                subsSum = r2(subsSum + r2(getCategoryBudgetStatus(catObj, s, mIdx, yearNum).baseLimit || 0));
+            }
+        });
+        return r2((stNow?.reservedSubs || 0) + subsSum);
+    };
+
+    const renderCategoryHistoryAndScopeUI = (catName, type = 'expense') => {
+        const modalEl = document.getElementById('cat-months-modal');
+        const genBox = document.getElementById('cat-general-limit-box');
+        const genInp = document.getElementById('cat-general-limit-input');
+        if (!modalEl || !genBox || !genInp) return;
+
+        if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+            document.getElementById('cat-history-ref-slot')?.remove();
+            document.getElementById('cat-limit-scope-bar')?.remove();
+            _editScopeCtx = null;
+            return;
+        }
+
+        const refD = (typeof viewDate !== 'undefined' && viewDate instanceof Date) ? viewDate : new Date();
+        const yearBar = document.getElementById('cat-budget-year-bar');
+        const selectedYr = parseInt(yearBar?.dataset?.selectedYear || String(refD.getFullYear()), 10) || refD.getFullYear();
+        const snap = captureCurrentCatLimitsSnapshot();
+
+        _editScopeCtx = {
+            catName,
+            type,
+            selectedYr,
+            viewMonthIdx: refD.getMonth(),
+            viewMonthLabel: monthNameEs(refD.getFullYear(), refD.getMonth()),
+            scope: 'all',
+            wasMonthly: snap.wasMonthly,
+            initialGeneral: snap.initialGeneral,
+            initialMonths: snap.months
+        };
+        modalEl.dataset.limitScope = 'all';
+
+        // 1. Referencias historicas (visible en Esencial, Intermedio y Experto)
+        let refSlot = document.getElementById('cat-history-ref-slot');
+        if (!refSlot) {
+            refSlot = document.createElement('div');
+            refSlot.id = 'cat-history-ref-slot';
+            genBox.insertBefore(refSlot, genBox.firstChild);
+        }
+        refSlot.innerHTML = '';
+
+        const hist = computeCategoryHistoryReference(catName, type, refD);
+        const lockedFloor = computeEditableFloor(catName, type, selectedYr);
+
+        if (hist.ready) {
+            const legacyMedSlot = document.getElementById('cat-median-hint-slot');
+            if (legacyMedSlot) legacyMedSlot.innerHTML = '';
+
+            const chips = [];
+            if (hist.prevMonthAmount > 0) {
+                const applyVal = type === 'expense' ? Math.max(0, r2(hist.prevMonthAmount - lockedFloor)) : hist.prevMonthAmount;
+                chips.push({
+                    key: 'prev',
+                    kicker: type === 'income' ? `Recibido en ${hist.prevMonthLabel}` : `Real en ${hist.prevMonthLabel}`,
+                    displayAmt: hist.prevMonthAmount,
+                    applyAmt: applyVal
+                });
+            }
+            if (hist.median3m > 0 && hist.sampleCount >= 2) {
+                const applyVal = type === 'expense' ? Math.max(0, r2(hist.median3m - lockedFloor)) : hist.median3m;
+                chips.push({
+                    key: 'med3',
+                    kicker: `Referencia (${hist.sampleCount} meses)`,
+                    displayAmt: hist.median3m,
+                    applyAmt: applyVal
+                });
+            }
+
+            if (chips.length > 0) {
+                const floorNote = (lockedFloor > 0 && type === 'expense')
+                    ? `<small class="cat-hist-ref-note">Al tocar una referencia, Lumen descuenta lo ya asignado en subcategorías o recurrentes.</small>`
+                    : `<small class="cat-hist-ref-note">Toca un valor para cargarlo como tope base.</small>`;
+
+                refSlot.innerHTML = `
+                    <div class="cat-hist-ref-box">
+                        <span class="cat-hist-ref-title">Referencia de tu historial</span>
+                        <div class="cat-hist-ref-grid">
+                            ${chips.map((ch) => `
+                                <button type="button" class="cat-hist-ref-chip" data-hist-apply="${ch.applyAmt}">
+                                    <small>${esc(ch.kicker)}</small>
+                                    <strong class="privacy-sensitive">${esc(fmtM(ch.displayAmt))}</strong>
+                                </button>
+                            `).join('')}
+                        </div>
+                        ${floorNote}
+                    </div>
+                `;
+            }
+        }
+
+        // 2. Selector de alcance temporal (cuando se edita en monto fijo)
+        let scopeBar = document.getElementById('cat-limit-scope-bar');
+        if (!scopeBar) {
+            scopeBar = document.createElement('div');
+            scopeBar.id = 'cat-limit-scope-bar';
+            scopeBar.className = 'cat-scope-wrap';
+            genInp.insertAdjacentElement('afterend', scopeBar);
+        }
+
+        const isMonthlyOn = Boolean(document.getElementById('cat-is-monthly-check')?.checked);
+        scopeBar.classList.toggle('hidden', isMonthlyOn);
+        const shortM = _editScopeCtx.viewMonthLabel.slice(0, 3);
+        scopeBar.innerHTML = `
+            <span class="cat-scope-label">Aplicar cambio a:</span>
+            <div class="cat-scope-rail" role="radiogroup" aria-label="Alcance temporal del tope">
+                <button type="button" class="cat-scope-btn is-active" data-cat-scope="all" aria-checked="true">Todo el año</button>
+                <button type="button" class="cat-scope-btn" data-cat-scope="this_month" aria-checked="false">Solo ${esc(shortM)}</button>
+                <button type="button" class="cat-scope-btn" data-cat-scope="from_this_month" aria-checked="false">De ${esc(shortM)} a Dic</button>
+            </div>
+        `;
+    };
+
+    const bindCategoryHistoryAndScopeEvents = () => {
+        const modalEl = document.getElementById('cat-months-modal');
+        const formEl = document.getElementById('cat-months-form');
+        if (!modalEl || !formEl || modalEl.dataset.lumenB1bBound === '1') return;
+        modalEl.dataset.lumenB1bBound = '1';
+
+        modalEl.addEventListener('click', (ev) => {
+            const histBtn = ev.target.closest('.cat-hist-ref-chip[data-hist-apply]');
+            if (histBtn) {
+                const rawVal = parseFloat(histBtn.getAttribute('data-hist-apply') || '0') || 0;
+                const formatted = fmtNumInp(rawVal);
+                const genInp = document.getElementById('cat-general-limit-input');
+                const monthlyChk = document.getElementById('cat-is-monthly-check');
+                if (genInp) {
+                    genInp.value = formatted;
+                    genInp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (monthlyChk?.checked && _editScopeCtx) {
+                    const startI = _editScopeCtx.viewMonthIdx || 0;
+                    for (let i = startI; i < 12; i++) {
+                        const mInp = document.getElementById(`b-m-${i}`);
+                        if (mInp) mInp.value = formatted;
+                    }
+                }
+                if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = true;
+                return;
+            }
+
+            const scopeBtn = ev.target.closest('.cat-scope-btn[data-cat-scope]');
+            if (scopeBtn) {
+                const nextScope = scopeBtn.getAttribute('data-cat-scope') || 'all';
+                modalEl.dataset.limitScope = nextScope;
+                if (_editScopeCtx) _editScopeCtx.scope = nextScope;
+                modalEl.querySelectorAll('.cat-scope-btn[data-cat-scope]').forEach((b) => {
+                    const active = b === scopeBtn;
+                    b.classList.toggle('is-active', active);
+                    b.setAttribute('aria-checked', active ? 'true' : 'false');
+                });
+                return;
+            }
+
+            if (ev.target.closest('#cat-budget-year-bar button')) {
+                setTimeout(() => {
+                    if (!_editScopeCtx) return;
+                    const snap = captureCurrentCatLimitsSnapshot();
+                    const yBar = document.getElementById('cat-budget-year-bar');
+                    _editScopeCtx.selectedYr = parseInt(yBar?.dataset?.selectedYear || String(_editScopeCtx.selectedYr), 10) || _editScopeCtx.selectedYr;
+                    _editScopeCtx.wasMonthly = snap.wasMonthly;
+                    _editScopeCtx.initialGeneral = snap.initialGeneral;
+                    _editScopeCtx.initialMonths = snap.months;
+                }, 20);
+            }
+        });
+
+        document.getElementById('cat-is-monthly-check')?.addEventListener('change', (ev) => {
+            const scopeBar = document.getElementById('cat-limit-scope-bar');
+            if (scopeBar) scopeBar.classList.toggle('hidden', Boolean(ev.target.checked));
+            if (ev.target.checked) {
+                modalEl.dataset.limitScope = 'all';
+                if (_editScopeCtx) _editScopeCtx.scope = 'all';
+            }
+        });
+
+        // Fase de captura: prepara los 12 meses antes del submit oficial si se eligio alcance parcial
+        formEl.addEventListener('submit', () => {
+            if (!_editScopeCtx) return;
+            const pctWrap = document.getElementById('cat-edit-pct-complement-box');
+            const isPctMode = Boolean(pctWrap && !pctWrap.classList.contains('hidden') && pctWrap.dataset.activeMode === 'pct');
+            if (isPctMode) return;
+
+            const monthlyChk = document.getElementById('cat-is-monthly-check');
+            const genInp = document.getElementById('cat-general-limit-input');
+            const scope = modalEl.dataset.limitScope || 'all';
+            if (!monthlyChk || !genInp || monthlyChk.checked || scope === 'all') return;
+
+            const typedVal = Math.max(0, parseM(genInp.value));
+            const nextMonths = computeScopedYearMonths({
+                existingMonths: _editScopeCtx.initialMonths,
+                fallbackGeneral: _editScopeCtx.initialGeneral,
+                newValue: typedVal,
+                scope,
+                startMonthIdx: _editScopeCtx.viewMonthIdx
+            });
+
+            const gridEl = document.getElementById('cat-12months-grid');
+            for (let i = 0; i < 12; i++) {
+                let mInp = document.getElementById(`b-m-${i}`);
+                if (!mInp && gridEl) {
+                    mInp = document.createElement('input');
+                    mInp.type = 'hidden';
+                    mInp.id = `b-m-${i}`;
+                    gridEl.appendChild(mInp);
+                }
+                if (mInp) mInp.value = fmtNumInp(nextMonths[i]);
+            }
+
+            if (scope === 'this_month') {
+                genInp.value = fmtNumInp(_editScopeCtx.initialGeneral);
+            }
+            monthlyChk.checked = true;
+            modalEl.dataset.limitScope = 'all';
+        }, true);
+    };
+
+    // 3. Aviso estacional de planeacion del proximo ano (segunda quincena de diciembre)
+    const renderNextYearPlanBanner = () => {
+        const listEl = document.getElementById('budget-categories-list');
+        if (!listEl || !listEl.parentElement) return;
+
+        let banner = document.getElementById('budget-nextyear-plan-banner');
+        const locked = Boolean(window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked'));
+        const nowD = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate : new Date();
+        const isLateDec = nowD.getMonth() === 11 && nowD.getDate() >= 15;
+        const nextYr = nowD.getFullYear() + 1;
+        const dismissedYr = Number(financeData?.preferences?.dismissedNextYearBannerYear || 0);
+        const isExpenseView = (typeof currentBudgetType === 'undefined' || currentBudgetType === 'expense') && !window._lumenBudgetSavingsViewActive;
+
+        if (locked || !isLateDec || !isExpenseView || dismissedYr === nextYr || financeData?.isDemoMode) {
+            banner?.remove();
+            return;
+        }
+
+        const daysLeft = Math.max(1, 31 - nowD.getDate() + 1);
+        const canAnnual = typeof window.hasLumenFeature === 'function' ? window.hasLumenFeature('budget_scales_annual') : false;
+
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'budget-nextyear-plan-banner';
+            banner.className = 'budget-year-plan-banner';
+            listEl.insertAdjacentElement('beforebegin', banner);
+        }
+
+        const iconSvg = typeof window.renderIcon === 'function' ? window.renderIcon('calendar', 16) : '';
+        banner.innerHTML = `
+            <div class="byp-main">
+                <span class="byp-icon" aria-hidden="true">${iconSvg}</span>
+                <div class="byp-copy">
+                    <strong>Cierre de ${nowD.getFullYear()} · Prepara tu plan ${nextYr}</strong>
+                    <small>Quedan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'} del año. Revisa tus topes base antes de iniciar enero.</small>
+                </div>
+            </div>
+            <div class="byp-actions">
+                <button type="button" class="mini-action-btn byp-cta" data-byp-act="${canAnnual ? 'annual' : 'jan'}">${canAnnual ? `Matriz ${nextYr}` : `Abrir enero ${nextYr}`}</button>
+                <button type="button" class="btn-dismiss-alert" data-byp-dismiss="${nextYr}" aria-label="Ocultar aviso">✕</button>
+            </div>
+        `;
+
+        if (banner.dataset.bypBound !== '1') {
+            banner.dataset.bypBound = '1';
+            banner.addEventListener('click', (ev) => {
+                const disBtn = ev.target.closest('[data-byp-dismiss]');
+                if (disBtn) {
+                    const yr = parseInt(disBtn.getAttribute('data-byp-dismiss'), 10) || nextYr;
+                    if (financeData && !financeData.preferences) financeData.preferences = {};
+                    if (financeData?.preferences) {
+                        financeData.preferences.dismissedNextYearBannerYear = yr;
+                        localStorage.setItem('myFinances', JSON.stringify(financeData));
+                    }
+                    banner.remove();
+                    return;
+                }
+                const ctaBtn = ev.target.closest('[data-byp-act]');
+                if (!ctaBtn) return;
+                const act = ctaBtn.getAttribute('data-byp-act');
+                if (act === 'annual' && typeof renderAnnualControlTable === 'function') {
+                    if (typeof annualViewYear !== 'undefined') annualViewYear = nextYr;
+                    document.getElementById('annual-control-modal')?.classList.remove('hidden');
+                    renderAnnualControlTable();
+                } else {
+                    if (typeof viewDate !== 'undefined') {
+                        viewDate = new Date(nextYr, 0, 1);
+                    }
+                    window.renderBudgetView?.();
+                    window.updateDashboard?.();
+                }
+            });
+        }
+    };
+
+    const bootBudgetBlock1B = () => {
+        bindCategoryHistoryAndScopeEvents();
+
+        const origOpen = window.openMonthlyBudgetConfig;
+        if (typeof origOpen === 'function' && !origOpen._b1bWrapped) {
+            const wrappedOpen = function (catName, type = 'expense') {
+                const res = origOpen.apply(this, arguments);
+                renderCategoryHistoryAndScopeUI(catName, type);
+                return res;
+            };
+            wrappedOpen._b1bWrapped = true;
+            window.openMonthlyBudgetConfig = wrappedOpen;
+        }
+
+        const origRender = window.renderBudgetView;
+        if (typeof origRender === 'function' && !origRender._b1bWrapped) {
+            const wrappedRender = function (...args) {
+                const res = origRender.apply(this, args);
+                renderNextYearPlanBanner();
+                return res;
+            };
+            wrappedRender._b1bWrapped = true;
+            window.renderBudgetView = wrappedRender;
+        }
+
+        window.addEventListener('lumen:vault-locked', () => {
+            _editScopeCtx = null;
+            document.getElementById('cat-history-ref-slot')?.remove();
+            document.getElementById('budget-nextyear-plan-banner')?.remove();
+        });
+    };
+
+    globalThis.LumenBudgetHistoryHelper = Object.freeze({
+        computeCategoryHistoryReference,
+        computeScopedYearMonths
+    });
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootBudgetBlock1B, { once: true });
+        } else {
+            bootBudgetBlock1B();
+        }
+    }
+})();
