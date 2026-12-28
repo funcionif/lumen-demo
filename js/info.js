@@ -2869,9 +2869,45 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             targets: [{ selector: '#menu-classification-rules-btn', style: 'pill', parent: 'profile' }]
         },
         {
-            id: 'quick_capture_mobile',
-            targets: [{ selector: '#menu-quick-capture-btn', style: 'pill', parent: 'profile' }]
-        },
+        id: 'quick_capture_v232b',
+        targets: [{ selector: '#menu-quick-capture-btn', style: 'pill', parent: 'profile' }]
+    },
+    {
+        id: 'android_widgets_232',
+        targets: [{ selector: '#menu-android-widgets-btn', style: 'pill', parent: 'profile' }]
+    },
+    {
+        id: 'notifications_v2_232b',
+        targets: [{ selector: '#menu-notifications-btn', style: 'pill', parent: 'profile' }]
+    },
+    {
+        id: 'notif_daily_smart_232b',
+        targets: [{ rowForId: 'notif-daily-enabled', style: 'dot-inline', beforeSel: '.switch', glow: false }]
+    },
+    {
+        id: 'notif_overdue_232b',
+        targets: [{ rowForId: 'notif-overdue-enabled', style: 'dot-inline', beforeSel: '.switch', glow: false }]
+    },
+    {
+        id: 'notif_cc_cutoff_232b',
+        targets: [{ rowForId: 'notif-cc-cutoff-enabled', style: 'dot-inline', beforeSel: '.switch', glow: false }]
+    },
+    {
+        id: 'notif_lock_privacy_232b',
+        targets: [{ selector: '#notif-lock-privacy-switch', style: 'dot-tab', glow: true }]
+    },
+    {
+        id: 'eqc_notif_filters_232b',
+        targets: [{ selector: '#external-quick-capture-modal .eqc-notif-filter-details > summary', style: 'dot-inline', glow: true }]
+    },
+    {
+        id: 'tx_posting_date_232b',
+        targets: [{ selector: '#btn-toggle-posting-date', style: 'dot-inline', beforeSel: '#tx-posting-date-badge', glow: true }]
+    },
+    {
+        id: 'cc_next_cycle_232b',
+        targets: [{ selector: '[data-cc-shift-card]', style: 'dot-tab', glow: true }]
+    },
         {
             id: 'dian_radar_2027',
             targets: [
@@ -3008,7 +3044,12 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
     };
 
     const resolveTargetElements = (t) => {
-        let els = safeQueryAll(t.selector);
+    if (t.rowForId && typeof document !== 'undefined') {
+        const srcEl = document.getElementById(t.rowForId);
+        const rowEl = srcEl && typeof srcEl.closest === 'function' ? srcEl.closest('.pe-flat-row') : null;
+        return rowEl ? [rowEl] : [];
+    }
+    let els = safeQueryAll(t.selector);
         if (els.length === 0 && t.container && t.textRe) {
             const box = safeQueryAll(t.container)[0];
             if (box && box.querySelectorAll) {

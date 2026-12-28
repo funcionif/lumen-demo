@@ -8265,4 +8265,29 @@ html[data-color-mode="black"] .eqc-ios-gmode-btn.active {
     border-style: solid;
     background: var(--surface-subtle);
     padding: 10px 12px;
+}
+
+/* === PULIDO PUNTITOS NOVEDADES EN CONTROLES COMPACTOS === */
+.eqc-notif-filter-details > summary .lumen-new-dot.is-inline,
+#btn-toggle-posting-date .lumen-new-dot.is-inline {
+    margin-left: auto;
+    margin-right: 6px;
+}
+#profile-notifications-view .pe-flat-row > .lumen-new-dot.is-inline {
+    margin-left: auto;
+    margin-right: 8px;
+}
+#notif-lock-privacy-switch.lumen-new-dot-host > .lumen-new-dot.is-tab {
+    top: -3px;
+    right: -3px;
+}
+[data-cc-shift-card].lumen-new-dot-host > .lumen-new-dot.is-tab {
+    top: -3px;
+    right: -3px;
+}
+.eqc-notif-filter-details > summary.lumen-new-glow,
+#btn-toggle-posting-date.lumen-new-glow {
+    border-radius: 8px;
+    padding-left: 6px;
+    padding-right: 6px;
 }
