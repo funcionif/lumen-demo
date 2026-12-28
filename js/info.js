@@ -3239,7 +3239,15 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             ITEMS.forEach((item) => {
                 if (seenSet.has(item.id)) return;
                 const hit = item.targets.some((t) => {
-                    if (target.closest(t.selector)) return true;
+                    if (t.rowForId && typeof document !== 'undefined') {
+                    const srcEl = document.getElementById(t.rowForId);
+                    const rowEl = srcEl && typeof srcEl.closest === 'function' ? srcEl.closest('.pe-flat-row') : null;
+                    if (rowEl && (rowEl === target || (typeof rowEl.contains === 'function' && rowEl.contains(target)))) return true;
+                    if (srcEl && target === srcEl) return true;
+                }
+                if (t.selector) {
+                    try { if (target.closest(t.selector)) return true; } catch (_) {}
+                }
                     if (t.container && t.textRe) {
                         const btn = target.closest('button, a');
                         if (btn && btn.closest(t.container) && t.textRe.test(String(btn.textContent || ''))) {
@@ -3258,7 +3266,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
                 syncAll();
             }
 
-            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn')) {
+            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn, #menu-notifications-btn, #menu-quick-capture-btn, #menu-android-widgets-btn, #cards-modal, #accounts-modal')) {
                 syncAll();
                 setTimeout(syncAll, 70);
                 setTimeout(syncAll, 260);
@@ -3267,8 +3275,34 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
 
         document.addEventListener('change', (ev) => {
             const el = ev && ev.target;
-            if (el && el.id === 'transfer-payment-mode' && el.value === 'full_payoff') {
+            if (!el) return;
+            if (el.id === 'transfer-payment-mode' && el.value === 'full_payoff') {
                 markSeen('full_payoff_mode');
+                return;
+            }
+            if (!el.id) return;
+            ITEMS.forEach((item) => {
+                if (seenSet.has(item.id)) return;
+                if (item.targets.some((t) => t.rowForId && t.rowForId === el.id)) {
+                    markSeen(item.id);
+                }
+            });
+        }, true);
+
+        document.addEventListener('submit', (ev) => {
+            const form = ev && ev.target;
+            if (form && form.id === 'notifications-config-form') {
+                let any = false;
+                ['notif_daily_smart_232b', 'notif_overdue_232b', 'notif_cc_cutoff_232b', 'notif_lock_privacy_232b'].forEach((id) => {
+                    if (!seenSet.has(id)) {
+                        seenSet.add(id);
+                        any = true;
+                    }
+                });
+                if (any) {
+                    writeSeen(seenSet);
+                    syncAll();
+                }
             }
         }, true);
 
