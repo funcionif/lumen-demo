@@ -227,7 +227,7 @@ const renderSmsImporterUI = () => {
         wrap.innerHTML = `
             <div id="tx-sms-importer-panel" class="glass-sub-box hidden" style="padding:10px 12px; margin-bottom:10px;">
                 <label style="font-size:0.625rem; margin-bottom:4px;">Pega el texto del SMS o alerta bancaria (100% local)</label>
-                <textarea id="tx-sms-raw-input" rows="2" placeholder="Ej. Tu Banco: Compra por $ 48.500 en SUPERMERCADO CENTRAL el 25/11/2026" style="width:100%; font-size:0.75rem; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:vertical;"></textarea>
+                <textarea id="tx-sms-raw-input" rows="2" placeholder="Ej. Tu Banco: Compra por $ 48.500 en SUPERMERCADO CENTRAL el 25/11/2026" style="width:100%; font-size:max(16px, 1rem) !important; padding:8px 10px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:vertical;"></textarea>
                 <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:7px;">
                     <button type="button" id="btn-parse-sms-text" class="mini-action-btn" style="background:var(--accent-soft); color:var(--accent); border-color:var(--accent-border); font-weight:800; font-size:0.6875rem; padding:5px 11px;">
                         Extraer datos

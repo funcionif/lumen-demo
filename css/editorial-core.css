@@ -2931,7 +2931,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
     min-height: 38px !important;
     padding: 6px 10px !important;
     border-radius: 11px;
-    font-size: 0.8125rem !important;
+    font-size: max(16px, 1rem) !important;
     font-weight: 700;
     box-sizing: border-box;
     background-color: var(--surface-card);
@@ -2939,7 +2939,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
 
 #cc-installments-box select {
     padding-right: 26px !important;
-    font-size: 0.7812rem !important;
+    font-size: max(16px, 1rem) !important;
 }
 
 #cc-installments-box label:has(#trans-zero-interest) {
@@ -3030,7 +3030,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
     min-height: 40px !important;
     padding: 7px 11px !important;
     border-radius: 10px;
-    font-size: 0.875rem !important;
+    font-size: max(16px, 1rem) !important;
     font-weight: 700;
     box-sizing: border-box;
     background-color: var(--surface-card);
@@ -3081,7 +3081,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
     height: 38px !important;
     min-height: 38px !important;
     padding: 6px 11px !important;
-    font-size: 0.8125rem !important;
+    font-size: max(16px, 1rem) !important;
     font-weight: 700;
     border-radius: 10px;
     box-sizing: border-box;
@@ -3090,7 +3090,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
 #non-salary-items-list .ns-item-month {
     height: 36px !important;
     min-height: 36px !important;
-    font-size: 0.75rem !important;
+    font-size: max(16px, 1rem) !important;
     font-weight: 700;
 }
 
@@ -3133,7 +3133,7 @@ html[data-color-mode="black"] #profile-accounts-budget-view .pe-ab-seg-btn[data-
     min-height: 38px !important;
     padding: 6px 10px !important;
     border-radius: 10px;
-    font-size: 0.8125rem !important;
+    font-size: max(16px, 1rem) !important;
     font-weight: 700;
     box-sizing: border-box;
     background-color: var(--surface-card);

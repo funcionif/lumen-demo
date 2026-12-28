@@ -1733,7 +1733,7 @@ body.app-bg-shield .modal > .bento-picker-sheet {
 .qs-fixed-controls-row { display: flex; align-items: center; gap: 8px; }
 .qs-inline-money-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 5px 11px; border-radius: 11px; background-color: var(--surface-card); border: 1px solid var(--border-color); }
 .qs-inline-money-wrap > span { font-size: 0.875rem; font-weight: 800; color: var(--text-muted); flex-shrink: 0; }
-.qs-inline-money-input { flex: 1; min-width: 0; border: none !important; background: transparent !important; padding: 0 !important; min-height: 28px !important; font-size: 0.875rem !important; font-weight: 700 !important; color: var(--text-main); outline: none; font-variant-numeric: tabular-nums; }
+.qs-inline-money-input { flex: 1; min-width: 0; border: none !important; background: transparent !important; padding: 0 !important; min-height: 28px !important; font-size: max(16px, 1rem) !important; font-weight: 700 !important; color: var(--text-main); outline: none; font-variant-numeric: tabular-nums; }
 .qs-inline-money-input::placeholder { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); opacity: 0.85; }
 .qs-item-bottom-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 7px; border-top: 1px dashed var(--border-color); }
 .qs-cycle-mini-toggle { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border-radius: 9px; background-color: var(--surface-card); border: 1px solid var(--border-color); }
@@ -6084,7 +6084,7 @@ html[data-color-mode="black"] .lumen-pending-bal-badge,
     border: 1px solid var(--border-color);
     background-color: var(--surface-card);
     color: var(--text-main);
-    font-size: 0.7812rem;
+    font-size: max(16px, 1rem) !important;
     font-weight: 600;
     box-sizing: border-box;
     text-overflow: ellipsis;
@@ -6111,7 +6111,7 @@ html[data-color-mode="black"] .lumen-pending-bal-badge,
     border: 1px solid var(--border-color);
     background-color: var(--surface-card);
     color: var(--text-main);
-    font-size: 0.7812rem;
+    font-size: max(16px, 1rem) !important;
 }
 @media (max-width: 340px) {
     .rules-tester-row {
@@ -6604,7 +6604,7 @@ html[data-color-mode="black"] .lumen-pending-bal-badge,
     border: 1px solid var(--border-color);
     background: var(--surface-card);
     color: var(--text-main);
-    font-size: 0.7812rem;
+    font-size: max(16px, 1rem) !important;
     box-sizing: border-box;
     font-variant-numeric: tabular-nums lining-nums;
 }

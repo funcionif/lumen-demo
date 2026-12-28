@@ -690,7 +690,7 @@
                         ${webrtcState.error ? `<small style="display:block; color:var(--sem-danger); font-size:0.7188rem; font-weight:700; margin-top:8px;">${esc(webrtcState.error)}</small>` : ''}
                         <details id="webrtc-manual-offer-details" style="margin-top:9px;">
                             <summary style="font-size:0.7188rem; font-weight:700; color:var(--text-muted); cursor:pointer;">Escribir o pegar código manualmente</summary>
-                            <textarea id="webrtc-host-offer-input" rows="2" placeholder="Pega aquí el código LW2:... o LW1:... del PC" style="width:100%; margin-top:7px; font-family:monospace; font-size:0.6875rem; padding:8px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:none;"></textarea>
+                            <textarea id="webrtc-host-offer-input" rows="2" placeholder="Pega aquí el código LW2:... o LW1:... del PC" style="width:100%; margin-top:7px; font-family:monospace; font-size:max(16px, 1rem) !important; padding:8px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); resize:none;"></textarea>
                             <button type="button" id="btn-webrtc-host-accept" class="btn btn-secondary" style="width:100%; margin-top:7px; font-size:0.7812rem;">Generar respuesta</button>
                         </details>
                     </div>

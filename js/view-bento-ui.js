@@ -96,7 +96,7 @@ window.openBentoCopyFallbackModal = (text, title = 'Copiar manualmente') => {
                 </div>
                 <button type="button" id="close-bento-copy-btn" class="mini-action-btn">Cerrar</button>
             </div>
-            <textarea id="bento-copy-textarea" readonly rows="7" style="width:100%; padding:10px; border-radius:12px; border:1px solid var(--border-color); background:var(--card-inner-bg); color:var(--text-main); font-size:0.75rem; line-height:1.4; box-sizing:border-box; margin-bottom:12px;"></textarea>
+            <textarea id="bento-copy-textarea" readonly rows="7" style="width:100%; padding:10px; border-radius:12px; border:1px solid var(--border-color); background:var(--card-inner-bg); color:var(--text-main); font-size:max(16px, 1rem) !important; line-height:1.4; box-sizing:border-box; margin-bottom:12px;"></textarea>
             <button type="button" id="btn-bento-copy-select" class="btn btn-primary" style="width:100%;">Seleccionar todo</button>
         </div>
     `;
@@ -1443,7 +1443,7 @@ globalThis.LumenViewBentoUI = Object.freeze({
                         <button type="button" id="close-lumen-cmdk-btn" class="sim-close-x" aria-label="Cerrar">✕</button>
                     </div>
                     <div style="padding:12px 16px 8px 16px; border-bottom:1px solid var(--border-color);">
-                        <input type="search" id="lumen-cmdk-input" placeholder="Escribe una cuenta, módulo o acción (ej. Nómina, Tarjetas, Guía...)" autocomplete="off" style="width:100%; padding:11px 13px; border-radius:13px; border:1.5px solid var(--accent); background:var(--surface-subtle); color:var(--text-main); font-size:0.8438rem; font-weight:600;">
+                        <input type="search" id="lumen-cmdk-input" placeholder="Escribe una cuenta, módulo o acción (ej. Nómina, Tarjetas, Guía...)" autocomplete="off" style="width:100%; padding:11px 13px; border-radius:13px; border:1.5px solid var(--accent); background:var(--surface-subtle); color:var(--text-main); font-size:max(16px, 1rem) !important; font-weight:600;">
                     </div>
                     <div class="sim-sheet-body" id="lumen-cmdk-results" style="padding:12px 16px; gap:6px;"></div>
                 </div>

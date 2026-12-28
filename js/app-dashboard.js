@@ -2141,7 +2141,7 @@ const toggleBalanceSheetDatePicker = () => {
                 <button type="button" id="btn-bs-reset-today" class="mini-action-btn" style="font-size:0.6562rem; color:var(--accent); font-weight:800; padding:3px 8px;">Volver a Hoy</button>
             </div>
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:7px;">
-                <input type="date" id="bs-historical-date-input" max="${todayStr}" value="${todayStr}" style="flex:1; min-width:0; min-height:38px; font-size:0.8125rem; padding:6px 10px; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); color:var(--text-main); box-sizing:border-box;">
+                <input type="date" id="bs-historical-date-input" max="${todayStr}" value="${todayStr}" style="flex:1; min-width:0; min-height:38px; font-size:max(16px, 1rem) !important; padding:6px 10px; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); color:var(--text-main); box-sizing:border-box;">
                 <button type="button" id="btn-bs-apply-date" class="mini-action-btn" style="background:var(--accent-soft); color:var(--accent); border-color:var(--accent-border); font-weight:800; font-size:0.7188rem; padding:8px 12px; min-height:38px; flex-shrink:0;">Ver</button>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px;">

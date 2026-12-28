@@ -359,7 +359,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                 <div id="asset-ob-rec-options-wrap" style="padding:8px 10px; border-radius:10px; background:var(--hover-bg); border:1px solid var(--border-color); margin-bottom:9px;">
                     <div class="form-group" style="margin-bottom:6px;">
                         <label style="font-size:0.625rem;">Registro en Recurrentes</label>
-                        <select id="asset-ob-rec-target-select" style="font-size:0.875rem; min-height:38px; padding:6px 8px;">
+                        <select id="asset-ob-rec-target-select" style="font-size:max(16px, 1rem) !important; min-height:38px; padding:6px 8px;">
                             ${recSelectOptsHtml}
                         </select>
                     </div>
@@ -367,7 +367,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                     <div id="asset-ob-new-cat-wrap">
                         <div class="form-group" style="margin-bottom:6px;">
                             <label style="font-size:0.625rem;">Categoría • Subcategoría al pagar</label>
-                            <select id="asset-ob-new-cat-select" style="font-size:0.875rem; min-height:38px; padding:6px 8px;">
+                            <select id="asset-ob-new-cat-select" style="font-size:max(16px, 1rem) !important; min-height:38px; padding:6px 8px;">
                                 ${buildExpenseCatSubOptionsHtml()}
                             </select>
                         </div>

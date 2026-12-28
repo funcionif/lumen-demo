@@ -2913,14 +2913,14 @@ window.deleteSubcategory = (catName, subName, type) => {
                 <p style="margin-bottom:8px;">Esta subcategoría tiene <strong style="color:var(--text-main);">${linkedTxs.length} movimientos</strong> y <strong style="color:var(--text-main);">${linkedSubs.length} recurrente${linkedSubs.length !== 1 ? 's' : ''}</strong> asociado${linkedSubs.length !== 1 ? 's' : ''}.</p>
                 <div class="form-group" style="margin-bottom:8px;">
                     <label style="font-size:0.6562rem;">¿Qué hacer con el recurrente vinculado?</label>
-                    <select id="subcat-del-rec-mode" style="font-size:0.875rem; min-height:38px; padding:6px 8px;">
+                    <select id="subcat-del-rec-mode" style="font-size:max(16px, 1rem) !important; min-height:38px; padding:6px 8px;">
                         <option value="delete_rec" selected>Eliminar también de Recurrentes</option>
                         <option value="keep_reassign">Conservarlo y reasignarlo a otra categoría</option>
                     </select>
                 </div>
                 <div id="subcat-del-rec-cat-wrap" class="form-group hidden" style="margin-bottom:4px;">
                     <label style="font-size:0.6562rem;">Categoría destino para el recurrente</label>
-                    <select id="subcat-del-rec-cat" style="font-size:0.875rem; min-height:38px; padding:6px 8px;">${catOptsHtml}</select>
+                    <select id="subcat-del-rec-cat" style="font-size:max(16px, 1rem) !important; min-height:38px; padding:6px 8px;">${catOptsHtml}</select>
                 </div>
             `,
             showSelect: false,
@@ -4705,7 +4705,7 @@ globalThis.LumenViewPresupuesto = Object.freeze({
                     ? '<div style="padding:9px 10px; border-radius:11px; background:var(--surface-subtle); border:1px solid var(--border-color); display:flex; flex-direction:column; gap:6px;">' +
                         '<small style="font-size:0.6875rem; font-weight:700; color:var(--text-main);">Piso vital mensual (opcional \u00b7 vac\u00edo = autom\u00e1tico: ' + esc(fmtMoney(autoFloorVal)) + ')</small>' +
                         '<div style="display:flex; gap:6px; align-items:center;">' +
-                            '<input type="text" id="brule-modal-floor-input" class="money-input modal-input" inputmode="decimal" value="' + (customFloor > 0 ? esc(typeof window.formatNumberInput === 'function' ? window.formatNumberInput(customFloor) : String(Math.round(customFloor))) : '') + '" placeholder="Autom\u00e1tico (' + esc(fmtComp(autoFloorVal)) + ')" style="flex:1; min-width:0; min-height:34px; padding:5px 9px; font-size:0.8125rem; font-weight:700; border-radius:9px;">' +
+                            '<input type="text" id="brule-modal-floor-input" class="money-input modal-input" inputmode="decimal" value="' + (customFloor > 0 ? esc(typeof window.formatNumberInput === 'function' ? window.formatNumberInput(customFloor) : String(Math.round(customFloor))) : '') + '" placeholder="Autom\u00e1tico (' + esc(fmtComp(autoFloorVal)) + ')" style="flex:1; min-width:0; min-height:34px; padding:5px 9px; font-size:max(16px, 1rem) !important; font-weight:700; border-radius:9px;">' +
                             '<button type="button" id="btn-brule-modal-save-floor" class="mini-action-btn" style="padding:5px 10px; font-size:0.6875rem; font-weight:800; color:#0d9488;">Fijar</button>' +
                             (customFloor > 0 ? '<button type="button" id="btn-brule-modal-auto-floor" class="mini-action-btn" style="padding:5px 9px; font-size:0.6875rem;">Auto</button>' : '') +
                         '</div>' +

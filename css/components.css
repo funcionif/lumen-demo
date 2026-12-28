@@ -1563,7 +1563,7 @@ body:not(.no-animations) .bottom-nav .nav-sliding-pill {
     border: 1.5px solid var(--border-color);
     background-color: var(--surface-card);
     color: var(--text-main);
-    font-size: 0.8281rem;
+    font-size: max(16px, 1rem) !important;
     font-weight: 800;
     cursor: pointer;
 }
@@ -1781,7 +1781,7 @@ body:not(.no-animations) .bottom-nav .nav-sliding-pill {
     border: 1.5px solid var(--border-color);
     background-color: var(--surface-subtle);
     color: var(--text-main);
-    font-size: 0.8125rem;
+    font-size: max(16px, 1rem) !important;
     font-weight: 600;
     box-sizing: border-box;
 }
@@ -3865,3 +3865,23 @@ html.lumen-theme-switching *::after {
                 }
             }
 /* === FIN BLINDAJE TECLADO NATIVO iOS === */
+
+
+/* === BLINDAJE GLOBAL ANTI AUTO-ZOOM IOS V2.3.2 === */
+#non-salary-items-list .ns-item-name,
+#non-salary-items-list .ns-item-amount,
+#non-salary-items-list .ns-item-month {
+    height: 40px !important;
+    min-height: 40px !important;
+}
+#non-salary-items-list .btn-remove-ns-item {
+    width: 40px !important;
+    height: 40px !important;
+}
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+    html body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="color"]):not([type="file"]):not(.tx-hero-amount-input):not(.qs-big-money-input):not(.sim-money-input),
+    html body select,
+    html body textarea {
+        font-size: max(16px, 1rem) !important;
+    }
+}

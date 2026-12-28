@@ -767,7 +767,7 @@
                                     <strong>Cuenta o tarjeta predeterminada en (+)</strong>
                                     <small>Se preselecciona al crear un nuevo gasto o ingreso cuando no hay memoria previa</small>
                                 </div>
-                                <select id="pref-ab-default-account" class="modal-input" style="width:100%; min-height:40px; padding:7px 10px; border-radius:11px; font-size:0.8125rem; font-weight:700;" aria-label="Cuenta predeterminada"></select>
+                                <select id="pref-ab-default-account" class="modal-input" style="width:100%; min-height:40px; padding:7px 10px; border-radius:11px; font-size:max(16px, 1rem) !important; font-weight:700;" aria-label="Cuenta predeterminada"></select>
                             </div>
 
                             <div class="pe-flat-row" data-min-mode="intermediate">
@@ -820,7 +820,7 @@
                                     <label class="switch"><input type="checkbox" id="pref-ab-global-cap-switch"><span class="slider"></span></label>
                                 </div>
                                 <div id="pref-ab-global-cap-editor" class="pe-ab-inline-box hidden">
-                                    <input type="text" id="pref-ab-global-cap-input" class="money-input modal-input" inputmode="decimal" placeholder="Monto tope mensual ($)" style="flex:1; min-width:0; min-height:36px; padding:6px 10px; border-radius:10px; font-size:0.8438rem; font-weight:800;">
+                                    <input type="text" id="pref-ab-global-cap-input" class="money-input modal-input" inputmode="decimal" placeholder="Monto tope mensual ($)" style="flex:1; min-width:0; min-height:36px; padding:6px 10px; border-radius:10px; font-size:max(16px, 1rem) !important; font-weight:800;">
                                     <button type="button" id="btn-ab-save-global-cap" class="btn btn-primary" style="min-height:36px; padding:6px 14px; font-size:0.75rem; border-radius:10px; width:auto; flex-shrink:0;">Aplicar</button>
                                 </div>
                             </div>
@@ -843,7 +843,7 @@
                                 </div>
                                 <div id="pref-ab-brule-live-desc" style="font-size:0.7188rem; color:var(--text-muted); line-height:1.4; padding:8px 10px; border-radius:11px; background:var(--surface-subtle); border:1px solid var(--border-color);"></div>
                                 <div id="pref-ab-barebones-floor-box" class="pe-ab-inline-box hidden">
-                                    <input type="text" id="pref-ab-barebones-floor-input" class="money-input modal-input" inputmode="decimal" placeholder="Piso vital opcional ($ \u00b7 vac\u00edo = auto)" style="flex:1; min-width:0; min-height:36px; padding:6px 10px; border-radius:10px; font-size:0.8125rem; font-weight:800;">
+                                    <input type="text" id="pref-ab-barebones-floor-input" class="money-input modal-input" inputmode="decimal" placeholder="Piso vital opcional ($ \u00b7 vac\u00edo = auto)" style="flex:1; min-width:0; min-height:36px; padding:6px 10px; border-radius:10px; font-size:max(16px, 1rem) !important; font-weight:800;">
                                     <button type="button" id="btn-ab-save-barebones-floor" class="btn btn-primary" style="min-height:36px; padding:6px 12px; font-size:0.7188rem; border-radius:10px; width:auto; flex-shrink:0;">Fijar piso</button>
                                     <button type="button" id="btn-ab-auto-barebones-floor" class="mini-action-btn" style="min-height:36px; padding:6px 10px; font-size:0.6875rem;">Auto</button>
                                 </div>

@@ -317,8 +317,8 @@
                                 <small style="font-size:0.625rem; font-weight:800; text-transform:uppercase; color:var(--text-muted);">1. Oferta de este PC</small>
                                 <button type="button" id="btn-pc-webrtc-copy-offer" class="mini-action-btn" style="padding:2px 8px; font-size:0.6562rem; color:var(--accent); font-weight:800;">Copiar oferta</button>
                             </div>
-                            <textarea id="pc-webrtc-offer-out" readonly rows="2" style="width:100%; font-family:monospace; font-size:0.6562rem; padding:7px; border-radius:9px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-muted); resize:none; margin-bottom:7px;"></textarea>
-                            <textarea id="pc-webrtc-answer-in" rows="2" placeholder="2. Pega aquí la respuesta LW2:... o LW1:... del iPhone" style="width:100%; font-family:monospace; font-size:0.6875rem; padding:7px; border-radius:9px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-main); resize:none; margin-bottom:7px;"></textarea>
+                            <textarea id="pc-webrtc-offer-out" readonly rows="2" style="width:100%; font-family:monospace; font-size:max(16px, 1rem) !important; padding:7px; border-radius:9px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-muted); resize:none; margin-bottom:7px;"></textarea>
+                            <textarea id="pc-webrtc-answer-in" rows="2" placeholder="2. Pega aquí la respuesta LW2:... o LW1:... del iPhone" style="width:100%; font-family:monospace; font-size:max(16px, 1rem) !important; padding:7px; border-radius:9px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-main); resize:none; margin-bottom:7px;"></textarea>
                             <button type="button" id="btn-pc-webrtc-connect" class="btn btn-secondary" style="width:100%; font-size:0.7812rem;">Abrir túnel con código pegado</button>
                         </div>
                     </details>
