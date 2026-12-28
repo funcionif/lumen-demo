@@ -450,7 +450,7 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
     let rawCutBal = 0;
     financeData.transactions.forEach(t => {
         if (t.isDeleted || !isTxClosed(t) || (t.isSharedTrip && t.paidBy === 'companion')) return;
-        const txMs = getTxEffectiveDateObj(t, cutDateObj).getTime();
+        const txMs = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, cutDateObj).getTime();
         const isInitialCardSetup = !!(t.isAdjustment && t.account === card.id && /^Saldo Inicial/i.test(stripLeadingEmoji(t.description || '')));
         // Si el extracto sigue abierto por vencer y NO fue marcado como pagado previamente, incluir el Saldo Inicial
         if (txMs > cycleEndMs && !(diffHistPayDays >= 0 && isInitialCardSetup && !isMarkedPreAppSettled)) return;
@@ -579,7 +579,7 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
 
     const histExpenses = financeData.transactions
         .filter(t => !t.isDeleted && t.account === card.id && t.type === 'expense' && !t.isAdjustment && isTxClosed(t))
-        .filter(t => t.id >= cycleStartMs && t.id <= cycleEndMs)
+        .filter(t => { const tMs = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, cutDateObj).getTime(); return tMs >= cycleStartMs && tMs <= cycleEndMs; })
         .map(t => ({
             kind: 'historical_exp',
             txId: t.id,
@@ -639,7 +639,7 @@ const getCardCycleActivity = (card, refDate = currentDate) => {
     financeData.transactions.forEach(t => {
         const isCardUse = t.type === 'expense' || (t.type === 'transfer' && String(t.toAccount || '').startsWith('CxC_'));
         if (!t.isDeleted && !(t.isSharedTrip && t.paidBy === 'companion') && t.account === card.id && isCardUse && !t.isAdjustment && isTxClosed(t)) {
-            const txMs = getTxEffectiveDateObj(t, refDate).getTime();
+            const txMs = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, refDate).getTime();
             if (txMs >= startMs && txMs <= endMs) {
                 const cleanDesc = stripLeadingEmoji(t.description || '');
                 if (/^Cuota de manejo\b/i.test(cleanDesc)) {
@@ -690,7 +690,7 @@ const getCardLinkedAccountCycleInflows = (accountId, cycleInfo, includePending =
         const val = t.status === 'pending' ? round2(t.budgetedAmount || t.amount) : round2(t.amount);
         if (val <= 0) return;
 
-        const txMs = getTxEffectiveDateObj(t, cycleInfo.cycleEnd).getTime();
+        const txMs = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, cycleInfo.cycleEnd).getTime();
         if (txMs >= startMs && txMs <= endMs) {
             windowInflow = round2(windowInflow + val);
         }
@@ -951,7 +951,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
                 : '30_360';
             let effCardPeriodicRate = amort.monthlyRate;
             if (cardDayMode === 'act_365' && rate > 0 && remSchedule.length > 0 && window.LumenSettlement?.computeAct365PeriodicRate) {
-                const txDt0 = getTxEffectiveDateObj(t, refDate);
+                const txDt0 = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, refDate);
                 const dInM0 = new Date(txDt0.getFullYear(), txDt0.getMonth() + 1, 0).getDate();
                 const fOff0 = (txDt0.getDate() <= Math.min(cDay, dInM0) ? 0 : 1) + graceOff;
                 const cutP0 = new Date(txDt0.getFullYear(), txDt0.getMonth() + fOff0 + Math.floor(paid), 1);
@@ -981,7 +981,7 @@ const getPendingCardPurchases = (cardId, refDate = currentDate, ignoreTransferTx
                 : 0;
             const nextQuota = remSchedule.length > 0 ? Math.min(baseSchedQ, round2(remCapital + nextInterest)) : 0;
 
-            const txDate = getTxEffectiveDateObj(t, refDate);
+            const txDate = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, refDate);
             const txY = txDate.getFullYear(), txM = txDate.getMonth();
             const daysInTxM = new Date(txY, txM + 1, 0).getDate();
             const firstCutOffset = (txDate.getDate() <= Math.min(cDay, daysInTxM) ? 0 : 1) + graceOff;
@@ -1188,7 +1188,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
                 : '30_360';
             let effRevPeriodicRate = amort.monthlyRate;
             if (revDayMode === 'act_365' && rate > 0 && remSchedule.length > 0 && window.LumenSettlement?.computeAct365PeriodicRate) {
-                const txDtR = getTxEffectiveDateObj(t, refDate);
+                const txDtR = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, refDate);
                 const anchorDay = cDay > 0 ? cDay : (pDay > 0 ? pDay : txDtR.getDate());
                 const dInMR = new Date(txDtR.getFullYear(), txDtR.getMonth() + 1, 0).getDate();
                 const firstOffR = ((cDay > 0 && txDtR.getDate() <= Math.min(cDay, dInMR)) ? 0 : 1) + graceOff;
@@ -1218,7 +1218,7 @@ const getPendingRevolvingPurchases = (debtId, ignoreTransferTx = null, refDate =
             const nextPrincipal = Math.min(remCapital, Math.max(0, round2(nextQuota - nextInterest)));
 
             let nextCutDate = null, nextPayDate = null, isDueInActiveCycle = true;
-            const txDate = getTxEffectiveDateObj(t, refDate);
+            const txDate = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(t, refDate);
             if (hasCutoff && cycleWin) {
                 const txY = txDate.getFullYear(), txM = txDate.getMonth();
                 const daysInTxM = new Date(txY, txM + 1, 0).getDate();
@@ -2066,7 +2066,27 @@ const undoLastCardPurchaseReterm = (txId) => {
     return { success: true };
 };
 
-    const api = Object.freeze({
+    const computeNextCyclePostingDateIso = (cardObj, txObj) => {
+    const cDay = Math.max(1, Math.min(31, parseInt(cardObj?.cutoffDay, 10) || 15));
+    const baseDt = (typeof getTxAccountingDateObj === 'function' ? getTxAccountingDateObj : getTxEffectiveDateObj)(txObj, currentDate);
+    const y = baseDt.getFullYear();
+    const m = baseDt.getMonth();
+    const daysInM = new Date(y, m + 1, 0).getDate();
+    const cutMonthOffset = baseDt.getDate() <= Math.min(cDay, daysInM) ? 0 : 1;
+    const cutProbe = new Date(y, m + cutMonthOffset, 1);
+    const cutY = cutProbe.getFullYear();
+    const cutM = cutProbe.getMonth();
+    const daysInCutM = new Date(cutY, cutM + 1, 0).getDate();
+    const cutDate = new Date(cutY, cutM, Math.min(cDay, daysInCutM), 12, 0, 0);
+    const nextCycleStart = new Date(cutDate.getFullYear(), cutDate.getMonth(), cutDate.getDate() + 1, 12, 0, 0);
+    const ny = nextCycleStart.getFullYear();
+    const nm = String(nextCycleStart.getMonth() + 1).padStart(2, '0');
+    const nd = String(nextCycleStart.getDate()).padStart(2, '0');
+    return `${ny}-${nm}-${nd}`;
+};
+
+const api = Object.freeze({
+    computeNextCyclePostingDateIso,
         buildCycleWindowFromCutoff,
         getCardActivePayCycle,
         getPaymentsInWindowForLiability,

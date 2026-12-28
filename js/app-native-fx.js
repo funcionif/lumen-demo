@@ -2502,6 +2502,62 @@ window.addEventListener('lumen:vault-locked', () => {
 });
 
 const LUMEN_NATIVE_CHANNEL_ID = 'lumen_alerts_v4';
+const LUMEN_NATIVE_CHANNEL_PUBLIC_ID = 'lumen_alerts_pub_v1';
+const LUMEN_NATIVE_CHANNEL_DAILY_ID = 'lumen_daily_v1';
+
+const LUMEN_LOCK_PRIVACY_HINTS = Object.freeze({
+    private: 'Oculta detalles en pantalla bloqueada y muestra acciones rápidas al desbloquear.',
+    mask: 'No muestra valores en dinero ($ ****) ni en pantalla bloqueada ni en el panel.',
+    full: 'Muestra concepto y valor en pantalla bloqueada y panel (el Modo Privacidad siempre protege montos).'
+});
+
+window.syncNotifLockPrivacyUI = (mode) => {
+    const safeMode = ['private', 'mask', 'full'].includes(mode) ? mode : 'private';
+    const hiddenInput = document.getElementById('notif-lock-privacy');
+    if (hiddenInput) hiddenInput.value = safeMode;
+    document.querySelectorAll('#notif-lock-privacy-switch [data-lock-priv]').forEach((btn) => {
+        const isOn = btn.getAttribute('data-lock-priv') === safeMode;
+        btn.classList.toggle('active', isOn);
+        btn.setAttribute('aria-selected', isOn ? 'true' : 'false');
+    });
+    const hintEl = document.getElementById('notif-lock-privacy-hint');
+    if (hintEl) hintEl.textContent = LUMEN_LOCK_PRIVACY_HINTS[safeMode];
+};
+
+window.syncDailyReminderTimeUI = () => {
+    const chk = document.getElementById('notif-daily-enabled');
+    const grp = document.getElementById('notif-daily-time-group');
+    const inp = document.getElementById('notif-daily-time');
+    if (!chk || !grp) return;
+    const isOn = !!chk.checked;
+    grp.style.opacity = isOn ? '1' : '0.52';
+    if (inp) inp.disabled = !isOn;
+};
+
+const _formatLocalIsoDate = (dt) => {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const _hasAnyTransactionLoggedToday = (now = new Date()) => {
+    try {
+        const todayIso = _formatLocalIsoDate(now);
+        const txs = Array.isArray(financeData?.transactions) ? financeData.transactions : [];
+        return txs.some((t) => {
+            if (!t || t.isDeleted) return false;
+            if (String(t.date || '').slice(0, 10) === todayIso) return true;
+            if (t.createdAt) {
+                const cDt = new Date(t.createdAt);
+                if (!Number.isNaN(cDt.getTime()) && _formatLocalIsoDate(cDt) === todayIso) return true;
+            }
+            return false;
+        });
+    } catch (_) {
+        return false;
+    }
+};
 
 window.ensureLumenNativeNotifChannel = async (lnPlugin = null) => {
     const LN = lnPlugin || window.Capacitor?.Plugins?.LocalNotifications;
@@ -2511,13 +2567,204 @@ window.ensureLumenNativeNotifChannel = async (lnPlugin = null) => {
     }
     await LN.createChannel?.({
         id: LUMEN_NATIVE_CHANNEL_ID,
-        name: 'Recordatorios Financieros',
-        description: 'Alertas locales protegidas de tarjetas, créditos, servicios y CDTs',
+        name: 'Vencimientos y Pagos (Privado)',
+        description: 'Alertas protegidas en pantalla bloqueada de tarjetas, créditos, recurrentes y CDTs',
         importance: 4,
         visibility: 0,
         vibration: true,
         sound: 'lumen_notify.wav'
     }).catch(() => {});
+    await LN.createChannel?.({
+        id: LUMEN_NATIVE_CHANNEL_PUBLIC_ID,
+        name: 'Vencimientos y Pagos (Visible)',
+        description: 'Alertas con detalle visible en pantalla bloqueada y panel',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+        sound: 'lumen_notify.wav'
+    }).catch(() => {});
+    await LN.createChannel?.({
+        id: LUMEN_NATIVE_CHANNEL_DAILY_ID,
+        name: 'Recordatorio Diario',
+        description: 'Aviso diario opcional si no has registrado movimientos en las últimas 24 h',
+        importance: 3,
+        visibility: 0,
+        vibration: true,
+        sound: 'lumen_notify.wav'
+    }).catch(() => {});
+};
+
+const ensureLumenNotifActionTypes = async (lnPlugin = null) => {
+    const LN = lnPlugin || window.Capacitor?.Plugins?.LocalNotifications;
+    if (!LN || typeof LN.registerActionTypes !== 'function' || window._lumenNotifActionTypesDone) return;
+    try {
+        await LN.registerActionTypes({
+            types: [
+                {
+                    id: 'LUMEN_DUE_ACTIONS',
+                    actions: [
+                        { id: 'pay_now', title: 'Registrar pago' },
+                        { id: 'snooze_1d', title: 'Mañana' }
+                    ]
+                },
+                {
+                    id: 'LUMEN_OVERDUE_ACTIONS',
+                    actions: [
+                        { id: 'pay_now', title: 'Revisar ahora' },
+                        { id: 'snooze_1d', title: 'Mañana' }
+                    ]
+                },
+                {
+                    id: 'LUMEN_DAILY_ACTIONS',
+                    actions: [
+                        { id: 'add_expense', title: '+ Registrar gasto' },
+                        { id: 'no_spend_today', title: 'Hoy no gasté' }
+                    ]
+                },
+                {
+                    id: 'LUMEN_CC_CUTOFF_ACTIONS',
+                    actions: [
+                        { id: 'open_cards', title: 'Ver tarjetas' }
+                    ]
+                }
+            ]
+        });
+        window._lumenNotifActionTypesDone = true;
+    } catch (_) {}
+};
+
+let _pendingNotifTapPayload = null;
+let _pendingNotifTapTs = 0;
+
+const executeLumenNotificationRoute = async (payload) => {
+    if (!payload) return;
+    if (window.LumenSecurity?.isVaultLocked?.() || document.body?.classList?.contains('app-locked')) {
+        _pendingNotifTapPayload = payload;
+        _pendingNotifTapTs = Date.now();
+        return;
+    }
+
+    const actionId = String(payload.actionId || 'tap');
+    const extra = payload.extra || {};
+    const route = String(extra.lumenRoute || '');
+    const legacyAct = String(extra.lumenAction || '');
+
+    if (actionId === 'snooze_1d') {
+        const LN = window.Capacitor?.Plugins?.LocalNotifications;
+        if (LN && payload.title) {
+            const nextDt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+            const prefs = typeof getNotificationPrefs === 'function' ? getNotificationPrefs() : {};
+            const [fh, fm] = String(prefs.fireTime || '08:00').split(':').map(Number);
+            if (Number.isFinite(fh) && Number.isFinite(fm)) nextDt.setHours(fh, fm, 0, 0);
+            await window.ensureLumenNativeNotifChannel(LN);
+            await LN.schedule({
+                notifications: [{
+                    id: 7900 + Math.floor(Math.random() * 900),
+                    title: String(payload.title),
+                    body: String(payload.body || 'Recordatorio pospuesto desde tu panel.'),
+                    channelId: String(payload.channelId || LUMEN_NATIVE_CHANNEL_ID),
+                    sound: 'lumen_notify.wav',
+                    iconColor: '#00C49F',
+                    smallIcon: 'ic_stat_lumen',
+                    actionTypeId: 'LUMEN_DUE_ACTIONS',
+                    group: 'lumen_due',
+                    isExactNotification: false,
+                    schedule: { at: nextDt, allowWhileIdle: true },
+                    extra
+                }]
+            }).catch(() => {});
+        }
+        window.showLumenToast?.('Recordatorio pospuesto para mañana', 'info');
+        return;
+    }
+
+    if (actionId === 'no_spend_today') {
+        try {
+            if (!financeData.notificationPrefs) financeData.notificationPrefs = {};
+            financeData.notificationPrefs.dailyNoSpendDate = _formatLocalIsoDate(new Date());
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            await window.syncNativeLocalNotifications?.({ allowPrompt: false });
+            window.showLumenToast?.('¡Excelente! Día sin gastos confirmado', 'success');
+        } catch (_) {}
+        return;
+    }
+
+    if (actionId === 'add_expense' || route === 'add_expense') {
+        if (typeof attemptCloseModals === 'function') attemptCloseModals();
+        if (typeof openOmniModal === 'function') openOmniModal({ type: 'expense' });
+        return;
+    }
+
+    if (legacyAct === 'tax_transition_2027') {
+        window.openTaxYearTransitionModal?.({ fromPush: true });
+        return;
+    }
+
+    if (actionId === 'open_cards' || route === 'cards' || route === 'accounts') {
+        if (typeof attemptCloseModals === 'function') attemptCloseModals();
+        window.switchMainTab?.('accounts');
+        return;
+    }
+
+    if (route === 'subscriptions' || actionId === 'pay_now') {
+        if (typeof window.openSubscriptionsFlow === 'function') {
+            window.openSubscriptionsFlow();
+        } else if (typeof attemptCloseModals === 'function' && attemptCloseModals()) {
+            document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+            if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
+        }
+        return;
+    }
+
+    if (route === 'receivables') {
+        if (typeof window.openReceivablesModal === 'function') {
+            window.openReceivablesModal();
+        } else {
+            window.switchMainTab?.('accounts');
+        }
+        return;
+    }
+
+    if (route === 'cdt') {
+        if (typeof window.openCDTModal === 'function') {
+            window.openCDTModal();
+        } else {
+            window.switchMainTab?.('accounts');
+        }
+        return;
+    }
+
+    if (route === 'notifications') {
+        window.openNotificationsCenter?.();
+    }
+};
+
+window.addEventListener?.('lumen:vault-unlocked', () => {
+    if (!_pendingNotifTapPayload) return;
+    const payload = _pendingNotifTapPayload;
+    const age = Date.now() - _pendingNotifTapTs;
+    _pendingNotifTapPayload = null;
+    _pendingNotifTapTs = 0;
+    if (age <= 90000) {
+        setTimeout(() => executeLumenNotificationRoute(payload), 350);
+    }
+});
+
+const bindNativeNotifActionListenerOnce = (LocalNotifications) => {
+    if (!LocalNotifications || window._lumenNotifActionRouterBound || typeof LocalNotifications.addListener !== 'function') return;
+    window._lumenNotifActionRouterBound = true;
+    window._lumenTaxTrPushTapBound = true;
+    LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
+        const notif = ev?.notification || {};
+        const payload = {
+            actionId: ev?.actionId || 'tap',
+            title: notif.title || '',
+            body: notif.body || '',
+            channelId: notif.channelId || LUMEN_NATIVE_CHANNEL_ID,
+            extra: notif.extra || {}
+        };
+        setTimeout(() => executeLumenNotificationRoute(payload), 260);
+    });
 };
 
 window.syncNativeLocalNotifications = async (opts = {}) => {
@@ -2528,8 +2775,8 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
 
     try {
         const prefs = getNotificationPrefs();
+        bindNativeNotifActionListenerOnce(LocalNotifications);
 
-        // Limpiar notificaciones previas solo con sesión activa; si el usuario apagó el switch maestro, salir en silencio
         const pendingList = await LocalNotifications.getPending().catch(() => ({ notifications: [] }));
         if (pendingList?.notifications?.length > 0) {
             await LocalNotifications.cancel({ notifications: pendingList.notifications });
@@ -2543,6 +2790,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
         if (perm.display !== 'granted') return;
 
         await window.ensureLumenNativeNotifChannel(LocalNotifications);
+        await ensureLumenNotifActionTypes(LocalNotifications);
 
         const [rawH, rawM] = String(prefs.fireTime || '08:00').split(':').map(Number);
         const fireHour = Number.isFinite(rawH) ? Math.max(0, Math.min(23, rawH)) : 8;
@@ -2557,16 +2805,26 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
             return String(customRule).split(',').map(Number).filter(n => !Number.isNaN(n) && n >= 0);
         };
 
-        const hideAmounts = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+        const globalPrivacyOn = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+        const lockPrivacyMode = ['private', 'mask', 'full'].includes(prefs.lockScreenPrivacy) ? prefs.lockScreenPrivacy : 'private';
+        const hideAmounts = globalPrivacyOn || lockPrivacyMode === 'mask';
+        const dueChannelId = (!globalPrivacyOn && lockPrivacyMode === 'full')
+            ? LUMEN_NATIVE_CHANNEL_PUBLIC_ID
+            : LUMEN_NATIVE_CHANNEL_ID;
+
         const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
         const currSnap = computeBalancesUpTo(getMonthId(now));
         const toSchedule = [];
         let notifId = 1001;
+        const overdueItems = [];
 
-        const scheduleSeriesForDueDate = (title, baseBody, dueDateObj, offsetsArr, kind = 'due') => {
+        const scheduleSeriesForDueDate = (title, baseBody, dueDateObj, offsetsArr, kind = 'due', meta = {}) => {
+            const route = meta.route || (kind === 'receivable' ? 'receivables' : 'subscriptions');
+            const actionTypeId = meta.actionTypeId || (kind === 'cutoff' ? 'LUMEN_CC_CUTOFF_ACTIONS' : 'LUMEN_DUE_ACTIONS');
             offsetsArr.forEach(daysBefore => {
                 const fireDate = new Date(dueDateObj.getFullYear(), dueDateObj.getMonth(), dueDateObj.getDate() - daysBefore, fireHour, fireMin, 0);
-                if (fireDate <= now || toSchedule.length >= 60) return;
+                if (fireDate <= now || toSchedule.length >= 52) return;
                 let whenPrefix;
                 if (kind === 'income') {
                     whenPrefix = daysBefore === 0
@@ -2576,6 +2834,10 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     whenPrefix = daysBefore === 0
                         ? '¡Cobro hoy!'
                         : (daysBefore === 1 ? 'Cobro mañana.' : `Cobro en ${daysBefore} días.`);
+                } else if (kind === 'cutoff') {
+                    whenPrefix = daysBefore === 0
+                        ? 'Corte hoy.'
+                        : (daysBefore === 1 ? 'Corta mañana.' : `Corta en ${daysBefore} días.`);
                 } else {
                     whenPrefix = daysBefore === 0
                         ? '¡Vence hoy!'
@@ -2585,52 +2847,86 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     id: notifId++,
                     title,
                     body: `${whenPrefix} ${baseBody}`,
-                    channelId: LUMEN_NATIVE_CHANNEL_ID,
+                    channelId: dueChannelId,
                     sound: 'lumen_notify.wav',
                     iconColor: '#00C49F',
+                    smallIcon: 'ic_stat_lumen',
+                    actionTypeId,
+                    group: 'lumen_due',
+                    summaryText: 'Compromisos financieros',
                     isExactNotification: false,
                     schedule: { at: fireDate, allowWhileIdle: true },
-                    smallIcon: 'ic_stat_lumen'
+                    extra: { lumenRoute: route, accountId: meta.accountId || '' }
                 });
             });
         };
 
-        // A. Tarjetas de Crédito y Préstamos NO descontados por nómina
-        /* === AUDIT R90: INFORMAL LOAN NOTIFICATIONS === */
+        // A. Préstamos informales con fecha límite (corregido: usa scheduleSeriesForDueDate)
         (financeData.customAccounts || []).filter(a => a.category === 'debt' && (a.isInformalLoan || String(a.id || '').startsWith('InformalDebt_')) && a.informalDueDate).forEach(acc => {
             const bal = round2(currSnap.bals[acc.id] || 0);
-            if (bal <= 0.01 || !/^\d{4}-\d{2}-\d{2}$/.test(String(acc.informalDueDate))) return;
+            if (bal <= 0.01 || !/^d{4}-d{2}-d{2}$/.test(String(acc.informalDueDate))) return;
             const [iy, im, id] = String(acc.informalDueDate).split('-').map(Number);
             if (!iy || !im || !id) return;
             const dueDate = new Date(iy, im - 1, id, 12, 0, 0);
+            const cleanName = stripLeadingEmoji(acc.name);
+            if (dueDate < todayStart) {
+                overdueItems.push(cleanName);
+                return;
+            }
             const offsets = resolveItemOffsets(acc.notifRule);
             if (offsets.length === 0) return;
-            const cleanName = stripLeadingEmoji(acc.name);
-            const amtText = hideAmounts ? 'saldo pendiente' : formatMoney(bal);
-            scheduleMultiDayItem(dueDate, offsets, `Recordatorio ${cleanName}`, `Acuerdo sin intereses por ${amtText}.`);
+            const amtText = hideAmounts ? 'revisa el detalle en Lumen' : formatMoney(bal);
+            scheduleSeriesForDueDate(`Recordatorio ${cleanName}`, `Acuerdo sin intereses: ${amtText}.`, dueDate, offsets, 'due', { route: 'receivables', accountId: acc.id });
         });
-        (financeData.customAccounts || []).filter(a => (a.category === 'credit_card' || (a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_'))) && a.paymentDay).forEach(acc => {
-            const bal = round2(currSnap.bals[acc.id] || 0);
-            const nextDue = typeof getNextUnpaidLiabilityCycle === 'function'
-                ? getNextUnpaidLiabilityCycle(acc, bal, now, 0)
-                : null;
-            if (!nextDue || nextDue.amount <= 0) return;
 
-            const offsets = resolveItemOffsets(acc.notifRule);
-            if (offsets.length === 0) return;
-
-            const cleanName = stripLeadingEmoji(acc.name);
+        // A2. Tarjetas de Crédito (fecha límite de pago + fecha de corte opcional) y Préstamos NO descontados por nómina
+        (financeData.customAccounts || []).filter(a => (a.category === 'credit_card' || (a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_')))).forEach(acc => {
             const isCard = acc.category === 'credit_card';
-            const titleLabel = isCard
-                ? (/^(tc\b|tarjeta\b)/i.test(cleanName) ? `Pago ${cleanName}` : `Pago Tarjeta ${cleanName}`)
-                : `Cuota ${cleanName}`;
-            const amtText = hideAmounts
-                ? 'Revisa el detalle en Lumen.'
-                : `${isCard ? 'Pago mín. estimado' : 'Cuota'}: ${formatMoney(nextDue.amount)} (día ${nextDue.dueDate.getDate()}).`;
-            scheduleSeriesForDueDate(titleLabel, amtText, nextDue.dueDate, offsets);
+            const cleanName = stripLeadingEmoji(acc.name);
+            const bal = round2(currSnap.bals[acc.id] || 0);
+
+            if (acc.paymentDay && (!isCard || prefs.ccPaymentReminder !== false)) {
+                const nextDue = typeof getNextUnpaidLiabilityCycle === 'function'
+                    ? getNextUnpaidLiabilityCycle(acc, bal, now, 3)
+                    : null;
+                if (nextDue && nextDue.amount > 0) {
+                    if (typeof nextDue.diffDays === 'number' && nextDue.diffDays < 0) {
+                        overdueItems.push(cleanName);
+                    }
+                    const offsets = resolveItemOffsets(acc.notifRule);
+                    if (offsets.length > 0) {
+                        const titleLabel = isCard
+                            ? (/^(tc|tarjeta)/i.test(cleanName) ? `Pago ${cleanName}` : `Pago Tarjeta ${cleanName}`)
+                            : `Cuota ${cleanName}`;
+                        const amtText = hideAmounts
+                            ? 'Revisa el detalle en Lumen.'
+                            : `${isCard ? 'Pago mín. estimado' : 'Cuota'}: ${formatMoney(nextDue.amount)} (día ${nextDue.dueDate.getDate()}).`;
+                        scheduleSeriesForDueDate(titleLabel, amtText, nextDue.dueDate, offsets, 'due', { route: 'cards', accountId: acc.id });
+                    }
+                }
+            }
+
+            const cutDay = Number(acc.cutoffDay || acc.cutDay || acc.closingDay || 0);
+            if (isCard && prefs.ccCutoffReminder === true && cutDay >= 1 && cutDay <= 31 && acc.notifRule !== 'off') {
+                const clampDay = (y, m, d) => Math.min(d, new Date(y, m + 1, 0).getDate());
+                let cutDt = new Date(now.getFullYear(), now.getMonth(), clampDay(now.getFullYear(), now.getMonth(), cutDay), fireHour, fireMin, 0);
+                if (cutDt <= now) {
+                    const nm = now.getMonth() + 1;
+                    cutDt = new Date(now.getFullYear(), nm, clampDay(now.getFullYear(), nm, cutDay), fireHour, fireMin, 0);
+                }
+                const titleCut = /^(tc|tarjeta)/i.test(cleanName) ? `Corte ${cleanName}` : `Corte Tarjeta ${cleanName}`;
+                scheduleSeriesForDueDate(
+                    titleCut,
+                    'Cierra tu extracto: buen momento para revisar compras y planear el siguiente ciclo.',
+                    cutDt,
+                    [1, 0],
+                    'cutoff',
+                    { route: 'cards', accountId: acc.id, actionTypeId: 'LUMEN_CC_CUTOFF_ACTIONS' }
+                );
+            }
         });
 
-        // B. Pagos recurrentes / Servicios públicos activos (con pregunta amigable en registro automático)
+        // B. Pagos recurrentes / Servicios públicos activos
         (financeData.subscriptions || []).filter(s => s.status === 'active' && !s.isPatrimonialOnly && s.nextBillingDate).forEach(sub => {
             if (typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) return;
             const [y, m, d] = sub.nextBillingDate.split('-').map(Number);
@@ -2639,12 +2935,17 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
             const dueMId = getMonthId(dueDt);
             const currMId = getMonthId(now);
             if (sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && (isRecurringPaidInMonth(sub, dueMId) || (sub.nextBillingDate.startsWith(currMId) && isRecurringPaidInMonth(sub, currMId)))) return;
+
+            const cleanSubName = stripLeadingEmoji(sub.name);
+            const isIncSub = sub.type === 'income';
+            if (!isIncSub && dueDt < todayStart) {
+                overdueItems.push(cleanSubName);
+            }
+
             const offsets = resolveItemOffsets(sub.notifRule);
             if (offsets.length === 0 && !sub.autoPay) return;
             if (sub.notifRule === 'off') return;
 
-            const cleanSubName = stripLeadingEmoji(sub.name);
-            const isIncSub = sub.type === 'income';
             const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
             const prefix = isIncSub ? 'Ingreso' : 'Pago fijo';
             const notifKind = isIncSub ? 'income' : 'due';
@@ -2653,11 +2954,11 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                 const priorOffsets = offsets.filter(n => n > 0);
                 if (priorOffsets.length > 0) {
                     const amtText = hideAmounts ? 'Registro automático activado.' : `Programado por ${formatMoney(amtCop)} (automático).`;
-                    scheduleSeriesForDueDate(`${prefix}: ${cleanSubName}`, amtText, dueDt, priorOffsets, notifKind);
+                    scheduleSeriesForDueDate(`${prefix}: ${cleanSubName}`, amtText, dueDt, priorOffsets, notifKind, { route: 'subscriptions' });
                 }
 
                 const dueFireDate = new Date(dueDt.getFullYear(), dueDt.getMonth(), dueDt.getDate(), fireHour, fireMin, 0);
-                if (dueFireDate > now && toSchedule.length < 60) {
+                if (dueFireDate > now && toSchedule.length < 52) {
                     const autoTitle = isIncSub
                         ? `¿Ya recibiste ${cleanSubName}?`
                         : `¿Ya pagaste ${cleanSubName}?`;
@@ -2672,19 +2973,23 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                         id: notifId++,
                         title: autoTitle,
                         body: autoBody,
-                        channelId: LUMEN_NATIVE_CHANNEL_ID,
+                        channelId: dueChannelId,
                         sound: 'lumen_notify.wav',
                         iconColor: '#00C49F',
+                        smallIcon: 'ic_stat_lumen',
+                        actionTypeId: 'LUMEN_DUE_ACTIONS',
+                        group: 'lumen_due',
+                        summaryText: 'Compromisos financieros',
                         isExactNotification: false,
                         schedule: { at: dueFireDate, allowWhileIdle: true },
-                        smallIcon: 'ic_stat_lumen'
+                        extra: { lumenRoute: 'subscriptions' }
                     });
                 }
             } else {
                 const amtText = hideAmounts
                     ? (isIncSub ? 'Ingreso programado.' : 'Movimiento programado.')
                     : `Valor: ${formatMoney(amtCop)}.`;
-                scheduleSeriesForDueDate(`${prefix}: ${cleanSubName}`, amtText, dueDt, offsets, notifKind);
+                scheduleSeriesForDueDate(`${prefix}: ${cleanSubName}`, amtText, dueDt, offsets, notifKind, { route: 'subscriptions' });
             }
         });
 
@@ -2697,7 +3002,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     const st = evaluateAccountMgmtFeeCycle(acc, mId, currSnap, now);
                     if (!st.enabled || st.status !== 'pending' || !st.dueDate) return;
                     const amtText = hideAmounts ? 'Revisa el detalle en Lumen.' : `Valor: ${formatMoney(st.amount)}.`;
-                    scheduleSeriesForDueDate(`Cuota de manejo: ${stripLeadingEmoji(acc.name)}`, amtText, st.dueDate, [2, 0]);
+                    scheduleSeriesForDueDate(`Cuota de manejo: ${stripLeadingEmoji(acc.name)}`, amtText, st.dueDate, [2, 0], 'due', { route: 'accounts', accountId: acc.id });
                 });
             });
         }
@@ -2710,7 +3015,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                     const [vy, vm, vd] = t.status.fechaVencimiento.split('-').map(Number);
                     const matDate = new Date(vy, vm - 1, vd);
                     const amtText = hideAmounts ? 'Tu título cumple su plazo.' : `Recibes neto: ${formatMoney(t.status.proyeccionTotal.totalAcumulado)}.`;
-                    scheduleSeriesForDueDate(`Vencimiento ${t.tipo} ${t.entidad}`, amtText, matDate, [3, 0]);
+                    scheduleSeriesForDueDate(`Vencimiento ${t.tipo} ${t.entidad}`, amtText, matDate, [3, 0], 'income', { route: 'cdt' });
                 }
             });
         }
@@ -2725,7 +3030,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                 const dueDt = new Date(cy, cm - 1, cd);
                 const offsets = resolveItemOffsets(item.acc?.notifRule);
                 if (offsets.length === 0) return;
-                let shortOrigin = String(item.originSubtitle || '').replace(/\s*•\s*/g, ' · ');
+                let shortOrigin = String(item.originSubtitle || '').replace(/s*•s*/g, ' · ');
                 if (item.bridgeInfo?.hasActiveBridge) {
                     const bridgeLabel = item.bridgeInfo.primaryLiabilityCategory === 'credit_card'
                         ? 'Tarjeta prestada'
@@ -2736,167 +3041,119 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                 const amtText = hideAmounts
                     ? 'Tienes una cuenta por cobrar acordada.'
                     : `Saldo: ${formatMoney(item.balance)}${originSuffix}.`;
-                scheduleSeriesForDueDate(`Cobro a favor: ${item.name}`, amtText, dueDt, offsets, 'receivable');
+                scheduleSeriesForDueDate(`Cobro a favor: ${item.name}`, amtText, dueDt, offsets, 'receivable', { route: 'receivables' });
             });
         }
 
-        // E. Notificación Push Local para confirmar cambio de año tributario 2027 (Ley de Rescate Económico)
-                         try {
-                             const activeTaxYr = Number((typeof getTaxParams === 'function' ? getTaxParams()?.year : 2026) || 2026);
-                             const trSt = JSON.parse(localStorage.getItem('lumen_tax_transition_2027_v1') || 'null');
-                             if (activeTaxYr < 2027 && trSt?.status !== 'confirmed' && trSt?.status !== 'keep2026' && toSchedule.length < 60) {
-                                 let fireTrDate = null;
-                                 if (trSt?.status === 'snoozed' && /^\d{4}-\d{2}-\d{2}$/.test(String(trSt.snoozeUntilIso || ''))) {
-                                     const [sy, sm, sd] = trSt.snoozeUntilIso.split('-').map(Number);
-                                     const cand = new Date(sy, sm - 1, sd, fireHour, fireMin, 0);
-                                     if (cand > now) fireTrDate = cand;
-                                 } else {
-                                     const jan1 = new Date(2027, 0, 1, fireHour, fireMin, 0);
-                                     if (jan1 > now) fireTrDate = jan1;
-                                 }
-                                 if (fireTrDate) {
-                                     toSchedule.push({
-                                         id: 8927,
-                                         title: 'Cambio de año tributario 2027 · Lumen',
-                                         body: 'Confirma cuándo activar en Lumen la UVT, el SMMLV y las reglas de nómina 2027 (Ley de Rescate).',
-                                         channelId: LUMEN_NATIVE_CHANNEL_ID,
-                                         sound: 'lumen_notify.wav',
-                                         iconColor: '#00C49F',
-                                         isExactNotification: false,
-                                         schedule: { at: fireTrDate, allowWhileIdle: true },
-                                         smallIcon: 'ic_stat_lumen',
-                                         extra: { lumenAction: 'tax_transition_2027' }
-                                     });
-                                 }
-                             }
-                             if (!window._lumenTaxTrPushTapBound && typeof LocalNotifications.addListener === 'function') {
-                                 window._lumenTaxTrPushTapBound = true;
-                                 LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
-                                     const act = ev?.notification?.extra?.lumenAction;
-                                     if (act === 'tax_transition_2027') {
-                                         const tryOpen = () => {
-                                             if (!window.LumenSecurity?.isVaultLocked?.() && !document.body?.classList?.contains('app-locked')) {
-                                                 window.openTaxYearTransitionModal?.({ fromPush: true });
-                                             } else {
-                                                 setTimeout(tryOpen, 900);
-                                             }
-                                         };
-                                         setTimeout(tryOpen, 500);
-                                     }
-                                 });
-                             }
-                         } catch (_) {}
+        // D2. Resumen consolidado de obligaciones vencidas (1 sola alerta limpia para evitar spam)
+        if (prefs.overdueEnabled !== false && overdueItems.length > 0 && toSchedule.length < 56) {
+            const uniqOverdue = Array.from(new Set(overdueItems));
+            let overdueFire = new Date(now.getFullYear(), now.getMonth(), now.getDate(), fireHour, fireMin, 0);
+            if (overdueFire <= now) {
+                overdueFire = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, fireHour, fireMin, 0);
+            }
+            const previewNames = uniqOverdue.slice(0, 2).join(', ') + (uniqOverdue.length > 2 ? ` y ${uniqOverdue.length - 2} más` : '');
+            toSchedule.push({
+                id: 7050,
+                title: uniqOverdue.length === 1 ? '1 obligación vencida · Lumen' : `${uniqOverdue.length} obligaciones vencidas · Lumen`,
+                body: `Pendiente por registrar: ${previewNames}.`,
+                channelId: dueChannelId,
+                sound: 'lumen_notify.wav',
+                iconColor: '#00C49F',
+                smallIcon: 'ic_stat_lumen',
+                actionTypeId: 'LUMEN_OVERDUE_ACTIONS',
+                group: 'lumen_due',
+                summaryText: 'Compromisos financieros',
+                isExactNotification: false,
+                schedule: { at: overdueFire, allowWhileIdle: true },
+                extra: { lumenRoute: 'subscriptions' }
+            });
+        }
 
-                         if (toSchedule.length > 0) {
-                             await LocalNotifications.schedule({ notifications: toSchedule });
-                         }
+        // D3. Recordatorio diario inteligente (anti-spam 24 h: si hoy ya registró o marcó "Hoy no gasté", empieza mañana)
+        if (prefs.dailyReminderEnabled === true) {
+            const [dH, dM] = String(prefs.dailyReminderTime || '19:30').split(':').map(Number);
+            const dailyHour = Number.isFinite(dH) ? Math.max(0, Math.min(23, dH)) : 19;
+            const dailyMin = Number.isFinite(dM) ? Math.max(0, Math.min(59, dM)) : 30;
+            const todayIso = _formatLocalIsoDate(now);
+            const skipToday = _hasAnyTransactionLoggedToday(now) || prefs.dailyNoSpendDate === todayIso;
+            const startDayOffset = skipToday ? 1 : 0;
+
+            for (let off = startDayOffset; off < startDayOffset + 7; off++) {
+                if (toSchedule.length >= 60) break;
+                const dailyFire = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off, dailyHour, dailyMin, 0);
+                if (dailyFire <= now) continue;
+                toSchedule.push({
+                    id: 7101 + off,
+                    title: '¿Registraste tus movimientos hoy?',
+                    body: 'Anota tus gastos en 10 segundos o marca «Hoy no gasté» desde el panel.',
+                    channelId: LUMEN_NATIVE_CHANNEL_DAILY_ID,
+                    sound: 'lumen_notify.wav',
+                    iconColor: '#00C49F',
+                    smallIcon: 'ic_stat_lumen',
+                    actionTypeId: 'LUMEN_DAILY_ACTIONS',
+                    group: 'lumen_daily',
+                    isExactNotification: false,
+                    schedule: { at: dailyFire, allowWhileIdle: true },
+                    extra: { lumenRoute: 'add_expense' }
+                });
+            }
+        }
+
+        // E. Notificación Push Local para confirmar cambio de año tributario 2027 (Ley de Rescate Económico)
+        try {
+            const activeTaxYr = Number((typeof getTaxParams === 'function' ? getTaxParams()?.year : 2026) || 2026);
+            const trSt = JSON.parse(localStorage.getItem('lumen_tax_transition_2027_v1') || 'null');
+            if (activeTaxYr < 2027 && trSt?.status !== 'confirmed' && trSt?.status !== 'keep2026' && toSchedule.length < 62) {
+                let fireTrDate = null;
+                if (trSt?.status === 'snoozed' && /^d{4}-d{2}-d{2}$/.test(String(trSt.snoozeUntilIso || ''))) {
+                    const [sy, sm, sd] = trSt.snoozeUntilIso.split('-').map(Number);
+                    const cand = new Date(sy, sm - 1, sd, fireHour, fireMin, 0);
+                    if (cand > now) fireTrDate = cand;
+                } else {
+                    const jan1 = new Date(2027, 0, 1, fireHour, fireMin, 0);
+                    if (jan1 > now) fireTrDate = jan1;
+                }
+                if (fireTrDate) {
+                    toSchedule.push({
+                        id: 8927,
+                        title: 'Cambio de año tributario 2027 · Lumen',
+                        body: 'Confirma cuándo activar en Lumen la UVT, el SMMLV y las reglas de nómina 2027 (Ley de Rescate).',
+                        channelId: dueChannelId,
+                        sound: 'lumen_notify.wav',
+                        iconColor: '#00C49F',
+                        isExactNotification: false,
+                        schedule: { at: fireTrDate, allowWhileIdle: true },
+                        smallIcon: 'ic_stat_lumen',
+                        extra: { lumenAction: 'tax_transition_2027' }
+                    });
+                }
+            }
+        } catch (_) {}
+
+        if (toSchedule.length > 0) {
+            await LocalNotifications.schedule({ notifications: toSchedule });
+        }
     } catch (err) {
         console.warn('No se pudieron programar notificaciones locales:', err);
     }
 };
 
-// --- MOTOR ACÚSTICO SINTETIZADO LUMEN (UNIVERSAL iOS PWA / WEB / ANDROID, 0 KB, 100% OFFLINE) ---
-let _lumenAudioCtx = null;
-
-const _hasValidAudioUserGesture = () => (
-        !navigator.userActivation || Boolean(navigator.userActivation.isActive)
-    );
-
-    const ensureUnlockedAudioCtx = () => {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        if (!_lumenAudioCtx || _lumenAudioCtx.state === 'closed') {
-            if (!_hasValidAudioUserGesture()) return null;
-            _lumenAudioCtx = new AudioCtx();
-        }
-        // Cubre tanto 'suspended' (Android/Web) como 'interrupted' (exclusivo de iOS PWA al minimizar)
-        if (_lumenAudioCtx.state !== 'running') {
-            if (!_hasValidAudioUserGesture()) return null;
-            return _lumenAudioCtx.resume().then(() => _lumenAudioCtx).catch(() => _lumenAudioCtx);
-        }
-        return Promise.resolve(_lumenAudioCtx);
-    };
-
-    // Despertar silencioso únicamente tras gesto con activación válida (cero advertencias Autoplay)
-    const _audioUnlockEvents = ['click', 'touchend', 'keydown'];
-    const _removeAudioUnlockListeners = () => {
-        _audioUnlockEvents.forEach((evtName) => {
-            document.removeEventListener(evtName, _unlockIosWebAudioOnce, true);
-        });
-    };
-    function _unlockIosWebAudioOnce() {
-        try {
-            if (!_hasValidAudioUserGesture()) return;
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) {
-                _removeAudioUnlockListeners();
-                return;
-            }
-            if (!_lumenAudioCtx || _lumenAudioCtx.state === 'closed') {
-                _lumenAudioCtx = new AudioCtx();
-            }
-            const finalizeUnlock = () => {
-                try {
-                    if (!_lumenAudioCtx || _lumenAudioCtx.state !== 'running') return;
-                    const buf = _lumenAudioCtx.createBuffer(1, 1, 22050);
-                    const src = _lumenAudioCtx.createBufferSource();
-                    src.buffer = buf;
-                    src.connect(_lumenAudioCtx.destination);
-                    src.start(0);
-                    _removeAudioUnlockListeners();
-                } catch (_) {}
-            };
-            if (_lumenAudioCtx.state === 'running') {
-                finalizeUnlock();
-            } else {
-                _lumenAudioCtx.resume().then(finalizeUnlock).catch(() => {});
-            }
-        } catch (_) {}
+document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'notif-daily-enabled') {
+        window.syncDailyReminderTimeUI?.();
     }
-    _audioUnlockEvents.forEach((evtName) => {
-        document.addEventListener(evtName, _unlockIosWebAudioOnce, { capture: true, passive: true });
-    });
-
-window.playLumenTxSound = (txType = 'expense', forcePlay = false) => {
-    try {
-        if (!forcePlay && financeData?.preferences?.txSoundEnabled === false) return;
-        const p = ensureUnlockedAudioCtx();
-        if (!p) return;
-        p.then((ctx) => {
-            if (!ctx || ctx.state !== 'running') return;
-            const now = ctx.currentTime + 0.005;
-            const playTone = (freq, startOffset, duration, wave = 'sine', peakGain = 0.12) => {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = wave;
-                osc.frequency.setValueAtTime(freq, now + startOffset);
-                gain.gain.setValueAtTime(0.0001, now + startOffset);
-                gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.014);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now + startOffset);
-                osc.stop(now + startOffset + duration + 0.015);
-            };
-
-            if (txType === 'income') {
-                playTone(587.33, 0.00, 0.13, 'triangle', 0.13); // Re5
-                playTone(880.00, 0.075, 0.20, 'sine', 0.14);    // La5 (ascendente luminoso)
-            } else if (txType === 'transfer') {
-                playTone(523.25, 0.00, 0.11, 'sine', 0.11);     // Do5
-                playTone(659.25, 0.065, 0.15, 'triangle', 0.11);// Mi5 (paso fluido)
-            } else {
-                playTone(523.25, 0.00, 0.085, 'triangle', 0.11);// Do5
-                playTone(392.00, 0.055, 0.12, 'sine', 0.10);    // Sol4 (pulso sobrio)
-            }
-        });
-    } catch (_) {}
-};
+});
 
 document.addEventListener('click', (e) => {
     const chip = e.target.closest('#notif-multi-days-chips [data-nday]');
     if (chip) {
         chip.classList.toggle('active');
+        return;
+    }
+    const lockPrivBtn = e.target.closest('#notif-lock-privacy-switch [data-lock-priv]');
+    if (lockPrivBtn) {
+        window.syncNotifLockPrivacyUI?.(lockPrivBtn.getAttribute('data-lock-priv') || 'private');
         return;
     }
     const testNotifBtn = e.target.closest('#btn-test-native-notif');
@@ -2944,22 +3201,32 @@ document.addEventListener('click', (e) => {
                 return;
             }
 
-            const hideAmounts = localStorage.getItem('myFinancesPrivacyMode') === 'true';
-            await LN.schedule({
-                notifications: [{
-                    id: 9991,
-                    title: 'Aviso de prueba · Lumen',
-                    body: hideAmounts
-                        ? 'Notificación activa con Modo Privacidad protegido.'
-                        : 'Sonido e ícono de Lumen verificados en tu teléfono.',
-                    channelId: LUMEN_NATIVE_CHANNEL_ID,
-                    sound: 'lumen_notify.wav',
-                    iconColor: '#00C49F',
-                    isExactNotification: false,
-                    schedule: { at: new Date(Date.now() + 3500), allowWhileIdle: true },
-                    smallIcon: 'ic_stat_lumen'
-                }]
-            });
+            await ensureLumenNotifActionTypes(LN);
+        bindNativeNotifActionListenerOnce(LN);
+        const selPrivMode = document.getElementById('notif-lock-privacy')?.value || (typeof getNotificationPrefs === 'function' ? getNotificationPrefs().lockScreenPrivacy : 'private');
+        const globalPriv = localStorage.getItem('myFinancesPrivacyMode') === 'true';
+        const hideAmounts = globalPriv || selPrivMode === 'mask';
+        const testChannelId = (!globalPriv && selPrivMode === 'full') ? LUMEN_NATIVE_CHANNEL_PUBLIC_ID : LUMEN_NATIVE_CHANNEL_ID;
+        await LN.schedule({
+            notifications: [{
+                id: 9991,
+                title: 'Aviso de prueba · Lumen',
+                body: hideAmounts
+                    ? 'Notificación protegida sin montos (****). Despliega para ver acciones rápidas.'
+                    : (selPrivMode === 'private'
+                        ? 'Protegida en pantalla bloqueada. Despliega el panel para probar las acciones rápidas.'
+                        : 'Detalle completo, sonido e ícono verificados. Despliega para probar las acciones rápidas.'),
+                channelId: testChannelId,
+                sound: 'lumen_notify.wav',
+                iconColor: '#00C49F',
+                actionTypeId: 'LUMEN_DUE_ACTIONS',
+                group: 'lumen_due',
+                isExactNotification: false,
+                schedule: { at: new Date(Date.now() + 3500), allowWhileIdle: true },
+                smallIcon: 'ic_stat_lumen',
+                extra: { lumenRoute: 'notifications' }
+            }]
+        });
 
             if (diag) {
                 if (diag.dndActive) {
@@ -4864,6 +5131,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             modalEl.innerHTML = `
                 <div class="modal-content sim-modal-shell" style="max-width:470px;">
                     <div class="sim-sheet-head">
+                        <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                         <div class="sim-sheet-head-copy">
                             <h3>Captura r\u00e1pida m\u00f3vil</h3>
                             <small id="eqc-modal-subtitle">100% local \u00b7 Sin nube ni servidores</small>
@@ -4892,7 +5160,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                         <span class="rules-example-num">1</span>
                                         <div>
                                             <strong>Llega una compra o alerta local</strong>
-                                            <small>Desde Apple Pay / Atajos en iPhone o Compartir / Rutinas en Android entra el texto: <i>\u00abCompra por $ 36.400 en D1 con Nu\u00bb</i>.</small>
+                                            <small id="eqc-guide-step1-desc">Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.</small>
                                         </div>
                                     </div>
                                     <div class="rules-example-step">
@@ -5040,8 +5308,8 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                 <h4>Compartir comprobantes y Rutinas</h4>
                             </div>
                             <ol class="eqc-steps">
-                                <li><b>Compartir directo:</b> en cualquier mensaje o comprobante de <b>Nequi, Bancolombia, DaviPlata o Nu</b>, toca <b>Compartir \u2192 Lumen</b>.</li>
-                                <li><b>Rutinas (Modos y Rutinas / Tasker):</b> dispara este enlace profundo local sin usar internet:</li>
+                                <li><b>Compartir directo:</b> en cualquier mensaje o comprobante de tu banco o billetera digital, toca <b>Compartir \u2192 Lumen</b>.</li>
+                                <li><b>Rutinas y automatizaciones del tel\u00e9fono:</b> dispara este enlace profundo local sin usar internet:</li>
                             </ol>
                             <div class="eqc-code-box" id="eqc-and-url-code"></div>
                             <div class="eqc-btn-row">
@@ -5183,9 +5451,9 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                 document.getElementById('profile-modal')?.classList.add('hidden');
                 if (isInboxMode) window.switchMainTab?.('home');
                 const samplePayloads = {
-                    pay: { source: 'apple_pay', type: 'expense', currency: 'COP', amount: 27000, merchant: 'Juan Valdez', card: 'Nu Apple Pay' },
-                    sms: { source: 'ios_sms', rawText: 'Banco: Compra aprobada por $ 36.400 en D1 CHAPINERO con tarjeta Nu.' },
-                    mail: { source: 'ios_mail', rawText: 'Alerta bancaria: Pagaste $ 68.900 en FARMATODO con tu tarjeta Bancolombia.' }
+                    pay: { source: 'apple_pay', type: 'expense', currency: 'COP', amount: 27000, merchant: 'Cafeter\u00eda Central', card: 'Tarjeta Digital' },
+                    sms: { source: 'ios_sms', rawText: 'Banco: Compra aprobada por $ 36.400 en Supermercado Central CHAPINERO con Tarjeta Digital.' },
+                    mail: { source: 'ios_mail', rawText: 'Alerta bancaria: Pagaste $ 68.900 en FARMATODO con tu tarjeta Banco Central.' }
                 };
                 const basePayload = samplePayloads[kind] || samplePayloads.pay;
                 enqueueExternalDraft({ ...basePayload, queueOnly: isInboxMode }, { queueOnly: isInboxMode, bypassSourceFilter: true });
@@ -5200,13 +5468,13 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             modalEl.querySelector('#btn-eqc-test-and')?.addEventListener('click', () => {
                 closeEqc();
                 document.getElementById('profile-modal')?.classList.add('hidden');
-                enqueueExternalDraft({ source: 'android_share', rawText: 'Bancolombia le informa Compra por $ 48.500 en EXITO COLOMBIA con su tarjeta.' }, { bypassSourceFilter: true });
+                enqueueExternalDraft({ source: 'android_share', rawText: 'Tu banco informa Compra por $ 48.500 en SUPERMERCADO CENTRAL con su tarjeta.' }, { bypassSourceFilter: true });
             });
             modalEl.querySelector('#btn-eqc-test-inbox')?.addEventListener('click', () => {
                 closeEqc();
                 document.getElementById('profile-modal')?.classList.add('hidden');
                 window.switchMainTab?.('home');
-                enqueueExternalDraft({ source: 'android_share', rawText: 'Nequi: Pagaste $ 24.900 en JUAN VALDEZ el 27/12/2026.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
+                enqueueExternalDraft({ source: 'android_share', rawText: 'Billetera Digital: Pagaste $ 24.900 en Cafeter\u00eda Central el 27/12/2026.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
             });
 
             modalEl.querySelector('#eqc-aliases-list')?.addEventListener('click', (ev) => {
@@ -5310,6 +5578,13 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             const iosCard = modalEl.querySelector('#eqc-card-ios');
             const andCard = modalEl.querySelector('#eqc-card-android');
             const subEl = modalEl.querySelector('#eqc-modal-subtitle');
+            const activePlat = plat === 'desktop' ? (desktopTab === 'ios' ? 'ios' : 'android') : plat;
+            const step1El = modalEl.querySelector('#eqc-guide-step1-desc');
+            if (step1El) {
+                step1El.innerHTML = activePlat === 'ios'
+                    ? 'Desde <b>Apple Pay</b> o tus <b>Atajos</b> locales (SMS / Correo) entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.'
+                    : 'Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.';
+            }
             const badgeEl = modalEl.querySelector('#eqc-ios-plat-badge');
 
             if (badgeEl) {
@@ -5552,31 +5827,32 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             : '';
 
         modalEl.innerHTML = `
-            <div class="modal-content sim-modal-shell" style="max-width:460px;">
-                <div class="sim-sheet-head">
-                    <div class="sim-sheet-head-copy">
-                        <h3>Widgets en pantalla de inicio</h3>
-                        <small>4 widgets nativos privados · almacenamiento local</small>
-                    </div>
-                    <button type="button" id="close-android-widgets-showcase" class="sim-close-x" aria-label="Cerrar">✕</button>
+        <div class="modal-content sim-modal-shell aw-modal-shell">
+            <div class="sim-sheet-head">
+                <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                <div class="sim-sheet-head-copy">
+                    <h3>Widgets en pantalla de inicio</h3>
+                    <small>4 widgets nativos privados · almacenamiento local</small>
                 </div>
-                <div style="padding:2px 2px 6px 2px;">
-                    ${desktopBanner}
-                    <div class="aw-grid">${cardsHtml}</div>
-                    <div class="aw-steps-box">
-                        <strong>Cómo agregarlos en tu teléfono Android</strong>
-                        <ol>
-                            <li>Mantén presionado un espacio libre en la pantalla de inicio.</li>
-                            <li>Toca <b>Widgets</b> y busca <b>Lumen</b> en la lista.</li>
-                            <li>Arrastra el widget que prefieras y usa el ícono de ojo si deseas ocultar tus cifras.</li>
-                        </ol>
-                    </div>
-                    <div class="aw-privacy-note">
-                        Los widgets operan en espacio privado del dispositivo (<code>MODE_PRIVATE</code>), nunca suben datos a la nube y respetan tu Modo Privacidad.
-                    </div>
+                <button type="button" id="close-android-widgets-showcase" class="sim-close-x" aria-label="Cerrar">✕</button>
+            </div>
+            <div class="sim-sheet-body aw-sheet-body">
+                ${desktopBanner}
+                <div class="aw-grid">${cardsHtml}</div>
+                <div class="aw-steps-box">
+                    <strong>Cómo agregarlos en tu teléfono Android</strong>
+                    <ol>
+                        <li>Mantén presionado un espacio libre en la pantalla de inicio.</li>
+                        <li>Toca <b>Widgets</b> y busca <b>Lumen</b> en la lista.</li>
+                        <li>Arrastra el widget que prefieras y usa el ícono de ojo si deseas ocultar tus cifras.</li>
+                    </ol>
+                </div>
+                <div class="aw-privacy-note">
+                    Los widgets operan en espacio privado de tu dispositivo, nunca suben datos a la nube y respetan tu Modo Privacidad.
                 </div>
             </div>
-        `;
+        </div>
+    `;
 
         modalEl.querySelector('#close-android-widgets-showcase')?.addEventListener('click', () => {
             modalEl.classList.add('hidden');
@@ -5627,16 +5903,25 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             if (!st || !st.enabled) return 0;
             const res = await plugin.consumeEncryptedQueue();
             const drafts = Array.isArray(res?.drafts) ? res.drafts : [];
-            let ingested = 0;
-            drafts.forEach((it) => {
-                if (!it || !it.rawText) return;
-                const ok = window.LumenExternalCapture?.enqueueExternalDraft?.({
-                    source: 'android_notif',
-                    rawText: String(it.rawText),
-                    queueOnly: true
-                }, { queueOnly: true });
-                if (ok) ingested += 1;
-            });
+        const copyToNotes = st?.copyToNotes !== false;
+        const customIgnore = String(st?.ignoreKeywords || '')
+            .split(/[,;\n]+/)
+            .map((w) => w.trim().toLowerCase())
+            .filter((w) => w.length >= 2);
+        let ingested = 0;
+        drafts.forEach((it) => {
+            if (!it || !it.rawText) return;
+            const rawStr = String(it.rawText);
+            const lowStr = rawStr.toLowerCase();
+            if (customIgnore.some((kw) => lowStr.includes(kw))) return;
+            const ok = window.LumenExternalCapture?.enqueueExternalDraft?.({
+                source: 'android_notif',
+                rawText: rawStr,
+                omitRawNote: !copyToNotes,
+                queueOnly: true
+            }, { queueOnly: true });
+            if (ok) ingested += 1;
+        });
             if (ingested > 0) {
                 window.renderCaptureInboxCard?.();
                 window.showLumenToast?.(
@@ -5668,6 +5953,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         modal.innerHTML = `
             <div class="modal-content sim-modal-shell" style="max-width:440px;">
                 <div class="sim-sheet-head">
+                    <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                     <div class="sim-sheet-head-copy">
                         <h3>Permiso local de notificaciones</h3>
                         <small>Opcional · 100% dentro de tu teléfono Android</small>
@@ -5681,14 +5967,14 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                             <span class="rules-example-num">1</span>
                             <div>
                                 <strong>Solo alertas financieras con monto</strong>
-                                <small>Reconoce avisos de <b>SMS bancarios</b>, <b>Google Wallet</b>, apps de bancos colombianos (Bancolombia, Nequi, Nu, DaviPlata, Lulo, Rappi) y correos bancarios.</small>
+                                <small>Reconoce avisos de <b>SMS bancarios</b>, <b>pagos sin contacto (NFC)</b>, apps bancarias, billeteras digitales y correos transaccionales.</small>
                             </div>
                         </div>
                         <div class="rules-example-step">
                             <span class="rules-example-num">2</span>
                             <div>
                                 <strong>Chats y claves descartados en RAM</strong>
-                                <small>WhatsApp, Telegram, redes sociales, códigos OTP y notificaciones personales se ignoran al instante sin tocar disco.</small>
+                                <small>Chats, mensajería instantánea, redes sociales, códigos OTP y notificaciones personales se ignoran al instante sin tocar disco.</small>
                             </div>
                         </div>
                         <div class="rules-example-step">
@@ -5733,15 +6019,15 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                         <strong>Lectura automática local (App Android)</strong>
                         <span class="tx-capture-src-badge">Opcional</span>
                     </div>
-                    <small>En la app instalada de Android puedes activar opcionalmente el lector local cifrado con <b>Android Keystore</b> para capturar SMS, Google Wallet, notificaciones bancarias y correos sin servidores ni permiso <code>READ_SMS</code>.</small>
+                    <small>En la app instalada de Android puedes activar opcionalmente el lector local cifrado con <b>Android Keystore</b> para capturar SMS, pagos sin contacto (NFC), notificaciones bancarias y correos sin servidores ni permiso <code>READ_SMS</code>.</small>
                 </div>
             `;
             return;
         }
 
         const renderStatusCard = async () => {
-            let st = { permissionGranted: false, enabled: false, queuedCount: 0 };
-            try { st = await plugin.getStatus(); } catch (_) {}
+            let st = { permissionGranted: false, enabled: false, queuedCount: 0, ignoreKeywords: '', copyToNotes: true };
+        try { st = { ...st, ...(await plugin.getStatus()) }; } catch (_) {}
 
             const badgeTxt = st.enabled
                 ? (st.queuedCount > 0 ? `Activo · ${st.queuedCount} en cola` : 'Activo · Cifrado')
@@ -5752,7 +6038,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                     <div class="eqc-notif-native-head">
                         <div>
                             <strong>Lector local de alertas bancarias</strong>
-                            <small>SMS, Google Wallet, bancos y correo · Android Keystore</small>
+                            <small>SMS, pagos sin contacto, bancos y correo · Android Keystore</small>
                         </div>
                         <span class="tx-capture-src-badge">${esc(badgeTxt)}</span>
                     </div>
@@ -5762,7 +6048,21 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                             : `<button type="button" id="btn-eqc-toggle-notif" class="btn ${st.enabled ? 'btn-secondary' : 'btn-primary'}" style="flex:1; font-size:0.75rem; padding:8px 10px;">${st.enabled ? 'Pausar lectura local' : 'Reanudar lectura local'}</button>
                                <button type="button" id="btn-eqc-open-notif-sys" class="mini-action-btn" style="padding:8px 10px;">Ajustes Android</button>`}
                     </div>
-                </div>
+                <details class="eqc-notif-filter-details">
+                    <summary>Filtros de alertas y notas</summary>
+                    <div class="eqc-notif-filter-body">
+                        <label class="eqc-notif-check-row">
+                            <input type="checkbox" id="eqc-notif-copy-notes" ${st.copyToNotes !== false ? 'checked' : ''}>
+                            <span>Incluir texto del aviso en Notas del borrador</span>
+                        </label>
+                        <label class="eqc-notif-filter-lbl" for="eqc-notif-ignore-kw">Ignorar avisos que contengan (separados por coma)</label>
+                        <input type="text" id="eqc-notif-ignore-kw" class="eqc-notif-filter-input" value="${esc(st.ignoreKeywords || '')}" placeholder="Ej. preaprobado, sorteo, cashback, publicidad">
+                        <div class="eqc-btn-row" style="margin-top:4px;">
+                            <button type="button" id="btn-eqc-save-notif-filters" class="mini-action-btn" style="flex:1; padding:7px 10px;">Guardar filtros locales</button>
+                        </div>
+                    </div>
+                </details>
+            </div>
             `;
 
             slotEl.querySelector('#btn-eqc-grant-notif')?.addEventListener('click', () => {
@@ -5799,8 +6099,22 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             });
 
             slotEl.querySelector('#btn-eqc-open-notif-sys')?.addEventListener('click', () => {
-                plugin.openNotificationAccessSettings().catch(() => {});
-            });
+            plugin.openNotificationAccessSettings().catch(() => {});
+        });
+
+        slotEl.querySelector('#btn-eqc-save-notif-filters')?.addEventListener('click', async () => {
+            try {
+                const kwVal = String(slotEl.querySelector('#eqc-notif-ignore-kw')?.value || '').trim();
+                const copyVal = !!slotEl.querySelector('#eqc-notif-copy-notes')?.checked;
+                if (typeof plugin.setFilterConfig === 'function') {
+                    await plugin.setFilterConfig({ ignoreKeywords: kwVal, copyToNotes: copyVal });
+                }
+                window.showLumenToast?.('Filtros locales de alertas guardados', 'success');
+                renderStatusCard();
+            } catch (_) {
+                window.showLumenToast?.('No se pudieron guardar los filtros locales', 'warning');
+            }
+        });
         };
 
         await renderStatusCard();
@@ -5824,5 +6138,108 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
     globalThis.LumenAndroidNotifBridge = Object.freeze({
         consumeAndroidNotifQueueIfUnlocked,
         openNotificationDisclosureModal
+    });
+})();
+
+/* === ENRUTADOR UNIVERSAL DE BOTON ATRAS (<) PARA HOJAS .sim-sheet-head === */
+(() => {
+    'use strict';
+    if (window._lumenAutoBackRouterInit) return;
+    window._lumenAutoBackRouterInit = true;
+
+    let lastOrigin = null;
+
+    document.addEventListener('click', (ev) => {
+        const tgt = ev.target;
+        if (!tgt || typeof tgt.closest !== 'function') return;
+        if (tgt.closest('[data-lumen-auto-back="1"]')) return;
+
+        const drawer = document.getElementById('side-drawer');
+        if (drawer && !drawer.classList.contains('closed') && tgt.closest('#side-drawer')) {
+            lastOrigin = { type: 'drawer', at: Date.now() };
+            return;
+        }
+
+        const fromModal = tgt.closest('.modal:not(.hidden)');
+        if (fromModal && fromModal.id) {
+            lastOrigin = { type: 'modal', id: fromModal.id, at: Date.now() };
+        }
+    }, true);
+
+    const stampOriginIfOpened = (modalEl) => {
+        if (!modalEl || !modalEl.classList?.contains('modal')) return;
+        const isVis = !modalEl.classList.contains('hidden');
+        const wasVis = modalEl.dataset.lumenAutoBackVis === '1';
+        modalEl.dataset.lumenAutoBackVis = isVis ? '1' : '0';
+        if (isVis && !wasVis) {
+            if (lastOrigin && (Date.now() - lastOrigin.at) < 1500 && lastOrigin.id !== modalEl.id) {
+                modalEl._lumenAutoBackOrigin = { ...lastOrigin };
+            } else {
+                modalEl._lumenAutoBackOrigin = null;
+            }
+        }
+    };
+
+    const observedModals = new WeakSet();
+    const classObs = new MutationObserver((muts) => {
+        muts.forEach((m) => {
+            if (m.type === 'attributes' && m.target) {
+                stampOriginIfOpened(m.target);
+            }
+        });
+    });
+
+    const watchModal = (el) => {
+        if (!el || el.nodeType !== 1 || !el.classList?.contains('modal') || observedModals.has(el)) return;
+        observedModals.add(el);
+        stampOriginIfOpened(el);
+        classObs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    };
+
+    const bootObserver = () => {
+        document.querySelectorAll('.modal').forEach(watchModal);
+        if (!document.body) return;
+        new MutationObserver((muts) => {
+            muts.forEach((m) => {
+                m.addedNodes?.forEach((node) => {
+                    if (node && node.nodeType === 1) {
+                        if (node.classList?.contains('modal')) watchModal(node);
+                        node.querySelectorAll?.('.modal').forEach(watchModal);
+                    }
+                });
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootObserver, { once: true });
+    else bootObserver();
+
+    document.addEventListener('click', (ev) => {
+        const backBtn = ev.target?.closest?.('[data-lumen-auto-back="1"]');
+        if (!backBtn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        const modalEl = backBtn.closest('.modal');
+        if (!modalEl) return;
+
+        if (typeof hasUnsavedChanges !== 'undefined') {
+            try { hasUnsavedChanges = false; } catch (_) {}
+        }
+
+        modalEl.classList.add('hidden');
+        modalEl.dataset.lumenAutoBackVis = '0';
+
+        const origin = modalEl._lumenAutoBackOrigin;
+        modalEl._lumenAutoBackOrigin = null;
+
+        if (origin?.type === 'drawer' && typeof window.openSideDrawer === 'function') {
+            window.openSideDrawer();
+        } else if (origin?.type === 'modal' && origin.id && origin.id !== modalEl.id) {
+            const parentEl = document.getElementById(origin.id);
+            if (parentEl && parentEl.classList.contains('hidden')) {
+                parentEl.classList.remove('hidden');
+            }
+        }
     });
 })();

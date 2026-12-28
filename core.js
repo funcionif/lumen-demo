@@ -2968,7 +2968,31 @@ const getTxEffectiveDateObj = (t, fallbackDate = currentDate) => {
         return new Date(y, m - 1, 1, 12, 0, 0);
     }
     return new Date(fallbackDate);
+};
+
+const getTxAccountingDateObj = (t, fallbackDate = currentDate) => {
+    const rawPost = String(t?.postingDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawPost)) {
+        const [py, pm, pd] = rawPost.split('-').map(Number);
+        if (py >= 2000 && pm >= 1 && pm <= 12 && pd >= 1 && pd <= 31) {
+            return new Date(py, pm - 1, pd, 12, 0, 0);
+        }
+    }
+    return getTxEffectiveDateObj(t, fallbackDate);
 };
+
+const formatTxPostingShortLabel = (isoDate) => {
+    const raw = String(isoDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
+    const [y, m, d] = raw.split('-').map(Number);
+    if (!y || !m || !d) return '';
+    const dt = new Date(y, m - 1, d, 12, 0, 0);
+    const curY = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate.getFullYear() : new Date().getFullYear();
+    const base = dt.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+    return y !== curY ? `${base} ${String(y).slice(-2)}` : base;
+};
+globalThis.getTxAccountingDateObj = getTxAccountingDateObj;
+globalThis.formatTxPostingShortLabel = formatTxPostingShortLabel;
 
 const revertTransferAllocation = (tx) => {
     if (!tx || tx.type !== 'transfer') return;

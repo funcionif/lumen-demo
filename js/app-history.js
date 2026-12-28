@@ -637,6 +637,18 @@
                 const tagsRow = infoHost.querySelector('.tx-tags-row');
                 if (tagsRow) infoHost.insertBefore(balEl, tagsRow);
                 else infoHost.appendChild(balEl);
+
+                if (tx.postingDate && !infoHost.querySelector('.tx-posting-pill')) {
+                    const postTxt = typeof window.formatTxPostingShortLabel === 'function'
+                        ? window.formatTxPostingShortLabel(tx.postingDate)
+                        : tx.postingDate;
+                    if (postTxt) {
+                        const postPill = document.createElement('span');
+                        postPill.className = 'tx-posting-pill';
+                        postPill.textContent = `Contable: ${postTxt}`;
+                        balEl.insertAdjacentElement('beforebegin', postPill);
+                    }
+                }
             });
         }
 
@@ -3347,6 +3359,7 @@ window.openTagsManagerModal = () => {
         modalEl.innerHTML = `
             <div class="modal-content sim-modal-shell" style="max-width:440px;">
                 <div class="sim-sheet-head">
+                    <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                     <div class="sim-sheet-head-copy">
                         <h3>Gestor de Etiquetas</h3>
                         <small>Renombra, fusiona o limpia tus #etiquetas en lote</small>

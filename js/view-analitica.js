@@ -2001,6 +2001,7 @@ window.addEventListener('lumen:vault-locked', () => {
             modalEl.innerHTML = `
                 <div class="modal-content sim-modal-shell" style="max-width:440px;">
                     <div class="sim-sheet-head">
+                        <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                         <div class="sim-sheet-head-copy">
                             <h3>Tu estimaci\u00f3n mensual</h3>
                             <small>Lo que crees manejar vs. tus registros reales</small>

@@ -4398,6 +4398,10 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                         ? '<span class="cpm-mini-pill is-zero">0%</span>'
                         : `<span class="cpm-mini-pill">${String(item.rate).replace('.', ',')}% ${item.rateType === 'annual' ? 'E.A.' : 'M.V.'}</span>`;
                     const retermTag = item.hasReterm ? '<span class="cpm-mini-pill is-reterm">Rediferida</span>' : '';
+                    const postLbl = item.tx.postingDate && typeof window.formatTxPostingShortLabel === 'function'
+                        ? window.formatTxPostingShortLabel(item.tx.postingDate)
+                        : '';
+                    const postingTag = postLbl ? `<span class="cpm-mini-pill is-posting">Contable: ${escDef(postLbl)}</span>` : '';
                     return `
                     <div class="deferred-item-card">
                         <div class="deferred-item-top" data-lumen-cmd="openEditModal" data-lumen-args="${escDefA(JSON.stringify([item.tx.id]))}" data-lumen-close="1" style="cursor:pointer;">
@@ -4405,7 +4409,7 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                             <span class="negative privacy-sensitive">${formatMoney(item.remCapital)}</span>
                         </div>
                         <div class="deferred-item-sub">
-                            <span>Cuotas: <b>${item.paidInstallments}/${item.installments}</b> ${rateTag} ${retermTag}</span>
+                            <span>Cuotas: <b>${item.paidInstallments}/${item.installments}</b> ${rateTag} ${retermTag} ${postingTag}</span>
                             <span>Pr\u00f3x. cuota: <b class="privacy-sensitive">${formatMoney(item.nextQuota)}</b></span>
                         </div>
                         ${buildBridgeItemTag(item, escDef)}
@@ -4413,6 +4417,9 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                             <div class="cpm-item-actions">
                                 <button type="button" class="mini-action-btn cpm-btn-manage" data-lumen-cmd="openCardPurchaseMutationModal" data-lumen-args="${escDefA(JSON.stringify([acc.id, item.tx.id]))}">
                                     Abonar / Ajustar cuotas
+                                </button>
+                                <button type="button" class="mini-action-btn" data-cc-shift-card="${escDefA(acc.id)}" data-cc-shift-tx="${escDefA(item.tx.id)}" data-min-mode="intermediate">
+                                    ${item.tx.postingDate ? 'Revertir corte' : 'Sig. corte'}
                                 </button>
                                 <button type="button" class="mini-action-btn" data-lumen-cmd="openEditModal" data-lumen-args="${escDefA(JSON.stringify([item.tx.id]))}" data-lumen-close="1">
                                     Editar
@@ -8227,6 +8234,7 @@ globalThis.LumenViewCuentas = Object.freeze({
             modalEl.innerHTML = `
                 <div class="modal-content sim-modal-shell" style="max-width:450px;">
                     <div class="sim-sheet-head">
+                        <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                         <div class="sim-sheet-head-copy">
                             <h3 id="cpm-title">Gestionar compra</h3>
                             <small id="cpm-subtitle">--</small>
@@ -10178,5 +10186,45 @@ globalThis.LumenViewCuentas = Object.freeze({
     globalThis.LumenExpensesPayMethod = Object.freeze({
         computeMonthlyPayMethodBreakdown,
         renderExpensesPayMethodView
+    });
+})();
+
+/* === BLOQUE 3: ACCION RAPIDA PASO AL SIGUIENTE CORTE EN TARJETAS === */
+(() => {
+    'use strict';
+    window.toggleCardTxNextCycle = (cardId, txId) => {
+        if (window.LumenSecurity?.isVaultLocked?.() || typeof financeData === 'undefined') return;
+        const tx = (financeData.transactions || []).find((t) => !t.isDeleted && String(t.id) === String(txId));
+        const card = typeof getAccountObj === 'function' ? getAccountObj(cardId) : null;
+        if (!tx || !card) return;
+
+        if (tx.postingDate) {
+            delete tx.postingDate;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            window.showLumenToast?.('Fecha contable restablecida a fecha real de compra', 'info');
+        } else {
+            const nextIso = typeof computeNextCyclePostingDateIso === 'function'
+                ? computeNextCyclePostingDateIso(card, tx)
+                : '';
+            if (!nextIso) return;
+            tx.postingDate = nextIso;
+            localStorage.setItem('myFinances', JSON.stringify(financeData));
+            const lbl = typeof window.formatTxPostingShortLabel === 'function' ? window.formatTxPostingShortLabel(nextIso) : nextIso;
+            window.showLumenToast?.(`Pasada al siguiente corte (contable: ${lbl})`, 'success');
+        }
+
+        if (typeof updateDashboard === 'function') updateDashboard();
+        if (typeof openAccountDetail === 'function') openAccountDetail(card.id);
+    };
+
+    document.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-cc-shift-card][data-cc-shift-tx]');
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.toggleCardTxNextCycle(
+            btn.getAttribute('data-cc-shift-card') || '',
+            btn.getAttribute('data-cc-shift-tx') || ''
+        );
     });
 })();

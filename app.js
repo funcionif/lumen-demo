@@ -1054,7 +1054,14 @@ document.addEventListener('click', async (e) => {
             if (document.getElementById('notif-fire-time')) document.getElementById('notif-fire-time').value = prefs.fireTime || '08:00';
             document.getElementById('notif-days-before').value = prefs.daysBefore; 
             document.getElementById('notif-budget-pct').value = prefs.budgetPct; 
-            document.getElementById('notif-pending-enabled').checked = !!prefs.pendingEnabled; 
+            document.getElementById('notif-pending-enabled').checked = !!prefs.pendingEnabled;
+            if (document.getElementById('notif-daily-enabled')) document.getElementById('notif-daily-enabled').checked = !!prefs.dailyReminderEnabled;
+            if (document.getElementById('notif-daily-time')) document.getElementById('notif-daily-time').value = prefs.dailyReminderTime || '19:30';
+            if (document.getElementById('notif-overdue-enabled')) document.getElementById('notif-overdue-enabled').checked = prefs.overdueEnabled !== false;
+            if (document.getElementById('notif-cc-payment-enabled')) document.getElementById('notif-cc-payment-enabled').checked = prefs.ccPaymentReminder !== false;
+            if (document.getElementById('notif-cc-cutoff-enabled')) document.getElementById('notif-cc-cutoff-enabled').checked = !!prefs.ccCutoffReminder;
+            if (typeof window.syncNotifLockPrivacyUI === 'function') window.syncNotifLockPrivacyUI(prefs.lockScreenPrivacy || 'private');
+            if (typeof window.syncDailyReminderTimeUI === 'function') window.syncDailyReminderTimeUI(); 
             const activeDays = new Set(Array.isArray(prefs.reminderOffsets) ? prefs.reminderOffsets.map(Number) : [prefs.daysBefore || 5, 1, 0]);
             document.querySelectorAll('#notif-multi-days-chips [data-nday]').forEach(chip => {
                 chip.classList.toggle('active', activeDays.has(Number(chip.getAttribute('data-nday'))));
@@ -1168,7 +1175,9 @@ window.syncProfileMenuMeta = () => {
     if (notifSub) {
         const startDay = typeof getMonthStartDay === 'function' ? getMonthStartDay() : 1;
         const nPrefs = typeof getNotificationPrefs === 'function' ? getNotificationPrefs() : { pushEnabled: true };
-        const pushTxt = nPrefs.pushEnabled !== false ? 'Avisos activos' : 'Avisos silenciados';
+        const pushTxt = nPrefs.pushEnabled !== false
+            ? (nPrefs.dailyReminderEnabled ? `Activas · Diario ${nPrefs.dailyReminderTime || '19:30'}` : 'Avisos activos')
+            : 'Avisos silenciados';
         notifSub.textContent = `Ciclo día ${startDay} · ${pushTxt}`;
     }
 
@@ -1631,7 +1640,21 @@ document.addEventListener('click', (e) => {
 }, true);
 
 const getNotificationPrefs = () => {
-    const base = { pushEnabled: true, fireTime: '08:00', reminderOffsets: [5, 1, 0], daysBefore: 5, budgetPct: 85, pendingEnabled: true };
+    const base = {
+        pushEnabled: true,
+        fireTime: '08:00',
+        reminderOffsets: [5, 1, 0],
+        daysBefore: 5,
+        budgetPct: 85,
+        pendingEnabled: true,
+        dailyReminderEnabled: false,
+        dailyReminderTime: '19:30',
+        overdueEnabled: true,
+        ccPaymentReminder: true,
+        ccCutoffReminder: false,
+        lockScreenPrivacy: 'private',
+        dailyNoSpendDate: ''
+    };
     return { ...base, ...(financeData.notificationPrefs || {}) };
 };
 

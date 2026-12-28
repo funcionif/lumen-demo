@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.2-r93"></script>
-    <script src="demo-data.js?v=2.3.2-r93"></script>
-    <script src="demo-showcase.js?v=2.3.2-r93"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.2-r93"></script>
-    <script src="security.js?v=2.3.2-r93"></script>
-    <script src="theme.js?v=2.3.2-r93"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/views.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r93">
-    <link rel="stylesheet" href="css/components.css?v=2.3.2-r93">
+    <script src="demo-analytics.js?v=2.3.2-r99"></script>
+    <script src="demo-data.js?v=2.3.2-r99"></script>
+    <script src="demo-showcase.js?v=2.3.2-r99"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.2-r99"></script>
+    <script src="security.js?v=2.3.2-r99"></script>
+    <script src="theme.js?v=2.3.2-r99"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/views.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r99">
+    <link rel="stylesheet" href="css/components.css?v=2.3.2-r99">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -2071,6 +2071,19 @@
                                     <input type="time" id="trans-time" required>
                                 </div>
                             </div>
+                            <div id="tx-posting-date-box" class="tx-posting-date-box" data-min-mode="intermediate">
+                                <button type="button" id="btn-toggle-posting-date" class="tx-posting-toggle-btn" aria-expanded="false">
+                                    <span>+ Fecha contable / extracto</span>
+                                    <small id="tx-posting-date-badge" class="hidden"></small>
+                                </button>
+                                <div id="tx-posting-date-fields" class="tx-posting-fields hidden">
+                                    <div class="tx-posting-input-row">
+                                        <input type="date" id="trans-posting-date" aria-label="Fecha contable o de extracto">
+                                        <button type="button" id="btn-clear-posting-date" class="mini-action-btn" style="padding:7px 10px; font-size:0.6875rem; white-space:nowrap;">Usar fecha real</button>
+                                    </div>
+                                    <small class="tx-posting-hint">Opcional: úsala si el banco contabilizó la operación después (ajusta el corte de tarjeta sin alterar tu fecha real de compra).</small>
+                                </div>
+                            </div>
                             <div id="tx-pending-toggle-row" class="tx-pending-toggle-row">
                                 <div style="min-width:0;">
                                     <strong id="tx-pending-toggle-title">Programar como pendiente</strong>
@@ -3109,6 +3122,7 @@
     <div id="pocket-edit-modal" class="modal hidden" style="z-index: 1375;" role="dialog" aria-modal="true">
         <div class="modal-content">
             <div class="sim-sheet-head">
+                <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                 <div class="sim-sheet-head-copy">
                     <h3>Editar Bolsillo</h3>
                     <small>Meta, entidad y tasa de rendimiento</small>
@@ -7618,34 +7632,83 @@
 
                                 <div class="pe-flat-row">
                                     <div>
+                                        <strong>Recordatorio diario inteligente</strong>
+                                        <small>Solo avisa si no registras movimientos en el día</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="notif-daily-enabled"><span class="slider"></span></label>
+                                </div>
+
+                                <div class="pe-flat-row">
+                                    <div>
                                         <strong>Avisar pagos programados</strong>
                                         <small>Alertas de movimientos pendientes por confirmar</small>
                                     </div>
                                     <label class="switch"><input type="checkbox" id="notif-pending-enabled" checked><span class="slider"></span></label>
                                 </div>
+
+                                <div class="pe-flat-row">
+                                    <div>
+                                        <strong>Obligaciones vencidas sin pagar</strong>
+                                        <small>Recordatorio diario mientras un pago siga atrasado</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="notif-overdue-enabled" checked><span class="slider"></span></label>
+                                </div>
+
+                                <div class="pe-flat-row">
+                                    <div>
+                                        <strong>Tarjetas: fecha límite de pago</strong>
+                                        <small>Avisos antes del vencimiento de cada tarjeta</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="notif-cc-payment-enabled" checked><span class="slider"></span></label>
+                                </div>
+
+                                <div class="pe-flat-row">
+                                    <div>
+                                        <strong>Tarjetas: fecha de corte</strong>
+                                        <small>Te avisa el cierre de extracto y ventana de compras</small>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" id="notif-cc-cutoff-enabled"><span class="slider"></span></label>
+                                </div>
                             </div>
 
-                            <div class="form-row" style="gap:10px; margin-top:2px;">
+                            <div class="form-row" style="gap:10px; margin-top:4px;">
                                 <div class="form-group">
-                                    <label>Hora del aviso</label>
+                                    <label>Hora vencimientos</label>
                                     <input type="time" id="notif-fire-time" value="08:00">
                                 </div>
+                                <div class="form-group" id="notif-daily-time-group">
+                                    <label>Hora diario (24 h)</label>
+                                    <input type="time" id="notif-daily-time" value="19:30">
+                                </div>
                                 <div class="form-group">
-                                    <label>Alerta presup. (%)</label>
+                                    <label>Alerta pres. (%)</label>
                                     <input type="number" id="notif-budget-pct" min="50" max="100" value="85">
                                 </div>
                             </div>
 
                             <div class="form-group" style="margin-top:2px;">
-                                <label>¿Cuántos días antes avisarte? (puedes elegir varios)</label>
+                                <label>¿Cuándo avisarte antes de cada vencimiento? (elige varios)</label>
                                 <input type="hidden" id="notif-days-before" value="5">
                                 <div id="notif-multi-days-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">
-                                    <button type="button" class="pill-btn" data-nday="10" style="font-size:0.6875rem; height:32px; padding:0 11px;">10 días</button>
-                                    <button type="button" class="pill-btn active" data-nday="5" style="font-size:0.6875rem; height:32px; padding:0 11px;">5 días</button>
-                                    <button type="button" class="pill-btn" data-nday="2" style="font-size:0.6875rem; height:32px; padding:0 11px;">2 días</button>
-                                    <button type="button" class="pill-btn active" data-nday="1" style="font-size:0.6875rem; height:32px; padding:0 11px;">1 día</button>
-                                    <button type="button" class="pill-btn active" data-nday="0" style="font-size:0.6875rem; height:32px; padding:0 11px;">El mismo día</button>
+                                    <button type="button" class="pill-btn" data-nday="10" style="font-size:0.6875rem; height:32px; padding:0 10px;">10 días</button>
+                                    <button type="button" class="pill-btn" data-nday="7" style="font-size:0.6875rem; height:32px; padding:0 10px;">7 días</button>
+                                    <button type="button" class="pill-btn active" data-nday="5" style="font-size:0.6875rem; height:32px; padding:0 10px;">5 días</button>
+                                    <button type="button" class="pill-btn" data-nday="3" style="font-size:0.6875rem; height:32px; padding:0 10px;">3 días</button>
+                                    <button type="button" class="pill-btn" data-nday="2" style="font-size:0.6875rem; height:32px; padding:0 10px;">2 días</button>
+                                    <button type="button" class="pill-btn active" data-nday="1" style="font-size:0.6875rem; height:32px; padding:0 10px;">1 día</button>
+                                    <button type="button" class="pill-btn active" data-nday="0" style="font-size:0.6875rem; height:32px; padding:0 10px;">El mismo día</button>
                                 </div>
+                            </div>
+
+                            <div class="form-group" style="margin-top:4px;">
+                                <label>Pantalla bloqueada y panel de notificaciones</label>
+                                <input type="hidden" id="notif-lock-privacy" value="private">
+                                <div class="segmented-control" id="notif-lock-privacy-switch" role="tablist" aria-label="Privacidad en pantalla bloqueada">
+                                    <button type="button" class="segmented-btn active" data-lock-priv="private" role="tab">Discreto</button>
+                                    <button type="button" class="segmented-btn" data-lock-priv="mask" role="tab">Sin montos</button>
+                                    <button type="button" class="segmented-btn" data-lock-priv="full" role="tab">Completo</button>
+                                </div>
+                                <small id="notif-lock-privacy-hint" class="eqc-delivery-hint" style="margin-top:4px;">Oculta detalles en pantalla bloqueada y muestra acciones rápidas al desbloquear.</small>
                             </div>
                         </section>
 
@@ -8002,6 +8065,7 @@
     <div id="quick-income-modal" class="modal hidden" style="z-index: 1370;" role="dialog" aria-modal="true">
         <div class="modal-content">
             <div class="sim-sheet-head">
+                <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                 <div class="sim-sheet-head-copy">
                     <h3 id="quick-income-title">Registrar Ingreso</h3>
                     <small id="quick-income-subtitle"></small>
@@ -9295,63 +9359,63 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.2-r93"></script>
-    <script src="core.js?v=2.3.2-r93"></script>
-    <script src="js/nomina-co.js?v=2.3.2-r93"></script>
-    <script src="js/creditos.js?v=2.3.2-r93"></script>
-    <script src="js/puntaje-crediticio.js?v=2.3.2-r93"></script>
-    <script src="js/rotativos.js?v=2.3.2-r93"></script>
-    <script src="js/proyecciones.js?v=2.3.2-r93"></script>
-    <script src="js/estadisticas.js?v=2.3.2-r93"></script>
-    <script src="js/recurrentes.js?v=2.3.2-r93"></script>
-    <script src="js/cxc.js?v=2.3.2-r93"></script>
-    <script src="js/viajes.js?v=2.3.2-r93"></script>
-    <script src="js/banca-co.js?v=2.3.2-r93"></script>
-    <script src="js/onboarding.js?v=2.3.2-r93"></script>
-    <script src="js/reglas.js?v=2.3.2-r93"></script>
-    <script src="js/hogar.js?v=2.3.2-r93"></script>
-    <script src="js/calculations.js?v=2.3.2-r93"></script>
-    <script src="js/info.js?v=2.3.2-r93"></script>
-    <script src="ui.js?v=2.3.2-r93"></script>
-    <script src="app.js?v=2.3.2-r93"></script>
-    <script src="js/app-auth-modals.js?v=2.3.2-r93"></script>
-    <script src="js/app-dashboard.js?v=2.3.2-r93"></script>
-    <script src="js/app-history.js?v=2.3.2-r93"></script>
-    <script src="js/app-omnimodal.js?v=2.3.2-r93"></script>
-    <script src="js/app-native-fx.js?v=2.3.2-r93"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.2-r93"></script>
-    <script src="js/app-tx-packs.js?v=2.3.2-r93"></script>
-    <script src="js/view-nomina.js?v=2.3.2-r93"></script>
-    <script src="js/view-ahorro.js?v=2.3.2-r93"></script>
-    <script src="js/view-recurrentes.js?v=2.3.2-r93"></script>
-    <script src="js/view-presupuesto.js?v=2.3.2-r93"></script>
-    <script src="js/view-cuentas.js?v=2.3.2-r93"></script>
-    <script src="js/view-reglas.js?v=2.3.2-r93"></script>
-    <script src="js/view-hogar.js?v=2.3.2-r93"></script>
-    <script src="js/view-simuladores.js?v=2.3.2-r93"></script>
-    <script src="js/view-activos.js?v=2.3.2-r93"></script>
-    <script src="js/view-analitica.js?v=2.3.2-r93"></script>
-    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r93"></script>
-    <script src="modules.js?v=2.3.2-r93"></script>
-    <script src="js/view-viajes.js?v=2.3.2-r93"></script>
-    <script src="js/view-bento-ui.js?v=2.3.2-r93"></script>
-    <script src="js/view-transactions.js?v=2.3.2-r93"></script>
-    <script src="js/view-onboarding.js?v=2.3.2-r93"></script>
-    <script src="js/view-perfil.js?v=2.3.2-r93"></script>
-    <script src="js/telemetry.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-security.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-nlp.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-memory.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-drafts.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-analytics.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-decisions.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-planner.js?v=2.3.2-r93"></script>
-    <script src="js/assistant.js?v=2.3.2-r93"></script>
-    <script src="js/lumi-evolution.js?v=2.3.2-r93"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.2-r93"></script>
-    <script src="js/jsqr.min.js?v=2.3.2-r93"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r93"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.2-r93"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.2-r93"></script>
+    <script src="js/db.js?v=2.3.2-r99"></script>
+    <script src="core.js?v=2.3.2-r99"></script>
+    <script src="js/nomina-co.js?v=2.3.2-r99"></script>
+    <script src="js/creditos.js?v=2.3.2-r99"></script>
+    <script src="js/puntaje-crediticio.js?v=2.3.2-r99"></script>
+    <script src="js/rotativos.js?v=2.3.2-r99"></script>
+    <script src="js/proyecciones.js?v=2.3.2-r99"></script>
+    <script src="js/estadisticas.js?v=2.3.2-r99"></script>
+    <script src="js/recurrentes.js?v=2.3.2-r99"></script>
+    <script src="js/cxc.js?v=2.3.2-r99"></script>
+    <script src="js/viajes.js?v=2.3.2-r99"></script>
+    <script src="js/banca-co.js?v=2.3.2-r99"></script>
+    <script src="js/onboarding.js?v=2.3.2-r99"></script>
+    <script src="js/reglas.js?v=2.3.2-r99"></script>
+    <script src="js/hogar.js?v=2.3.2-r99"></script>
+    <script src="js/calculations.js?v=2.3.2-r99"></script>
+    <script src="js/info.js?v=2.3.2-r99"></script>
+    <script src="ui.js?v=2.3.2-r99"></script>
+    <script src="app.js?v=2.3.2-r99"></script>
+    <script src="js/app-auth-modals.js?v=2.3.2-r99"></script>
+    <script src="js/app-dashboard.js?v=2.3.2-r99"></script>
+    <script src="js/app-history.js?v=2.3.2-r99"></script>
+    <script src="js/app-omnimodal.js?v=2.3.2-r99"></script>
+    <script src="js/app-native-fx.js?v=2.3.2-r99"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.2-r99"></script>
+    <script src="js/app-tx-packs.js?v=2.3.2-r99"></script>
+    <script src="js/view-nomina.js?v=2.3.2-r99"></script>
+    <script src="js/view-ahorro.js?v=2.3.2-r99"></script>
+    <script src="js/view-recurrentes.js?v=2.3.2-r99"></script>
+    <script src="js/view-presupuesto.js?v=2.3.2-r99"></script>
+    <script src="js/view-cuentas.js?v=2.3.2-r99"></script>
+    <script src="js/view-reglas.js?v=2.3.2-r99"></script>
+    <script src="js/view-hogar.js?v=2.3.2-r99"></script>
+    <script src="js/view-simuladores.js?v=2.3.2-r99"></script>
+    <script src="js/view-activos.js?v=2.3.2-r99"></script>
+    <script src="js/view-analitica.js?v=2.3.2-r99"></script>
+    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r99"></script>
+    <script src="modules.js?v=2.3.2-r99"></script>
+    <script src="js/view-viajes.js?v=2.3.2-r99"></script>
+    <script src="js/view-bento-ui.js?v=2.3.2-r99"></script>
+    <script src="js/view-transactions.js?v=2.3.2-r99"></script>
+    <script src="js/view-onboarding.js?v=2.3.2-r99"></script>
+    <script src="js/view-perfil.js?v=2.3.2-r99"></script>
+    <script src="js/telemetry.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-security.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-nlp.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-memory.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-drafts.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-analytics.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-decisions.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-planner.js?v=2.3.2-r99"></script>
+    <script src="js/assistant.js?v=2.3.2-r99"></script>
+    <script src="js/lumi-evolution.js?v=2.3.2-r99"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.2-r99"></script>
+    <script src="js/jsqr.min.js?v=2.3.2-r99"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r99"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.2-r99"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.2-r99"></script>
 </body>
 </html>

@@ -4968,6 +4968,7 @@ window.openWidgetPreviewModal = (widgetId) => {
     modalEl.innerHTML = `
         <div class="modal-content sim-modal-shell widget-preview-modal-card">
             <div class="sim-sheet-head">
+                <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                 <span class="widget-picker-icon" style="width:34px; height:34px; border-radius:10px; flex-shrink:0;">
                     ${typeof renderIcon === 'function' ? renderIcon(spec.icon, 16) : ''}
                 </span>

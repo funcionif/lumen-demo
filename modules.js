@@ -901,6 +901,7 @@ const openExcelExportPeriodModal = async () => {
             <div class="bento-picker-sheet" style="max-height:min(88dvh, 760px);">
                 <div class="bento-picker-handle" aria-hidden="true"></div>
                 <div class="sim-sheet-head" style="padding:6px 18px 12px 18px; border-bottom:1px solid var(--border-color); flex-shrink:0;">
+                    <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                     <div class="sim-sheet-head-copy">
                         <h3>Exportar a Excel</h3>
                         <small id="excel-period-modal-sub">Selecciona el periodo que deseas descargar</small>
@@ -2093,6 +2094,7 @@ function syncCurrencyPrefs() {
             modalEl.innerHTML = `
                 <div class="modal-content sim-modal-shell" style="max-width:430px;">
                     <div class="sim-sheet-head">
+                        <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                         <div class="sim-sheet-head-copy">
                             <h3>Crear Paquete Compartido</h3>
                             <small>Exporta solo un recorte cifrado (.lumen-pack)</small>
@@ -2632,13 +2634,24 @@ document.getElementById('notifications-config-form')?.addEventListener('submit',
         .sort((a, b) => b - a);
     const maxLeadDay = selectedOffsets.length > 0 ? Math.max(...selectedOffsets, 1) : 5;
 
+    const prevNotifPrefs = financeData.notificationPrefs || {};
+    const lockPrivacyRaw = String(document.getElementById('notif-lock-privacy')?.value || prevNotifPrefs.lockScreenPrivacy || 'private');
+    const lockScreenPrivacy = ['private', 'mask', 'full'].includes(lockPrivacyRaw) ? lockPrivacyRaw : 'private';
+
     financeData.notificationPrefs = {
+        ...prevNotifPrefs,
         pushEnabled: document.getElementById('notif-push-enabled') ? !!document.getElementById('notif-push-enabled').checked : true,
         fireTime: document.getElementById('notif-fire-time')?.value || '08:00',
         reminderOffsets: selectedOffsets.length > 0 ? selectedOffsets : [5, 1, 0],
         daysBefore: maxLeadDay,
         budgetPct: parseInt(document.getElementById('notif-budget-pct').value, 10) || 85,
-        pendingEnabled: !!document.getElementById('notif-pending-enabled')?.checked
+        pendingEnabled: !!document.getElementById('notif-pending-enabled')?.checked,
+        dailyReminderEnabled: !!document.getElementById('notif-daily-enabled')?.checked,
+        dailyReminderTime: document.getElementById('notif-daily-time')?.value || '19:30',
+        overdueEnabled: document.getElementById('notif-overdue-enabled') ? !!document.getElementById('notif-overdue-enabled').checked : true,
+        ccPaymentReminder: document.getElementById('notif-cc-payment-enabled') ? !!document.getElementById('notif-cc-payment-enabled').checked : true,
+        ccCutoffReminder: !!document.getElementById('notif-cc-cutoff-enabled')?.checked,
+        lockScreenPrivacy
     };
     // Las preferencias de captura (+), proyecciones y sonido se gestionan en Cuentas y Presupuesto y Personalizacion Visual
     
@@ -2651,6 +2664,7 @@ document.getElementById('notifications-config-form')?.addEventListener('submit',
     }
     hasUnsavedChanges = false; 
     if (typeof window.showLumenToast === 'function') { window.showLumenToast('Alertas y calendario actualizados', 'success'); } else { alert('Preferencias de alertas guardadas.'); }
+    window.syncNativeLocalNotifications?.({ allowPrompt: false });
     updateDashboard();
 });
 

@@ -1600,6 +1600,7 @@ document.addEventListener('submit', (e) => {
             vm.innerHTML = `
                 <div class="modal-content sim-modal-shell" style="max-width:460px;">
                     <div class="sim-sheet-head">
+                        <button type="button" class="sim-back-btn" data-lumen-auto-back="1" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                         <div class="sim-sheet-head-copy">
                             <h3>Comprobante</h3>
                             <small id="tx-receipt-viewer-sub"></small>
@@ -2016,6 +2017,9 @@ window.openOmniModal = (config = {}) => {
             }
             document.getElementById('trans-date').value = resolvedDateIso;
             document.getElementById('trans-time').value = targetDate.toTimeString().slice(0, 5);
+            if (typeof window.syncOmniPostingDateUI === 'function') {
+                window.syncOmniPostingDateUI(config?.postingDate || '');
+            }
 
     const recGroup = document.getElementById('group-recurrence');
     if (recGroup) {
@@ -2201,7 +2205,8 @@ window.openEditModal = (id) => {
         mode: 'edit', txId: tx.id, type: tx.type, 
         amount: tx.amount, account: tx.account, toAccount: tx.toAccount,
         category: catFull, description: tx.description, merchant: tx.merchant || '',
-        status: tx.status === 'pending' ? 'pending' : 'closed', dateMs: tx.id
+        status: tx.status === 'pending' ? 'pending' : 'closed', dateMs: tx.id,
+        postingDate: tx.postingDate || ''
     });
 
     if (tx.account === 'CxC_Gastos_Acompanante') {
@@ -2834,6 +2839,9 @@ form?.addEventListener('submit', (e) => {
             && account !== 'CxC_Gastos_Acompanante'
             && !inheritedAdj
             && !(isRefundChecked && refundCatName);
+        const rawPostingIso = step === 0 ? String(document.getElementById('trans-posting-date')?.value || '').trim() : '';
+        const opDateIso = txDate.toLocaleDateString('en-CA');
+        const validPostingDate = (/^\d{4}-\d{2}-\d{2}$/.test(rawPostingIso) && rawPostingIso !== opDateIso) ? rawPostingIso : '';
         const txData = {
             id: resolvedTxId,
             monthId: (typeof getMonthId === 'function') ? getMonthId(txDate) : '0000-00', type, status: instStatus,
@@ -2841,6 +2849,7 @@ form?.addEventListener('submit', (e) => {
             description: recCount > 1 ? `${description} (${step + 1}/${recCount})` : description,
             amount: finalAmount, budgetedAmount: budgetedVal > 0 ? budgetedVal : (instStatus === 'pending' ? finalAmount : 0),
             date: `${txDate.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}, ${txDate.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
+            ...(validPostingDate ? { postingDate: validPostingDate } : {}),
             isAdjustment: inheritedAdj,
             ...(isCxcCreditIncome ? { isCreditSale: true } : {})
         };
