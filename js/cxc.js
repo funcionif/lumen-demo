@@ -1210,7 +1210,8 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
                 syncCxcRealizedIncomes(targetAcc.id);
             }
         } else {
-            const dueDay = dueDate ? Math.max(1, Math.min(31, parseInt(dueDate.slice(8, 10), 10) || 15)) : 15;
+            /* === AUDIT R90: INFORMAL LOAN & GMF === */
+            const dueDay = dueDate ? Math.max(1, Math.min(31, parseInt(dueDate.slice(8, 10), 10) || 15)) : null;
             if (!targetAcc) {
                 targetAcc = {
                     id: accId,
@@ -1239,8 +1240,10 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
                 targetAcc.isArchived = false;
                 targetAcc.isInformalLoan = true;
                 targetAcc.debtOriginal = r2((Number(targetAcc.debtOriginal) || 0) + amount);
+                targetAcc.debtMonthlyPayment = r2((Number(targetAcc.debtMonthlyPayment) || 0) + amount);
                 if (dueDate) {
                     targetAcc.informalDueDate = dueDate;
+                    targetAcc.cutoffDay = dueDay;
                     targetAcc.paymentDay = dueDay;
                 }
             }
@@ -1275,7 +1278,13 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
             }
         }
 
-        if (!dataOverride) persist(data);
+        if (!dataOverride) {
+            if (typeof globalThis.ensureGmfTaxForClosedTx === 'function') {
+                const createdMainTx = data.transactions.find((x) => x && String(x.id) === String(txId));
+                if (createdMainTx) globalThis.ensureGmfTaxForClosedTx(createdMainTx, { dateObj: now });
+            }
+            persist(data);
+        }
         return {
             ok: true,
             direction,
@@ -1383,7 +1392,13 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
             }
         }
 
-        if (!dataOverride) persist(data);
+        if (!dataOverride) {
+            if (typeof globalThis.ensureGmfTaxForClosedTx === 'function') {
+                const createdMainTx = data.transactions.find((x) => x && String(x.id) === String(txId));
+                if (createdMainTx) globalThis.ensureGmfTaxForClosedTx(createdMainTx, { dateObj: now });
+            }
+            persist(data);
+        }
         return { ok: true, accountId: acc.id, amount, txId, direction: isLent ? 'lent' : 'borrowed' };
     };
 

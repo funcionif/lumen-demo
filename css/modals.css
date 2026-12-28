@@ -8009,3 +8009,78 @@ body.no-animations .lumen-new-dot {
     border: 1.5px solid var(--bg-canvas, #F8FAFC) !important;
     box-sizing: content-box !important;
 }
+
+/* === FIX EQC DELIVERY FEEDBACK V2.3.2 === */
+#external-quick-capture-modal #eqc-delivery-switch .segmented-btn,
+#external-quick-capture-modal .eqc-src-chip,
+#external-quick-capture-modal .eqc-ios-subtab {
+    touch-action: manipulation;
+}
+.eqc-delivery-hint {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--accent-text, var(--accent));
+    padding: 0 2px;
+    margin-top: -2px;
+}
+.eqc-ios-subtab.is-paused {
+    opacity: 0.52;
+    text-decoration: line-through;
+}
+
+
+/* === IOS 27 SHORTCUT PROMPT BUILDER V2.3.2 === */
+.eqc-ios-guide-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.eqc-ios-guide-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-color);
+}
+.eqc-ios-gmode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.eqc-ios-gmode-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent-text, var(--accent));
+    font-weight: 800;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) .eqc-ios-gmode-btn.active {
+        color: var(--accent);
+    }
+}
+html[data-color-mode="dark"] .eqc-ios-gmode-btn.active,
+html[data-color-mode="black"] .eqc-ios-gmode-btn.active {
+    color: var(--accent);
+}
+.eqc-ios-mode-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.eqc-prompt-box {
+    font-family: inherit;
+    font-size: 0.7188rem;
+    line-height: 1.44;
+    word-break: break-word;
+    border-left: 3px solid var(--accent);
+}

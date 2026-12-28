@@ -254,7 +254,7 @@ const compareCreditOffers = ({ principal = 0, offerA = {}, offerB = {} }) => {
 const computeDebtPlannerSimulation = ({ monthId, strategy = 'avalanche', extraMonthly = 0, primaMode = 'both' }) => {
     const snap = computeBalancesUpTo(monthId);
     const allPositiveDebts = financeData.customAccounts
-        .filter(a => (a.category === 'debt' || a.category === 'credit_card') && snap.bals[a.id] > 0)
+        .filter(a => (a.category === 'debt' || a.category === 'credit_card') && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && snap.bals[a.id] > 0)
         .map(a => {
             const bal = round2(snap.bals[a.id]);
             let rate = 0, minPay = 0;
@@ -883,6 +883,14 @@ const getCommittedMonthlyDebtQuotas = (snap, { onlyUnpaidCurrentMonth = false, r
     financeData.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
         const bal = Math.max(0, round2(snap.bals[d.id] || 0));
         if (bal <= 0) return;
+        /* === AUDIT R90: INFORMAL LOANS ISOLATION === */
+        if (d.isInformalLoan || String(d.id || '').startsWith('InformalDebt_')) {
+            if (!onlyUnpaidCurrentMonth) return;
+            const dueIso = String(d.informalDueDate || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dueIso) || dueIso.slice(0, 7) > refMonthId) return;
+            committedMonthly = round2(committedMonthly + bal);
+            return;
+        }
 
         const directRelief = applyDirectBridgeRelief
             ? getDirectBridgeReliefForLiability(d.id, snap, refDate, { enforceSafeWindow: true })
@@ -1202,7 +1210,7 @@ const calculateAmortization = (principal, periods, rate, rateType, method = 'fre
 const getRefinanceEligibleDebts = (monthId = getMonthId(currentDate)) => {
     const snap = computeBalancesUpTo(monthId);
     return (financeData.customAccounts || [])
-        .filter(a => (a.category === 'credit_card' || a.category === 'debt') && round2(snap.bals[a.id] || 0) > 0)
+        .filter(a => (a.category === 'credit_card' || a.category === 'debt') && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && round2(snap.bals[a.id] || 0) > 0)
         .map(a => {
             const bal = round2(snap.bals[a.id] || 0);
             let mRateDec = 0;

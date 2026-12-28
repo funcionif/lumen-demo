@@ -61,7 +61,11 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
     const assetsCount = Array.isArray(impFin.fixedAssets) ? impFin.fixedAssets.length : 0;
     const attachmentsList = Array.isArray(importedData.attachments) ? importedData.attachments : [];
     const attachmentsCount = attachmentsList.length;
-    const hasSalary = Boolean(importedData.salary || importedData.taxParams);
+    /* === AUDIT R90: SELECTIVE RESTORE HOGAR & RULES === */
+    const hasSalary = Boolean(importedData.salary || importedData.taxParams || importedData.taxParamsByYear);
+    const rulesCount = Array.isArray(impFin.classificationRules) ? impFin.classificationRules.length : 0;
+    const hasHousehold = Boolean(impFin.householdSpace && typeof impFin.householdSpace === 'object' && (impFin.householdSpace.active || (Array.isArray(impFin.householdSpace.partnerEntries) && impFin.householdSpace.partnerEntries.length > 0) || (Array.isArray(impFin.householdSpace.settlements) && impFin.householdSpace.settlements.length > 0)));
+    const hasHouseholdOrRules = Boolean(Array.isArray(impFin.classificationRules) || impFin.householdSpace);
 
     const profileName = importedData.auth?.name || '';
     const hasProfileOrPrefs = Boolean(
@@ -134,6 +138,15 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             checked: assetsCount > 0
         },
         {
+            id: 'household_rules',
+            title: 'Espacio Hogar y Reglas de Clasificaci\u00f3n',
+            desc: (hasHousehold || rulesCount > 0)
+                ? `${hasHousehold ? 'Espacio Hogar configurado' : 'Sin Espacio Hogar'}${rulesCount > 0 ? ` \u00b7 ${rulesCount} regla${rulesCount === 1 ? '' : 's'}` : ''}`
+                : 'Sin reglas ni espacio compartido en este archivo',
+            available: hasHouseholdOrRules,
+            checked: hasHousehold || rulesCount > 0
+        },
+        {
             id: 'payroll',
             title: 'Nómina y Parámetros Legales',
             desc: hasSalary ? 'Salario, pagos no salariales y tabla UVT' : 'No incluido en este archivo',
@@ -204,6 +217,11 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             if (Array.isArray(impFin.fixedAssets)) rawMergedFin.fixedAssets = impFin.fixedAssets;
             if (impFin.healthGoals !== undefined) rawMergedFin.healthGoals = impFin.healthGoals;
             if (impFin.plannerExtras !== undefined) rawMergedFin.plannerExtras = impFin.plannerExtras;
+            if (impFin.creditScoreCalibration !== undefined) rawMergedFin.creditScoreCalibration = impFin.creditScoreCalibration;
+        }
+        if (selectedIds.includes('household_rules')) {
+            if (Array.isArray(impFin.classificationRules)) rawMergedFin.classificationRules = impFin.classificationRules;
+            if (impFin.householdSpace !== undefined) rawMergedFin.householdSpace = impFin.householdSpace;
         }
         if (selectedIds.includes('preferences')) {
             if (impFin.preferences !== undefined) rawMergedFin.preferences = impFin.preferences;
@@ -274,6 +292,9 @@ window.openBentoSelectiveRestoreModal = (importedData, fileName = 'respaldo.json
             if (selectedIds.includes('payroll')) {
                 if (importedData.salary) localStorage.setItem('myFinancesSalary', JSON.stringify(importedData.salary));
                 if (importedData.taxParams) localStorage.setItem('myFinancesTaxParams', JSON.stringify(importedData.taxParams));
+                if (importedData.taxParamsByYear && typeof importedData.taxParamsByYear === 'object') {
+                    localStorage.setItem('myFinancesTaxParamsByYear', JSON.stringify(importedData.taxParamsByYear));
+                }
             }
             if (selectedIds.includes('preferences')) {
                 if (importedData.auth && typeof importedData.auth === 'object') {

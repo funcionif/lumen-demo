@@ -6,6 +6,11 @@
 // ============================================================
 (() => {
     'use strict';
+    /* === AUDIT R90: EXCLUDE INFORMAL LOANS === */
+    const _withoutInformalDebts = (arr) => Array.isArray(arr)
+        ? arr.filter((a) => !(a && (a.isInformalLoan || String(a.id || '').startsWith('InformalDebt_'))))
+        : arr;
+
 
     const SCORE_MIN = 150;
     const SCORE_MAX = 950;
@@ -132,7 +137,7 @@
             ? computeDetailedBorrowingCapacity(monthId)
             : { baseIncome: 0, committedMonthly: 0, usedPct: 0, maxPct: 30, realSafeQuota: 0, freeCashFlow: 0 };
 
-        const allAccounts = Array.isArray(financeData?.customAccounts) ? financeData.customAccounts : [];
+        const allAccounts = Array.isArray(financeData?.customAccounts) ? _withoutInformalDebts(financeData.customAccounts) : [];
         const allTxs = Array.isArray(financeData?.transactions) ? financeData.transactions : [];
 
         const liabilities = [];

@@ -2666,7 +2666,7 @@ const renderDashboardDebtsSummary = (balances) => {
     if (!widget || !list) return;
 
     const debts = sortAlphabeticallyWithDefault(
-        financeData.customAccounts.filter(a => a.category === 'debt' && (round2(balances[a.id] || 0) > 0 || a.showWhenZero))
+        /* === AUDIT R90: FORMAL DEBTS WIDGET === */ financeData.customAccounts.filter(a => a.category === 'debt' && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && (round2(balances[a.id] || 0) > 0 || a.showWhenZero))
     );
     if (debts.length === 0) {
         widget.classList.add('hidden');

@@ -547,7 +547,7 @@ document.addEventListener('lumen:tx-modal-close', () => {
             pushUnique(`card_${card.id}`, cardLabel, 'Tarjeta de crédito', nextDue.dueDate, nextDue.diffDays);
         });
 
-        (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction && a.paymentDay && a.notifRule !== 'off').forEach(debt => {
+        (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && a.paymentDay && a.notifRule !== 'off').forEach(debt => {
             const bal = round2(currSnap?.bals?.[debt.id] || 0);
             const nextDue = typeof getNextUnpaidLiabilityCycle === 'function' ? getNextUnpaidLiabilityCycle(debt, bal, startDay, 5) : null;
             if (!nextDue || nextDue.diffDays < -7 || nextDue.diffDays > 30) return;
@@ -2596,7 +2596,20 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
         };
 
         // A. Tarjetas de Crédito y Préstamos NO descontados por nómina
-        (financeData.customAccounts || []).filter(a => (a.category === 'credit_card' || (a.category === 'debt' && !a.payrollDeduction)) && a.paymentDay).forEach(acc => {
+        /* === AUDIT R90: INFORMAL LOAN NOTIFICATIONS === */
+        (financeData.customAccounts || []).filter(a => a.category === 'debt' && (a.isInformalLoan || String(a.id || '').startsWith('InformalDebt_')) && a.informalDueDate).forEach(acc => {
+            const bal = round2(currSnap.bals[acc.id] || 0);
+            if (bal <= 0.01 || !/^\d{4}-\d{2}-\d{2}$/.test(String(acc.informalDueDate))) return;
+            const [iy, im, id] = String(acc.informalDueDate).split('-').map(Number);
+            if (!iy || !im || !id) return;
+            const dueDate = new Date(iy, im - 1, id, 12, 0, 0);
+            const offsets = resolveItemOffsets(acc.notifRule);
+            if (offsets.length === 0) return;
+            const cleanName = stripLeadingEmoji(acc.name);
+            const amtText = hideAmounts ? 'saldo pendiente' : formatMoney(bal);
+            scheduleMultiDayItem(dueDate, offsets, `Recordatorio ${cleanName}`, `Acuerdo sin intereses por ${amtText}.`);
+        });
+        (financeData.customAccounts || []).filter(a => (a.category === 'credit_card' || (a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_'))) && a.paymentDay).forEach(acc => {
             const bal = round2(currSnap.bals[acc.id] || 0);
             const nextDue = typeof getNextUnpaidLiabilityCycle === 'function'
                 ? getNextUnpaidLiabilityCycle(acc, bal, now, 0)
@@ -4785,13 +4798,55 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         return 'https://funcionif.co/lumen/';
     };
 
+    /* === IOS 27 SHORTCUT PROMPT BUILDER V2.3.2 === */
+    const IOS_GUIDE_MODE_KEY = 'lumen_eqc_ios_guide_mode';
+
+    const detectIosMajorVersion = (uaOverride = null) => {
+        const ua = String(uaOverride !== null ? uaOverride : (typeof navigator !== 'undefined' ? (navigator.userAgent || '') : ''));
+        let best = 0;
+        const mOs = ua.match(/(?:CPU (?:iPhone )?OS|iPh(?:one)? OS)\s+(\d+)[._]/i);
+        if (mOs) best = Math.max(best, parseInt(mOs[1], 10) || 0);
+        const isIosLike = /iphone|ipad|ipod/i.test(ua)
+            || (uaOverride === null && typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+        const mVer = ua.match(/\bVersion\/(\d+)\./i);
+        if (mVer && isIosLike) best = Math.max(best, parseInt(mVer[1], 10) || 0);
+        return best;
+    };
+
+    const resolveDefaultIosGuideMode = (uaOverride = null) => {
+        if (uaOverride === null) {
+            try {
+                const saved = localStorage.getItem(IOS_GUIDE_MODE_KEY);
+                if (saved === 'prompt' || saved === 'steps') return saved;
+            } catch (_) {}
+        }
+        return detectIosMajorVersion(uaOverride) >= 27 ? 'prompt' : 'steps';
+    };
+
+    const buildIosShortcutTemplates = (rawBaseUrl, deliveryMode = 'auto') => {
+        const bUrl = String(rawBaseUrl || 'https://funcionif.co/lumen/').trim();
+        const isInbox = deliveryMode === 'inbox';
+        const qMid = isInbox ? '&queue=1' : '';
+        const payPrefix = `${bUrl}?qd=1&src=apple_pay${qMid}`;
+        const smsPrefix = `${bUrl}?qd=1&src=ios_sms${qMid}&sms=`;
+        const mailPrefix = `${bUrl}?qd=1&src=ios_mail${qMid}&mail=`;
+
+        const payUrl = `${payPrefix}&amt=[Monto]&m=[Comercio]&card=[Tarjeta]`;
+        const smsUrl = `${smsPrefix}[Texto del mensaje]`;
+        const mailUrl = `${mailPrefix}[Contenido del correo]`;
+
+        const payPrompt = `De la transacci\u00f3n recibida en la Entrada del atajo, pasa el Monto, el Comercio y la Tarjeta o pase por la acci\u00f3n "Codificar URL", y luego usa la acci\u00f3n "Abrir URLs" con la direcci\u00f3n: ${payPrefix}&amt=[Monto codificado]&m=[Comercio codificado]&card=[Tarjeta codificada]`;
+        const smsPrompt = `Pasa el texto recibido en la Entrada del atajo por la acci\u00f3n "Codificar URL" y luego usa la acci\u00f3n "Abrir URLs" con la direcci\u00f3n: ${smsPrefix}[URL codificada]`;
+        const mailPrompt = `Pasa el texto recibido en la Entrada del atajo por la acci\u00f3n "Codificar URL" y luego usa la acci\u00f3n "Abrir URLs" con la direcci\u00f3n: ${mailPrefix}[URL codificada]`;
+
+        return { isInbox, payUrl, smsUrl, mailUrl, payPrompt, smsPrompt, mailPrompt };
+    };
+
     window.openExternalQuickCaptureGuide = () => {
         if (globalThis.LumenSecurity?.isVaultLocked?.()) return;
         const detectedPlat = detectQuickCapturePlatform();
+        const detectedIosVer = detectIosMajorVersion();
         const baseUrl = resolveShortcutBaseUrl();
-        const iosPayTemplate  = `${baseUrl}?qd=1&src=apple_pay&amt=[Monto]&m=[Comercio]&card=[Tarjeta]`;
-        const iosSmsTemplate  = `${baseUrl}?qd=1&src=ios_sms&sms=[Texto del mensaje]`;
-        const iosMailTemplate = `${baseUrl}?qd=1&src=ios_mail&mail=[Contenido del correo]&queue=1`;
         const androidTemplate = 'lumen://quick-draft?amt=[Monto]&m=[Comercio]&card=[Tarjeta]';
 
         const helpIcon = typeof window.renderIcon === 'function'
@@ -4864,9 +4919,10 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                 <small class="eqc-desc" style="margin:0;">Elige c\u00f3mo entregar las capturas y qu\u00e9 canales mantener activos.</small>
                             </div>
                             <div class="segmented-control" id="eqc-delivery-switch" role="tablist" aria-label="Modo de entrega de capturas">
-                                <button type="button" class="segmented-btn active" data-eqc-delivery="auto" role="tab">Abrir (+) al instante</button>
-                                <button type="button" class="segmented-btn" data-eqc-delivery="inbox" role="tab">Bandeja en Inicio</button>
+                                <button type="button" class="segmented-btn active" data-eqc-delivery="auto" role="tab" aria-selected="true">Abrir (+) al instante</button>
+                                <button type="button" class="segmented-btn" data-eqc-delivery="inbox" role="tab" aria-selected="false">Bandeja en Inicio</button>
                             </div>
+                            <small id="eqc-delivery-hint" class="eqc-delivery-hint"></small>
                             <div class="eqc-source-toggles" id="eqc-source-toggles-row"></div>
                         </section>
 
@@ -4880,50 +4936,100 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
 
                         <section id="eqc-card-ios" class="eqc-card">
                             <div class="eqc-card-head">
-                                <span class="eqc-badge">iPhone \u00b7 3 canales locales</span>
+                                <span class="eqc-badge" id="eqc-ios-plat-badge">iPhone \u00b7 3 canales locales</span>
                                 <h4>Atajos autom\u00e1ticos (Sin servidores)</h4>
                             </div>
+
+                            <div class="eqc-ios-guide-bar">
+                                <div class="eqc-ios-guide-switch" id="eqc-ios-guide-switch" role="tablist" aria-label="M\u00e9todo para crear el atajo en iPhone">
+                                    <button type="button" class="eqc-ios-gmode-btn" data-ios-gmode="prompt" role="tab">Con texto (iOS 27+)</button>
+                                    <button type="button" class="eqc-ios-gmode-btn active" data-ios-gmode="steps" role="tab">Paso a paso</button>
+                                </div>
+                            </div>
+
                             <div class="eqc-ios-subtabs" role="tablist" aria-label="Canales de Atajos iPhone">
-                                <button type="button" class="eqc-ios-subtab active" data-ios-ch="pay">Apple Pay</button>
-                                <button type="button" class="eqc-ios-subtab" data-ios-ch="sms">SMS bancario</button>
-                                <button type="button" class="eqc-ios-subtab" data-ios-ch="mail">Correo bancario</button>
+                                <button type="button" class="eqc-ios-subtab active" data-ios-ch="pay" role="tab" aria-selected="true">Apple Pay</button>
+                                <button type="button" class="eqc-ios-subtab" data-ios-ch="sms" role="tab" aria-selected="false">SMS bancario</button>
+                                <button type="button" class="eqc-ios-subtab" data-ios-ch="mail" role="tab" aria-selected="false">Correo bancario</button>
                             </div>
 
                             <div id="eqc-ios-panel-pay" class="eqc-ios-panel">
-                                <ol class="eqc-steps">
-                                    <li>Abre <b>Atajos</b> en tu iPhone \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Transacci\u00f3n</b> (Wallet).</li>
-                                    <li>Marca tus tarjetas y activa <b>Ejecutar de inmediato</b>.</li>
-                                    <li>Agrega <b>Abrir URL</b> y pega esta plantilla reemplazando las variables de la transacci\u00f3n:</li>
-                                </ol>
-                                <div class="eqc-code-box" id="eqc-ios-url-code"></div>
-                                <div class="eqc-btn-row">
-                                    <button type="button" id="btn-eqc-copy-ios" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Apple Pay</button>
-                                    <button type="button" id="btn-eqc-test-ios" class="mini-action-btn" style="padding:9px 11px;">Probar</button>
+                                <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
+                                    <ol class="eqc-steps">
+                                        <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Transacci\u00f3n</b> (Wallet), marca tus tarjetas, activa <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
+                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje (verifica que <i>Monto</i>, <i>Comercio</i> y <i>Tarjeta</i> queden ligados a la transacci\u00f3n):</li>
+                                    </ol>
+                                    <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-pay-prompt"></div>
+                                    <div class="eqc-btn-row" style="flex-wrap:wrap;">
+                                        <button type="button" id="btn-eqc-copy-pay-prompt" class="btn btn-primary" style="flex:1; min-width:140px; font-size:0.76rem; padding:9px 10px;">Copiar mensaje Atajo</button>
+                                        <button type="button" id="btn-eqc-copy-pay-url-alt" class="mini-action-btn" style="padding:9px 10px;">Solo URL</button>
+                                        <button type="button" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="pay" style="padding:9px 10px;">Probar</button>
+                                    </div>
+                                </div>
+                                <div class="eqc-ios-mode-view" data-ios-view="steps">
+                                    <ol class="eqc-steps">
+                                        <li>Abre <b>Atajos</b> en tu iPhone \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Transacci\u00f3n</b> (Wallet).</li>
+                                        <li>Marca tus tarjetas y activa <b>Ejecutar de inmediato</b>.</li>
+                                        <li>Agrega <b>Abrir URL</b> y pega esta plantilla reemplazando las variables de la transacci\u00f3n:</li>
+                                    </ol>
+                                    <div class="eqc-code-box" id="eqc-ios-url-code"></div>
+                                    <div class="eqc-btn-row">
+                                        <button type="button" id="btn-eqc-copy-ios" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Apple Pay</button>
+                                        <button type="button" id="btn-eqc-test-ios" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="pay" style="padding:9px 11px;">Probar</button>
+                                    </div>
                                 </div>
                             </div>
 
                             <div id="eqc-ios-panel-sms" class="eqc-ios-panel hidden">
-                                <ol class="eqc-steps">
-                                    <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Mensaje</b>, filtra los remitentes de tu banco (ej. palabra <i>Compra</i> o <i>Pagaste</i>).</li>
-                                    <li>Agrega <b>Codificar URL</b> sobre el contenido del mensaje (para cuidar signos <code>$</code> y espacios).</li>
-                                    <li>Agrega <b>Abrir URL</b> con esta plantilla local:</li>
-                                </ol>
-                                <div class="eqc-code-box" id="eqc-ios-sms-code"></div>
-                                <div class="eqc-btn-row">
-                                    <button type="button" id="btn-eqc-copy-ios-sms" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL SMS</button>
-                                    <button type="button" id="btn-eqc-test-ios-sms" class="mini-action-btn" style="padding:9px 11px;">Probar en bandeja</button>
+                                <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
+                                    <ol class="eqc-steps">
+                                        <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Mensaje</b>, filtra tu banco o palabras como <i>Compra / Pagaste</i>, elige <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
+                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje para que cree autom\u00e1ticamente la codificaci\u00f3n y apertura local:</li>
+                                    </ol>
+                                    <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-sms-prompt"></div>
+                                    <div class="eqc-btn-row" style="flex-wrap:wrap;">
+                                        <button type="button" id="btn-eqc-copy-sms-prompt" class="btn btn-primary" style="flex:1; min-width:140px; font-size:0.76rem; padding:9px 10px;">Copiar mensaje Atajo</button>
+                                        <button type="button" id="btn-eqc-copy-sms-url-alt" class="mini-action-btn" style="padding:9px 10px;">Solo URL</button>
+                                        <button type="button" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="sms" style="padding:9px 10px;">Probar</button>
+                                    </div>
+                                </div>
+                                <div class="eqc-ios-mode-view" data-ios-view="steps">
+                                    <ol class="eqc-steps">
+                                        <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Mensaje</b>, filtra los remitentes de tu banco (ej. palabra <i>Compra</i> o <i>Pagaste</i>).</li>
+                                        <li>Agrega <b>Codificar URL</b> sobre el contenido del mensaje (para cuidar signos <code>$</code> y espacios).</li>
+                                        <li>Agrega <b>Abrir URL</b> con esta plantilla local:</li>
+                                    </ol>
+                                    <div class="eqc-code-box" id="eqc-ios-sms-code"></div>
+                                    <div class="eqc-btn-row">
+                                        <button type="button" id="btn-eqc-copy-ios-sms" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL SMS</button>
+                                        <button type="button" id="btn-eqc-test-ios-sms" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="sms" style="padding:9px 11px;">Probar</button>
+                                    </div>
                                 </div>
                             </div>
 
                             <div id="eqc-ios-panel-mail" class="eqc-ios-panel hidden">
-                                <ol class="eqc-steps">
-                                    <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Correo electr\u00f3nico</b>, elige los remitentes de alertas de tus bancos.</li>
-                                    <li>Agrega <b>Codificar URL</b> con el contenido del correo y luego <b>Abrir URL</b> con esta plantilla (llega directo a tu bandeja en Inicio):</li>
-                                </ol>
-                                <div class="eqc-code-box" id="eqc-ios-mail-code"></div>
-                                <div class="eqc-btn-row">
-                                    <button type="button" id="btn-eqc-copy-ios-mail" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Correo</button>
-                                    <button type="button" id="btn-eqc-test-ios-mail" class="mini-action-btn" style="padding:9px 11px;">Probar correo</button>
+                                <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
+                                    <ol class="eqc-steps">
+                                        <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Correo electr\u00f3nico</b>, elige los remitentes de tu banco, activa <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
+                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje listo con tu enlace privado <span class="eqc-ios-mail-mode-note">(abre (+) al instante)</span>:</li>
+                                    </ol>
+                                    <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-mail-prompt"></div>
+                                    <div class="eqc-btn-row" style="flex-wrap:wrap;">
+                                        <button type="button" id="btn-eqc-copy-mail-prompt" class="btn btn-primary" style="flex:1; min-width:140px; font-size:0.76rem; padding:9px 10px;">Copiar mensaje Atajo</button>
+                                        <button type="button" id="btn-eqc-copy-mail-url-alt" class="mini-action-btn" style="padding:9px 10px;">Solo URL</button>
+                                        <button type="button" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="mail" style="padding:9px 10px;">Probar</button>
+                                    </div>
+                                </div>
+                                <div class="eqc-ios-mode-view" data-ios-view="steps">
+                                    <ol class="eqc-steps">
+                                        <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>Correo electr\u00f3nico</b>, elige los remitentes de alertas de tus bancos.</li>
+                                        <li>Agrega <b>Codificar URL</b> con el contenido del correo y luego <b>Abrir URL</b> con esta plantilla <span id="eqc-ios-mail-mode-note" class="eqc-ios-mail-mode-note">(llega directo a tu bandeja en Inicio)</span>:</li>
+                                    </ol>
+                                    <div class="eqc-code-box" id="eqc-ios-mail-code"></div>
+                                    <div class="eqc-btn-row">
+                                        <button type="button" id="btn-eqc-copy-ios-mail" class="btn btn-primary" style="flex:1; font-size:0.78rem; padding:9px 10px;">Copiar URL Correo</button>
+                                        <button type="button" id="btn-eqc-test-ios-mail" class="mini-action-btn btn-eqc-test-ios-trigger" data-ios-test="mail" style="padding:9px 11px;">Probar</button>
+                                    </div>
                                 </div>
                             </div>
                         </section>
@@ -4981,6 +5087,11 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                 }
             });
 
+            const notifyEqc = (msg, tone = 'info') => {
+                if (typeof window.showLumenToast === 'function') window.showLumenToast(msg, tone);
+                else if (typeof window.showToast === 'function') window.showToast(msg);
+            };
+
             const copyText = async (txt, msg) => {
                 try {
                     if (navigator.clipboard && window.isSecureContext) {
@@ -4994,16 +5105,23 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                         document.execCommand('copy');
                         document.body.removeChild(ta);
                     }
-                    if (typeof window.showToast === 'function') window.showToast(msg);
+                    notifyEqc(msg, 'success');
                 } catch (_) {}
             };
 
+            /* === FIX EQC DELIVERY FEEDBACK V2.3.2 === */
             modalEl.querySelector('#eqc-delivery-switch')?.addEventListener('click', (ev) => {
                 const btn = ev.target.closest('[data-eqc-delivery]');
                 if (!btn) return;
+                const prevMode = getQuickCapturePrefs().deliveryMode === 'inbox' ? 'inbox' : 'auto';
                 const nextMode = btn.getAttribute('data-eqc-delivery') === 'inbox' ? 'inbox' : 'auto';
                 saveQuickCapturePrefs({ deliveryMode: nextMode });
                 modalEl._renderPrefsUI?.();
+                if (nextMode !== prevMode) {
+                    notifyEqc(nextMode === 'inbox'
+                        ? 'Modo actualizado: Bandeja en Inicio (&queue=1)'
+                        : 'Modo actualizado: Abrir (+) al instante');
+                }
             });
 
             modalEl.querySelector('#eqc-source-toggles-row')?.addEventListener('click', (ev) => {
@@ -5011,8 +5129,11 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                 if (!chip) return;
                 const key = chip.getAttribute('data-eqc-src-toggle') || '';
                 const cur = getQuickCapturePrefs();
-                saveQuickCapturePrefs({ sources: { [key]: !cur.sources[key] } });
+                const nextOn = !(cur.sources[key] !== false);
+                saveQuickCapturePrefs({ sources: { [key]: nextOn } });
                 modalEl._renderPrefsUI?.();
+                const lblClean = String(chip.textContent || '').replace(/^\s*\u2713\s*/, '').trim();
+                if (lblClean) notifyEqc(`Canal ${lblClean}: ${nextOn ? 'activo' : 'pausado'}`);
             });
 
             modalEl.querySelector('#eqc-desktop-switcher')?.addEventListener('click', (ev) => {
@@ -5022,38 +5143,60 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                 modalEl._applyPlatformView?.('desktop', chosen);
             });
 
+            modalEl.querySelector('#eqc-ios-guide-switch')?.addEventListener('click', (ev) => {
+                const gBtn = ev.target.closest('[data-ios-gmode]');
+                if (!gBtn) return;
+                const chosenMode = gBtn.getAttribute('data-ios-gmode') === 'prompt' ? 'prompt' : 'steps';
+                try { localStorage.setItem(IOS_GUIDE_MODE_KEY, chosenMode); } catch (_) {}
+                modalEl._applyIosGuideMode?.(chosenMode);
+            });
+
             modalEl.querySelector('.eqc-ios-subtabs')?.addEventListener('click', (ev) => {
                 const b = ev.target.closest('[data-ios-ch]');
                 if (!b) return;
                 const ch = b.getAttribute('data-ios-ch') || 'pay';
-                modalEl.querySelectorAll('.eqc-ios-subtab').forEach((x) => x.classList.toggle('active', x.getAttribute('data-ios-ch') === ch));
+                modalEl.querySelectorAll('.eqc-ios-subtab').forEach((x) => {
+                    const isAct = x.getAttribute('data-ios-ch') === ch;
+                    x.classList.toggle('active', isAct);
+                    x.setAttribute('aria-selected', isAct ? 'true' : 'false');
+                });
                 ['pay', 'sms', 'mail'].forEach((k) => {
                     modalEl.querySelector(`#eqc-ios-panel-${k}`)?.classList.toggle('hidden', k !== ch);
                 });
             });
 
-            modalEl.querySelector('#btn-eqc-copy-ios')?.addEventListener('click', () => copyText(modalEl.dataset.iosTpl || iosPayTemplate, 'Plantilla Apple Pay copiada.'));
-            modalEl.querySelector('#btn-eqc-copy-ios-sms')?.addEventListener('click', () => copyText(modalEl.dataset.iosSmsTpl || iosSmsTemplate, 'Plantilla SMS para iPhone copiada.'));
-            modalEl.querySelector('#btn-eqc-copy-ios-mail')?.addEventListener('click', () => copyText(modalEl.dataset.iosMailTpl || iosMailTemplate, 'Plantilla Correo para iPhone copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-ios')?.addEventListener('click', () => copyText(modalEl.dataset.iosTpl || '', 'Plantilla URL Apple Pay copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-pay-url-alt')?.addEventListener('click', () => copyText(modalEl.dataset.iosTpl || '', 'Plantilla URL Apple Pay copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-ios-sms')?.addEventListener('click', () => copyText(modalEl.dataset.iosSmsTpl || '', 'Plantilla URL SMS copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-sms-url-alt')?.addEventListener('click', () => copyText(modalEl.dataset.iosSmsTpl || '', 'Plantilla URL SMS copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-ios-mail')?.addEventListener('click', () => copyText(modalEl.dataset.iosMailTpl || '', 'Plantilla URL Correo copiada.'));
+            modalEl.querySelector('#btn-eqc-copy-mail-url-alt')?.addEventListener('click', () => copyText(modalEl.dataset.iosMailTpl || '', 'Plantilla URL Correo copiada.'));
+
+            modalEl.querySelector('#btn-eqc-copy-pay-prompt')?.addEventListener('click', () => copyText(modalEl.dataset.iosPayPrompt || '', 'Mensaje para Atajos (Apple Pay) copiado.'));
+            modalEl.querySelector('#btn-eqc-copy-sms-prompt')?.addEventListener('click', () => copyText(modalEl.dataset.iosSmsPrompt || '', 'Mensaje para Atajos (SMS) copiado.'));
+            modalEl.querySelector('#btn-eqc-copy-mail-prompt')?.addEventListener('click', () => copyText(modalEl.dataset.iosMailPrompt || '', 'Mensaje para Atajos (Correo) copiado.'));
             modalEl.querySelector('#btn-eqc-copy-and')?.addEventListener('click', () => copyText(androidTemplate, 'Enlace local lumen:// copiado.'));
 
-            modalEl.querySelector('#btn-eqc-test-ios')?.addEventListener('click', () => {
+            const runIosSampleDraft = (kind) => {
+                const isInboxMode = getQuickCapturePrefs().deliveryMode === 'inbox';
                 closeEqc();
                 document.getElementById('profile-modal')?.classList.add('hidden');
-                enqueueExternalDraft({ source: 'apple_pay', type: 'expense', currency: 'COP', amount: 27000, merchant: 'Juan Valdez', card: 'Nu Apple Pay' }, { bypassSourceFilter: true });
+                if (isInboxMode) window.switchMainTab?.('home');
+                const samplePayloads = {
+                    pay: { source: 'apple_pay', type: 'expense', currency: 'COP', amount: 27000, merchant: 'Juan Valdez', card: 'Nu Apple Pay' },
+                    sms: { source: 'ios_sms', rawText: 'Banco: Compra aprobada por $ 36.400 en D1 CHAPINERO con tarjeta Nu.' },
+                    mail: { source: 'ios_mail', rawText: 'Alerta bancaria: Pagaste $ 68.900 en FARMATODO con tu tarjeta Bancolombia.' }
+                };
+                const basePayload = samplePayloads[kind] || samplePayloads.pay;
+                enqueueExternalDraft({ ...basePayload, queueOnly: isInboxMode }, { queueOnly: isInboxMode, bypassSourceFilter: true });
+            };
+
+            modalEl.querySelector('#eqc-card-ios')?.addEventListener('click', (ev) => {
+                const testBtn = ev.target.closest('.btn-eqc-test-ios-trigger');
+                if (!testBtn) return;
+                runIosSampleDraft(testBtn.getAttribute('data-ios-test') || 'pay');
             });
-            modalEl.querySelector('#btn-eqc-test-ios-sms')?.addEventListener('click', () => {
-                closeEqc();
-                document.getElementById('profile-modal')?.classList.add('hidden');
-                window.switchMainTab?.('home');
-                enqueueExternalDraft({ source: 'ios_sms', rawText: 'Banco: Compra aprobada por $ 36.400 en D1 CHAPINERO con tarjeta Nu.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
-            });
-            modalEl.querySelector('#btn-eqc-test-ios-mail')?.addEventListener('click', () => {
-                closeEqc();
-                document.getElementById('profile-modal')?.classList.add('hidden');
-                window.switchMainTab?.('home');
-                enqueueExternalDraft({ source: 'ios_mail', rawText: 'Alerta bancaria: Pagaste $ 68.900 en FARMATODO con tu tarjeta Bancolombia.', queueOnly: true }, { queueOnly: true, bypassSourceFilter: true });
-            });
+
             modalEl.querySelector('#btn-eqc-test-and')?.addEventListener('click', () => {
                 closeEqc();
                 document.getElementById('profile-modal')?.classList.add('hidden');
@@ -5072,16 +5215,82 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                 const key = delBtn.getAttribute('data-del-alias') || '';
                 if (removeWalletCardAlias(key)) {
                     modalEl._renderAliasesList?.();
-                    if (typeof window.showToast === 'function') window.showToast('Alias eliminado.');
+                    notifyEqc('Alias eliminado.');
                 }
             });
         }
 
+        const applyIosGuideMode = (modeVal) => {
+            const m = modeVal === 'prompt' ? 'prompt' : 'steps';
+            modalEl.dataset.iosGuideMode = m;
+            modalEl.querySelectorAll('[data-ios-gmode]').forEach((btn) => {
+                const isAct = btn.getAttribute('data-ios-gmode') === m;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+            modalEl.querySelectorAll('#eqc-card-ios [data-ios-view]').forEach((pane) => {
+                pane.classList.toggle('hidden', pane.getAttribute('data-ios-view') !== m);
+            });
+        };
+
         const renderPrefsUI = () => {
             const prefs = getQuickCapturePrefs();
+            const tpls = buildIosShortcutTemplates(modalEl.dataset.baseUrl || baseUrl, prefs.deliveryMode);
+            const isInbox = tpls.isInbox;
+
             modalEl.querySelectorAll('[data-eqc-delivery]').forEach((b) => {
-                b.classList.toggle('active', b.getAttribute('data-eqc-delivery') === prefs.deliveryMode);
+                const isAct = b.getAttribute('data-eqc-delivery') === (isInbox ? 'inbox' : 'auto');
+                b.classList.toggle('active', isAct);
+                b.setAttribute('aria-selected', isAct ? 'true' : 'false');
             });
+
+            const hintEl = modalEl.querySelector('#eqc-delivery-hint');
+            if (hintEl) {
+                hintEl.textContent = isInbox
+                    ? 'Se guarda en Inicio \u203a Capturas por confirmar sin interrumpirte. Las plantillas iOS incluyen &queue=1.'
+                    : 'Abre (+) prellenado apenas desbloquees Lumen para confirmar en 1 toque.';
+            }
+
+            modalEl.dataset.iosTpl = tpls.payUrl;
+            modalEl.dataset.iosSmsTpl = tpls.smsUrl;
+            modalEl.dataset.iosMailTpl = tpls.mailUrl;
+            modalEl.dataset.iosPayPrompt = tpls.payPrompt;
+            modalEl.dataset.iosSmsPrompt = tpls.smsPrompt;
+            modalEl.dataset.iosMailPrompt = tpls.mailPrompt;
+
+            const setTxt = (sel, val) => {
+                const el = modalEl.querySelector(sel);
+                if (el) el.textContent = val;
+            };
+            setTxt('#eqc-ios-url-code', tpls.payUrl);
+            setTxt('#eqc-ios-sms-code', tpls.smsUrl);
+            setTxt('#eqc-ios-mail-code', tpls.mailUrl);
+            setTxt('#eqc-ios-pay-prompt', tpls.payPrompt);
+            setTxt('#eqc-ios-sms-prompt', tpls.smsPrompt);
+            setTxt('#eqc-ios-mail-prompt', tpls.mailPrompt);
+
+            modalEl.querySelectorAll('.eqc-ios-mail-mode-note').forEach((n) => {
+                n.textContent = isInbox
+                    ? '(llega directo a tu bandeja en Inicio)'
+                    : '(abre (+) al instante para confirmar)';
+            });
+
+            const testLbl = isInbox ? 'Probar en bandeja' : 'Probar en (+)';
+            modalEl.querySelectorAll('.btn-eqc-test-ios-trigger').forEach((tb) => {
+                const isPromptRow = Boolean(tb.closest('[data-ios-view="prompt"]'));
+                tb.textContent = isPromptRow ? 'Probar' : testLbl;
+                tb.setAttribute('title', testLbl);
+            });
+
+            const chToSrc = { pay: 'apple_pay', sms: 'ios_sms', mail: 'ios_mail' };
+            modalEl.querySelectorAll('.eqc-ios-subtab').forEach((tabEl) => {
+                const chKey = tabEl.getAttribute('data-ios-ch') || '';
+                const srcKey = chToSrc[chKey];
+                const paused = Boolean(srcKey && prefs.sources[srcKey] === false);
+                tabEl.classList.toggle('is-paused', paused);
+                tabEl.setAttribute('title', paused ? 'Canal pausado arriba' : '');
+            });
+
             const row = modalEl.querySelector('#eqc-source-toggles-row');
             if (!row) return;
             const visibleSources = detectedPlat === 'ios'
@@ -5101,6 +5310,13 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             const iosCard = modalEl.querySelector('#eqc-card-ios');
             const andCard = modalEl.querySelector('#eqc-card-android');
             const subEl = modalEl.querySelector('#eqc-modal-subtitle');
+            const badgeEl = modalEl.querySelector('#eqc-ios-plat-badge');
+
+            if (badgeEl) {
+                badgeEl.textContent = (plat === 'ios' && detectedIosVer >= 27)
+                    ? `iPhone \u00b7 iOS ${detectedIosVer} detectado`
+                    : 'iPhone \u00b7 3 canales locales';
+            }
 
             if (plat === 'ios') {
                 swEl?.classList.add('hidden');
@@ -5161,17 +5377,14 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         };
 
         modalEl._applyPlatformView = applyPlatformView;
+        modalEl._applyIosGuideMode = applyIosGuideMode;
         modalEl._renderAliasesList = renderAliasesList;
         modalEl._renderPrefsUI = renderPrefsUI;
-        modalEl.dataset.iosTpl = iosPayTemplate;
-        modalEl.dataset.iosSmsTpl = iosSmsTemplate;
-        modalEl.dataset.iosMailTpl = iosMailTemplate;
-        modalEl.querySelector('#eqc-ios-url-code').textContent = iosPayTemplate;
-        modalEl.querySelector('#eqc-ios-sms-code').textContent = iosSmsTemplate;
-        modalEl.querySelector('#eqc-ios-mail-code').textContent = iosMailTemplate;
+        modalEl.dataset.baseUrl = baseUrl;
         modalEl.querySelector('#eqc-and-url-code').textContent = androidTemplate;
 
         renderPrefsUI();
+        applyIosGuideMode(resolveDefaultIosGuideMode());
         applyPlatformView(detectedPlat, 'android');
         renderAliasesList();
         renderRecentLog();
@@ -5228,6 +5441,9 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
 
     const externalCaptureApi = Object.freeze({
         detectQuickCapturePlatform,
+        detectIosMajorVersion,
+        resolveDefaultIosGuideMode,
+        buildIosShortcutTemplates,
         parseExternalQuickDraftParams,
         parseExternalReceiptPayload,
         resolveWalletCardAccountId,

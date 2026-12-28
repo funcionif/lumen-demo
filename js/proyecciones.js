@@ -257,7 +257,7 @@ const computeCashProjectionData = (horizon = 'eom') => {
     const simLoanDebt = {};
     (financeData.customAccounts || []).forEach(a => {
         if (a.category === 'credit_card') simCardDebt[a.id] = Math.max(0, round2(currSnap.bals[a.id] || 0));
-        else if (a.category === 'debt' && !a.payrollDeduction) simLoanDebt[a.id] = Math.max(0, round2(currSnap.bals[a.id] || 0));
+        else if (a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_')) simLoanDebt[a.id] = Math.max(0, round2(currSnap.bals[a.id] || 0));
     });
 
     let iter = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -324,7 +324,8 @@ const computeCashProjectionData = (horizon = 'eom') => {
             }
         });
 
-        financeData.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction).forEach(d => {
+        /* === AUDIT R90: INFORMAL DUE PROJECTION === */
+        financeData.customAccounts.filter(a => a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_')).forEach(d => {
             const bal = round2(simLoanDebt[d.id] || 0);
             if (bal <= 0.01) return;
             const dueDt = new Date(y, m, Math.min(d.paymentDay || 30, daysInM), 12, 0, 0);
@@ -437,6 +438,15 @@ const computeCashProjectionData = (horizon = 'eom') => {
             });
         });
     }
+
+    (financeData.customAccounts || []).forEach(d => {
+        if (!d || d.isArchived || d.category !== 'debt' || (!d.isInformalLoan && !String(d.id || '').startsWith('InformalDebt_'))) return;
+        const bal = Math.max(0, round2(currSnap.bals[d.id] || 0));
+        const dueIso = String(d.informalDueDate || '').trim();
+        if (bal <= 0.01 || !/^\d{4}-\d{2}-\d{2}$/.test(dueIso)) return;
+        const [dy, dm, dd] = dueIso.split('-').map(Number);
+        if (dy && dm && dd) pushEvent(new Date(dy, dm - 1, dd, 12, 0, 0), 'expense', bal, stripLeadingEmoji(d.name));
+    });
 
     const grouped = {};
     events.forEach(ev => {
@@ -1813,8 +1823,29 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
         });
     });
 
-    // 3. Préstamos fijos, cupos rotativos y créditos educativos (no libranza) con vencimiento pendiente
-    (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction && a.paymentDay).forEach(debt => {
+    // 3. Prestamos formales y acuerdos Le debo con fecha exacta
+    (financeData.customAccounts || []).filter(a => a.category === 'debt' && (a.isInformalLoan || String(a.id || '').startsWith('InformalDebt_')) && a.informalDueDate).forEach(debt => {
+        const bal = round2(snap.bals[debt.id] || 0);
+        if (bal <= 0.01 || !/^\d{4}-\d{2}-\d{2}$/.test(String(debt.informalDueDate))) return;
+        const [iy, im, id] = String(debt.informalDueDate).split('-').map(Number);
+        if (!iy || !im || !id) return;
+        const dueDate = new Date(iy, im - 1, id, 12, 0, 0);
+        const diff = calcDiffDays(dueDate);
+        if (diff >= -5 && diff <= 7) {
+            items.push({
+                uid: `infdebt_${debt.id}`,
+                kind: 'debt',
+                refId: String(debt.id),
+                title: stripLeadingEmoji(debt.name),
+                subtitle: `${fmtShortDate(dueDate)} \u2022 Acuerdo 0%`,
+                amount: bal,
+                diffDays: diff,
+                icon: 'users',
+                actionLabel: 'Abonar'
+            });
+        }
+    });
+    (financeData.customAccounts || []).filter(a => a.category === 'debt' && !a.payrollDeduction && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_') && a.paymentDay).forEach(debt => {
         const bal = round2(snap.bals[debt.id] || 0);
         const nextDue = getNextUnpaidLiabilityCycle(debt, bal, startDay, 3);
         if (!nextDue || nextDue.diffDays > 7) return;

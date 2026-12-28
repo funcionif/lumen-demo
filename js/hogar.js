@@ -6,6 +6,26 @@
 // ============================================================
 (() => {
     'use strict';
+    /* === AUDIT R90: HOGAR GMF === */
+    const _pushHouseholdTxWithGmf = (targetData, txObj) => {
+        targetData.transactions.push(txObj);
+        if (
+            txObj &&
+            !txObj.isAdjustment &&
+            (txObj.type === 'expense' || txObj.type === 'transfer') &&
+            typeof financeData !== 'undefined' &&
+            targetData === financeData &&
+            typeof globalThis.ensureGmfTaxForClosedTx === 'function'
+        ) {
+            const txTs = Number(txObj.id);
+            const refDt = (Number.isFinite(txTs) && txTs > 946684800000)
+                ? new Date(txTs)
+                : ((typeof currentDate !== 'undefined' && currentDate instanceof Date && !Number.isNaN(currentDate.getTime())) ? currentDate : new Date());
+            globalThis.ensureGmfTaxForClosedTx(txObj, { dateObj: refDt });
+        }
+        return txObj;
+    };
+
 
     const r2 = (n) => (typeof round2 === 'function' ? round2(n) : Math.round((Number(n) || 0) * 100) / 100);
     const isLocked = () => Boolean(globalThis.LumenSecurity?.isVaultLocked?.());
@@ -283,7 +303,7 @@
                 return { ok: false, reason: 'Elige la cuenta o tarjeta con la que pagaste.' };
             }
             const txId = allocId(now.getTime());
-            data.transactions.push({
+            _pushHouseholdTxWithGmf(data, {
                 id: txId,
                 monthId: mId,
                 type: 'expense',
@@ -519,7 +539,7 @@
             txId = String(numId);
             if (from === 'partner') {
                 // DIAN-safe: reembolso de gastos compartidos (NO infla ingresos gravables)
-                data.transactions.push({
+                _pushHouseholdTxWithGmf(data, {
                     id: numId,
                     monthId: resolveMonthId(now),
                     type: 'income',
@@ -536,7 +556,7 @@
                 });
             } else {
                 // Yo pago mi diferencia pendiente a mi pareja
-                data.transactions.push({
+                _pushHouseholdTxWithGmf(data, {
                     id: numId,
                     monthId: resolveMonthId(now),
                     type: 'expense',

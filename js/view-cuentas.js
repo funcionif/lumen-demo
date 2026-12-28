@@ -1873,13 +1873,13 @@ const renderDebtsBreakdown = (balances, totalLoansDebt) => {
     const list = document.getElementById('debts-breakdown-list');
     if (!amountEl || !combinedBar || !combinedLegend || !list) return;
 
-    const resolvedTotalDebt = (totalLoansDebt !== undefined && totalLoansDebt !== null)
-        ? Number(totalLoansDebt)
-        : (financeData.customAccounts || []).reduce((sum, acc) => {
-            if (!acc || acc.category !== 'debt') return sum;
-            const bal = round2(balances?.[acc.id] || 0);
-            return bal > 0 ? round2(sum + bal) : sum;
-        }, 0);
+    /* === AUDIT R90: FORMAL DEBTS ONLY IN DEBTS MODAL === */
+    const _isFormalLoan = (a) => Boolean(a && a.category === 'debt' && !a.isInformalLoan && !String(a.id || '').startsWith('InformalDebt_'));
+    const resolvedTotalDebt = (financeData.customAccounts || []).reduce((sum, acc) => {
+        if (!_isFormalLoan(acc)) return sum;
+        const bal = round2(balances?.[acc.id] || 0);
+        return bal > 0 ? round2(sum + bal) : sum;
+    }, 0);
     const cleanTotal = Math.max(0, round2(resolvedTotalDebt || 0));
     amountEl.innerHTML = formatMoneyHtml(cleanTotal);
     amountEl.className = 'hero-amount privacy-sensitive';
@@ -1892,7 +1892,7 @@ const renderDebtsBreakdown = (balances, totalLoansDebt) => {
     combinedLegend.innerHTML = '';
     list.innerHTML = '';
 
-    const allDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(a => a.category === 'debt'));
+    const allDebts = sortAlphabeticallyWithDefault(financeData.customAccounts.filter(_isFormalLoan));
     const activeDebts = allDebts.filter(a => round2(balances[a.id] || 0) > 0);
     const paidDebts = allDebts.filter(a => round2(balances[a.id] || 0) <= 0);
 
