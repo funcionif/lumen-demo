@@ -1,26 +1,577 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CO">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Términos y Condiciones - Lumen</title>
-  <link rel="icon" type="image/png" href="./assets/icon.png">
+  <title>Términos y Condiciones de Uso - Lumen | Función IF</title>
+  <meta name="description" content="Términos y Condiciones oficiales de Lumen por Función IF: licencia de pago único, alcance referencial de cálculos y simuladores, custodia local AES-256 y legislación colombiana.">
+  <link rel="canonical" href="https://www.funcionif.co/lumen-demo/terminos.html">
+  <meta name="theme-color" content="#0033AA">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F19'/%3E%3Cpath d='M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z' stroke='%2300C49F' stroke-width='10' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.65; color: #1e293b; max-width: 820px; margin: 0 auto; padding: 32px 20px; background: #f8fafc; }
-    .card { background: #ffffff; padding: 36px; border-radius: 14px; border: 1px solid #e2e8f0; }
-    h1 { color: #0f172a; font-size: 1.8rem; margin-top: 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; }
-    h2 { color: #0f766e; font-size: 1.15rem; margin-top: 28px; }
-    .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 24px; background: #f1f5f9; padding: 12px 16px; border-radius: 8px; }
-    .callout { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 13px 16px; border-radius: 8px; font-size: 0.92rem; color: #334155; margin: 16px 0; }
-    ul { padding-left: 20px; }
-    li { margin-bottom: 10px; }
-    a { color: #0f766e; font-weight: 600; }
-    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
-    .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 0.85rem; color: #64748b; }
+    @font-face {
+      font-family: 'Montserrat';
+      src: url('./fonts/montserrat-latin-wght-normal.woff2') format('woff2');
+      font-weight: 400 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --sapphire: #0033AA;
+      --sapphire-dark: #061A54;
+      --sapphire-soft: #EEF3FF;
+      --mint: #00C49F;
+      --mint-dark: #047857;
+      --mint-soft: #E6FAF5;
+      --ink: #0B0F19;
+      --ink-2: #334155;
+      --ink-3: #64748B;
+      --bg: #F8FAFC;
+      --white: #FFFFFF;
+      --surface: #F1F5F9;
+      --line: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 118px;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink-2);
+      font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.66;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--sapphire); }
+    .legal-wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    .legal-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 70;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .legal-topbar-inner {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+    .legal-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .legal-top-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .legal-switch {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .legal-switch a {
+      text-decoration: none;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-3);
+      white-space: nowrap;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .legal-switch a:hover { color: var(--ink); }
+    .legal-switch a.is-active { background: var(--sapphire); color: var(--white); font-weight: 800; }
+    .legal-back-btn {
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--white);
+      color: var(--ink);
+      font-size: 0.77rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .legal-back-btn:hover { border-color: var(--sapphire); color: var(--sapphire); }
+
+    .legal-hero {
+      background: linear-gradient(135deg, #061A54 0%, #0033AA 100%);
+      color: var(--white);
+      padding: 34px 0 30px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .legal-breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.74);
+      margin-bottom: 8px;
+    }
+    .legal-breadcrumb a { color: #7CF2D8; text-decoration: none; }
+    .legal-breadcrumb a:hover { text-decoration: underline; }
+    .legal-kicker {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #7CF2D8;
+      margin-bottom: 5px;
+    }
+    .legal-hero-title {
+      margin: 0 0 8px 0;
+      font-size: clamp(1.42rem, 2.8vw, 2.12rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.15;
+      color: var(--white);
+    }
+    .legal-hero-lead {
+      margin: 0;
+      max-width: 720px;
+      font-size: 0.89rem;
+      color: rgba(255, 255, 255, 0.88);
+      line-height: 1.56;
+    }
+
+    .legal-mob-bar {
+      display: none;
+      position: sticky;
+      top: 62px;
+      z-index: 60;
+      background: rgba(248, 250, 252, 0.97);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 0;
+    }
+    .legal-mob-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .legal-mob-current {
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .legal-mob-btn {
+      flex-shrink: 0;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 51, 170, 0.24);
+      background: var(--sapphire-soft);
+      color: var(--sapphire);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .legal-sheet-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(11, 15, 25, 0.55);
+      backdrop-filter: blur(3px);
+    }
+    .legal-sheet-backdrop.is-open { display: block; }
+    .legal-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 115;
+      background: var(--white);
+      border-radius: 20px 20px 0 0;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -16px 40px rgba(11, 15, 25, 0.2);
+      padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0px)) 18px;
+      max-height: 78vh;
+      overflow-y: auto;
+      transform: translateY(105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .legal-sheet.is-open { transform: translateY(0); }
+    .legal-sheet-handle { width: 38px; height: 4px; border-radius: 4px; background: #CBD5E1; margin: 0 auto 12px auto; }
+    .legal-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .legal-sheet-head strong { font-size: 0.86rem; font-weight: 800; color: var(--ink); }
+    .legal-sheet-close {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-2);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .legal-sheet-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .legal-sheet-list a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      text-decoration: none;
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+    .legal-sheet-list a.is-active {
+      background: var(--sapphire-soft);
+      border-color: rgba(0, 51, 170, 0.3);
+      color: var(--sapphire);
+    }
+
+    .legal-shell {
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr);
+      gap: 34px;
+      padding-top: 34px;
+      padding-bottom: 68px;
+      align-items: start;
+    }
+    .legal-sidebar {
+      position: sticky;
+      top: 86px;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .legal-sidebar::-webkit-scrollbar { width: 4px; }
+    .legal-sidebar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    .legal-side-label {
+      display: block;
+      font-size: 0.67rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin: 0 0 10px 0;
+    }
+    .legal-toc-list { list-style: none; margin: 0 0 20px 0; padding: 0; display: grid; gap: 4px; }
+    .legal-toc-list a {
+      display: block;
+      text-decoration: none;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border-left: 3px solid transparent;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--ink-3);
+      line-height: 1.36;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .legal-toc-list a:hover { background: var(--white); color: var(--ink); }
+    .legal-toc-list a.is-active {
+      background: var(--sapphire-soft);
+      border-left-color: var(--sapphire);
+      color: var(--sapphire);
+      font-weight: 800;
+    }
+    .legal-side-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 14px 15px;
+      font-size: 0.75rem;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+    .legal-side-card strong { display: block; color: var(--ink); font-size: 0.78rem; margin-bottom: 4px; }
+    .legal-side-card a { display: inline-block; margin-top: 7px; font-weight: 800; text-decoration: none; color: var(--sapphire); }
+
+    .legal-doc-col { min-width: 0; }
+    .legal-summary-box {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 8px 24px rgba(11, 15, 25, 0.03);
+    }
+    .legal-summary-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .legal-summary-kicker {
+      font-size: 0.69rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--mint-dark);
+      background: var(--mint-soft);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+    .legal-summary-note { font-size: 0.74rem; font-weight: 600; color: var(--ink-3); }
+    .legal-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .legal-sum-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 14px 15px;
+      min-width: 0;
+    }
+    .legal-sum-card strong { display: block; font-size: 0.84rem; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+    .legal-sum-card p { margin: 0; font-size: 0.79rem; color: var(--ink-2); line-height: 1.5; }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 36px 40px;
+      box-shadow: 0 12px 32px rgba(11, 15, 25, 0.04);
+      min-width: 0;
+      overflow-wrap: break-word;
+    }
+    .card h1 {
+      color: var(--ink);
+      font-size: clamp(1.28rem, 2.2vw, 1.65rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin: 0 0 16px 0;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .card h2 {
+      color: var(--sapphire);
+      font-size: clamp(1.02rem, 1.6vw, 1.18rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      margin: 32px 0 10px 0;
+      padding-top: 8px;
+    }
+    .card p { margin: 0 0 13px 0; font-size: 0.90rem; color: var(--ink-2); }
+    .card ul { margin: 10px 0 16px 0; padding-left: 20px; }
+    .card li { margin-bottom: 11px; font-size: 0.88rem; color: var(--ink-2); line-height: 1.62; }
+    .card li strong { color: var(--ink); }
+    .card a { color: var(--sapphire); font-weight: 700; overflow-wrap: anywhere; word-break: break-word; }
+    .card code {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.80em;
+      font-weight: 700;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .card .meta {
+      color: var(--ink-2);
+      font-size: 0.83rem;
+      line-height: 1.6;
+      margin-bottom: 20px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      border-radius: 12px;
+    }
+    .card .callout {
+      background: #FFFBEB;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-left: 4px solid #F59E0B;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      color: var(--ink-2);
+      margin: 18px 0;
+      line-height: 1.6;
+    }
+    .card .footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.82rem;
+      color: var(--ink-3);
+    }
+
+    .legal-site-footer {
+      border-top: 1px solid var(--line);
+      background: var(--white);
+      padding: 24px 0;
+      font-size: 0.79rem;
+      color: var(--ink-3);
+    }
+    .legal-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .legal-foot-left { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
+    .legal-foot-links { display: flex; align-items: center; gap: 14px 16px; flex-wrap: wrap; }
+    .legal-foot-links a { text-decoration: none; font-weight: 600; color: var(--ink-2); }
+    .legal-foot-links a:hover { color: var(--sapphire); }
+
+    @media (max-width: 920px) {
+      html { scroll-padding-top: 120px; }
+      .legal-wrap { padding: 0 16px; }
+      .legal-back-btn { display: none; }
+      .legal-hero { padding: 24px 0 22px 0; }
+      .legal-hero-lead { font-size: 0.84rem; }
+      .legal-mob-bar { display: block; }
+      .legal-shell { grid-template-columns: 1fr; gap: 20px; padding-top: 20px; padding-bottom: 52px; }
+      .legal-sidebar { display: none; }
+      .legal-summary-box { padding: 18px 16px; border-radius: 16px; }
+      .card { padding: 22px 18px; border-radius: 16px; }
+      .card h2 { margin-top: 26px; }
+      .card p, .card li { font-size: 0.86rem; }
+      .card ul { padding-left: 18px; }
+    }
+
+    @media (max-width: 640px) {
+      .legal-summary-grid { grid-template-columns: 1fr; gap: 10px; }
+      .legal-switch a { padding: 6px 9px; font-size: 0.74rem; }
+      .card { padding: 18px 15px; }
+      .card .meta, .card .callout { padding: 12px 13px; font-size: 0.81rem; }
+    }
+
+    @media print {
+      .legal-topbar, .legal-hero, .legal-mob-bar, .legal-sidebar, .legal-site-footer, .legal-sheet, .legal-sheet-backdrop {
+        display: none !important;
+      }
+      body { background: #FFFFFF; }
+      .legal-shell { display: block; padding: 0; }
+      .card { border: 0; box-shadow: none; padding: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <header class="legal-topbar">
+    <div class="legal-wrap legal-topbar-inner">
+      <a href="https://www.funcionif.co/lumen/" class="legal-brand" aria-label="Volver a Lumen">
+        <svg width="23" height="23" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="legNavGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#00C49F"/>
+              <stop offset="50%" stop-color="#60A5FA"/>
+              <stop offset="100%" stop-color="#00C49F"/>
+            </linearGradient>
+          </defs>
+          <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#legNavGrad)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Lumen</span>
+      </a>
+
+      <div class="legal-top-right">
+        <nav class="legal-switch" aria-label="Cambiar documento legal">
+          <a href="./privacidad.html">Privacidad</a>
+          <a href="./terminos.html" class="is-active">Términos</a>
+        </nav>
+        <a href="https://www.funcionif.co/lumen/" class="legal-back-btn">Volver a Lumen</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="legal-hero">
+    <div class="legal-wrap">
+      <nav class="legal-breadcrumb" aria-label="Ruta">
+        <a href="https://www.funcionif.co/lumen/">Lumen</a>
+        <span>/</span>
+        <span>Legal</span>
+        <span>/</span>
+        <span>Términos y Condiciones</span>
+      </nav>
+      <span class="legal-kicker">Transparencia legal y técnica en Colombia</span>
+      <p class="legal-hero-title">Términos y Condiciones de Uso</p>
+      <p class="legal-hero-lead">Condiciones claras sobre tu licencia de uso, el alcance referencial de las herramientas de cálculo y la custodia local de tu bóveda cifrada en Colombia.</p>
+    </div>
+  </section>
+
+  <div class="legal-mob-bar">
+    <div class="legal-wrap legal-mob-bar-inner">
+      <span class="legal-mob-current" id="legal-mob-current">Términos y Condiciones</span>
+      <button type="button" class="legal-mob-btn" id="legal-mob-open" aria-label="Abrir índice de cláusulas">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span id="legal-mob-btn-label">Contenido</span>
+      </button>
+    </div>
+  </div>
+
+  <main class="legal-wrap legal-shell">
+    <aside class="legal-sidebar" aria-label="Tabla de contenido legal">
+      <span class="legal-side-label">Contenido</span>
+      <ul class="legal-toc-list" id="legal-toc-list"></ul>
+
+      <div class="legal-side-card">
+        <strong>Contacto oficial y Habeas Data</strong>
+        Función IF (República de Colombia). Atendemos consultas legales y soporte técnico directo.
+        <a href="mailto:soporte@funcionif.co">soporte@funcionif.co</a>
+      </div>
+    </aside>
+
+    <div class="legal-doc-col">
+      <section class="legal-summary-box" aria-label="Resumen en lenguaje claro">
+        <div class="legal-summary-head">
+          <span class="legal-summary-kicker">En resumen: 4 puntos claros</span>
+          <span class="legal-summary-note">El texto íntegro debajo es la versión oficial vinculante</span>
+        </div>
+        <div class="legal-summary-grid">
+          <div class="legal-sum-card">
+            <strong>1. Licencia personal sin cargos ocultos</strong>
+            <p>Al adquirir Lumen en los canales oficiales obtienes acceso a las funciones de esta edición y sus mejoras evolutivas, sin suscripciones mensuales sorpresivas.</p>
+          </div>
+          <div class="legal-sum-card">
+            <strong>2. Herramienta matemática referencial</strong>
+            <p>Todos los cálculos, simuladores, topes DIAN, Espacio Hogar y respuestas de Lumi parten de lo que tú registras; no reemplazan extractos ni asesoría contable o legal.</p>
+          </div>
+          <div class="legal-sum-card">
+            <strong>3. Custodia exclusiva de tus llaves y copias</strong>
+            <p>Como no guardamos tus claves ni tus saldos en la nube, resguardar tu PIN, tu código local IF-XXXX-XX y tus respaldos cifrados .lumen depende únicamente de ti.</p>
+          </div>
+          <div class="legal-sum-card">
+            <strong>4. Jurisdicción colombiana y soporte directo</strong>
+            <p>Operado por Función IF bajo las leyes de la República de Colombia (incluyendo Ley 1480 de 2011) con atención directa en soporte@funcionif.co.</p>
+          </div>
+        </div>
+      </section>
+
+<div class="card">
     <h1>Términos y Condiciones de Uso - Lumen</h1>
     <div class="meta">
       <strong>Última actualización:</strong> 27 de diciembre de 2026 • <strong>Versión aplicable:</strong> v2.3.2<br>
@@ -30,25 +581,25 @@
 
     <p>Por favor, lee detenidamente estos Términos y Condiciones antes de descargar, instalar o utilizar <strong>Lumen</strong>. Al adquirir, instalar o usar la aplicación en dispositivos Android (Google Play Store), dispositivos iOS (Apple App Store) o mediante la versión web o app instalada, aceptas quedar vinculado por todas las disposiciones, alcances y liberaciones de responsabilidad aquí establecidas.</p>
 
-    <h2>1. Objeto y licencia de uso</h2>
+    <h2 id="clausula-1">1. Objeto y licencia de uso</h2>
     <p>Lumen es una aplicación de software diseñada exclusivamente para el registro personal, organización y simulación matemática referencial de finanzas personales. Mediante su adquisición o acceso autorizado a través de los canales oficiales, <strong>Función IF</strong> te otorga una licencia personal, mundial, no exclusiva, intransferible y revocable para instalar y ejecutar la aplicación en los dispositivos compatibles asociados a tu cuenta personal, sujeta adicionalmente a los términos de la plataforma correspondiente:</p>
     <ul>
       <li><strong>En Android:</strong> Sujeta a los <a href="https://play.google.com/intl/es_co/about/play-terms/" target="_blank" rel="noopener">Términos de Servicio de Google Play</a>.</li>
       <li><strong>En iOS (iPhone y iPad):</strong> Sujeta al <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Acuerdo de Licencia de Usuario Final Estándar (EULA) de Apple</a> y a los Términos de los Servicios de Contenido Multimedia de Apple.</li>
     </ul>
 
-    <h2>2. Alcance de la licencia y actualizaciones</h2>
+    <h2 id="clausula-2">2. Alcance de la licencia y actualizaciones</h2>
     <ul>
       <li>Cuando la aplicación sea adquirida o descargada a través de las tiendas oficiales (Google Play Store o Apple App Store), dicha licencia otorga acceso a las funcionalidades incluidas en esta edición conforme a las condiciones publicadas en la ficha oficial de la tienda, sin cargos ocultos.</li>
       <li>Esta licencia incluye las actualizaciones de mantenimiento, corrección de errores y mejoras evolutivas que el desarrollador publique para esta línea de producto de Lumen.</li>
       <li>El desarrollador se reserva el derecho de publicar en el futuro aplicaciones independientes, ediciones o servicios complementarios distintos bajo sus propios términos.</li>
     </ul>
 
-    <h2>3. Naturaleza estrictamente referencial y exención integral de asesoría y responsabilidad</h2>
+    <h2 id="clausula-3">3. Naturaleza estrictamente referencial y exención integral de asesoría y responsabilidad</h2>
     <p><strong>Lumen es exclusivamente una herramienta tecnológica de apoyo organizativo y cálculo matemático referencial.</strong> Función IF no es una entidad bancaria, establecimiento de crédito, cooperativa financiera, sociedad fiduciaria, operador de información crediticia (central de riesgo) ni firma de asesoría financiera, crediticia, laboral, contable, jurídica, tributaria o de inversión.</p>
 
     <div class="callout">
-      <strong>DESCARGO INTEGRAL DE RESPONSABILIDAD (DATOS MANUALES Y VOLUNTARIOS:</strong> Toda la información, cálculos, proyecciones, estimaciones, puntajes, diagnósticos, alertas, tablas de amortización, comparativas, respuestas, simulaciones, rituales, borradores prellenados y dictámenes ejecutivos del copiloto local <strong>Lumi</strong>, gráficos, reportes PDF y exportaciones generadas en Lumen (incluyendo el <em>Perfil Crediticio Estimado</em>, los asesores de <em>Refinanciación</em> y <em>Compra de Cartera</em>, la referencia voluntaria de <em>TIBC / Usura SFC</em>, el <em>Ruteador 4×1000</em>, el <em>Paquete para el Contador</em>, el diagnóstico <em>Percepción vs. Realidad</em>, el detector de <em>Fuga silenciosa</em>, el laboratorio <em>«Qué pasaría si»</em>, la gestión individual de compras a cuotas, el simulador salarial, el <em>Radar DIAN</em>, las <em>Reglas de clasificación</em>, los préstamos informales en <em>A Favor (Me deben / Le debo)</em>, el módulo opcional <em>Espacio Hogar / Pareja</em> y los borradores locales de <em>Captura rápida móvil</em>)siempre sujetos a revisión y confirmación manual del usuario - ) se construyen <strong>única y exclusivamente a partir de los datos, saldos, tasas, fechas y parámetros ingresados de forma manual y voluntaria por el usuario</strong>. La exactitud de cualquier resultado depende enteramente de la veracidad, completitud y actualización de lo ingresado por el usuario. <strong>Lumen NO reemplaza la realidad económica o jurídica del usuario, los extractos o contratos bancarios, los reportes oficiales de centrales de riesgo, las resoluciones de la Superintendencia Financiera, los desprendibles de nómina ni la información exógena oficial de la DIAN.</strong>
+      <strong>DESCARGO INTEGRAL DE RESPONSABILIDAD (DATOS MANUALES Y VOLUNTARIOS):</strong> Toda la información, cálculos, proyecciones, estimaciones, puntajes, diagnósticos, alertas, tablas de amortización, comparativas, respuestas, simulaciones, rituales, borradores prellenados y dictámenes ejecutivos del copiloto local <strong>Lumi</strong>, gráficos, reportes PDF y exportaciones generadas en Lumen (incluyendo el <em>Perfil Crediticio Estimado</em>, los asesores de <em>Refinanciación</em> y <em>Compra de Cartera</em>, la referencia voluntaria de <em>TIBC / Usura SFC</em>, el <em>Ruteador 4×1000</em>, el <em>Paquete para el Contador</em>, el diagnóstico <em>Percepción vs. Realidad</em>, el detector de <em>Fuga silenciosa</em>, el laboratorio <em>«Qué pasaría si»</em>, la gestión individual de compras a cuotas, el simulador salarial, el <em>Radar DIAN</em>, las <em>Reglas de clasificación</em>, los préstamos informales en <em>A Favor (Me deben / Le debo)</em>, el módulo opcional <em>Espacio Hogar / Pareja</em> y los borradores locales de <em>Captura rápida móvil</em>, siempre sujetos a revisión y confirmación manual del usuario) se construyen <strong>única y exclusivamente a partir de los datos, saldos, tasas, fechas y parámetros ingresados de forma manual y voluntaria por el usuario</strong>. La exactitud de cualquier resultado depende enteramente de la veracidad, completitud y actualización de lo ingresado por el usuario. <strong>Lumen NO reemplaza la realidad económica o jurídica del usuario, los extractos o contratos bancarios, los reportes oficiales de centrales de riesgo, las resoluciones de la Superintendencia Financiera, los desprendibles de nómina ni la información exógena oficial de la DIAN.</strong>
     </div>
 
     <ul>
@@ -66,7 +617,7 @@
       <li><strong>Responsabilidad exclusiva de las decisiones:</strong> Toda decisión financiera, crediticia, de refinanciación, compra de cartera, pago anticipado, contratación, negociación laboral, ahorro, inversión o declaración tributaria adoptada por el usuario a partir de la información visualizada en Lumen es de su <strong>única y exclusiva responsabilidad</strong>, liberando expresamente a Función IF de cualquier reclamo o perjuicio derivado de dichas decisiones.</li>
     </ul>
 
-    <h2>4. Custodia local, bóveda cifrada, widgets y respaldo de la información</h2>
+    <h2 id="clausula-4">4. Custodia local, bóveda cifrada, widgets y respaldo de la información</h2>
     <p>Lumen almacena tu información financiera localmente en tu dispositivo para proteger tu privacidad. Si habilitas el bloqueo por PIN o Clave Maestra en contextos seguros, tus datos locales se protegen mediante cifrado autenticado <strong>AES-256-GCM + PBKDF2</strong>.</p>
     <ul>
       <li><strong>Widgets opcionales de pantalla de inicio (Android):</strong> La activación de widgets informativos en el escritorio del teléfono es opcional y voluntaria. El usuario es responsable de la visibilidad física de la pantalla de inicio de su dispositivo frente a terceros y dispone de controles integrados (modo discreto mediante ícono de ojo y desactivación inmediata en <em>Perfil</em>) para ocultar dicha información cuando lo requiera.</li>
@@ -75,26 +626,144 @@
       <li><strong>Imposibilidad técnica de recuperación:</strong> Función IF no almacena copias de tus registros ni de tus contraseñas en servidores propios, y no será responsable por la pérdida total o parcial de información derivada de olvido de credenciales, desinstalación de la app, borrado de datos del navegador, daño físico, robo, extravío o restablecimiento de fábrica del dispositivo.</li>
     </ul>
 
-    <h2>5. Pagos, impuestos y política de reembolsos</h2>
+    <h2 id="clausula-5">5. Pagos, impuestos y política de reembolsos</h2>
     <p>Cuando apliquen transacciones comerciales en tiendas oficiales, estas son gestionadas directamente por <strong>Google Play Store</strong> (en Android) o <strong>Apple App Store</strong> (en iOS), quienes aplican los impuestos locales correspondientes según el país del comprador. Cualquier solicitud de devolución o reembolso deberá tramitarse directamente a través de los canales oficiales de la tienda donde realizaste la operación, rigiéndose por sus políticas y plazos vigentes.</p>
 
-    <h2>6. Propiedad intelectual</h2>
+    <h2 id="clausula-6">6. Propiedad intelectual</h2>
     <p>Todos los derechos de propiedad intelectual sobre <strong>Lumen</strong> (incluyendo su código fuente, arquitectura de software, diseño de interfaz (UI/UX), widgets nativos, motor de cálculos, textos, gráficos, logotipos e iconos) pertenecen de forma exclusiva a <strong>Función IF</strong> y están protegidos por las leyes colombianas e internacionales de derechos de autor.</p>
     <p>Queda estrictamente prohibido copiar, modificar, descompilar, realizar ingeniería inversa, distribuir paquetes de instalación (<code>.apk</code>, <code>.aab</code>, <code>.ipa</code>) por canales no autorizados o comercializar total o parcialmente la aplicación.</p>
 
-    <h2>7. Limitación integral de responsabilidad</h2>
+    <h2 id="clausula-7">7. Limitación integral de responsabilidad</h2>
     <p>En la máxima medida permitida por la legislación aplicable, Lumen se proporciona <em>"tal cual"</em> y <em>"según disponibilidad"</em>, sin garantías implícitas o explícitas de idoneidad para un propósito legal, fiscal, contable o financiero específico. Función IF no garantiza ausencia total de interrupciones derivadas de fallos propios del sistema operativo (Android o iOS), navegadores, actualizaciones de terceros, indisponibilidad de portales públicos externos o incompatibilidades de hardware.</p>
     <p>En ningún caso Función IF será responsable por daños directos, indirectos, incidentales, consecuenciales, lucro cesante, sanciones tributarias, intereses bancarios, decisiones de crédito rechazadas, diferencias de liquidación frente a terceros ni pérdidas financieras derivadas del uso, interpretación o imposibilidad de uso de la aplicación o de la inexactitud o desactualización de los datos ingresados manual y voluntariamente por el usuario.</p>
 
-    <h2>8. Soporte técnico y contacto</h2>
+    <h2 id="clausula-8">8. Soporte técnico y contacto</h2>
     <p>Para reportar fallos técnicos, enviar sugerencias o realizar consultas sobre el funcionamiento de la aplicación, puedes comunicarte con nuestro equipo de soporte en el correo oficial <a href="mailto:soporte@funcionif.co">soporte@funcionif.co</a> o a través de los canales oficiales de atención integrados en el menú de ayuda de la app. En el caso de usuarios de iOS, Apple no tiene obligación alguna de prestar servicios de mantenimiento o soporte respecto a Lumen.</p>
 
-    <h2>9. Legislación aplicable y resolución de controversias</h2>
+    <h2 id="clausula-9">9. Legislación aplicable y resolución de controversias</h2>
     <p>Estos Términos y Condiciones se rigen e interpretan de conformidad con las leyes de la República de Colombia, incluyendo las disposiciones aplicables del Estatuto del Consumidor (Ley 1480 de 2011). Cualquier controversia derivada de su interpretación o ejecución se someterá a la jurisdicción de los jueces competentes en Colombia.</p>
 
     <div class="footer">
       Documento legal oficial de <strong>Lumen</strong> • Desarrollado por <strong>Función IF</strong> • <a href="mailto:soporte@funcionif.co">soporte@funcionif.co</a>
     </div>
   </div>
+    </div>
+  </main>
+
+  <div class="legal-sheet-backdrop" id="legal-sheet-backdrop"></div>
+  <div class="legal-sheet" id="legal-sheet" role="dialog" aria-modal="true" aria-label="Índice del documento legal">
+    <div class="legal-sheet-handle"></div>
+    <div class="legal-sheet-head">
+      <strong>Ir a una sección</strong>
+      <button type="button" class="legal-sheet-close" id="legal-sheet-close">Cerrar</button>
+    </div>
+    <ul class="legal-sheet-list" id="legal-sheet-list"></ul>
+  </div>
+
+  <footer class="legal-site-footer">
+    <div class="legal-wrap legal-foot-row">
+      <div class="legal-foot-left">
+        <svg width="18" height="18" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="legFootGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#00C49F"/>
+              <stop offset="50%" stop-color="#0033AA"/>
+              <stop offset="100%" stop-color="#00C49F"/>
+            </linearGradient>
+          </defs>
+          <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#legFootGrad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Lumen - Finanzas Personales por Función IF</span>
+      </div>
+
+      <nav class="legal-foot-links" aria-label="Enlaces del sitio">
+        <a href="https://www.funcionif.co/lumen/">Inicio</a>
+        <a href="https://www.funcionif.co/lumen/quienes-somos/">Quiénes somos</a>
+        <a href="https://www.funcionif.co/lumen/guia/">Manual</a>
+        <a href="https://www.funcionif.co/lumen/blog/">Blog</a>
+        <a href="./privacidad.html">Privacidad</a>
+        <a href="./terminos.html">Términos</a>
+        <a href="mailto:soporte@funcionif.co">soporte@funcionif.co</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var headings = Array.prototype.slice.call(document.querySelectorAll('.card h2[id]'));
+      var tocList = document.getElementById('legal-toc-list');
+      var sheetList = document.getElementById('legal-sheet-list');
+      var mobCurrent = document.getElementById('legal-mob-current');
+      var mobOpenBtn = document.getElementById('legal-mob-open');
+      var mobBtnLabel = document.getElementById('legal-mob-btn-label');
+      var sheet = document.getElementById('legal-sheet');
+      var backdrop = document.getElementById('legal-sheet-backdrop');
+      var sheetClose = document.getElementById('legal-sheet-close');
+
+      if (!headings.length) return;
+
+      if (mobBtnLabel) {
+        mobBtnLabel.textContent = 'Contenido (' + headings.length + ')';
+      }
+
+      var itemsHtml = headings.map(function (h, idx) {
+        var txt = h.textContent.trim();
+        var cls = idx === 0 ? ' class="is-active"' : '';
+        return '<li><a href="#' + h.id + '" data-legal-nav' + cls + '>' + txt + '</a></li>';
+      }).join('');
+
+      if (tocList) tocList.innerHTML = itemsHtml;
+      if (sheetList) sheetList.innerHTML = itemsHtml;
+      if (mobCurrent && headings[0]) mobCurrent.textContent = headings[0].textContent.trim();
+
+      function closeSheet() {
+        if (sheet) sheet.classList.remove('is-open');
+        if (backdrop) backdrop.classList.remove('is-open');
+      }
+
+      if (mobOpenBtn && sheet && backdrop) {
+        mobOpenBtn.addEventListener('click', function () {
+          backdrop.classList.add('is-open');
+          sheet.classList.add('is-open');
+        });
+        backdrop.addEventListener('click', closeSheet);
+        if (sheetClose) sheetClose.addEventListener('click', closeSheet);
+      }
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') closeSheet();
+      });
+
+      var allNavLinks = Array.prototype.slice.call(document.querySelectorAll('[data-legal-nav]'));
+      allNavLinks.forEach(function (a) {
+        a.addEventListener('click', function () {
+          closeSheet();
+        });
+      });
+
+      function setActiveId(id) {
+        var hash = '#' + id;
+        allNavLinks.forEach(function (a) {
+          a.classList.toggle('is-active', a.getAttribute('href') === hash);
+        });
+        var found = headings.filter(function (h) { return h.id === id; })[0];
+        if (found && mobCurrent) {
+          mobCurrent.textContent = found.textContent.trim();
+        }
+      }
+
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              setActiveId(entry.target.id);
+            }
+          });
+        }, { rootMargin: '-18% 0px -70% 0px', threshold: 0.05 });
+        headings.forEach(function (h) { io.observe(h); });
+      }
+    })();
+  </script>
 </body>
 </html>

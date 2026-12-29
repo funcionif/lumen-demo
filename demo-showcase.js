@@ -1,5 +1,5 @@
 // ============================================================================
-// LUMEN - MODO VITRINA / DEMO INTERACTIVA WEB (v2.3.1 Editorial)
+// LUMEN - MODO VITRINA / DEMO WEB (v2.3.1 Editorial)
 // Cargar SOLO en el sitio web de demostración, justo después de demo-data.js
 // y ANTES de security.js, theme.js y core.js. NUNCA incluir en Android/iOS.
 // ============================================================================
@@ -219,7 +219,7 @@
         const promoClause = IS_LAUNCH_PROMO_ACTIVE
             ? 'Por lanzamiento llévala con <b>50% OFF por $14.900 COP</b> (antes $29.900 · único pago de por vida hasta el 5 de enero de 2027, sin suscripciones).'
             : '(<b>un solo pago de por vida</b>, sin suscripciones ni mensualidades).';
-        const message = `Estás explorando la demo interactiva con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y la bóveda cifrada local están incluidas en la <b>App Lumen</b>. ${promoClause}`;
+        const message = `Estás explorando la demo web con datos ficticios que se reinician al recargar.<br><br>La función <b>${featureLabel}</b> y la bóveda cifrada local están incluidas en la <b>App Lumen</b>. ${promoClause}`;
 
         if (typeof window.openBentoConfirmModal === 'function') {
             window.openBentoConfirmModal({
@@ -576,7 +576,7 @@
                 const sharePromoLine = IS_LAUNCH_PROMO_ACTIVE
                     ? 'Descarga la App Lumen en Google Play (50% OFF de lanzamiento por $14.900 COP hasta el 5 de enero de 2027 · único pago de por vida):'
                     : 'Descarga la App Lumen en Google Play (un solo pago de por vida, sin suscripciones):';
-                const shareText = `Conoce *Lumen*, una app colombiana para manejar tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada (sin conectar claves bancarias).\n\nPrueba la demo interactiva aquí (sin registro):\n${demoShareUrl}\n\n${sharePromoLine}\n${PLAY_STORE_URL}`;
+                const shareText = `Conoce *Lumen*, una app colombiana para manejar tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada (sin conectar claves bancarias).\n\nPrueba la demo web aquí (sin registro):\n${demoShareUrl}\n\n${sharePromoLine}\n${PLAY_STORE_URL}`;
 
                 if (navigator.share) {
                     navigator.share({
