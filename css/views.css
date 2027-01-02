@@ -3640,3 +3640,358 @@
         line-height: 1.32;
     }
 }
+
+/* === LUMEN FIX: MOVIMIENTOS TOOLBAR Y CABECERA SIN RECORTES === */
+#movements-sheet-body #mov-filters-toolbar.mov-filters-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+#movements-sheet-body #mov-filters-toolbar > #history-bento-filters-bar {
+    flex: 1 1 210px;
+    min-width: 0;
+    margin-bottom: 0 !important;
+}
+
+#movements-sheet-body #mov-filters-toolbar > #history-bento-filters-bar:not(.is-single-col) {
+    flex: 1 0 100%;
+}
+
+#movements-sheet-body #mov-filters-toolbar > #btn-toggle-amount-filter {
+    flex: 0 0 auto;
+    min-height: 2.625rem;
+    padding: 0 12px;
+    border-radius: 13px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+#movements-sheet-body #mov-filters-toolbar > #btn-toggle-amount-filter.active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+#movements-sheet-body .mov-history-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+    margin-bottom: 10px !important;
+}
+
+#movements-sheet-body .mov-history-head-row > #history-section-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+#movements-sheet-body .mov-history-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+}
+
+#movements-sheet-body .mov-history-head-actions #history-count-badge {
+    order: 1;
+    flex-shrink: 0;
+}
+
+#movements-sheet-body .mov-history-head-actions #btn-toggle-batch-select {
+    order: 2;
+    margin-right: 0 !important;
+    flex-shrink: 0;
+}
+
+#movements-sheet-body .mov-history-head-actions #btn-toggle-clear-mode {
+    order: 3;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    max-width: 100%;
+    flex-shrink: 0;
+}
+
+@media (min-width: 560px) {
+    #movements-sheet-body .mov-history-head-actions {
+        width: auto;
+        margin-left: auto;
+    }
+    #movements-sheet-body .mov-history-head-actions #btn-toggle-clear-mode {
+        margin-left: 0;
+    }
+}
+/* === END LUMEN FIX: MOVIMIENTOS TOOLBAR Y CABECERA SIN RECORTES === */
+
+/* === LUMEN HERO CARD EN MOVIMIENTOS === */
+#movements-page-view .mov-hero-card {
+    margin-bottom: 0;
+}
+
+#movements-page-view .mov-hero-card #mov-summary-net {
+    display: block;
+    font-size: clamp(1.625rem, 7.6vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.9px;
+    line-height: 1.08;
+    color: var(--hero-ink) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+#movements-page-view .mov-hero-card #mov-summary-inc,
+#movements-page-view .mov-hero-card #mov-summary-exp {
+    color: var(--hero-ink) !important;
+}
+
+@media (max-width: 390px) {
+    #movements-page-view .mov-hero-card #mov-summary-net {
+        font-size: clamp(1.375rem, 6.2vw, 1.5625rem);
+        letter-spacing: -0.7px;
+    }
+}
+/* === END LUMEN HERO CARD EN MOVIMIENTOS === */
+
+/* === LUMEN FIX: POLISH MOVIMIENTOS CABECERA RANGO Y CONCILIACION === */
+/* 1. Mantener titulo "Movimientos" y selector de mes + "Hoy" en una sola linea */
+#movements-page-view .view-title-row,
+#budget-page-view .view-title-row {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+}
+
+#movements-page-view .view-title-row h2,
+#budget-page-view .view-title-row h2 {
+    font-size: clamp(1.0625rem, 5cqi, 1.45rem) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#movements-page-view .view-title-row > div,
+#budget-page-view .view-title-row > div {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    flex-shrink: 0;
+}
+
+#movements-page-view #mov-today-month-btn,
+#budget-page-view #bud-today-month-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 0.6875rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#movements-page-view .view-title-row:has(#mov-today-month-btn:not(.hidden)) #mov-prev-month,
+#movements-page-view .view-title-row:has(#mov-today-month-btn:not(.hidden)) #mov-next-month {
+    width: 28px !important;
+    height: 28px !important;
+}
+
+#movements-page-view .view-title-row:has(#mov-today-month-btn:not(.hidden)) #mov-month-picker-trigger {
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 0.7188rem !important;
+    gap: 3px !important;
+    white-space: nowrap;
+}
+
+@media (max-width: 340px) {
+    #movements-page-view .view-title-row,
+    #budget-page-view .view-title-row {
+        flex-wrap: wrap !important;
+    }
+}
+
+/* 2. Cuando ESTADO y ETIQUETA ocupan 2 columnas, Rango $ ocupa el ancho completo limpio */
+#movements-sheet-body #mov-filters-toolbar:has(#history-bento-filters-bar:not(.is-single-col)) > #btn-toggle-amount-filter {
+    flex: 1 0 100%;
+    width: 100%;
+    min-height: 2.375rem;
+}
+
+/* 3. Panel Rango $: 4 chips en grilla simetrica 2x2 e inputs alineados con Limpiar */
+#history-amount-filter-panel {
+    padding: 12px !important;
+    border-radius: 16px !important;
+    margin-bottom: 10px !important;
+}
+
+#history-amount-filter-panel .history-amt-presets {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    margin-bottom: 10px !important;
+}
+
+#history-amount-filter-panel .history-amt-chip {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    min-height: 32px;
+    padding: 5px 8px;
+}
+
+#history-amount-filter-panel .history-amt-inputs-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important;
+    gap: 8px !important;
+    align-items: end !important;
+}
+
+#history-amount-filter-panel .history-amt-field {
+    min-width: 0;
+}
+
+#history-amount-filter-panel .history-amt-field input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    box-sizing: border-box;
+}
+
+#history-amount-filter-panel #btn-clear-amount-filter {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+
+/* 4. Banner de conciliacion: contador en 1 sola linea sin pegarse al texto */
+#clear-mode-banner {
+    gap: 12px !important;
+    padding: 10px 13px !important;
+    align-items: center !important;
+}
+
+#clear-mode-banner > span:first-child {
+    min-width: 0;
+    flex: 1;
+    line-height: 1.35;
+}
+
+#clear-mode-banner #clear-mode-count {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+    font-weight: 800;
+}
+/* === END LUMEN FIX: POLISH MOVIMIENTOS CABECERA RANGO Y CONCILIACION === */
+
+/* === LUMEN FIX: BOLSILLOS V2 + DESGLOSE QUINCENA === */
+.pocket-mate-card.pocket-mate-v2 {
+    gap: 9px;
+    padding: 13px 14px;
+}
+
+.pocket-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.pocket-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+}
+
+.pocket-mate-v2 .entity-icon-box {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.pocket-mate-v2 .pocket-mate-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.pocket-mate-v2 .pocket-mate-tools .btn-icon-only {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+.pocket-card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+    min-width: 0;
+}
+
+.pocket-card-meta-row .acc-mate-sub {
+    min-width: 0;
+    flex: 1;
+    font-size: 0.7031rem;
+    line-height: 1.32;
+}
+
+.pocket-card-bal {
+    font-size: 0.9688rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pocket-mate-v2 .pocket-mate-progress-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+}
+
+.pocket-mate-v2 .pocket-mate-progress-meta > span {
+    white-space: nowrap;
+}
+
+.sal-q-breakdown {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed color-mix(in srgb, var(--border-color) 85%, transparent);
+}
+/* === END LUMEN FIX: BOLSILLOS V2 + DESGLOSE QUINCENA === */

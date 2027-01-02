@@ -276,9 +276,9 @@ function openUniversalInfoModal(sectionKey) {
             html: `
                 <div class="glass-sub-box" style="font-size:0.75rem; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:0.6875rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <b>Última actualización:</b> 22 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
+                        <b>Última actualización:</b> 22 de diciembre de 2026 | <b>Versión aplicable:</b> v${APP_VERSION}<br>
                         <b>Titular y desarrollador:</b> Función IF<br>
-                        <b>Jurisdicción:</b> República de Colombia • <b>Soporte oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
+                        <b>Jurisdicción:</b> República de Colombia | <b>Soporte oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
 
                     <p style="margin-bottom:10px;">Por favor, lee detenidamente estos Términos y Condiciones antes de descargar, instalar o utilizar <b>Lumen</b>. Al adquirir, instalar o usar la aplicación en dispositivos Android (Google Play Store), dispositivos iOS (Apple App Store) o mediante la versión web o app instalada (sesión activa en <b>${_legalCtx.osName}</b>), aceptas quedar vinculado por todas las disposiciones, alcances y liberaciones de responsabilidad aquí establecidas.</p>
@@ -335,7 +335,7 @@ function openUniversalInfoModal(sectionKey) {
                     <p style="margin-bottom:10px;">Estos Términos se rigen por las leyes de la República de Colombia (incluyendo la Ley 1480 de 2011) ante los jueces competentes en Colombia.</p>
 
                     <p style="font-size:0.6875rem; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px; margin:0;">
-                        Documento legal oficial de <b>Lumen</b> • Desarrollado por <b>Función IF</b> • <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
+                        Documento legal oficial de <b>Lumen</b> - Desarrollado por <b>Función IF</b> - <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
                 </div>
             `
@@ -346,9 +346,9 @@ function openUniversalInfoModal(sectionKey) {
             html: `
                 <div class="glass-sub-box" style="font-size:0.75rem; line-height:1.58; margin-bottom:0;">
                     <p style="font-size:0.6875rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <b>Última actualización:</b> 22 de diciembre de 2026 • <b>Versión aplicable:</b> v${APP_VERSION}<br>
+                        <b>Última actualización:</b> 22 de diciembre de 2026 | <b>Versión aplicable:</b> v${APP_VERSION}<br>
                         <b>Responsable del tratamiento:</b> Función IF<br>
-                        <b>Ubicación:</b> República de Colombia • <b>Contacto oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
+                        <b>Ubicación:</b> República de Colombia | <b>Contacto oficial:</b> <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
 
                     <p style="margin-bottom:10px;">En <b>Lumen</b> respetamos tu privacidad financiera. Esta Política explica de forma transparente qué información se procesa en Android, iOS o versión web/app instalada, qué consultas públicas voluntarias existen y cuáles son tus derechos conforme a Google Play, Apple App Store y la Ley 1581 de 2012 en Colombia.</p>
@@ -374,7 +374,7 @@ function openUniversalInfoModal(sectionKey) {
                     <p style="margin-bottom:10px;">La custodia de archivos exportados (<code>.lumen</code>, <code>.lumen-pack</code>, <code>.lumen-csv</code>, <code>.csv</code>, PDF) y sus contraseñas corresponde al usuario. Puedes eliminar tus datos en cualquier momento desde <i>Reiniciar Lumen</i> o desinstalando la app. Consultas de Habeas Data: <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>. No dirigida a menores de 13 años.</p>
 
                     <p style="font-size:0.6875rem; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px; margin:0;">
-                        Documento legal oficial de <b>Lumen</b> • Desarrollado por <b>Función IF</b> • <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
+                        Documento legal oficial de <b>Lumen</b> - Desarrollado por <b>Función IF</b> - <a href="mailto:soporte@funcionif.co" style="color:var(--accent); font-weight:700;">soporte@funcionif.co</a>
                     </p>
                 </div>
             `
@@ -395,8 +395,8 @@ function openUniversalInfoModal(sectionKey) {
                             <path d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke="url(#lumenAboutGrad)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                     </div>
-                    <h3 style="font-size:1.125rem; font-weight:800; color:var(--accent); margin:0;">Lumen • v${APP_VERSION}</h3>
-                    <p style="font-size:0.75rem; color:var(--text-muted); margin-top:3px;">Desarrollado por <b>Función IF</b> • © 2026</p>
+                    <h3 style="font-size:1.125rem; font-weight:800; color:var(--accent); margin:0;">Lumen | v${APP_VERSION}</h3>
+                    <p style="font-size:0.75rem; color:var(--text-muted); margin-top:3px;">Desarrollado por <b>Función IF</b> - © 2026</p>
                 </div>
 
                 <div class="glass-sub-box" style="text-align:center; padding:14px 16px;">
@@ -414,183 +414,183 @@ function openUniversalInfoModal(sectionKey) {
                 <h4 style="font-size:13px; font-weight:800; margin:14px 0 8px 0; text-align:left;">Historial de Versiones</h4>
 
                 <details class="changelog-accordion" data-changelog-v232="1" open>
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.2 • Pagos más Claros, Perfil Crediticio y Mayor Velocidad (Actual)</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.2 | Pagos más Claros, Perfil Crediticio y Mayor Velocidad (Actual)</span><span>▾</span></summary>
                     <ul data-v232-full="1">
-                        <li><b>Nuevo • Espacio Hogar / Pareja (100% Local-First):</b> Configura tu espacio compartido en 4 pasos con 5 esquemas de reparto (50/50, proporcional a tu salario neto real de nómina, % fijo, fondo común o solo visibilidad), acceso único en <i>Mi Perfil › Espacio Hogar / Pareja</i>, switch <i>Solo mío | Del hogar | Sorpresa</i> en <code>(+)</code>, filtro en <i>Movimientos</i>, intercambio cifrado <code>.lumen-pack</code> para 2 celulares, liquidación mensual <i>DIAN-safe</i> y consultas en Lumi.</li>
-                        <li><b>Nuevo • Reglas de Clasificación y Bandeja «Capturas por confirmar»:</b> Crea criterios locales por comercio o alerta con prioridad y probador en vivo, recibe borradores en Inicio con explicación transparente del motivo, soporte 100% local para Atajos en iPhone (Apple Pay, SMS y Correo) y lector opcional de alertas en Android cifrado con <i>Android Keystore</i>.</li>
-                        <li><b>Mejora • A Favor evolucionado (Me deben | Le debo):</b> Dentro de <i>A Favor (Por Cobrar)</i> ahora gestionas también préstamos informales al 0% que debes (<i>Le debo</i>), con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos integrados a tu balance.</li>
-                        <li><b>Mejora • Onboarding 60s, Presupuesto Asistido y Análisis por Comercio:</b> Autogenerador cuadrado de presupuesto, contexto histórico (mes pasado y mediana 3M) sobre la calculadora, estado <i>Definir saldo</i> en cuentas nuevas, vista <i>Categoría | Comercio | Medio de pago</i> (flujo real de caja con cuotas TC, préstamos y libranzas) con chips a Lumi, filtro <i>Rango $</i> en Movimientos, <i>Compara con tu extracto</i> y vista previa ilustrativa del Informe PDF.</li>
-                        <li><b>Nuevo • Percepción vs. Realidad y Fuga silenciosa:</b> En <i>Salud Financiera</i> compara en 20 segundos lo que crees ganar, gastar y ahorrar contra tus registros reales y destapa costos invisibles (<code>4×1000</code>, cuotas de manejo, seguros e intereses).</li>
-                        <li><b>Nuevo • Laboratorio ejecutable «Qué pasaría si»:</b> Enciende y combina recortes sobre tus suscripciones, gastos variables y abonos a deudas en <i>Salud Financiera</i> para ver en vivo el impacto en tu puntaje e intereses, y aplica tu selección en un toque.</li>
-                        <li><b>Nuevo • Tarjetas por compra y Preferencias de Captura rápida móvil:</b> Nueva barra bicolor <i>Este corte vs. Cuotas futuras</i>, gestión individual de cada compra diferida (liquidar, abonar capital o rediferir sin alterar meses pasados) y <i>Captura rápida móvil</i> en <i>Mi Perfil</i> con elección de entrega (<i>Abrir (+) al instante</i> o <i>Bandeja en Inicio</i>) y filtros por canal.</li>
-                        <li><b>Nuevo • Copiloto Lumi 2.0:</b> Consola <i>Intelligence Hub</i> (<i>Foco</i> e <i>Hilo</i>, 4 pilares y panel acoplable en PC), borradores compuestos en RAM (compartido CxC, Split, USD/EUR, cola SMS, rebalanceo y 4×1000), Ritual de Quincena, Auditoría de fugas/cobros (+30d), Compromisos cifrados, voz nativa Android sin <code>RECORD_AUDIO</code>, TTS con silencio en Privacidad y Dictamen Ejecutivo PDF.</li>
-                        <li><b>Nuevo • Transición guiada 2027 (Ley de Rescate Económico):</b> Recorrido interactivo de 4 pasos (con aviso el 1 de enero) para elegir cuándo activar 2027 dejando tu cierre 2026 intacto, con Salud progresiva (4% a 6,5%), Retefuente desde 65 UVT (tramo 9%), exención Fuerza Pública, modo Contratista/Independiente (PILA abr-2027), Radar DIAN 2027 (ingresos 1.040 UVT) y Cédula de Dividendos (10% sobre 300 UVT).</li>
-                        <li><b>Nuevo • Perfil Crediticio Estimado (150–950):</b> Calcula un rango referencial en tu equipo (sin centrales), con explicación en <i>Solicitudes de crédito (90d)</i> y menú desplegable de escenarios en el simulador.</li>
-                        <li><b>Nuevo • Refinanciación y Rediferido:</b> Renegocia plazo o tasa y unifica compras de una misma tarjeta, cupo o préstamo sin crear cuentas puente.</li>
-                        <li><b>Nuevo • Pago total / Liquidar deuda:</b> Nueva opción al abonar para dejar una tarjeta o préstamo en <b>$ 0,00</b>, con atajo para pagar solo capital.</li>
-                        <li><b>Mejora • Pago unificado en doble vía:</b> Tarjetas, cupos y préstamos ahora comparten un solo desglose (<i>Capital</i>, <i>Intereses</i> y <i>Otros cargos</i>): si editas un rubro, el total se actualiza solo.</li>
-                        <li><b>Mejora • Nómina, libranzas y recargos:</b> Elige <i>Descuento de Nómina (Colilla)</i> para registrar o corregir libranzas sin descontar de tu banco, edita el desglose de tu colilla (antes era todo o nada) y usa <i>Separar mora o comisión</i> ordenado dentro de <i>Opciones adicionales</i>.</li>
-                        <li><b>Mejora • Fianza por cuota, Compra de Cartera y cierre exacto:</b> Difiere fianza o aval por cuota sin inflar intereses, elige <i>Tarjeta de Crédito</i> como destino en <i>Compra de Cartera</i> y cierra tablas al centavo en <b>$ 0,00</b>.</li>
-                        <li><b>Mejora • Pago de cuota más rápido:</b> <i>Pagar Cuota</i> abre el registro con el ciclo correcto ya marcado, ajusta diferencias al centavo y vuelve a tu crédito al terminar.</li>
-                        <li><b>Mejora • Colores al instante e íconos fijos:</b> <i>Personalización Visual</i> cambia al momento (con 6 acentos en Modo Claro y vista previa del lienzo elegido) y los íconos de cada módulo conservan su color.</li>
-                        <li><b>Mejora • Apertura fluida y ejemplos sin marcas:</b> La app inicia sin tirones y la demo, vista previa de CDT y sugerencias de <i>Recurrentes</i> (<i>Nube</i>, <i>Streaming</i>, <i>Música</i>) usan nombres genéricos.</li>
-                        <li><b>Corrección • Transferencias y pulido visual:</b> <i>Cuenta Origen</i> y <i>Cuenta Destino</i> se sincronizan (destino vacío en transferencias nuevas), barras de pestañas al ras en iOS (<i>Nómina</i>, <i>Radar DIAN</i> y <i>Parámetros Legales</i>) y ajustes en <i>Perfil Crediticio</i> y <i>Tarjetas</i>.</li>
+                        <li><b>Nuevo | Espacio Hogar / Pareja (100% Local-First):</b> Configura tu espacio compartido en 4 pasos con 5 esquemas de reparto (50/50, proporcional a tu salario neto real de nómina, % fijo, fondo común o solo visibilidad), acceso único en <i>Mi Perfil › Espacio Hogar / Pareja</i>, switch <i>Solo mío | Del hogar | Sorpresa</i> en <code>(+)</code>, filtro en <i>Movimientos</i>, intercambio cifrado <code>.lumen-pack</code> para 2 celulares, liquidación mensual <i>DIAN-safe</i> y consultas en Lumi.</li>
+                        <li><b>Nuevo | Reglas de Clasificación y Bandeja "Capturas por confirmar":</b> Crea criterios locales por comercio o alerta con prioridad y probador en vivo, recibe borradores en Inicio con explicación transparente del motivo, soporte 100% local para Atajos en iPhone (Apple Pay, SMS y Correo) y lector opcional de alertas en Android cifrado con <i>Android Keystore</i>.</li>
+                        <li><b>Mejora | A Favor evolucionado (Me deben | Le debo):</b> Dentro de <i>A Favor (Por Cobrar)</i> ahora gestionas también préstamos informales al 0% que debes (<i>Le debo</i>), con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos integrados a tu balance.</li>
+                        <li><b>Mejora | Onboarding 60s, Presupuesto Asistido y Análisis por Comercio:</b> Autogenerador cuadrado de presupuesto, contexto histórico (mes pasado y mediana 3M) sobre la calculadora, estado <i>Definir saldo</i> en cuentas nuevas, vista <i>Categoría | Comercio | Medio de pago</i> (flujo real de caja con cuotas TC, préstamos y libranzas) con chips a Lumi, filtro <i>Rango $</i> en Movimientos, <i>Compara con tu extracto</i> y vista previa ilustrativa del Informe PDF.</li>
+                        <li><b>Nuevo | Percepción vs. Realidad y Fuga silenciosa:</b> En <i>Salud Financiera</i> compara en 20 segundos lo que crees ganar, gastar y ahorrar contra tus registros reales y destapa costos invisibles (<code>4×1000</code>, cuotas de manejo, seguros e intereses).</li>
+                        <li><b>Nuevo | Laboratorio ejecutable "Qué pasaría si":</b> Enciende y combina recortes sobre tus suscripciones, gastos variables y abonos a deudas en <i>Salud Financiera</i> para ver en vivo el impacto en tu puntaje e intereses, y aplica tu selección en un toque.</li>
+                        <li><b>Nuevo | Tarjetas por compra y Preferencias de Captura rápida móvil:</b> Nueva barra bicolor <i>Este corte vs. Cuotas futuras</i>, gestión individual de cada compra diferida (liquidar, abonar capital o rediferir sin alterar meses pasados) y <i>Captura rápida móvil</i> en <i>Mi Perfil</i> con elección de entrega (<i>Abrir (+) al instante</i> o <i>Bandeja en Inicio</i>) y filtros por canal.</li>
+                        <li><b>Nuevo | Copiloto Lumi 2.0:</b> Consola <i>Intelligence Hub</i> (<i>Foco</i> e <i>Hilo</i>, 4 pilares y panel acoplable en PC), borradores compuestos en RAM (compartido CxC, Split, USD/EUR, cola SMS, rebalanceo y 4×1000), Ritual de Quincena, Auditoría de fugas/cobros (+30d), Compromisos cifrados, voz nativa Android sin <code>RECORD_AUDIO</code>, TTS con silencio en Privacidad y Dictamen Ejecutivo PDF.</li>
+                        <li><b>Nuevo | Transición guiada 2027 (Ley de Rescate Económico):</b> Recorrido interactivo de 4 pasos (con aviso el 1 de enero) para elegir cuándo activar 2027 dejando tu cierre 2026 intacto, con Salud progresiva (4% a 6,5%), Retefuente desde 65 UVT (tramo 9%), exención Fuerza Pública, modo Contratista/Independiente (PILA abr-2027), Radar DIAN 2027 (ingresos 1.040 UVT) y Cédula de Dividendos (10% sobre 300 UVT).</li>
+                        <li><b>Nuevo | Perfil Crediticio Estimado (150–950):</b> Calcula un rango referencial en tu equipo (sin centrales), con explicación en <i>Solicitudes de crédito (90d)</i> y menú desplegable de escenarios en el simulador.</li>
+                        <li><b>Nuevo | Refinanciación y Rediferido:</b> Renegocia plazo o tasa y unifica compras de una misma tarjeta, cupo o préstamo sin crear cuentas puente.</li>
+                        <li><b>Nuevo | Pago total / Liquidar deuda:</b> Nueva opción al abonar para dejar una tarjeta o préstamo en <b>$ 0,00</b>, con atajo para pagar solo capital.</li>
+                        <li><b>Mejora | Pago unificado en doble vía:</b> Tarjetas, cupos y préstamos ahora comparten un solo desglose (<i>Capital</i>, <i>Intereses</i> y <i>Otros cargos</i>): si editas un rubro, el total se actualiza solo.</li>
+                        <li><b>Mejora | Nómina, libranzas y recargos:</b> Elige <i>Descuento de Nómina (Colilla)</i> para registrar o corregir libranzas sin descontar de tu banco, edita el desglose de tu colilla (antes era todo o nada) y usa <i>Separar mora o comisión</i> ordenado dentro de <i>Opciones adicionales</i>.</li>
+                        <li><b>Mejora | Fianza por cuota, Compra de Cartera y cierre exacto:</b> Difiere fianza o aval por cuota sin inflar intereses, elige <i>Tarjeta de Crédito</i> como destino en <i>Compra de Cartera</i> y cierra tablas al centavo en <b>$ 0,00</b>.</li>
+                        <li><b>Mejora | Pago de cuota más rápido:</b> <i>Pagar Cuota</i> abre el registro con el ciclo correcto ya marcado, ajusta diferencias al centavo y vuelve a tu crédito al terminar.</li>
+                        <li><b>Mejora | Colores al instante e íconos fijos:</b> <i>Personalización Visual</i> cambia al momento (con 6 acentos en Modo Claro y vista previa del lienzo elegido) y los íconos de cada módulo conservan su color.</li>
+                        <li><b>Mejora | Apertura fluida y ejemplos sin marcas:</b> La app inicia sin tirones y la demo, vista previa de CDT y sugerencias de <i>Recurrentes</i> (<i>Nube</i>, <i>Streaming</i>, <i>Música</i>) usan nombres genéricos.</li>
+                        <li><b>Corrección | Transferencias y pulido visual:</b> <i>Cuenta Origen</i> y <i>Cuenta Destino</i> se sincronizan (destino vacío en transferencias nuevas), barras de pestañas al ras en iOS (<i>Nómina</i>, <i>Radar DIAN</i> y <i>Parámetros Legales</i>) y ajustes en <i>Perfil Crediticio</i> y <i>Tarjetas</i>.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v231="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.1 • Lumen en PC, Modos de Uso y Presupuesto Inteligente</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Versión 2.3.1 | Lumen en PC, Modos de Uso y Presupuesto Inteligente</span><span>▾</span></summary>
                     <ul data-v231-full="1">
-                        <li><b>Nuevo • Lumen en PC y vista de escritorio:</b> Abre tu teléfono en el computador con conexión cifrada y código de 6 dígitos (Wi-Fi/Hotspot en Android o directo en iPhone), sin dejar datos en el PC. En pantallas grandes incluye barra fija, atajos (<code>N</code>, <code>/</code>, <code>P</code>, <code>Esc</code>), arrastrar y soltar e impresión PDF A4.</li>
-                        <li><b>Nuevo • Modos de Uso y Mi Perfil separado:</b> Alterna entre <i>Esencial</i>, <i>Intermedio</i> y <i>Experto</i> sin borrar datos ni saldos. Separa <i>Mi Perfil</i> de <i>Personalización Visual</i> (con velocidad de animaciones, pantalla al guardar y sonido) y agrupa ajustes en <i>Opciones avanzadas</i>.</li>
-                        <li><b>Nuevo • Centro «Cuentas y Presupuesto»:</b> Reúne en un solo lugar tu cuenta principal, tope mensual, meta de ahorro, método de presupuesto, escalas, regla de tarjetas, proyecciones y comportamiento de <code>(+)</code>.</li>
-                        <li><b>Nuevo • Vista Ahorros, topes por % y 5 reglas guiadas:</b> Alterna entre <i>Gastos · Ingresos · Ahorros</i>, fija límites en <code>$</code> o <code>%</code> de tus ingresos, elige entre 4 escalas, activa 5 reglas con ejemplos (<i>Base Cero, 50/30/20, Págate Primero, Quincenas y Piso y Capas</i>), reorganiza categorías y elige entre 24 íconos.</li>
-                        <li><b>Nuevo • Exportar a Excel y paquetes compartidos:</b> Descarga movimientos en 9 rangos de fechas con formato <code>;</code> o <code>,</code>, opción de <code>.zip</code> con contraseña y archivos cifrados <code>.lumen-pack</code> para compartir meses, viajes o cuentas sin duplicados.</li>
-                        <li><b>Nuevo • Recibos cifrados y lectura automática:</b> Adjunta fotos protegidas dentro de tus respaldos <code>.lumen</code> (se borran también desde la Papelera), lee monto, comercio y fecha sin internet en Android (<b>Leer datos</b>) y usa la calculadora con <code>+10%</code>.</li>
-                        <li><b>Nuevo • Cuentas remuneradas y divisas propias:</b> Proyecta rendimientos diarios, mensuales o anuales (<code>% E.A.</code>), crea cuentas en <b>USD / EUR</b>, agrupa productos por banco con exención de 4×1000 entre ellos, sella arqueos con fecha y archiva cuentas o exclúyelas de gráficas.</li>
-                        <li><b>Nuevo • 5 vistas en Movimientos y gastos divididos editables:</b> Alterna entre <i>Diario · Calendario · Semanal · Mensual · Total</i>, elige <i>TC: Consumo o Caja</i>, añade <i>Comercio / Lugar</i>, limpia sugerencias, hereda <code>#etiquetas</code> en recurrentes, edita gastos divididos en grupo, congela tasas y difiere ingresos al siguiente mes.</li>
-                        <li><b>Mejora • Convenios bancarios y alertas de tarjeta:</b> Exonera cuota de manejo por convenio, saldo o ingresos mínimos, recibe avisos de sobrecupo y vencimiento <code>MM/AA</code>, separa flujos en cuentas no líquidas y mejora el ícono en notificaciones Android.</li>
-                        <li><b>Mejora • Lumi ampliado (64 consultas sin internet):</b> Responde por comercio, cuentas remuneradas, meta de ahorro y guía de <i>Lumen en PC</i> según tu modo activo.</li>
-                        <li><b>Mejora • Privacidad y pantalla completa Android 15+:</b> Estadísticas opcionales sin saldos ni anuncios (controlables en <i>Seguridad y PIN</i>), textos legales actualizados, pantalla completa en Android 15+ e íconos con buen contraste.</li>
+                        <li><b>Nuevo | Lumen en PC y vista de escritorio:</b> Abre tu teléfono en el computador con conexión cifrada y código de 6 dígitos (Wi-Fi/Hotspot en Android o directo en iPhone), sin dejar datos en el PC. En pantallas grandes incluye barra fija, atajos (<code>N</code>, <code>/</code>, <code>P</code>, <code>Esc</code>), arrastrar y soltar e impresión PDF A4.</li>
+                        <li><b>Nuevo | Modos de Uso y Mi Perfil separado:</b> Alterna entre <i>Esencial</i>, <i>Intermedio</i> y <i>Experto</i> sin borrar datos ni saldos. Separa <i>Mi Perfil</i> de <i>Personalización Visual</i> (con velocidad de animaciones, pantalla al guardar y sonido) y agrupa ajustes en <i>Opciones avanzadas</i>.</li>
+                        <li><b>Nuevo | Centro "Cuentas y Presupuesto":</b> Reúne en un solo lugar tu cuenta principal, tope mensual, meta de ahorro, método de presupuesto, escalas, regla de tarjetas, proyecciones y comportamiento de <code>(+)</code>.</li>
+                        <li><b>Nuevo | Vista Ahorros, topes por % y 5 reglas guiadas:</b> Alterna entre <i>Gastos · Ingresos · Ahorros</i>, fija límites en <code>$</code> o <code>%</code> de tus ingresos, elige entre 4 escalas, activa 5 reglas con ejemplos (<i>Base Cero, 50/30/20, Págate Primero, Quincenas y Piso y Capas</i>), reorganiza categorías y elige entre 24 íconos.</li>
+                        <li><b>Nuevo | Exportar a Excel y paquetes compartidos:</b> Descarga movimientos en 9 rangos de fechas con formato <code>;</code> o <code>,</code>, opción de <code>.zip</code> con contraseña y archivos cifrados <code>.lumen-pack</code> para compartir meses, viajes o cuentas sin duplicados.</li>
+                        <li><b>Nuevo | Recibos cifrados y lectura automática:</b> Adjunta fotos protegidas dentro de tus respaldos <code>.lumen</code> (se borran también desde la Papelera), lee monto, comercio y fecha sin internet en Android (<b>Leer datos</b>) y usa la calculadora con <code>+10%</code>.</li>
+                        <li><b>Nuevo | Cuentas remuneradas y divisas propias:</b> Proyecta rendimientos diarios, mensuales o anuales (<code>% E.A.</code>), crea cuentas en <b>USD / EUR</b>, agrupa productos por banco con exención de 4×1000 entre ellos, sella arqueos con fecha y archiva cuentas o exclúyelas de gráficas.</li>
+                        <li><b>Nuevo | 5 vistas en Movimientos y gastos divididos editables:</b> Alterna entre <i>Diario · Calendario · Semanal · Mensual · Total</i>, elige <i>TC: Consumo o Caja</i>, añade <i>Comercio / Lugar</i>, limpia sugerencias, hereda <code>#etiquetas</code> en recurrentes, edita gastos divididos en grupo, congela tasas y difiere ingresos al siguiente mes.</li>
+                        <li><b>Mejora | Convenios bancarios y alertas de tarjeta:</b> Exonera cuota de manejo por convenio, saldo o ingresos mínimos, recibe avisos de sobrecupo y vencimiento <code>MM/AA</code>, separa flujos en cuentas no líquidas y mejora el ícono en notificaciones Android.</li>
+                        <li><b>Mejora | Lumi ampliado (64 consultas sin internet):</b> Responde por comercio, cuentas remuneradas, meta de ahorro y guía de <i>Lumen en PC</i> según tu modo activo.</li>
+                        <li><b>Mejora | Privacidad y pantalla completa Android 15+:</b> Estadísticas opcionales sin saldos ni anuncios (controlables en <i>Seguridad y PIN</i>), textos legales actualizados, pantalla completa en Android 15+ e íconos con buen contraste.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v230="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 • Diseño Renovado, Modo Viaje Pro y Calculadora Global</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Versión 2.3.0 | Diseño Renovado, Modo Viaje Pro y Calculadora Global</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Resumen y navegación renovados:</b> Barra superior alineada, menú inferior flotante, menú lateral en 3 secciones y botón flotante para subir. En <i>Resumen</i> llegan <b>Gastos de la semana</b>, <b>Movimientos recientes</b>, <i>Libre seguro hoy</i>, <i>Hoja de Balance</i> desplegable y ordenamiento táctil de widgets.</li>
-                        <li><b>Nuevo • Personalización Visual y foto de perfil:</b> Temas <i>Claro, Oscuro y AMOLED</i> con contraste automático, <b>18 tonos</b>, color libre, botón <i>Restablecer</i>, <b>3 estilos de tarjeta</b> (<i>Sólida, Tintada y Borde</i>) y foto de perfil con recorte y zoom.</li>
-                        <li><b>Nuevo • Modo Viaje Pro (varios destinos y 35 monedas):</b> Organiza países o tramos y una bolsa para vuelos y reservas, con tasas en <b>35 monedas</b>, gastos divididos por partes iguales o <code>%</code>, exclusión por gasto, abonos entre viajeros y cierre en mínimos pagos.</li>
-                        <li><b>Nuevo • Calculadora integrada y registro más rápido:</b> Al tocar cualquier campo de dinero se abre la calculadora de Lumen (<code>÷ × − +</code>, <code>000</code> y <code>+10% Serv.</code>). Recuerda tu última cuenta, divide gastos por número de personas y muestra confirmación con el nuevo saldo.</li>
-                        <li><b>Nuevo • Opciones de Cálculo y Simulador 4×1000:</b> Elige cuota fija o abono fijo a capital en tarjetas, <i>1 cuota sin interés</i>, base CDT de <i>360 o 365 días</i> y redondeo del 4×1000. Incluye <b>Simulador 4×1000</b> directo, barra de consumo en UVT y exclusión de <i>Efectivo</i> del tope de 350 UVT.</li>
-                        <li><b>Mejora • Deudas, Movimientos, Presupuesto y Archivo:</b> Tablas de pago en tarjetas verticales, totales en vivo en <i>Movimientos</i>, filtro combinado de Estado + <code>#Etiquetas</code>, opciones de presupuesto con ritmo diario, filtros por año en <i>Archivo Histórico</i>, Top 3 de <code>#Etiquetas</code> y guías <i>(?)</i> unificadas.</li>
-                        <li><b>Mejora • Perfil, memoria y experiencia móvil:</b> 7 subvistas de <i>Mi Perfil</i> rediseñadas, pestañas en Nómina, barra de <i>Estado de memoria</i>, respaldo espejo en el equipo, navegación <i>Atrás</i> ordenada y bloqueo automático al minimizar la app.</li>
+                        <li><b>Nuevo | Resumen y navegación renovados:</b> Barra superior alineada, menú inferior flotante, menú lateral en 3 secciones y botón flotante para subir. En <i>Resumen</i> llegan <b>Gastos de la semana</b>, <b>Movimientos recientes</b>, <i>Libre seguro hoy</i>, <i>Hoja de Balance</i> desplegable y ordenamiento táctil de widgets.</li>
+                        <li><b>Nuevo | Personalización Visual y foto de perfil:</b> Temas <i>Claro, Oscuro y AMOLED</i> con contraste automático, <b>18 tonos</b>, color libre, botón <i>Restablecer</i>, <b>3 estilos de tarjeta</b> (<i>Sólida, Tintada y Borde</i>) y foto de perfil con recorte y zoom.</li>
+                        <li><b>Nuevo | Modo Viaje Pro (varios destinos y 35 monedas):</b> Organiza países o tramos y una bolsa para vuelos y reservas, con tasas en <b>35 monedas</b>, gastos divididos por partes iguales o <code>%</code>, exclusión por gasto, abonos entre viajeros y cierre en mínimos pagos.</li>
+                        <li><b>Nuevo | Calculadora integrada y registro más rápido:</b> Al tocar cualquier campo de dinero se abre la calculadora de Lumen (<code>÷ × − +</code>, <code>000</code> y <code>+10% Serv.</code>). Recuerda tu última cuenta, divide gastos por número de personas y muestra confirmación con el nuevo saldo.</li>
+                        <li><b>Nuevo | Opciones de Cálculo y Simulador 4×1000:</b> Elige cuota fija o abono fijo a capital en tarjetas, <i>1 cuota sin interés</i>, base CDT de <i>360 o 365 días</i> y redondeo del 4×1000. Incluye <b>Simulador 4×1000</b> directo, barra de consumo en UVT y exclusión de <i>Efectivo</i> del tope de 350 UVT.</li>
+                        <li><b>Mejora | Deudas, Movimientos, Presupuesto y Archivo:</b> Tablas de pago en tarjetas verticales, totales en vivo en <i>Movimientos</i>, filtro combinado de Estado + <code>#Etiquetas</code>, opciones de presupuesto con ritmo diario, filtros por año en <i>Archivo Histórico</i>, Top 3 de <code>#Etiquetas</code> y guías <i>(?)</i> unificadas.</li>
+                        <li><b>Mejora | Perfil, memoria y experiencia móvil:</b> 7 subvistas de <i>Mi Perfil</i> rediseñadas, pestañas en Nómina, barra de <i>Estado de memoria</i>, respaldo espejo en el equipo, navegación <i>Atrás</i> ordenada y bloqueo automático al minimizar la app.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v228="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> Versión 2.2.8 • Inicio Guiado en 1 Minuto y Salario Integral</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> Versión 2.2.8 | Inicio Guiado en 1 Minuto y Salario Integral</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Inicio guiado (60 segundos):</b> Configura tu cuenta principal en 4 pasos con 4×1000 automático (<b>350 UVT</b> en ahorros y <b>65 UVT</b> en billeteras), ingreso mensual, gastos fijos y servicios (mensual o bimestral) para ver tu dinero libre estimado.</li>
-                        <li><b>Nuevo • Salario Integral automático:</b> Con sueldos desde <b>13 SMMLV</b>, calcula salud, pensión y fondo solidario sobre el <b>70%</b> (tope 25 SMMLV), ajusta retención en la fuente, pausa prima y cesantías (ya incluidas en el 30%) y mantiene tus vacaciones sobre el 100%.</li>
-                        <li><b>Nuevo • Confirmación de movimientos automáticos:</b> En la fecha programada te muestra una tarjeta para confirmar el pago o ingreso en 1 toque, cambiar el valor real o dejarlo pendiente.</li>
-                        <li><b>Mejora • Edición de montos y Resumen inicial:</b> Corrige saltos a decimales al borrar cifras grandes y arranca siempre con los 5 bloques esenciales en <i>Resumen</i>.</li>
-                        <li><b>Mejora • Mi Perfil y pagos no salariales:</b> Cabecera más compacta al abrir submenús, campos más claros en <i>Conceptos No Salariales</i> y mejor acabado en los 3 temas.</li>
+                        <li><b>Nuevo | Inicio guiado (60 segundos):</b> Configura tu cuenta principal en 4 pasos con 4×1000 automático (<b>350 UVT</b> en ahorros y <b>65 UVT</b> en billeteras), ingreso mensual, gastos fijos y servicios (mensual o bimestral) para ver tu dinero libre estimado.</li>
+                        <li><b>Nuevo | Salario Integral automático:</b> Con sueldos desde <b>13 SMMLV</b>, calcula salud, pensión y fondo solidario sobre el <b>70%</b> (tope 25 SMMLV), ajusta retención en la fuente, pausa prima y cesantías (ya incluidas en el 30%) y mantiene tus vacaciones sobre el 100%.</li>
+                        <li><b>Nuevo | Confirmación de movimientos automáticos:</b> En la fecha programada te muestra una tarjeta para confirmar el pago o ingreso en 1 toque, cambiar el valor real o dejarlo pendiente.</li>
+                        <li><b>Mejora | Edición de montos y Resumen inicial:</b> Corrige saltos a decimales al borrar cifras grandes y arranca siempre con los 5 bloques esenciales en <i>Resumen</i>.</li>
+                        <li><b>Mejora | Mi Perfil y pagos no salariales:</b> Cabecera más compacta al abrir submenús, campos más claros en <i>Conceptos No Salariales</i> y mejor acabado en los 3 temas.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v227="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Versión 2.2.7 • Plan de Deudas, Fondo de Emergencia y Estabilidad</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Versión 2.2.7 | Plan de Deudas, Fondo de Emergencia y Estabilidad</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Plan de salida de deudas (3 estrategias):</b> Compara <i>Avalancha</i>, <i>Híbrida</i> y <i>Bola de Nieve</i> para ver cuándo saldas tu primera deuda y cuánto ahorras en intereses y seguros.</li>
-                        <li><b>Nuevo • Simulador de negociación salarial:</b> Calcula el sueldo bruto necesario para lograr tu <i>Neto Total</i> o compara una oferta con descuentos de ley (fondo solidario desde 4 SMMLV), retención, bonos y trabajo remoto.</li>
-                        <li><b>Nuevo • Escalera de fondo de emergencia:</b> Calcula metas de 1, 3 y 6 meses sobre tus gastos reales y ofrece 3 ritmos de ahorro aplicables en 1 toque en <i>Bolsillos</i>.</li>
-                        <li><b>Mejora • Gastos hormiga y fugas bancarias:</b> Alterna entre <i>Este mes</i> y <i>90 días</i> para medir cuotas de manejo, 4×1000 y compras pequeñas evitables.</li>
-                        <li><b>Mejora • Sincronización entre módulos:</b> Conecta obligaciones anuales de <i>Activos Fijos</i> con <i>Recurrentes</i> y <i>Presupuesto</i> sin duplicar reservas; al editar o pausar, todo se actualiza junto.</li>
-                        <li><b>Mejora • Protección de formularios:</b> Avisa antes de salir sin guardar y permite recuperar en 1 toque un movimiento cerrado por accidente.</li>
-                        <li><b>Mejora • Seguridad y estabilidad:</b> Bloqueo de PINs obvios (como <code>1234</code>), opción de reintentar si un bloque falla, avisos de carga claros y reporte técnico sin saldos.</li>
-                        <li><b>Corrección • Cupos rotativos y huella:</b> Los cupos muestran su porcentaje real usado sin afectar el total pagado de préstamos, se corrigió el aviso en <i>Ajustes contables</i> y se renovó el ícono de huella.</li>
-                        ${_plat === 'android' ? '<li><b>Nuevo • 4 widgets de inicio (Claro/Oscuro):</b> Registra o abre Lumi en 1 toque (<b>4×1</b> y <b>2×2</b>), mira <i>Próximos Vencimientos</i> sin exponer saldos y consulta tu <i>Libre Seguro Hoy</i> con botón para ocultar cifras.</li>' : ''}
+                        <li><b>Nuevo | Plan de salida de deudas (3 estrategias):</b> Compara <i>Avalancha</i>, <i>Híbrida</i> y <i>Bola de Nieve</i> para ver cuándo saldas tu primera deuda y cuánto ahorras en intereses y seguros.</li>
+                        <li><b>Nuevo | Simulador de negociación salarial:</b> Calcula el sueldo bruto necesario para lograr tu <i>Neto Total</i> o compara una oferta con descuentos de ley (fondo solidario desde 4 SMMLV), retención, bonos y trabajo remoto.</li>
+                        <li><b>Nuevo | Escalera de fondo de emergencia:</b> Calcula metas de 1, 3 y 6 meses sobre tus gastos reales y ofrece 3 ritmos de ahorro aplicables en 1 toque en <i>Bolsillos</i>.</li>
+                        <li><b>Mejora | Gastos hormiga y fugas bancarias:</b> Alterna entre <i>Este mes</i> y <i>90 días</i> para medir cuotas de manejo, 4×1000 y compras pequeñas evitables.</li>
+                        <li><b>Mejora | Sincronización entre módulos:</b> Conecta obligaciones anuales de <i>Activos Fijos</i> con <i>Recurrentes</i> y <i>Presupuesto</i> sin duplicar reservas; al editar o pausar, todo se actualiza junto.</li>
+                        <li><b>Mejora | Protección de formularios:</b> Avisa antes de salir sin guardar y permite recuperar en 1 toque un movimiento cerrado por accidente.</li>
+                        <li><b>Mejora | Seguridad y estabilidad:</b> Bloqueo de PINs obvios (como <code>1234</code>), opción de reintentar si un bloque falla, avisos de carga claros y reporte técnico sin saldos.</li>
+                        <li><b>Corrección | Cupos rotativos y huella:</b> Los cupos muestran su porcentaje real usado sin afectar el total pagado de préstamos, se corrigió el aviso en <i>Ajustes contables</i> y se renovó el ícono de huella.</li>
+                        ${_plat === 'android' ? '<li><b>Nuevo | 4 widgets de inicio (Claro/Oscuro):</b> Registra o abre Lumi en 1 toque (<b>4×1</b> y <b>2×2</b>), mira <i>Próximos Vencimientos</i> sin exponer saldos y consulta tu <i>Libre Seguro Hoy</i> con botón para ocultar cifras.</li>' : ''}
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v226="1">
-                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Versión 2.2.6 • Lumi en Chat, Calendario Completo y Nómina Programada</span><span>▾</span></summary>
+                    <summary><span><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Versión 2.2.6 | Lumi en Chat, Calendario Completo y Nómina Programada</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Lumi en conversación:</b> Recuerda la charla mientras la app está abierta, entiende errores al escribir, ofrece botones de acción y consulta deudas, Renta DIAN y gastos inusuales.</li>
-                        <li><b>Nuevo • Pulso del Día y campana:</b> Destaca falta de dinero futura, vencimientos o tu margen diario; pulsa <b>✓</b> para pasar avisos a la campana.</li>
-                        <li><b>Nuevo • Tips al registrar y detector de alzas:</b> Sugiere pagar con la tarjeta que dé más plazo a 0% y avisa sobre gastos atípicos o subidas en suscripciones.</li>
-                        <li><b>Nuevo • Siguiente Mejor Acción y ajuste de topes:</b> Recomendación principal en <i>Salud Financiera</i> y ajuste sugerido de límites según tu gasto real.</li>
-                        <li><b>Nuevo • Calendario financiero completo:</b> Vistas <i>Calor · Flujo · Saldo</i> para cuentas y tarjetas, más saldo proyectado en <i>Próximos 7 Días</i>.</li>
-                        <li><b>Nuevo • Créditos detallados y presupuesto ágil:</b> Tasas con 4 decimales, seguros separados, historial de aportes, ingresos recurrentes automáticos y guía de primeros pasos.</li>
-                        <li><b>Nuevo • Nómina programada sola:</b> Programa sueldo (con festivos de Colombia), primas, intereses (12%) y cesantías en <i>Recurrentes</i> sin duplicarlos.</li>
-                        <li><b>Nuevo • Cesantías separadas de tu efectivo:</b> Se muestran como <i>Fondo · No líquido</i> con botón <b>Consignar</b>: no inflan tu dinero diario, pero sí suman al bolsillo y topes DIAN.</li>
-                        <li><b>Nuevo • Pagos divididos y tardíos:</b> Si pagas un servicio entre dos cuentas, ambos pagos se vinculan y la fecha avanza solo una vez; pagar tarde cubre el mes correcto.</li>
-                        <li><b>Mejora • Ingresos recurrentes claros:</b> <i>Pendientes</i>, sugerencias en <code>+</code>, planificador y Lumi distinguen mejor ingresos y gastos fijos.</li>
-                        <li><b>Corrección • Fechas y privacidad:</b> Ajustes en cierres de fin de mes, alertas de crédito y mayor privacidad en el reporte técnico con la app bloqueada.</li>
+                        <li><b>Nuevo | Lumi en conversación:</b> Recuerda la charla mientras la app está abierta, entiende errores al escribir, ofrece botones de acción y consulta deudas, Renta DIAN y gastos inusuales.</li>
+                        <li><b>Nuevo | Pulso del Día y campana:</b> Destaca falta de dinero futura, vencimientos o tu margen diario; pulsa <b>✓</b> para pasar avisos a la campana.</li>
+                        <li><b>Nuevo | Tips al registrar y detector de alzas:</b> Sugiere pagar con la tarjeta que dé más plazo a 0% y avisa sobre gastos atípicos o subidas en suscripciones.</li>
+                        <li><b>Nuevo | Siguiente Mejor Acción y ajuste de topes:</b> Recomendación principal en <i>Salud Financiera</i> y ajuste sugerido de límites según tu gasto real.</li>
+                        <li><b>Nuevo | Calendario financiero completo:</b> Vistas <i>Calor · Flujo · Saldo</i> para cuentas y tarjetas, más saldo proyectado en <i>Próximos 7 Días</i>.</li>
+                        <li><b>Nuevo | Créditos detallados y presupuesto ágil:</b> Tasas con 4 decimales, seguros separados, historial de aportes, ingresos recurrentes automáticos y guía de primeros pasos.</li>
+                        <li><b>Nuevo | Nómina programada sola:</b> Programa sueldo (con festivos de Colombia), primas, intereses (12%) y cesantías en <i>Recurrentes</i> sin duplicarlos.</li>
+                        <li><b>Nuevo | Cesantías separadas de tu efectivo:</b> Se muestran como <i>Fondo · No líquido</i> con botón <b>Consignar</b>: no inflan tu dinero diario, pero sí suman al bolsillo y topes DIAN.</li>
+                        <li><b>Nuevo | Pagos divididos y tardíos:</b> Si pagas un servicio entre dos cuentas, ambos pagos se vinculan y la fecha avanza solo una vez; pagar tarde cubre el mes correcto.</li>
+                        <li><b>Mejora | Ingresos recurrentes claros:</b> <i>Pendientes</i>, sugerencias en <code>+</code>, planificador y Lumi distinguen mejor ingresos y gastos fijos.</li>
+                        <li><b>Corrección | Fechas y privacidad:</b> Ajustes en cierres de fin de mes, alertas de crédito y mayor privacidad en el reporte técnico con la app bloqueada.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v225="1">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('users', 14) : ''} Versión 2.2.5 • Deudas a Favor y Gastos Compartidos</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('users', 14) : ''} Versión 2.2.5 | Deudas a Favor y Gastos Compartidos</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Por Cobrar y cupos prestados:</b> Separa préstamos propios, ventas por cobrar (cuentan como ingreso y tope DIAN al cobrarse) y tarjetas o cupos prestados sin inflar tus gastos.</li>
-                        <li><b>Nuevo • Cobros en 1 toque y «Solo capital»:</b> Elige si te pagaron directo al banco o a tu cuenta, cobra solo capital en tarjetas con interés, recibe alertas de cuidado crediticio y descarga soporte en PDF.</li>
-                        <li><b>Nuevo • Gasto compartido entre varias personas:</b> Reparte con atajos de <b>50%</b> y <b>100%</b>, distintas monedas o cuotas, y revierte todo junto desde la Papelera.</li>
-                        <li><b>Mejora • Lumi y fluidez en iPhone:</b> Lumi detalla quién te debe y su efecto en DIAN; se eliminaron destellos al usar el gesto <i>Atrás</i> y mejoró el menú.</li>
+                        <li><b>Nuevo | Por Cobrar y cupos prestados:</b> Separa préstamos propios, ventas por cobrar (cuentan como ingreso y tope DIAN al cobrarse) y tarjetas o cupos prestados sin inflar tus gastos.</li>
+                        <li><b>Nuevo | Cobros en 1 toque y "Solo capital":</b> Elige si te pagaron directo al banco o a tu cuenta, cobra solo capital en tarjetas con interés, recibe alertas de cuidado crediticio y descarga soporte en PDF.</li>
+                        <li><b>Nuevo | Gasto compartido entre varias personas:</b> Reparte con atajos de <b>50%</b> y <b>100%</b>, distintas monedas o cuotas, y revierte todo junto desde la Papelera.</li>
+                        <li><b>Mejora | Lumi y fluidez en iPhone:</b> Lumi detalla quién te debe y su efecto en DIAN; se eliminaron destellos al usar el gesto <i>Atrás</i> y mejoró el menú.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v224="1">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('home', 14) : ''} Versión 2.2.4 • Navegación Continua y Widgets de Resumen</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('home', 14) : ''} Versión 2.2.4 | Navegación Continua y Widgets de Resumen</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Tres vistas principales integradas:</b> <i>Resumen</i>, <i>Movimientos</i> y <i>Presupuesto</i> comparten el mismo periodo activo, y <i>Análisis</i> pasa al menú lateral.</li>
-                        <li><b>Nuevo • Gestor de widgets en Perfil:</b> Busca, activa, oculta, ordena y previsualiza los 20 bloques de inicio desde <i>Perfil › Widgets de Resumen</i>.</li>
-                        <li><b>Mejora • Fluidez móvil:</b> Pantalla de inicio adaptada al tema (<i>Claro, Oscuro o AMOLED</i>), botón <i>Volver arriba</i> y soporte completo del botón <i>Atrás</i>.</li>
+                        <li><b>Nuevo | Tres vistas principales integradas:</b> <i>Resumen</i>, <i>Movimientos</i> y <i>Presupuesto</i> comparten el mismo periodo activo, y <i>Análisis</i> pasa al menú lateral.</li>
+                        <li><b>Nuevo | Gestor de widgets en Perfil:</b> Busca, activa, oculta, ordena y previsualiza los 20 bloques de inicio desde <i>Perfil › Widgets de Resumen</i>.</li>
+                        <li><b>Mejora | Fluidez móvil:</b> Pantalla de inicio adaptada al tema (<i>Claro, Oscuro o AMOLED</i>), botón <i>Volver arriba</i> y soporte completo del botón <i>Atrás</i>.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion" data-changelog-v223="1">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('shield', 14) : ''} Versión 2.2.3 • Bóveda Cifrada y Presupuesto Vivo</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('shield', 14) : ''} Versión 2.2.3 | Bóveda Cifrada y Presupuesto Vivo</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Seguridad • Bóveda cifrada:</b> Usa PIN, Clave Maestra o biometría para proteger tus datos en el equipo, con pantalla privada al minimizar y bloqueo automático a los 30 segundos.</li>
-                        <li><b>Seguridad • Respaldos con clave (.lumen):</b> Guarda y restaura copias protegidas con contraseña, compatibles con archivos <code>.json</code> y sin enviar datos a terceros.</li>
-                        <li><b>Nuevo • Recurrentes y captura rápida:</b> Pagos fijos en COP, USD y EUR, plantillas, confirmación por lote, lectura de SMS bancarios sin internet, detector de duplicados y <i>Reembolsos</i> sin inflar ingresos.</li>
-                        <li><b>Nuevo • Balance histórico y sobregiros:</b> Revisa tu saldo en fechas pasadas, tu margen diario hasta la próxima nómina, cubre sobregiros moviendo cupo libre y busca en años archivados.</li>
-                        <li><b>Nuevo • Estrategia patrimonial y DIAN:</b> Simulador de <i>Compra de Cartera</i>, abonos extra en tarjetas, redondeo de ahorro, agenda anual de activos (SOAT, Predial) y <i>Paquete para el Contador</i>.</li>
-                        <li><b>Mejora • Lumi y precisión contable:</b> Consejos según la pantalla abierta, alerta al 80% del tope 4×1000 y ajustes en nómina, tarjetas y iPhone.</li>
+                        <li><b>Seguridad | Bóveda cifrada:</b> Usa PIN, Clave Maestra o biometría para proteger tus datos en el equipo, con pantalla privada al minimizar y bloqueo automático a los 30 segundos.</li>
+                        <li><b>Seguridad | Respaldos con clave (.lumen):</b> Guarda y restaura copias protegidas con contraseña, compatibles con archivos <code>.json</code> y sin enviar datos a terceros.</li>
+                        <li><b>Nuevo | Recurrentes y captura rápida:</b> Pagos fijos en COP, USD y EUR, plantillas, confirmación por lote, lectura de SMS bancarios sin internet, detector de duplicados y <i>Reembolsos</i> sin inflar ingresos.</li>
+                        <li><b>Nuevo | Balance histórico y sobregiros:</b> Revisa tu saldo en fechas pasadas, tu margen diario hasta la próxima nómina, cubre sobregiros moviendo cupo libre y busca en años archivados.</li>
+                        <li><b>Nuevo | Estrategia patrimonial y DIAN:</b> Simulador de <i>Compra de Cartera</i>, abonos extra en tarjetas, redondeo de ahorro, agenda anual de activos (SOAT, Predial) y <i>Paquete para el Contador</i>.</li>
+                        <li><b>Mejora | Lumi y precisión contable:</b> Consejos según la pantalla abierta, alerta al 80% del tope 4×1000 y ajustes en nómina, tarjetas y iPhone.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('trending-up', 14) : ''} Versión 2.2.2 • Lumi sin Internet y Renta Fija (CDT)</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('trending-up', 14) : ''} Versión 2.2.2 | Lumi sin Internet y Renta Fija (CDT)</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Copiloto Lumi sin internet:</b> Más de 60 consultas con tus datos reales: <i>Libre Seguro Hoy</i>, mejor tarjeta según corte, cierre de mes, gastos hormiga, abonos a capital, <code>#etiquetas</code> y guías de uso.</li>
-                        <li><b>Nuevo • CDT y CDAT:</b> Simula e ingresa inversiones (CDT desde 30 días y CDAT desde 5) con tasa <code>% E.A.</code>, base 360 o 365 días, retención del 4%, ganancias acumuladas y alertas de vencimiento.</li>
-                        <li><b>Nuevo • Entrada automática con PIN:</b> Actívalo en <i>Perfil › Seguridad y PIN</i> para entrar apenas digites el último número correcto.</li>
-                        <li><b>Mejora • Modo Viaje 50/50 protegido:</b> Los gastos pagados por tu acompañante no descuentan tus cuentas y aseguran un cruce exacto al finalizar el viaje.</li>
-                        <li><b>Mejora • Selección múltiple y Papelera:</b> Mantén pulsado un movimiento para borrar varios a la vez; los intereses y libranzas vinculados se eliminan y restauran en grupo.</li>
-                        <li><b>Mejora • Guías de mantenimiento:</b> Lumi explica paso a paso cómo cerrar CDTs vencidos, recuperar borrados y usar <i>Sincronización y Recálculo</i>.</li>
+                        <li><b>Nuevo | Copiloto Lumi sin internet:</b> Más de 60 consultas con tus datos reales: <i>Libre Seguro Hoy</i>, mejor tarjeta según corte, cierre de mes, gastos hormiga, abonos a capital, <code>#etiquetas</code> y guías de uso.</li>
+                        <li><b>Nuevo | CDT y CDAT:</b> Simula e ingresa inversiones (CDT desde 30 días y CDAT desde 5) con tasa <code>% E.A.</code>, base 360 o 365 días, retención del 4%, ganancias acumuladas y alertas de vencimiento.</li>
+                        <li><b>Nuevo | Entrada automática con PIN:</b> Actívalo en <i>Perfil › Seguridad y PIN</i> para entrar apenas digites el último número correcto.</li>
+                        <li><b>Mejora | Modo Viaje 50/50 protegido:</b> Los gastos pagados por tu acompañante no descuentan tus cuentas y aseguran un cruce exacto al finalizar el viaje.</li>
+                        <li><b>Mejora | Selección múltiple y Papelera:</b> Mantén pulsado un movimiento para borrar varios a la vez; los intereses y libranzas vinculados se eliminan y restauran en grupo.</li>
+                        <li><b>Mejora | Guías de mantenimiento:</b> Lumi explica paso a paso cómo cerrar CDTs vencidos, recuperar borrados y usar <i>Sincronización y Recálculo</i>.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('award', 14) : ''} Versión 2.2.1 • Lanzamiento Lumen</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('award', 14) : ''} Versión 2.2.1 | Lanzamiento Lumen</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nueva identidad • Ahora somos Lumen:</b> Nuevo nombre, logo y paleta de alto contraste (Verde Menta y Azul Zafiro), con bienvenida renovada sin alterar tus datos.</li>
-                        <li><b>Nuevo • Restauración por secciones:</b> Al importar un archivo <code>.json</code> puedes elegir qué módulos restaurar (Cuentas, Movimientos, Presupuesto, etc.) sin borrar el resto.</li>
-                        <li><b>Nuevo • Sincronización y Recálculo:</b> Herramienta en <i>Preferencias</i> que corrige decimales y limpia registros sueltos de forma segura.</li>
-                        <li><b>Mejora • Salud Financiera clara:</b> Diagnósticos y consejos (Flujo, Liquidez, Deuda y Patrimonio) en lenguaje sencillo y directo.</li>
-                        <li><b>Mejora • Cuentas y plan de deudas vertical:</b> Tarjetas de liquidez renovadas (verde/rojo) y cronograma de deudas vertical sin deslizar hacia los lados.</li>
-                        <li><b>Mejora • Color principal unificado:</b> Botones principales, alertas y cabecera toman automáticamente el color que elijas.</li>
-                        <li><b>Mejora • Menús deslizantes con buscador:</b> Reemplazo de menús del navegador por hojas deslizantes con búsqueda rápida y mejor fluidez en iOS y Android.</li>
-                        <li><b>Nuevo • Aviso para biometría:</b> Detecta si tu equipo soporta Face ID o Huella y te invita a activarlo en 1 toque.</li>
-                        <li><b>Corrección • Proyecciones y modales:</b> Colores correctos en proyecciones, mejor altura en <i>Nuevo Movimiento</i> en celulares, etiquetas en <i>Modo Viaje</i>, cabeceras fijas al bajar y ajustes en <i>Por Cobrar</i>.</li>
-                        <li><b>Mejora • Actualizaciones y portapapeles:</b> Mejoras recibidas al instante al abrir la app y copia más confiable del código de recuperación.</li>
+                        <li><b>Nueva identidad | Ahora somos Lumen:</b> Nuevo nombre, logo y paleta de alto contraste (Verde Menta y Azul Zafiro), con bienvenida renovada sin alterar tus datos.</li>
+                        <li><b>Nuevo | Restauración por secciones:</b> Al importar un archivo <code>.json</code> puedes elegir qué módulos restaurar (Cuentas, Movimientos, Presupuesto, etc.) sin borrar el resto.</li>
+                        <li><b>Nuevo | Sincronización y Recálculo:</b> Herramienta en <i>Preferencias</i> que corrige decimales y limpia registros sueltos de forma segura.</li>
+                        <li><b>Mejora | Salud Financiera clara:</b> Diagnósticos y consejos (Flujo, Liquidez, Deuda y Patrimonio) en lenguaje sencillo y directo.</li>
+                        <li><b>Mejora | Cuentas y plan de deudas vertical:</b> Tarjetas de liquidez renovadas (verde/rojo) y cronograma de deudas vertical sin deslizar hacia los lados.</li>
+                        <li><b>Mejora | Color principal unificado:</b> Botones principales, alertas y cabecera toman automáticamente el color que elijas.</li>
+                        <li><b>Mejora | Menús deslizantes con buscador:</b> Reemplazo de menús del navegador por hojas deslizantes con búsqueda rápida y mejor fluidez en iOS y Android.</li>
+                        <li><b>Nuevo | Aviso para biometría:</b> Detecta si tu equipo soporta Face ID o Huella y te invita a activarlo en 1 toque.</li>
+                        <li><b>Corrección | Proyecciones y modales:</b> Colores correctos en proyecciones, mejor altura en <i>Nuevo Movimiento</i> en celulares, etiquetas en <i>Modo Viaje</i>, cabeceras fijas al bajar y ajustes en <i>Por Cobrar</i>.</li>
+                        <li><b>Mejora | Actualizaciones y portapapeles:</b> Mejoras recibidas al instante al abrir la app y copia más confiable del código de recuperación.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('layers', 14) : ''} Versión 2.2.0 • Recorrido Inicial, 4×1000 y Modo Viaje</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('layers', 14) : ''} Versión 2.2.0 | Recorrido Inicial, 4×1000 y Modo Viaje</span><span>▾</span></summary>
                     <ul>
-                        <li><b>Nuevo • Recorrido guiado inicial:</b> Tutorial de 4 pasos al registrarte para conocer las zonas principales y la seguridad de Lumen.</li>
-                        <li><b>Nuevo • Control de 4×1000:</b> Marca cuentas exentas o gravadas y mira el costo del impuesto en tus retiros y transferencias.</li>
-                        <li><b>Nuevo • Modo Viaje y 50/50:</b> Presupuesto aislado con etiqueta automática (<code>#destino</code>), enlace a un bolsillo de ahorro y liquidación 50/50 al regresar.</li>
-                        <li><b>Nuevo • Resumen mensual y balance anual:</b> Tarjetas con logros, gráficas comparativas, consejos por mes y avisos de alzas en suscripciones o gastos hormiga.</li>
-                        <li><b>Nuevo • Pagos no salariales y primas extralegales:</b> Agrega bonos y auxilios con fecha fija o mensual, control de retención y validación automática del tope del 40%.</li>
-                        <li><b>Nuevo • Días restantes en cabecera:</b> Muestra en vivo cuántos días faltan para terminar el mes y el año.</li>
-                        <li><b>Mejora • Avisos y confirmaciones propios:</b> Ventanas integradas al diseño y tema activo (Claro, Oscuro o AMOLED) en vez de alertas del navegador.</li>
-                        <li><b>Mejora • Registro de movimientos renovado:</b> Conversión USD y EUR a COP en vivo, <code>#etiquetas</code> rápidas, ahorro de vueltos y división de gastos.</li>
-                        <li><b>Mejora • Simuladores más precisos:</b> Ajustes en <i>Asesor de Tarjetas</i>, <i>Compra Inteligente</i> (horas de trabajo), <i>Banco A vs. B</i> y <i>Proyección de efectivo</i>.</li>
-                        <li><b>Mejora • Nómina y Renta DIAN:</b> Promedios salariales para prima y cesantías, simulación de aumentos con retroactivo y proyección anual de renta.</li>
-                        <li><b>Mejora • Cuentas y liquidez:</b> Regreso automático a la lista al cerrar, historial más alto y barra de distribución exacta sin contar cuentas por cobrar.</li>
-                        <li><b>Corrección • Cálculos y ciclos personalizados:</b> Excluye movimientos en Papelera y gastos pagados por acompañantes en todos los cálculos y sincroniza el día de inicio de mes.</li>
-                        <li><b>Corrección • Ajustes visuales en iPhone:</b> Cabeceras fijas al hacer scroll, menos cortes en bordes y mejor acomodo de cifras largas.</li>
+                        <li><b>Nuevo | Recorrido guiado inicial:</b> Tutorial de 4 pasos al registrarte para conocer las zonas principales y la seguridad de Lumen.</li>
+                        <li><b>Nuevo | Control de 4×1000:</b> Marca cuentas exentas o gravadas y mira el costo del impuesto en tus retiros y transferencias.</li>
+                        <li><b>Nuevo | Modo Viaje y 50/50:</b> Presupuesto aislado con etiqueta automática (<code>#destino</code>), enlace a un bolsillo de ahorro y liquidación 50/50 al regresar.</li>
+                        <li><b>Nuevo | Resumen mensual y balance anual:</b> Tarjetas con logros, gráficas comparativas, consejos por mes y avisos de alzas en suscripciones o gastos hormiga.</li>
+                        <li><b>Nuevo | Pagos no salariales y primas extralegales:</b> Agrega bonos y auxilios con fecha fija o mensual, control de retención y validación automática del tope del 40%.</li>
+                        <li><b>Nuevo | Días restantes en cabecera:</b> Muestra en vivo cuántos días faltan para terminar el mes y el año.</li>
+                        <li><b>Mejora | Avisos y confirmaciones propios:</b> Ventanas integradas al diseño y tema activo (Claro, Oscuro o AMOLED) en vez de alertas del navegador.</li>
+                        <li><b>Mejora | Registro de movimientos renovado:</b> Conversión USD y EUR a COP en vivo, <code>#etiquetas</code> rápidas, ahorro de vueltos y división de gastos.</li>
+                        <li><b>Mejora | Simuladores más precisos:</b> Ajustes en <i>Asesor de Tarjetas</i>, <i>Compra Inteligente</i> (horas de trabajo), <i>Banco A vs. B</i> y <i>Proyección de efectivo</i>.</li>
+                        <li><b>Mejora | Nómina y Renta DIAN:</b> Promedios salariales para prima y cesantías, simulación de aumentos con retroactivo y proyección anual de renta.</li>
+                        <li><b>Mejora | Cuentas y liquidez:</b> Regreso automático a la lista al cerrar, historial más alto y barra de distribución exacta sin contar cuentas por cobrar.</li>
+                        <li><b>Corrección | Cálculos y ciclos personalizados:</b> Excluye movimientos en Papelera y gastos pagados por acompañantes en todos los cálculos y sincroniza el día de inicio de mes.</li>
+                        <li><b>Corrección | Ajustes visuales en iPhone:</b> Cabeceras fijas al hacer scroll, menos cortes en bordes y mejor acomodo de cifras largas.</li>
                     </ul>
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('chart', 14) : ''} Versión 2.1.0 • Asesores Inteligentes, Divisas y Renta DIAN</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('chart', 14) : ''} Versión 2.1.0 | Asesores Inteligentes, Divisas y Renta DIAN</span><span>▾</span></summary>
                     <ul>
                         <li><b>Modo Viaje aislado:</b> Tope propio para vacaciones con <code>#destino</code> y color dedicado sin afectar tus gastos del mes.</li>
                         <li><b>Dólar (USD) y Euro (EUR) a COP:</b> Conversión en vivo al registrar, valor original guardado, etiquetas (<code>#usd</code>, <code>#eur</code>) y tasas actualizables.</li>
@@ -637,7 +637,7 @@ function openUniversalInfoModal(sectionKey) {
                 </details>
 
                 <details class="changelog-accordion">
-                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('palette', 14) : ''} Versión 2.0.0 • Rediseño Completo</span><span>▾</span></summary>
+                    <summary><span>${typeof renderIcon === 'function' ? renderIcon('palette', 14) : ''} Versión 2.0.0 | Rediseño Completo</span><span>▾</span></summary>
                     <ul>
                         <li><b>Diseño limpio en tarjetas:</b> Mayor contraste, cifras alineadas y colores automáticos según el tema.</li>
                         <li><b>Formularios desplegables:</b> Se pliegan al guardar para dejar más espacio en pantalla.</li>
@@ -1020,12 +1020,12 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 sec.style.cssText = 'margin-top:10px; font-size:0.75rem; line-height:1.48; color:var(--text-muted);';
                 sec.innerHTML = `
                     <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de transparencia v${APP_VERSION} (100% Local-First)</strong>
-                    • <b>Referencia TIBC / Usura SFC (Opcional):</b> Solo se consulta <code>datos.gov.co/pare-7x5i</code> vía <code>GET</code> de solo lectura cuando pulsas manualmente <i>Consultar TIBC oficial</i>, sin enviar saldos, tasas ni datos personales.<br>
-                    • <b>Perfil Crediticio Estimado (150–950):</b> Cálculo y calibración opcional cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
-                    • <b>Copiloto Lumi 2.0 (RAM y voz sin RECORD_AUDIO):</b> Chat, simulaciones y borradores viven en RAM volátil; en Android el dictado usa el panel del sistema sin permiso <code>RECORD_AUDIO</code>, la voz TTS se silencia en <i>Modo Privacidad</i> y solo alias/compromisos confirmados se cifran en tu bóveda.<br>
-                    • <b>Captura rápida móvil y Lector opcional Android (sin READ_SMS):</b> En iPhone (Atajos de Apple Pay, SMS y Correo) y Android (<i>Compartir → Lumen</i> / <code>lumen://quick-draft</code>) todo se procesa en local. En Android, el lector opcional de notificaciones (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>, desactivado por defecto) filtra solo alertas financieras con monto en RAM, descarta chats/OTP y cifra temporalmente en <b>Android Keystore (MODE_PRIVATE, máx. 20 alertas / 48 h)</b> hasta que desbloquees Lumen. Jamás envía notificaciones a servidores y se purga al pausar.<br>
-                    • <b>Reglas, A Favor y Espacio Hogar:</b> Tus reglas locales, registros <i>Me deben / Le debo</i> y <i>Espacio Hogar / Pareja</i> se cifran con <b>AES-256-GCM</b> al activar PIN/Clave Maestra. Los paquetes <code>.lumen-pack</code> de 2 celulares se cifran con contraseña y excluyen gastos personales y gastos marcados como <i>Sorpresa</i>.<br>
-                    • <b>Titular y responsable:</b> Función IF • República de Colombia.
+                    - <b>Referencia TIBC / Usura SFC (Opcional):</b> Solo se consulta <code>datos.gov.co/pare-7x5i</code> vía <code>GET</code> de solo lectura cuando pulsas manualmente <i>Consultar TIBC oficial</i>, sin enviar saldos, tasas ni datos personales.<br>
+                    - <b>Perfil Crediticio Estimado (150–950):</b> Cálculo y calibración opcional cifrados en tu dispositivo; jamás consulta ni envía datos a centrales de riesgo.<br>
+                    - <b>Copiloto Lumi 2.0 (RAM y voz sin RECORD_AUDIO):</b> Chat, simulaciones y borradores viven en RAM volátil; en Android el dictado usa el panel del sistema sin permiso <code>RECORD_AUDIO</code>, la voz TTS se silencia en <i>Modo Privacidad</i> y solo alias/compromisos confirmados se cifran en tu bóveda.<br>
+                    - <b>Captura rápida móvil y Lector opcional Android (sin READ_SMS):</b> En iPhone (Atajos de Apple Pay, SMS y Correo) y Android (<i>Compartir → Lumen</i> / <code>lumen://quick-draft</code>) todo se procesa en local. En Android, el lector opcional de notificaciones (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>, desactivado por defecto) filtra solo alertas financieras con monto en RAM, descarta chats/OTP y cifra temporalmente en <b>Android Keystore (MODE_PRIVATE, máx. 20 alertas / 48 h)</b> hasta que desbloquees Lumen. Jamás envía notificaciones a servidores y se purga al pausar.<br>
+                    - <b>Reglas, A Favor y Espacio Hogar:</b> Tus reglas locales, registros <i>Me deben / Le debo</i> y <i>Espacio Hogar / Pareja</i> se cifran con <b>AES-256-GCM</b> al activar PIN/Clave Maestra. Los paquetes <code>.lumen-pack</code> de 2 celulares se cifran con contraseña y excluyen gastos personales y gastos marcados como <i>Sorpresa</i>.<br>
+                    - <b>Titular y responsable:</b> Función IF | República de Colombia.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1038,11 +1038,11 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 sec.style.cssText = 'margin-top:10px; font-size:0.75rem; line-height:1.48; color:var(--text-muted);';
                 sec.innerHTML = `
                     <strong style="display:block; color:var(--text-main); margin-bottom:5px;">Resumen de exención de responsabilidad v${APP_VERSION}</strong>
-                    • Lumen es una herramienta estrictamente referencial que opera únicamente con los datos ingresados manual y voluntariamente por el usuario.<br>
-                    • El <i>Perfil Crediticio Estimado (150–950)</i>, la referencia voluntaria de <i>TIBC/Usura SFC</i>, los asesores de <i>Refinanciación</i>, <i>Compra de Cartera</i>, <i>Ley 1555</i>, <i>4×1000</i>, <i>Nómina</i>, <i>DIAN</i> y <i>Lumi</i> no reemplazan reportes oficiales, resoluciones vigentes, extractos bancarios ni asesoría profesional.<br>
-                    • <b>Confirmación obligatoria (Lumi y Captura móvil):</b> Ningún borrador por texto, voz, Atajos de iOS, <i>Compartir</i> o el lector opcional de notificaciones Android (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>) modifica tus saldos sin tu revisión y confirmación manual.<br>
-                    • <b>Reglas, A Favor (Me deben / Le debo) y Espacio Hogar / Pareja:</b> Las reglas aplican criterios creados por ti; los préstamos informales al 0% no constituyen pagarés; <i>Espacio Hogar</i> y sus paquetes <code>.lumen-pack</code> son exclusivamente cuentas organizativas entre personas sin crear vínculo jurídico ni asesoría tributaria.<br>
-                    • Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
+                    - Lumen es una herramienta estrictamente referencial que opera únicamente con los datos ingresados manual y voluntariamente por el usuario.<br>
+                    - El <i>Perfil Crediticio Estimado (150–950)</i>, la referencia voluntaria de <i>TIBC/Usura SFC</i>, los asesores de <i>Refinanciación</i>, <i>Compra de Cartera</i>, <i>Ley 1555</i>, <i>4×1000</i>, <i>Nómina</i>, <i>DIAN</i> y <i>Lumi</i> no reemplazan reportes oficiales, resoluciones vigentes, extractos bancarios ni asesoría profesional.<br>
+                    - <b>Confirmación obligatoria (Lumi y Captura móvil):</b> Ningún borrador por texto, voz, Atajos de iOS, <i>Compartir</i> o el lector opcional de notificaciones Android (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>) modifica tus saldos sin tu revisión y confirmación manual.<br>
+                    - <b>Reglas, A Favor (Me deben / Le debo) y Espacio Hogar / Pareja:</b> Las reglas aplican criterios creados por ti; los préstamos informales al 0% no constituyen pagarés; <i>Espacio Hogar</i> y sus paquetes <code>.lumen-pack</code> son exclusivamente cuentas organizativas entre personas sin crear vínculo jurídico ni asesoría tributaria.<br>
+                    - Todas las decisiones financieras, crediticias y tributarias son responsabilidad exclusiva del usuario.
                 `;
                 bodyHost.appendChild(sec);
             }
@@ -1054,38 +1054,38 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                 helpCard.className = 'glass-sub-box';
                 helpCard.style.cssText = 'margin-bottom:10px;';
                 helpCard.innerHTML = `
-                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida • Novedades v${APP_VERSION}</strong>
+                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida | Novedades v${APP_VERSION}</strong>
                 <details class="changelog-accordion" data-help-lumi2="1" style="margin-bottom:6px;">
                     <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el nuevo Copiloto Lumi 2.0 (Intelligence Hub, voz, rituales y borradores compuestos)?</span><span>▾</span></summary>
-                    <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Intelligence Hub (Foco e Hilo):</b> En <b>Foco</b> ves tu anillo de ritmo mensual y 3 indicadores interactivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i> de tarjeta); en <b>Hilo</b> recibes respuestas diferenciadas en <i>Conversación, Análisis, Simulación y Acción</i>, y en pantallas anchas (≥ 1200 px / <i>Lumen en PC</i>) puedes acoplar Lumi como panel lateral fijo.<br>• <b>4 Pilares y Dock Triádico:</b> Filtra sugerencias entre <i>Analizar · Simular · Planificar · Actuar</i> o usa los 3 botones circulares inferiores (<i>Teclado plegable</i>, <i>Micrófono directo</i> sin permiso <code>RECORD_AUDIO</code> en Android y <i>Módulos 2×2</i>), además de lectura en voz alta opcional (se silencia sola en <i>Modo Privacidad</i>).<br>• <b>Borradores compuestos y Rituales:</b> Prepara en RAM <i>Gastos Compartidos (CxC)</i>, <i>Divisiones (Split)</i>, gastos en <i>USD / EUR</i>, <i>colas de lotes SMS</i> pegados en el chat, <i>rebalanceos de presupuesto</i>, <i>Bolsillos</i>, <i>Recurrentes</i> y <i>CDTs</i> con <i>Escudo preventivo 4×1000</i> (nada se guarda sin tu confirmación). En <i>Planificar</i> usa <b>Distribuir quincena</b>, <b>Fugas y cobros +30d</b>, fija <b>Compromisos cifrados</b> y consulta el <b>Dictamen Ejecutivo</b> en tu Resumen de Cierre y PDF.</p>
+                    <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>Intelligence Hub (Foco e Hilo):</b> En <b>Foco</b> ves tu anillo de ritmo mensual y 3 indicadores interactivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i> de tarjeta); en <b>Hilo</b> recibes respuestas diferenciadas en <i>Conversación, Análisis, Simulación y Acción</i>, y en pantallas anchas (≥ 1200 px / <i>Lumen en PC</i>) puedes acoplar Lumi como panel lateral fijo.<br>- <b>4 Pilares y Dock Triádico:</b> Filtra sugerencias entre <i>Analizar · Simular · Planificar · Actuar</i> o usa los 3 botones circulares inferiores (<i>Teclado plegable</i>, <i>Micrófono directo</i> sin permiso <code>RECORD_AUDIO</code> en Android y <i>Módulos 2×2</i>), además de lectura en voz alta opcional (se silencia sola en <i>Modo Privacidad</i>).<br>- <b>Borradores compuestos y Rituales:</b> Prepara en RAM <i>Gastos Compartidos (CxC)</i>, <i>Divisiones (Split)</i>, gastos en <i>USD / EUR</i>, <i>colas de lotes SMS</i> pegados en el chat, <i>rebalanceos de presupuesto</i>, <i>Bolsillos</i>, <i>Recurrentes</i> y <i>CDTs</i> con <i>Escudo preventivo 4×1000</i> (nada se guarda sin tu confirmación). En <i>Planificar</i> usa <b>Distribuir quincena</b>, <b>Fugas y cobros +30d</b>, fija <b>Compromisos cifrados</b> y consulta el <b>Dictamen Ejecutivo</b> en tu Resumen de Cierre y PDF.</p>
                 </details>
                     <details class="changelog-accordion" data-help-structura4="1" style="margin-bottom:6px;">
-                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo uso «Percepción vs. Realidad», el Laboratorio «Qué pasaría si» y la gestión por compra en Tarjetas?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Percepción vs. Realidad y Fuga silenciosa:</b> Abre <b>Salud Financiera</b> y configura tu estimación mensual (o usa <i>Sugerir base</i>). Lumen contrasta tus 4 cifras contra tu contabilidad real y suma tus costos silenciosos (<code>4×1000</code>, manejo, seguros e intereses) con acceso directo para corregirlos.<br>• <b>Laboratorio «Qué pasaría si»:</b> En <b>Salud Financiera</b> pulsa <b>Simular</b> para encender/apagar pausas de suscripciones, recortes en categorías variables o un abono extra a tu deuda más cara. Al pulsar <b>Aplicar selección</b>, Lumen pausa los recordatorios locales, ajusta tus topes y, si elegiste abono, abre <b>(+)</b> prellenado.<br>• <b>Barra bicolor y compra individual en Tarjetas:</b> Al abrir una tarjeta verás <b>Este corte vs. Cuotas futuras</b>; en <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar el 100%, abonar capital a esa sola compra o rediferir su saldo restante sin alterar extractos pasados (con opción de deshacer).</p>
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo uso "Percepción vs. Realidad", el Laboratorio "Qué pasaría si" y la gestión por compra en Tarjetas?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>Percepción vs. Realidad y Fuga silenciosa:</b> Abre <b>Salud Financiera</b> y configura tu estimación mensual (o usa <i>Sugerir base</i>). Lumen contrasta tus 4 cifras contra tu contabilidad real y suma tus costos silenciosos (<code>4×1000</code>, manejo, seguros e intereses) con acceso directo para corregirlos.<br>- <b>Laboratorio "Qué pasaría si":</b> En <b>Salud Financiera</b> pulsa <b>Simular</b> para encender/apagar pausas de suscripciones, recortes en categorías variables o un abono extra a tu deuda más cara. Al pulsar <b>Aplicar selección</b>, Lumen pausa los recordatorios locales, ajusta tus topes y, si elegiste abono, abre <b>(+)</b> prellenado.<br>- <b>Barra bicolor y compra individual en Tarjetas:</b> Al abrir una tarjeta verás <b>Este corte vs. Cuotas futuras</b>; en <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar el 100%, abonar capital a esa sola compra o rediferir su saldo restante sin alterar extractos pasados (con opción de deshacer).</p>
                     </details>
                     <details class="changelog-accordion" data-help-quickcap="1" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo configuro la Captura rápida móvil (iPhone Atajos, Compartir y lector opcional Android)?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Entra a <b>Mi Perfil › Captura rápida móvil</b>; Lumen detecta tu dispositivo y te permite elegir si cada captura abre <b>(+) al instante</b> o espera en <b>Capturas por confirmar</b> en Inicio, además de activar o pausar cada canal.<br>• <b>En iPhone (3 canales en Atajos):</b> Configura automatizaciones locales de <b>Apple Pay (Wallet)</b>, <b>SMS bancario</b> (<code>&amp;sms=</code>) o <b>Correo bancario</b> (<code>&amp;mail=</code>) usando <i>Codificar URL</i> antes de <i>Abrir URL</i>. Todo ocurre en tu iPhone sin servidores.<br>• <b>En Android:</b> Usa <b>Compartir → Lumen</b>, rutinas locales <code>lumen://quick-draft</code> o activa de forma opcional el <b>Lector local de alertas bancarias</b> (con aviso pedagógico previo, sin permiso <code>READ_SMS</code> y cola cifrada en <i>Android Keystore</i>). Chats personales y claves OTP se descartan en RAM al instante.</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Entra a <b>Mi Perfil › Captura rápida móvil</b>; Lumen detecta tu dispositivo y te permite elegir si cada captura abre <b>(+) al instante</b> o espera en <b>Capturas por confirmar</b> en Inicio, además de activar o pausar cada canal.<br>- <b>En iPhone (3 canales en Atajos):</b> Configura automatizaciones locales de <b>Apple Pay (Wallet)</b>, <b>SMS bancario</b> (<code>&amp;sms=</code>) o <b>Correo bancario</b> (<code>&amp;mail=</code>) usando <i>Codificar URL</i> antes de <i>Abrir URL</i>. Todo ocurre en tu iPhone sin servidores.<br>- <b>En Android:</b> Usa <b>Compartir → Lumen</b>, rutinas locales <code>lumen://quick-draft</code> o activa de forma opcional el <b>Lector local de alertas bancarias</b> (con aviso pedagógico previo, sin permiso <code>READ_SMS</code> y cola cifrada en <i>Android Keystore</i>). Chats personales y claves OTP se descartan en RAM al instante.</p>
                     </details>
                     <details class="changelog-accordion" data-help-hogar="1" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona Espacio Hogar / Pareja (5 esquemas, Sorpresa y 2 celulares)?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Actívalo de forma opcional desde <b>Mi Perfil › Espacio Hogar / Pareja</b> (asistente guiado de 4 pasos).<br>• <b>5 esquemas de reparto:</b> <i>50/50</i>, <i>Proporcional al ingreso neto</i> (lee tu <b>Salario Neto Base</b> exacto de Nómina CO en un toque), <i>% fijo a medida</i>, <i>Fondo común fijo</i> o <i>Solo visibilidad</i>.<br>• <b>En (+) y Movimientos:</b> Mientras esté activo, al registrar un gasto verás <b>Solo mío | Del hogar | Sorpresa</b> (los gastos <i>Sorpresa</i> quedan solo en tus cuentas y jamás se exportan), y en <i>Movimientos</i> podrás filtrar por alcance.<br>• <b>2 celulares y Saldar mes DIAN-safe:</b> Exporta e importa paquetes mensuales <code>.lumen-pack</code> cifrados con contraseña (deduplicados automáticamente). <b>Saldar mes</b> registra reembolsos sin inflar tus ingresos fiscales y puedes consultar tu balance en <b>Lumi</b> (<i>"¿Cómo vamos en el espacio hogar?"</i>).</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">Actívalo de forma opcional desde <b>Mi Perfil › Espacio Hogar / Pareja</b> (asistente guiado de 4 pasos).<br>- <b>5 esquemas de reparto:</b> <i>50/50</i>, <i>Proporcional al ingreso neto</i> (lee tu <b>Salario Neto Base</b> exacto de Nómina CO en un toque), <i>% fijo a medida</i>, <i>Fondo común fijo</i> o <i>Solo visibilidad</i>.<br>- <b>En (+) y Movimientos:</b> Mientras esté activo, al registrar un gasto verás <b>Solo mío | Del hogar | Sorpresa</b> (los gastos <i>Sorpresa</i> quedan solo en tus cuentas y jamás se exportan), y en <i>Movimientos</i> podrás filtrar por alcance.<br>- <b>2 celulares y Saldar mes DIAN-safe:</b> Exporta e importa paquetes mensuales <code>.lumen-pack</code> cifrados con contraseña (deduplicados automáticamente). <b>Saldar mes</b> registra reembolsos sin inflar tus ingresos fiscales y puedes consultar tu balance en <b>Lumi</b> (<i>"¿Cómo vamos en el espacio hogar?"</i>).</p>
                     </details>
                     <details class="changelog-accordion" data-help-rules="1" style="margin-bottom:6px;">
-                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funcionan las Reglas de clasificación y «Capturas por confirmar»?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">En <b>Mi Perfil › Reglas de clasificación</b> defines criterios locales con prioridad (ej. <i>si contiene "D1" → Alimentación › Mercado + #despensa</i>) y puedes probarlos al instante en el <b>Probador local en vivo</b>.<br>• Cada captura externa o alerta bancaria consulta primero tus reglas, luego tu historial y alias de tarjetas, y muestra el motivo exacto antes de guardar.<br>• Ningún borrador de <b>Capturas por confirmar</b> en Inicio modifica tus saldos sin tu confirmación manual.</p>
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funcionan las Reglas de clasificación y "Capturas por confirmar"?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">En <b>Mi Perfil › Reglas de clasificación</b> defines criterios locales con prioridad (ej. <i>si contiene "D1" → Alimentación › Mercado + #despensa</i>) y puedes probarlos al instante en el <b>Probador local en vivo</b>.<br>- Cada captura externa o alerta bancaria consulta primero tus reglas, luego tu historial y alias de tarjetas, y muestra el motivo exacto antes de guardar.<br>- Ningún borrador de <b>Capturas por confirmar</b> en Inicio modifica tus saldos sin tu confirmación manual.</p>
                     </details>
                     <details class="changelog-accordion" data-help-b134="1" style="margin-bottom:6px;">
-                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Dónde están «Le debo», Por comercio, Rango $ y las mejoras de Presupuesto?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>A Favor (Me deben | Le debo):</b> En <b>Menú › Deudas y Cobros › A Favor (Por Cobrar)</b> alternas entre lo que te deben y los préstamos informales al 0% que debes, con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos.<br>• <b>Por comercio y Movimientos:</b> En <b>Gastos del Mes</b> usa las pestañas <b>Categoría | Comercio | Medio de pago</b> (en <i>Medio de pago</i> ves cuotas de TC, préstamos, libranzas y gastos directos por cuenta sin doble conteo); en <b>Movimientos</b> aplica el filtro <b>Rango $</b> y verifica renglones con <b>Compara con tu extracto</b>; antes de generar tu reporte verás <b>Qué incluye tu informe PDF</b>.<br>• <b>Onboarding 60s y Presupuesto:</b> Al editar un tope ves <i>Gastaste el mes pasado</i> y tu <i>Mediana 3 meses</i> sobre la calculadora; las cuentas nuevas sin saldo muestran <i>Definir saldo</i> para no distorsionar tu disponible.</p>
+                        <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Dónde están "Le debo", Por comercio, Rango $ y las mejoras de Presupuesto?</span><span>▾</span></summary>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>A Favor (Me deben | Le debo):</b> En <b>Menú › Deudas y Cobros › A Favor (Por Cobrar)</b> alternas entre lo que te deben y los préstamos informales al 0% que debes, con interruptor <i>Afectar mi saldo bancario hoy</i> y abonos rápidos.<br>- <b>Por comercio y Movimientos:</b> En <b>Gastos del Mes</b> usa las pestañas <b>Categoría | Comercio | Medio de pago</b> (en <i>Medio de pago</i> ves cuotas de TC, préstamos, libranzas y gastos directos por cuenta sin doble conteo); en <b>Movimientos</b> aplica el filtro <b>Rango $</b> y verifica renglones con <b>Compara con tu extracto</b>; antes de generar tu reporte verás <b>Qué incluye tu informe PDF</b>.<br>- <b>Onboarding 60s y Presupuesto:</b> Al editar un tope ves <i>Gastaste el mes pasado</i> y tu <i>Mediana 3 meses</i> sobre la calculadora; las cuentas nuevas sin saldo muestran <i>Definir saldo</i> para no distorsionar tu disponible.</p>
                     </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona el cambio a 2027 (Ley de Rescate), Fuerza Pública, Contratistas y Dividendos?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Tú eliges cuándo activar 2027:</b> Lumen mantiene tu <b>2026 (Ley 2277)</b> intacto hasta que confirmes el cambio en el recorrido de 4 pasos (se activa por aviso el 1 de enero o en <b>Perfil › Parámetros Legales › Revisar y activar</b>), guardando 2026 en historial para Renta y Contador.<br>• <b>Nómina 2027:</b> Aplica Salud progresiva (4% hasta 3 SMMLV y hasta 6,5% en salarios altos) y Retefuente desde <b>65 UVT (9%)</b>. Al activar 2027 se habilitan en <i>Configurar Nómina</i> el modo <b>Contratista / Independiente</b> (IBC 40%, ARL y PILA retenida desde abril 2027) y el switch <b>Fuerza Pública</b> (exento del tramo del 9%).<br>• <b>Dividendos y Radar DIAN 2027:</b> Registra dividendos en <b>(+) › Ingreso › Rendimientos › Dividendos</b>; Lumen los liquida en su cédula propia (<b>0% hasta 300 UVT y 10% exceso</b>) y ajusta el tope de ingresos brutos a <b>1.040 UVT</b>. Recuerda confirmar los valores definitivos de decretos y resolución UVT.</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>Tú eliges cuándo activar 2027:</b> Lumen mantiene tu <b>2026 (Ley 2277)</b> intacto hasta que confirmes el cambio en el recorrido de 4 pasos (se activa por aviso el 1 de enero o en <b>Perfil › Parámetros Legales › Revisar y activar</b>), guardando 2026 en historial para Renta y Contador.<br>- <b>Nómina 2027:</b> Aplica Salud progresiva (4% hasta 3 SMMLV y hasta 6,5% en salarios altos) y Retefuente desde <b>65 UVT (9%)</b>. Al activar 2027 se habilitan en <i>Configurar Nómina</i> el modo <b>Contratista / Independiente</b> (IBC 40%, ARL y PILA retenida desde abril 2027) y el switch <b>Fuerza Pública</b> (exento del tramo del 9%).<br>- <b>Dividendos y Radar DIAN 2027:</b> Registra dividendos en <b>(+) › Ingreso › Rendimientos › Dividendos</b>; Lumen los liquida en su cédula propia (<b>0% hasta 300 UVT y 10% exceso</b>) y ajusta el tope de ingresos brutos a <b>1.040 UVT</b>. Recuerda confirmar los valores definitivos de decretos y resolución UVT.</p>
                     </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funcionan Refinanciación, Compra de Cartera y el Perfil Crediticio (150–950)?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>Refinanciación y Rediferido:</b> renegocia plazo o tasa de <i>una sola obligación</i> (tarjeta, cupo rotativo o préstamo) sin borrar tu historial ni crear cuentas puente.<br>• <b>Compra de Cartera:</b> traslada una o varias deudas hacia un <i>Préstamo</i> o hacia otra <i>Tarjeta de Crédito</i> validando cupo disponible y opción de compra parcial.<br>• <b>Perfil Crediticio Estimado (150–950):</b> estimación 100% local en 4 dimensiones (Mi puntaje, Diagnóstico, Simulador y Plan de mejora) que usa rango referencial si faltan datos externos y <b>nunca consulta centrales de riesgo</b>. Todo cálculo es referencial según los datos que ingresaste manualmente.</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>Refinanciación y Rediferido:</b> renegocia plazo o tasa de <i>una sola obligación</i> (tarjeta, cupo rotativo o préstamo) sin borrar tu historial ni crear cuentas puente.<br>- <b>Compra de Cartera:</b> traslada una o varias deudas hacia un <i>Préstamo</i> o hacia otra <i>Tarjeta de Crédito</i> validando cupo disponible y opción de compra parcial.<br>- <b>Perfil Crediticio Estimado (150–950):</b> estimación 100% local en 4 dimensiones (Mi puntaje, Diagnóstico, Simulador y Plan de mejora) que usa rango referencial si faltan datos externos y <b>nunca consulta centrales de riesgo</b>. Todo cálculo es referencial según los datos que ingresaste manualmente.</p>
                     </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo funciona la consulta voluntaria de TIBC / Tasa de Usura SFC?</span><span>▾</span></summary>
@@ -1093,7 +1093,7 @@ if (typeof _baseOpenUniversalInfoModalV231 === 'function' && !_baseOpenUniversal
                     </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Cómo uso Lumen en mi computador (Wi-Fi, Hotspot o app instalada en iPhone)?</span><span>▾</span></summary>
-                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">• <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del PC e ingresa el código de 6 dígitos (funciona en Wi-Fi o Hotspot sin internet).<br>• <b>En iPhone / iPad (app instalada):</b> abre en tu PC la dirección que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía por AirDrop) e ingresa los 6 dígitos. Todo opera en RAM con cifrado X25519 y deja <b>0 datos</b> en el disco del PC.</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin:8px 0 2px 0; line-height:1.45;">- <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del PC e ingresa el código de 6 dígitos (funciona en Wi-Fi o Hotspot sin internet).<br>- <b>En iPhone / iPad (app instalada):</b> abre en tu PC la dirección que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía por AirDrop) e ingresa los 6 dígitos. Todo opera en RAM con cifrado X25519 y deja <b>0 datos</b> en el disco del PC.</p>
                     </details>
                     <details class="changelog-accordion" style="margin-bottom:6px;">
                         <summary style="font-size:0.7812rem; font-weight:700;"><span>¿Las fotos de recibos se incluyen en .lumen y cómo funciona el OCR offline?</span><span>▾</span></summary>
@@ -1216,7 +1216,7 @@ const checkWhatsNewBanner = () => {
     }
 
     const span = verToast.querySelector('span:last-child');
-    if (span) span.textContent = `Nueva versión v${APP_VERSION} • Ver novedades`;
+    if (span) span.textContent = `Nueva versión v${APP_VERSION} - Ver novedades`;
     verToast.classList.remove('hidden');
 
     if (_whatsNewToastTimer) clearTimeout(_whatsNewToastTimer);
@@ -1291,7 +1291,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                         </span>
                         <div>
                             <h3 id="lumen-legal-update-title" style="margin:0; font-size:15.5px; line-height:1.25;">Actualizamos nuestras políticas</h3>
-                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} • Vigente desde el 27 de diciembre de 2026</p>
+                            <p style="margin:2px 0 0 0; font-size:11.5px; color:var(--text-muted);">Lumen v${REQUIRED_LEGAL_VERSION} - Vigente desde el 27 de diciembre de 2026</p>
                         </div>
                     </div>
                 </div>
@@ -1780,8 +1780,8 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
             `),
             pieces: [
                 { mx: 120, my: 57, dx: 154, dy: 54, title: '5 Vistas en Movimientos, Rango $, Alcance y TC Caja', mode: 'Esencial', what: 'Consulta en Diario, Calendario, Semanal, Mensual o Total; filtra por Rango $ o alcance Espacio Hogar (si está activo); activa Arrastre y alterna entre TC: Consumo y TC: Caja.', where: 'Pestaña Movimientos en la barra flotante.', jump: 'movements', jumpLabel: 'Abrir Movimientos' },
-                { mx: 38, my: 186, dx: 166, dy: 173, title: 'Conciliación Tap-to-Clear (✓), Lotes y Papelera', mode: 'Esencial', what: 'Usa «Compara con tu extracto» punteando con (✓) cada renglón verificado, confirma varios Pendientes por lote, fusiona etiquetas en el Gestor de #Etiquetas y restaura en cascada desde Papelera.', where: 'Controles superiores de Movimientos y Menú › Papelera.', jump: 'movements', jumpLabel: 'Conciliar historial' },
-                { mx: 84, my: 84, dx: 280, dy: 54, title: 'Presupuesto en $ o % y 4 Escalas de Tiempo', mode: 'Intermedio', what: 'Fija topes en pesos o % de tus ingresos viendo en vivo «Gastaste el mes pasado» y «Mediana 3 meses» sobre la calculadora, con alcance mensual o anual y alertas al 80% y 100%.', where: 'Pestaña Presupuesto en la barra flotante.', jump: 'budget', jumpLabel: 'Ir a Presupuesto' },
+                { mx: 38, my: 186, dx: 166, dy: 173, title: 'Conciliación Tap-to-Clear (✓), Lotes y Papelera', mode: 'Esencial', what: 'Usa "Compara con tu extracto" punteando con (✓) cada renglón verificado, confirma varios Pendientes por lote, fusiona etiquetas en el Gestor de #Etiquetas y restaura en cascada desde Papelera.', where: 'Controles superiores de Movimientos y Menú › Papelera.', jump: 'movements', jumpLabel: 'Conciliar historial' },
+                { mx: 84, my: 84, dx: 280, dy: 54, title: 'Presupuesto en $ o % y 4 Escalas de Tiempo', mode: 'Intermedio', what: 'Fija topes en pesos o % de tus ingresos viendo en vivo "Gastaste el mes pasado" y "Mediana 3 meses" sobre la calculadora, con alcance mensual o anual y alertas al 80% y 100%.', where: 'Pestaña Presupuesto en la barra flotante.', jump: 'budget', jumpLabel: 'Ir a Presupuesto' },
                 { mx: 146, my: 102, dx: 230, dy: 72, title: 'Aguja Hoy, Rollover, Sobregiro y Calibrador', mode: 'Intermedio', what: 'Compara tu ejecución contra el marcador Hoy, arrastra saldos (Rollover +, +/- o limpio), usa Cubrir sobregiro en 1 toque entre categorías y ajusta límites irreales con el Calibrador por medianas.', where: 'Pestaña Presupuesto › barra maestra y menú Opciones.', jump: 'budget', jumpLabel: 'Calibrar Presupuesto' },
                 { mx: 120, my: 140, dx: 150, dy: 118, title: 'Meta de Ahorro, Macrogrupos, 24 Íconos y Migración', mode: 'Intermedio', what: 'Sigue tu Meta de Ahorro del Mes, agrupa por Macrogrupos, elige entre 24 íconos SVG, archiva subcategorías temporales o promueve Subcategorías ↔ Categorías migrando su historial.', where: 'Pestaña Presupuesto › Meta de ahorro y edición de categorías.', jump: 'budget', jumpLabel: 'Gestionar Categorías' },
                 { mx: 70, my: 235, dx: 278, dy: 118, title: 'Pagos Recurrentes en Doble Vía y Auto-Pago', mode: 'Intermedio', what: 'Arriendo, servicios y suscripciones (semanales a anuales, en COP/USD/EUR) reservan su cupo automáticamente en Presupuesto (prorrateado o en el mes de cobro) con bandeja de auto-pago supervisado.', where: 'Menú › Recurrentes.', jump: 'recurring', jumpLabel: 'Abrir Recurrentes' },
@@ -1875,7 +1875,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
                 { mx: 70, my: 183, dx: 278, dy: 126, title: 'Refinanciación, Compra de Cartera, Crédito y Banco A vs. B', mode: 'Intermedio', what: 'Renegocia una obligación sin perder historial, traslada deudas a otro préstamo o tarjeta validando cupo, simula créditos con conversión % E.A. ↔ % M.V. y referencia voluntaria SFC, o compara dos ofertas lado a lado.', where: 'Menú › Asesores Inteligentes y detalle de cada tarjeta o préstamo.', jump: 'buyout', jumpLabel: 'Abrir Asesores de Deuda' },
                 { mx: 170, my: 183, dx: 144, dy: 175, title: 'Perfil Crediticio (150–950), Ahorro y Ruteador 4×1000', mode: 'Intermedio', what: 'Consulta tu estimación crediticia 100% local con simulador de impacto (sin centrales de riesgo), proyecta ahorro compuesto y verifica con el ruteador 4×1000 desde cuál de tus cuentas pagas menos GMF hoy.', where: 'Menú › Asesores Inteligentes y Salud Financiera.', jump: 'gmf_calc', jumpLabel: 'Abrir Calculadoras' },
                 { mx: 84, my: 232, dx: 224, dy: 175, title: '7 Gráficas SVG, Por Comercio y Matriz Anual 12M', mode: 'Esencial', what: 'Analiza Patrimonio, Flujo, Balance, Ritmo Diario, Dona, #Etiquetas, Gasto Hormiga y las vistas Categoría | Comercio | Medio de pago en Gastos del Mes (con chips a Lumi), además de la Matriz Anual 12M.', where: 'Menú › Reportes y Gráficos (y botón Matriz Anual en Presupuesto).', jump: 'analytics', jumpLabel: 'Abrir Reportes y Gráficos' },
-                { mx: 180, my: 232, dx: 304, dy: 175, title: 'Resumen del Mes (Recap) y Reporte PDF Ejecutivo A4', mode: 'Intermedio', what: 'Revisa el balance narrativo de tus logros del mes y genera un Reporte PDF Ejecutivo limpio en A4 (con vista previa «Qué incluye tu informe PDF») listo para guardar o imprimir incluso desde Modo Oscuro o AMOLED.', where: 'Menú › Asesores › Resumen del Mes y botón PDF en Reportes y Gráficos.', jump: 'recap', jumpLabel: 'Ver Resumen del Mes' }
+                { mx: 180, my: 232, dx: 304, dy: 175, title: 'Resumen del Mes (Recap) y Reporte PDF Ejecutivo A4', mode: 'Intermedio', what: 'Revisa el balance narrativo de tus logros del mes y genera un Reporte PDF Ejecutivo limpio en A4 (con vista previa "Qué incluye tu informe PDF") listo para guardar o imprimir incluso desde Modo Oscuro o AMOLED.', where: 'Menú › Asesores › Resumen del Mes y botón PDF en Reportes y Gráficos.', jump: 'recap', jumpLabel: 'Ver Resumen del Mes' }
             ]
         },
         {
@@ -2195,7 +2195,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
 
                 ${filteredNovelties.length > 0 ? `
                 <div class="glass-sub-box" style="margin:0;">
-                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida • Novedades v${esc(APP_VERSION)}</strong>
+                    <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-bottom:8px;">Guía rápida | Novedades v${esc(APP_VERSION)}</strong>
                     ${filteredNovelties.map((n, idx) => `
                         <details class="changelog-accordion" style="${idx < filteredNovelties.length - 1 ? 'margin-bottom:6px;' : ''}"${q ? ' open' : ''}>
                             <summary style="font-size:0.7812rem; font-weight:700;"><span>${esc(n.q)}</span><span>▾</span></summary>
@@ -2236,7 +2236,7 @@ window.checkWhatsNewBanner = checkWhatsNewBanner;
             foot.id = 'lvg-sticky-footer';
             foot.className = 'lvg-sticky-footer';
             foot.innerHTML = `
-                <small>100% local y sin conexión • Cálculos informativos basados en tus registros.</small>
+                <small>100% local y sin conexión | Cálculos informativos basados en tus registros.</small>
                 <button type="button" id="lvg-done-close-btn" class="lvg-done-btn">Entendido</button>
             `;
             shell.appendChild(foot);
@@ -2358,7 +2358,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         },
         {
             q: `¿Cómo uso Lumen en PC (Android Wi-Fi/Hotspot o app instalada en iPhone)?`,
-            a: `• <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del computador e ingresa el código de 6 dígitos. Funciona incluso sin internet usando el Hotspot del celular.<br>• <b>En iPhone / iPad (app instalada):</b> abre en tu PC el enlace que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía con AirDrop / Portapapeles) e ingresa los 6 dígitos. Opera 100% en memoria RAM cifrada (X25519) dejando <b>0 datos</b> en el disco del PC.`
+            a: `- <b>En Android:</b> abre <b>Menú › Lumen en PC › Activar</b>, escanea el QR (o escribe la dirección local) en el navegador del computador e ingresa el código de 6 dígitos. Funciona incluso sin internet usando el Hotspot del celular.<br>- <b>En iPhone / iPad (app instalada):</b> abre en tu PC el enlace que muestra <b>Menú › Lumen en PC</b>, escanea el QR entre pantallas con la cámara integrada (o envía con AirDrop / Portapapeles) e ingresa los 6 dígitos. Opera 100% en memoria RAM cifrada (X25519) dejando <b>0 datos</b> en el disco del PC.`
         },
         {
             q: `¿Las fotos de recibos viajan en mi respaldo .lumen y cómo funciona el OCR offline?`,
@@ -2397,7 +2397,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         },
         {
             q: `Pagué la cuenta de amigos o presté dinero / el cupo de mi tarjeta de crédito`,
-            a: `• <b>Salida o compra compartida:</b> en <b>(+) › Opciones adicionales › Gasto compartido</b> indica cuánto te corresponde a ti y cuánto te deben; solo tu parte afectará tu Presupuesto y el resto creará cobros automáticos en <b>Deudas a Favor (CxC)</b>.<br>• <b>Préstamo o compra con tu tarjeta para un tercero:</b> regístralo en <b>Deudas y Cobros › A Favor</b> (trasladándole cuotas e intereses si usaste tarjeta) con recordatorios y <b>Estado de Cuenta PDF</b>.`,
+            a: `- <b>Salida o compra compartida:</b> en <b>(+) › Opciones adicionales › Gasto compartido</b> indica cuánto te corresponde a ti y cuánto te deben; solo tu parte afectará tu Presupuesto y el resto creará cobros automáticos en <b>Deudas a Favor (CxC)</b>.<br>- <b>Préstamo o compra con tu tarjeta para un tercero:</b> regístralo en <b>Deudas y Cobros › A Favor</b> (trasladándole cuotas e intereses si usaste tarjeta) con recordatorios y <b>Estado de Cuenta PDF</b>.`,
             jump: `cxc`,
             jumpLbl: `Abrir Deudas a Favor`
         },
@@ -2415,7 +2415,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         },
         {
             q: `Me pasé del presupuesto en una categoría o mis topes quedaron desactualizados`,
-            a: `• Para cubrir el exceso hoy: en <b>Presupuesto</b> toca la alerta de la categoría excedida y usa <b>Cubrir sobregiro en 1 toque</b> moviendo cupo libre desde otra categoría sin subir tu tope global.<br>• Para ajustar límites irreales: abre <b>Opciones › Calibrar con medianas</b> para alinear tus topes con tu consumo histórico real.`,
+            a: `- Para cubrir el exceso hoy: en <b>Presupuesto</b> toca la alerta de la categoría excedida y usa <b>Cubrir sobregiro en 1 toque</b> moviendo cupo libre desde otra categoría sin subir tu tope global.<br>- Para ajustar límites irreales: abre <b>Opciones › Calibrar con medianas</b> para alinear tus topes con tu consumo histórico real.`,
             jump: `budget`,
             jumpLbl: `Ir a Presupuesto`
         },
@@ -2427,13 +2427,13 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         },
         {
             q: `Me ofrecieron rediferir una tarjeta, refinanciar un crédito o hacer Compra de Cartera`,
-            a: `• Si renegocias <b>una sola obligación</b> (o compras internas de la misma tarjeta), usa <b>Refinanciación y Rediferido</b>: compara cuota de solo capital vs. cuota real con intereses y aplica el acuerdo sin crear cuentas puente ni borrar compras pasadas.<br>• Si <b>otra entidad u otra tarjeta</b> recoge una o varias deudas, usa <b>Compra de Cartera</b> (soporta destino Préstamo o Tarjeta con control de cupo y compra parcial).<br>• Si tienes dinero extra, revisa el <b>Planificador Avalancha / Bola de Nieve</b> o la ruta referencial de prepago sin multa (Ley 1555). Todo cálculo es referencial según los datos que ingreses manualmente.`,
+            a: `- Si renegocias <b>una sola obligación</b> (o compras internas de la misma tarjeta), usa <b>Refinanciación y Rediferido</b>: compara cuota de solo capital vs. cuota real con intereses y aplica el acuerdo sin crear cuentas puente ni borrar compras pasadas.<br>- Si <b>otra entidad u otra tarjeta</b> recoge una o varias deudas, usa <b>Compra de Cartera</b> (soporta destino Préstamo o Tarjeta con control de cupo y compra parcial).<br>- Si tienes dinero extra, revisa el <b>Planificador Avalancha / Bola de Nieve</b> o la ruta referencial de prepago sin multa (Ley 1555). Todo cálculo es referencial según los datos que ingreses manualmente.`,
             jump: `debt_planner`,
             jumpLbl: `Abrir Planificador`
         },
         {
             q: `¿Cómo funciona el Perfil Crediticio Estimado (150–950) y la referencia de Tasa de Usura SFC?`,
-            a: `• El <b>Perfil Crediticio Estimado</b> analiza localmente puntualidad, uso de cupos, antigüedad y mezcla de portafolio a partir de tus datos en Lumen, mostrando un rango referencial y un simulador interactivo. <b>Nunca consulta centrales de riesgo</b> ni reemplaza reportes oficiales.<br>• La <b>Referencia SFC (TIBC y Usura)</b> es opcional: en <i>Parámetros Tributarios</i> puedes consultarla manualmente desde <code>datos.gov.co</code> o editarla a mano; se evalúa según la modalidad elegida, se pausa al vencer vigencia y no aplica a crédito de vivienda/hipotecario.`,
+            a: `- El <b>Perfil Crediticio Estimado</b> analiza localmente puntualidad, uso de cupos, antigüedad y mezcla de portafolio a partir de tus datos en Lumen, mostrando un rango referencial y un simulador interactivo. <b>Nunca consulta centrales de riesgo</b> ni reemplaza reportes oficiales.<br>- La <b>Referencia SFC (TIBC y Usura)</b> es opcional: en <i>Parámetros Tributarios</i> puedes consultarla manualmente desde <code>datos.gov.co</code> o editarla a mano; se evalúa según la modalidad elegida, se pausa al vencer vigencia y no aplica a crédito de vivienda/hipotecario.`,
             jump: `credit_score`,
             jumpLbl: `Abrir Perfil Crediticio`
         },
@@ -2469,7 +2469,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         },
         {
             q: `Olvidé mi PIN, voy a cambiar de teléfono o quiero aligerar años antiguos`,
-            a: `• <b>Olvido de PIN / Clave Maestra:</b> usa <i>¿Olvidaste tu PIN?</i> en la pantalla de bloqueo con tu código <code>IF-XXXX-XX</code>.<br>• <b>Cambio de celular:</b> exporta tu respaldo <code>.lumen</code> en <b>Copia de Seguridad</b> (lleva todo cifrado, incluidas fotos de recibos).<br>• <b>Historial de varios años:</b> ejecuta <b>Cierre de Año</b> para mover años cerrados cifrados a <code>IndexedDB</code> con buscador instantáneo.`,
+            a: `- <b>Olvido de PIN / Clave Maestra:</b> usa <i>¿Olvidaste tu PIN?</i> en la pantalla de bloqueo con tu código <code>IF-XXXX-XX</code>.<br>- <b>Cambio de celular:</b> exporta tu respaldo <code>.lumen</code> en <b>Copia de Seguridad</b> (lleva todo cifrado, incluidas fotos de recibos).<br>- <b>Historial de varios años:</b> ejecuta <b>Cierre de Año</b> para mover años cerrados cifrados a <code>IndexedDB</code> con buscador instantáneo.`,
             jump: `backup`,
             jumpLbl: `Ir a Copia de Seguridad`
         }
@@ -2503,7 +2503,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             id: 'monthly',
             label: '3. Cierre y arranque de mes',
             items: [
-                { id: 'mo_clear', title: 'Usar «Compara con tu extracto» (✓) y saldar Espacio Hogar', sub: 'Detecta cuotas de manejo no exoneradas, seguros o suscripciones olvidadas.' },
+                { id: 'mo_clear', title: 'Usar "Compara con tu extracto" (✓) y saldar Espacio Hogar', sub: 'Detecta cuotas de manejo no exoneradas, seguros o suscripciones olvidadas.' },
                 { id: 'mo_sob', title: 'Cubrir sobregiros en Presupuesto y revisar Gastos Hormiga', sub: 'Si tus hábitos cambiaron, usa el Calibrador por medianas para el nuevo mes.' },
                 { id: 'mo_yield', title: 'Abonar rendimientos de Cuentas Remuneradas (% E.A.), Bolsillos y CDTs', sub: 'Verifica también si quedaron excedentes libres del mes anterior por asignar.' },
                 { id: 'mo_recap', title: 'Revisar Salud Financiera (0–100), Proyección 30d y Resumen del Mes', sub: 'Sigue la Siguiente Mejor Acción (NBA) sugerida según tus 4 pilares.' },
@@ -2541,16 +2541,16 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         { term: 'Fianza / Aval + IVA (19%) y Cargos Fijos', plain: 'Costo de garantía frecuente en cupos BNPL (financiación a plazos) o libranzas que puede sumarse al crédito o descontarse del desembolso, junto a seguros mensuales fijos.' },
         { term: 'Refinanciación vs. Compra de Cartera', plain: 'Refinanciación o rediferido renegocia plazo/tasa dentro de una sola obligación existente sin perder historial; Compra de Cartera traslada una o varias deudas hacia otro préstamo o tarjeta de crédito.' },
         { term: 'TIBC y Tasa de Usura Referencial (SFC)', plain: 'La Tasa de Interés Bancario Corriente certificada por la Superfinanciera varía por modalidad y vigencia; 1,5 × IBC marca la referencia de usura (no aplica a vivienda/hipotecario). En Lumen es una consulta voluntaria opcional y meramente referencial.' },
-        { term: 'Espacio Hogar / Pareja y .lumen-pack', plain: 'Módulo opcional (Mi Perfil › Espacio Hogar / Pareja) para llevar gastos compartidos en 1 o 2 celulares con 5 esquemas de reparto (incluye lectura exacta de tu salario neto de nómina), gastos privados «Sorpresa», filtro en Movimientos, intercambio cifrado .lumen-pack y liquidación mensual DIAN-safe.' },
-        { term: 'Reglas de clasificación y Capturas por confirmar', plain: 'Reglas locales con prioridad (Mi Perfil › Reglas de clasificación) que sugieren categoría, cuenta y #etiqueta a partir del comercio o texto bancario. Los borradores esperan en la bandeja «Capturas por confirmar» en Inicio hasta tu aprobación manual.' },
-        { term: 'A Favor: Me deben | Le debo (0%)', plain: 'Evolución de A Favor (Por Cobrar): además de cobros a terceros, ventas a crédito y cupos prestados, ahora incluye la pestaña «Le debo» para préstamos informales sin intereses con interruptor «Afectar mi saldo bancario hoy».' },
+        { term: 'Espacio Hogar / Pareja y .lumen-pack', plain: 'Módulo opcional (Mi Perfil › Espacio Hogar / Pareja) para llevar gastos compartidos en 1 o 2 celulares con 5 esquemas de reparto (incluye lectura exacta de tu salario neto de nómina), gastos privados "Sorpresa", filtro en Movimientos, intercambio cifrado .lumen-pack y liquidación mensual DIAN-safe.' },
+        { term: 'Reglas de clasificación y Capturas por confirmar', plain: 'Reglas locales con prioridad (Mi Perfil › Reglas de clasificación) que sugieren categoría, cuenta y #etiqueta a partir del comercio o texto bancario. Los borradores esperan en la bandeja "Capturas por confirmar" en Inicio hasta tu aprobación manual.' },
+        { term: 'A Favor: Me deben | Le debo (0%)', plain: 'Evolución de A Favor (Por Cobrar): además de cobros a terceros, ventas a crédito y cupos prestados, ahora incluye la pestaña "Le debo" para préstamos informales sin intereses con interruptor "Afectar mi saldo bancario hoy".' },
         { term: 'Captura rápida móvil y Lector local (Android Keystore)', plain: 'En iPhone admite 3 canales locales en Atajos (Apple Pay, SMS y Correo). En Android suma Compartir → Lumen, rutinas lumen://quick-draft y un lector opcional de notificaciones (BIND_NOTIFICATION_LISTENER_SERVICE) que descarta chats/OTP en RAM y cifra alertas con Android Keystore sin permiso READ_SMS.' },
         { term: 'Perfil Crediticio Estimado (150–950)', plain: 'Estimación matemática 100% local basada en puntualidad, uso de cupos, antigüedad y mezcla según tus registros manuales. No consulta centrales de riesgo ni garantiza aprobaciones bancarias.' },
         { term: 'Avalancha, Bola de Nieve y Ley 1555', plain: 'Avalancha prioriza la deuda con mayor tasa; Bola de Nieve la de menor saldo. La Ley 1555 de 2012 (referencial) permite prepagos sin penalidad en créditos de consumo en pesos ≤ 880 SMMLV en entidades vigiladas.' },
         { term: 'Conciliación Tap-to-Clear (✓) y Arqueo', plain: 'Tap-to-Clear puntea cada transacción ya validada contra tu extracto bancario. El Arqueo ("✓ Cuadra hoy") registra fecha y hora en que verificaste que el saldo total de la cuenta es exacto.' },
         { term: 'ROI Real en Activos Fijos', plain: 'Retorno neto de un bien (inmueble, vehículo, equipo) comparando su valor comercial actual frente al precio de compra más todos los mantenimientos, mejoras e impuestos invertidos.' },
         { term: 'Bóveda AES-256-GCM + PBKDF2 y Código IF-XXXX-XX', plain: 'Cifrado autenticado con 210.000 iteraciones. Tus datos y fotos quedan ilegibles en disco sin tu PIN, Clave Maestra o tu código local de emergencia IF-XXXX-XX.' },
-        { term: '.lumen vs. .lumen-pack vs. .lumen-csv', plain: '• .lumen: respaldo completo cifrado (con fotos y restauración selectiva). • .lumen-pack: recorte cifrado de un mes, viaje o cuenta para fusionar gastos con otra persona. • .lumen-csv: hoja CSV sellada con AES-256 desbloqueable a Excel.' },
+        { term: '.lumen vs. .lumen-pack vs. .lumen-csv', plain: '- .lumen: respaldo completo cifrado (con fotos y restauración selectiva). | .lumen-pack: recorte cifrado de un mes, viaje o cuenta para fusionar gastos con otra persona. | .lumen-csv: hoja CSV sellada con AES-256 desbloqueable a Excel.' },
         { term: 'Túnel X25519 + ChaCha20-Poly1305 (Lumen en PC)', plain: 'Protocolo criptográfico de extremo a extremo entre tu teléfono y el navegador del computador: opera exclusivamente en memoria RAM y borra todo rastro al desconectar o bloquear el celular.' }
     ],
 
@@ -2661,11 +2661,11 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         ext.novelties.unshift(
             {
                 q: "¿Cómo funciona el nuevo Copiloto Lumi 2.0 (Intelligence Hub, 4 pilares y borradores compuestos)?",
-                a: "• <b>Foco, Hilo y Panel PC:</b> En <b>Foco</b> consulta tu ritmo mensual en el anillo <i>Dual-Arc</i> y toca los 3 indicadores vivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i>); en <b>Hilo</b> explora respuestas adaptadas a <i>Conversación, Análisis, Simulación y Acción</i>, o acóplala fija a la derecha en pantallas ≥ 1200 px.<br>• <b>4 Pilares y Borradores en RAM:</b> Alterna entre <i>Analizar · Simular · Planificar · Actuar</i>. Pídele preparar <b>Gastos Compartidos (CxC)</b>, <b>Divisiones (Split)</b>, gastos en <b>USD / EUR</b>, <b>lotes de SMS bancarios</b> pegados en el chat (con cola guiada en <code>+</code>), <b>rebalanceos de presupuesto</b>, <b>Bolsillos</b>, <b>Recurrentes</b> o <b>CDTs</b> con <i>Escudo 4×1000</i>. Todo requiere tu confirmación manual."
+                a: "- <b>Foco, Hilo y Panel PC:</b> En <b>Foco</b> consulta tu ritmo mensual en el anillo <i>Dual-Arc</i> y toca los 3 indicadores vivos (<i>Libre / Día</i>, <i>Gasto Mes</i> y <i>Corte Óptimo</i>); en <b>Hilo</b> explora respuestas adaptadas a <i>Conversación, Análisis, Simulación y Acción</i>, o acóplala fija a la derecha en pantallas ≥ 1200 px.<br>- <b>4 Pilares y Borradores en RAM:</b> Alterna entre <i>Analizar · Simular · Planificar · Actuar</i>. Pídele preparar <b>Gastos Compartidos (CxC)</b>, <b>Divisiones (Split)</b>, gastos en <b>USD / EUR</b>, <b>lotes de SMS bancarios</b> pegados en el chat (con cola guiada en <code>+</code>), <b>rebalanceos de presupuesto</b>, <b>Bolsillos</b>, <b>Recurrentes</b> o <b>CDTs</b> con <i>Escudo 4×1000</i>. Todo requiere tu confirmación manual."
             },
             {
                 q: "¿Cómo uso la voz directa, el Ritual de Quincena, los Compromisos y el Dictamen PDF de Lumi?",
-                a: "• <b>Voz directa y lectura TTS discreta:</b> Habla con el botón circular verde del pie (en Android usa el dictado del sistema sin pedir permiso <code>RECORD_AUDIO</code>) y escucha cualquier respuesta con el ícono de altavoz o activándolo en <b>⚙ › Copiloto Lumi</b>; al activar el <b>Modo Privacidad (****)</b>, toda voz se silencia automáticamente.<br>• <b>Rituales, Compromisos y PDF:</b> En <i>Planificar</i> toca <b>Distribuir quincena</b> para cruzar liquidez vs. obligaciones a 15 días, <b>Fugas y cobros +30d</b> para auditar alzas en suscripciones y copiar recordatorios de cobro, o dile <i>“Acordemos ahorrar 300.000 este mes”</i> para guardar un compromiso cifrado en tu bóveda (sin guardar el chat). Además, el <i>Resumen de Cierre</i> e impresión PDF incluyen su <b>Dictamen Ejecutivo</b>."
+                a: "- <b>Voz directa y lectura TTS discreta:</b> Habla con el botón circular verde del pie (en Android usa el dictado del sistema sin pedir permiso <code>RECORD_AUDIO</code>) y escucha cualquier respuesta con el ícono de altavoz o activándolo en <b>⚙ › Copiloto Lumi</b>; al activar el <b>Modo Privacidad (****)</b>, toda voz se silencia automáticamente.<br>- <b>Rituales, Compromisos y PDF:</b> En <i>Planificar</i> toca <b>Distribuir quincena</b> para cruzar liquidez vs. obligaciones a 15 días, <b>Fugas y cobros +30d</b> para auditar alzas en suscripciones y copiar recordatorios de cobro, o dile <i>“Acordemos ahorrar 300.000 este mes”</i> para guardar un compromiso cifrado en tu bóveda (sin guardar el chat). Además, el <i>Resumen de Cierre</i> e impresión PDF incluyen su <b>Dictamen Ejecutivo</b>."
             }
         );
     }
@@ -2759,12 +2759,12 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
     if (Array.isArray(ext.novelties)) {
         ext.novelties.unshift(
             {
-                q: '¿Cómo funcionan «Percepción vs. Realidad», la Fuga silenciosa y el Laboratorio «Qué pasaría si»?',
-                a: '• <b>Percepción vs. Realidad:</b> En <b>Salud Financiera</b> registra en 20 segundos cuánto crees ganar, gastar, destinar a antojos y ahorrar. Lumen contrasta tus cifras contra tu contabilidad real y revela tu <b>Fuga financiera silenciosa</b> (<code>4×1000</code>, cuotas de manejo, seguros e intereses).<br>• <b>Laboratorio «Qué pasaría si»:</b> Pulsa <b>Simular</b> en <b>Salud Financiera</b> para encender o combinar pausas de suscripciones, recortes en categorías variables y abonos a deudas, viendo en vivo el cambio en tu puntaje, fondo de reserva e intereses antes de aplicar la selección.'
+                q: '¿Cómo funcionan "Percepción vs. Realidad", la Fuga silenciosa y el Laboratorio "Qué pasaría si"?',
+                a: '- <b>Percepción vs. Realidad:</b> En <b>Salud Financiera</b> registra en 20 segundos cuánto crees ganar, gastar, destinar a antojos y ahorrar. Lumen contrasta tus cifras contra tu contabilidad real y revela tu <b>Fuga financiera silenciosa</b> (<code>4×1000</code>, cuotas de manejo, seguros e intereses).<br>- <b>Laboratorio "Qué pasaría si":</b> Pulsa <b>Simular</b> en <b>Salud Financiera</b> para encender o combinar pausas de suscripciones, recortes en categorías variables y abonos a deudas, viendo en vivo el cambio en tu puntaje, fondo de reserva e intereses antes de aplicar la selección.'
             },
             {
                 q: '¿Cómo gestiono una compra puntual de mi Tarjeta y cómo activo la Captura rápida móvil?',
-                a: '• <b>Barra bicolor y compra puntual:</b> Cada tarjeta muestra <b>Este corte vs. Cuotas futuras</b>. En <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar esa compra, hacer un abono parcial (reducir cuotas o cuota mensual) o rediferir solo esa línea sin alterar meses pasados.<br>• <b>Captura rápida móvil:</b> En <b>Mi Perfil › Captura rápida móvil</b> (con detección automática de iPhone, Android o PC) obtienes la URL para automatizar <b>Apple Pay</b> en Atajos de iPhone o usar <b>Compartir → Lumen</b> en Android sin permisos de SMS y con bóveda <i>Fail-Closed</i>.'
+                a: '- <b>Barra bicolor y compra puntual:</b> Cada tarjeta muestra <b>Este corte vs. Cuotas futuras</b>. En <i>Compras a cuotas</i> toca <b>Abonar / Ajustar cuotas</b> para liquidar esa compra, hacer un abono parcial (reducir cuotas o cuota mensual) o rediferir solo esa línea sin alterar meses pasados.<br>- <b>Captura rápida móvil:</b> En <b>Mi Perfil › Captura rápida móvil</b> (con detección automática de iPhone, Android o PC) obtienes la URL para automatizar <b>Apple Pay</b> en Atajos de iPhone o usar <b>Compartir → Lumen</b> en Android sin permisos de SMS y con bóveda <i>Fail-Closed</i>.'
             }
         );
     }
@@ -2791,14 +2791,14 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             makeCase(
                 'Salud Financiera', 'essential', 'Esencial',
                 ['percepcion', 'realidad', 'fuga', 'silenciosa', 'simular', 'que pasaria si', 'suscripciones'],
-                'Quiero comparar lo que creo gastar contra mi realidad o simular recortes en «Qué pasaría si»',
-                'Abre <b>Salud Financiera</b>: en <b>Lo que crees vs. Tu realidad</b> toca <i>Configurar mi estimación</i> para detectar desvíos y tu <i>Fuga silenciosa</i> (4×1000, manejo, seguros e intereses). Debajo, pulsa <b>Simular</b> en el laboratorio <b>«Qué pasaría si»</b> para probar combinaciones de suscripciones, topes variables y abono a deudas, y luego toca <b>Aplicar selección</b>.'
+                'Quiero comparar lo que creo gastar contra mi realidad o simular recortes en "Qué pasaría si"',
+                'Abre <b>Salud Financiera</b>: en <b>Lo que crees vs. Tu realidad</b> toca <i>Configurar mi estimación</i> para detectar desvíos y tu <i>Fuga silenciosa</i> (4×1000, manejo, seguros e intereses). Debajo, pulsa <b>Simular</b> en el laboratorio <b>"Qué pasaría si"</b> para probar combinaciones de suscripciones, topes variables y abono a deudas, y luego toca <b>Aplicar selección</b>.'
             ),
             makeCase(
                 'Tarjetas y Captura', 'essential', 'Esencial',
                 ['apple pay', 'atajos', 'shortcuts', 'compartir', 'android', 'rediferir', 'abonar compra', 'cuotas futuras'],
                 'Quiero abonar/rediferir una sola compra de mi tarjeta o registrar pagos de Apple Pay / comprobantes compartidos',
-                '• <b>Una sola compra en Tarjeta:</b> Abre tu tarjeta → <i>Compras a cuotas</i> → <b>Abonar / Ajustar cuotas</b> para liquidarla al 100%, abonar capital o rediferirla sin alterar meses pasados.<br>• <b>Pagos móviles:</b> Ve a <b>Mi Perfil › Captura rápida móvil</b> para copiar tu URL de <i>Atajos (Apple Pay)</i> en iPhone o usar <b>Compartir → Lumen</b> desde comprobantes en Android; todo llega en memoria RAM y se abre en <b>(+)</b> tras desbloquear tu bóveda.'
+                '- <b>Una sola compra en Tarjeta:</b> Abre tu tarjeta → <i>Compras a cuotas</i> → <b>Abonar / Ajustar cuotas</b> para liquidarla al 100%, abonar capital o rediferirla sin alterar meses pasados.<br>- <b>Pagos móviles:</b> Ve a <b>Mi Perfil › Captura rápida móvil</b> para copiar tu URL de <i>Atajos (Apple Pay)</i> en iPhone o usar <b>Compartir → Lumen</b> desde comprobantes en Android; todo llega en memoria RAM y se abre en <b>(+)</b> tras desbloquear tu bóveda.'
             )
         );
     }
@@ -2821,7 +2821,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         };
         ext.glossary.unshift(
             makeGloss('Salud Financiera', 'Fuga Financiera Silenciosa', 'Suma mensual y anualizada de costos evitables o financieros detectados en tus movimientos y productos: 4×1000 (GMF), cuotas de manejo no exoneradas, seguros de deudores e intereses.'),
-            makeGloss('Salud Financiera', 'Laboratorio «Qué pasaría si»', 'Simulador ejecutable dentro de Salud Financiera que permite activar palancas reales (pausar suscripciones, ajustar categorías variables y abonar a deudas) midiendo en RAM el efecto cruzado antes de aplicar cambios.'),
+            makeGloss('Salud Financiera', 'Laboratorio "Qué pasaría si"', 'Simulador ejecutable dentro de Salud Financiera que permite activar palancas reales (pausar suscripciones, ajustar categorías variables y abonar a deudas) midiendo en RAM el efecto cruzado antes de aplicar cambios.'),
             makeGloss('Tarjetas de Crédito', 'Rediferido por compra individual', 'Ajuste del plazo restante y tasa aplicado únicamente a una compra diferida específica desde el corte vigente en adelante, conservando intactos los extractos de meses anteriores y con opción de deshacer.'),
             makeGloss('Captura Rápida', 'Captura rápida móvil (Apple Pay / Compartir)', 'Recepción 100% local de borradores desde Atajos de iPhone (Wallet/Apple Pay) o desde el menú Compartir → Lumen en Android sin permisos de SMS, retenida en RAM hasta desbloquear tu bóveda.')
         );
@@ -2834,13 +2834,13 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             const healthCh = ext.chapters.find((c) => /salud|diagn[oó]stico|anal[ií]tica/i.test(String(c?.title || c?.name || '')));
             const healthBullets = [
                 '<b>Percepción vs. Realidad y Fuga silenciosa:</b> Contrasta tu estimación mensual de ingresos, gastos, antojos y ahorro frente a tu contabilidad real e identifica cobros invisibles (4×1000, manejo, seguros e intereses).',
-                '<b>Laboratorio ejecutable «Qué pasaría si»:</b> Combina pausas de suscripciones, recortes de topes variables y abonos a tu deuda más cara con cálculo cruzado en RAM y aplicación controlada en un toque.'
+                '<b>Laboratorio ejecutable "Qué pasaría si":</b> Combina pausas de suscripciones, recortes de topes variables y abonos a tu deuda más cara con cálculo cruzado en RAM y aplicación controlada en un toque.'
             ];
             if (healthCh && Array.isArray(healthCh[arrKey])) healthCh[arrKey].unshift(...healthBullets);
 
             const cardsCh = ext.chapters.find((c) => /tarjeta|cr[eé]dito|deuda/i.test(String(c?.title || c?.name || '')));
             const cardBullets = [
-                '<b>Barra bicolor «Este corte vs. Cuotas futuras» y gestión por compra:</b> Visualiza qué parte de la deuda vence en este corte frente al saldo diferido futuro y gestiona cada compra individual (liquidar, abonar capital o rediferir sin tocar meses pasados).'
+                '<b>Barra bicolor "Este corte vs. Cuotas futuras" y gestión por compra:</b> Visualiza qué parte de la deuda vence en este corte frente al saldo diferido futuro y gestiona cada compra individual (liquidar, abonar capital o rediferir sin tocar meses pasados).'
             ];
             if (cardsCh && Array.isArray(cardsCh[arrKey])) cardsCh[arrKey].unshift(...cardBullets);
 
@@ -3006,6 +3006,25 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         {
             id: 'full_payoff_mode',
             targets: [{ selector: '[data-target-select="transfer-payment-mode"]', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'salary_biweekly_ns_232c',
+            targets: [
+                { selector: '#menu-salary-btn', style: 'pill', parent: 'profile' },
+                { selector: '#drawer-salary', style: 'dot-icon', rowGlow: true, parent: 'drawer' }
+            ]
+        },
+        {
+            id: 'salary_ns_periodicity_232c',
+            targets: [{ selector: '#btn-add-non-salary-item', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'salary_ley1393_mode_232c',
+            targets: [{ selector: '#bento-trigger-profile-biweekly-ley1393-mode', style: 'dot-tab', glow: true }]
+        },
+        {
+            id: 'tx_layout_customizer_232d',
+            targets: [{ selector: '#btn-open-tx-customizer', style: 'dot-corner', glow: false }]
         }
     ];
 
@@ -3260,7 +3279,8 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
         ['receivables-modal', 'receivables_borrowed_entry'],
         ['health-modal', 'health_232_entry'],
         ['expenses-modal', 'expenses_232_entry'],
-        ['lumen-assistant-modal', 'lumi_v2_dock']
+        ['lumen-assistant-modal', 'lumi_v2_dock'],
+        ['tx-layout-customizer-modal', 'tx_layout_customizer_232d']
     ];
 
     const reconcileOpenViewsAsSeen = () => {
@@ -3382,7 +3402,7 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
                 syncAll();
             }
 
-            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn, #menu-notifications-btn, #menu-quick-capture-btn, #menu-android-widgets-btn, #cards-modal, #accounts-modal, #profile-header-back-btn, .sim-back-btn, .sim-close-x, #btn-notif-center-settings, #shortcut-to-tax-params-btn, #shortcut-dian-to-tax-params-btn')) {
+            if (target.closest('#open-drawer-btn, #profile-trigger-btn, #drawer-health, #drawer-expenses, #drawer-receivables, #drawer-cards, #drawer-debts, #drawer-tax, #menu-tax-params-btn, #drawer-dian-radar, #menu-dian-radar-btn, #nav-movements, #drawer-advisors-group, #fab-btn, #menu-notifications-btn, #menu-quick-capture-btn, #menu-android-widgets-btn, #cards-modal, #accounts-modal, #profile-header-back-btn, .sim-back-btn, .sim-close-x, #btn-notif-center-settings, #shortcut-to-tax-params-btn, #shortcut-dian-to-tax-params-btn, #menu-salary-btn, #drawer-salary, #profile-salary-view, #profile-has-non-salary')) {
                 syncAll();
                 setTimeout(syncAll, 70);
                 setTimeout(syncAll, 260);
@@ -3395,6 +3415,13 @@ globalThis.LUMEN_GUIDE_EXTRA_DATA = {
             if (el.id === 'transfer-payment-mode' && el.value === 'full_payoff') {
                 markSeen('full_payoff_mode');
                 return;
+            }
+            if (el.id === 'profile-biweekly-ley1393-mode') {
+                markSeen('salary_ley1393_mode_232c');
+                return;
+            }
+            if (el.id === 'profile-pay-frequency' || el.id === 'profile-has-non-salary') {
+                setTimeout(syncAll, 60);
             }
             if (!el.id) return;
             ITEMS.forEach((item) => {

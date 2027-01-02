@@ -34,9 +34,9 @@ const openRefundHelpModal = () => {
                     <summary><span>¿Cómo afecta mi presupuesto con un ejemplo práctico?</span><span>▾</span></summary>
                     <p style="font-size: 0.7188rem; color: var(--text-muted); margin-top: 8px; line-height: 1.48;">
                         Imagina que compraste ropa por <b>$ 200.000</b> en la categoría <b>Compras</b> y luego devolviste una prenda de <b>$ 80.000</b>. Al registrar los $ 80.000 activando este interruptor y eligiendo <b>Compras</b>:
-                        <br>• Tu cuenta bancaria/tarjeta suma los <b>+$ 80.000</b> reales.
-                        <br>• Tu gasto neto en <b>Compras</b> baja a <b>$ 120.000</b> y liberas esos $ 80.000 en tu presupuesto del mes.
-                        <br>• Tus ingresos mensuales no se inflan artificialmente.
+                        <br>- Tu cuenta bancaria/tarjeta suma los <b>+$ 80.000</b> reales.
+                        <br>- Tu gasto neto en <b>Compras</b> baja a <b>$ 120.000</b> y liberas esos $ 80.000 en tu presupuesto del mes.
+                        <br>- Tus ingresos mensuales no se inflan artificialmente.
                     </p>
                 </details>
 
@@ -146,7 +146,7 @@ const syncRefundIncomeUI = () => {
             const cLabel = esc(cleanCatName(cat.name));
             opts += `<option value="${escA(cat.name)}::General">${cLabel}</option>`;
             (cat.subcategories || []).filter(s => !s.isArchived).sort((a, b) => a.name.localeCompare(b.name, 'es')).forEach(sub => {
-                opts += `<option value="${escA(cat.name)}::${escA(sub.name)}">${cLabel} • ${esc(cleanCatName(sub.name))}</option>`;
+                opts += `<option value="${escA(cat.name)}::${escA(sub.name)}">${cLabel} - ${esc(cleanCatName(sub.name))}</option>`;
             });
         });
         sel.innerHTML = opts;
@@ -311,7 +311,7 @@ const renderSmsImporterUI = () => {
     }
 
     wrap.setAttribute('data-min-mode', 'expert');
-    const allowSms = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_sms_importer');
+    const allowSms = typeof window.isTxModalFeatureEnabled === 'function' ? window.isTxModalFeatureEnabled('smsImporter') : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_sms_importer'));
     const isEdit = !!(document.getElementById('edit-id')?.value);
     const curType = typeSelect?.value || 'expense';
     const hideSms = !allowSms || isEdit || curType === 'transfer';
@@ -335,6 +335,7 @@ typeSelect?.addEventListener('change', () => {
     renderSmsImporterUI();
     renderDuplicateTransactionAlert();
 });
+window.refreshTxSmsImporterUI = renderSmsImporterUI;
 document.addEventListener('lumen:tx-modal-open', () => {
     syncRefundIncomeUI();
     renderSmsImporterUI();
@@ -442,7 +443,7 @@ document.addEventListener('lumen:tx-modal-open', () => {
         const editId = document.getElementById('edit-id')?.value || '';
         const dateVal = dateInp.value || '';
         const todayIso = getTodayIsoLocal();
-        const allowPending = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_pending');
+        const allowPending = typeof window.isTxModalFeatureEnabled === 'function' ? window.isTxModalFeatureEnabled('pendingToggle') : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_pending'));
 
         if (allowPending && !editId && !userTouchedPending && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
             if (dateVal > todayIso && statusInp?.value !== 'pending') {
@@ -2089,14 +2090,16 @@ document.addEventListener('lumen:tx-modal-open', () => {
     const _origScheduleLiveTips = window.scheduleTxLiveTipsUpdate;
 
     const isTxTipsAllowed = () => (
-        typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_advanced_drawer')
+        typeof window.isTxModalFeatureEnabled === 'function'
+            ? window.isTxModalFeatureEnabled('lumiTips')
+            : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_advanced_drawer'))
     );
 
     const clearModalLiveTipsOnly = () => {
         ['lumi-quincena-tip-tx', 'tx-live-tips-container'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) {
-                el.setAttribute('data-min-mode', 'intermediate');
+                el.removeAttribute('data-min-mode');
                 el.innerHTML = '';
                 el.classList.add('hidden');
             }

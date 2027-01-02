@@ -127,7 +127,7 @@
                         <div class="rule-item-copy">
                             <span class="rule-priority-num">#${idx + 1}</span>
                             <div style="min-width:0; flex:1;">
-                                <strong class="rule-cond-title">${esc(FIELD_LABELS[r.field] || 'Texto')} · ${esc(OP_LABELS[r.operator] || 'Contiene')} «${esc(r.pattern)}»</strong>
+                                <strong class="rule-cond-title">${esc(FIELD_LABELS[r.field] || 'Texto')} · ${esc(OP_LABELS[r.operator] || 'Contiene')} "${esc(r.pattern)}"</strong>
                                 <small class="rule-cond-sub">${esc(TYPE_LABELS[r.txType] || 'Gasto')}${r.enabled ? '' : ' · Pausada'}</small>
                             </div>
                         </div>
@@ -265,7 +265,7 @@
                                     <span class="rules-example-num">2</span>
                                     <div>
                                         <strong>Movimiento que entra</strong>
-                                        <small>Anotas en <b>(+)</b> o llega una alerta móvil: <i>«Compra en Supermercado Central por $ 84.500»</i>.</small>
+                                        <small>Anotas en <b>(+)</b> o llega una alerta móvil: <i>"Compra en Supermercado Central por $ 84.500"</i>.</small>
                                     </div>
                                 </div>
                                 <div class="rules-example-step">
@@ -276,7 +276,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <small class="rules-guide-footnote">• No distingue mayúsculas ni tildes. Si dos reglas coinciden, gana la que esté más arriba (puedes ordenarlas con ↑ y ↓).</small>
+                            <small class="rules-guide-footnote">- No distingue mayúsculas ni tildes. Si dos reglas coinciden, gana la que esté más arriba (puedes ordenarlas con ↑ y ↓).</small>
                         </div>
                     </details>
 

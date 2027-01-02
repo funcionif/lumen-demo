@@ -1728,12 +1728,24 @@ const initModalCardCascades = () => {
     const scrollSelector = '.sim-sheet-body, .modal-content, .bento-picker-scroll, .profile-menu-list, .profile-body:not(.hidden), .tx-form-scroll, .full-cal-scroll, .budget-scroll-body, .lumi-chat-scroll, #accounts-list-view, #account-detail-view';
     const openModalsSet = new Set();
 
+    const isModalActuallyOpen = (m) => {
+        if (!m || !m.isConnected || m.classList.contains('hidden')) return false;
+        if (m.style?.display === 'none' || m.getAttribute('aria-hidden') === 'true') return false;
+        try {
+            const cs = window.getComputedStyle(m);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        } catch (_) {}
+        return true;
+    };
+
     const syncOpenModalBodyFlag = () => {
-        if (openModalsSet.size > 0) {
-            document.body?.classList.add('has-open-modal');
-        } else {
-            document.body?.classList.toggle('has-open-modal', Boolean(document.querySelector('.modal:not(.hidden)')));
-        }
+        Array.from(openModalsSet).forEach((m) => {
+            if (!isModalActuallyOpen(m)) openModalsSet.delete(m);
+        });
+        const hasVisibleModal = openModalsSet.size > 0 ||
+            Array.from(document.querySelectorAll('.modal:not(.hidden)')).some(isModalActuallyOpen);
+        document.body?.classList.toggle('has-open-modal', hasVisibleModal);
+        return hasVisibleModal;
     };
 
     const resetModalScrollToTop = (modalEl) => {
@@ -1761,7 +1773,7 @@ const initModalCardCascades = () => {
 
         const supportsCascade = !isAndroid && cascadeIds.has(modalEl.id);
         let wasHidden = modalEl.classList.contains('hidden');
-        if (!wasHidden) openModalsSet.add(modalEl);
+        if (!wasHidden && isModalActuallyOpen(modalEl)) openModalsSet.add(modalEl);
         let clearTimer = null;
 
         new MutationObserver(() => {
@@ -1824,34 +1836,58 @@ const initModalCardCascades = () => {
     }
 
     if (!document.body?.dataset?.inputFocusFlagBound) {
-                document.body.dataset.inputFocusFlagBound = '1';
-                const isEditable = (el) => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'));
-                const isIosTouch = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
-                document.addEventListener('focusin', (ev) => {
-                    if (isEditable(ev.target)) document.body?.classList.add('has-input-focus');
-                }, true);
-                document.addEventListener('focusout', (ev) => {
-                    const cameFromModal = Boolean(ev.target?.closest?.('.modal'));
-                    requestAnimationFrame(() => {
-                        if (!isEditable(document.activeElement)) {
-                            document.body?.classList.remove('has-input-focus');
-                            if (isIosTouch && (cameFromModal || document.body?.classList.contains('has-open-modal'))) {
-                                setTimeout(() => {
-                                    if (!isEditable(document.activeElement) && (window.scrollY || 0) !== 0) {
-                                        window.scrollTo(0, 0);
-                                    }
-                                }, 85);
-                            }
-                        }
-                    });
-                }, true);
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'hidden' && isIosTouch && isEditable(document.activeElement) && document.activeElement?.closest?.('.modal')) {
-                        try { document.activeElement.blur(); } catch (_) {}
-                        if ((window.scrollY || 0) !== 0) window.scrollTo(0, 0);
-                    }
-                });
+        document.body.dataset.inputFocusFlagBound = '1';
+        const isEditable = (el) => Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
+        const isIosTouch = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+        let preModalInputScrollY = null;
+
+        document.addEventListener('focusin', (ev) => {
+            if (!isEditable(ev.target)) return;
+            const ownerModal = ev.target?.closest?.('.modal');
+            if (isIosTouch && ownerModal && isModalActuallyOpen(ownerModal) && preModalInputScrollY === null) {
+                preModalInputScrollY = window.scrollY || 0;
             }
+            document.body?.classList.add('has-input-focus');
+        }, true);
+
+        document.addEventListener('focusout', (ev) => {
+            if (!isEditable(ev.target)) return;
+            const ownerModal = ev.target?.closest?.('.modal');
+            const cameFromOpenModal = Boolean(ownerModal && isModalActuallyOpen(ownerModal));
+            const restoreY = preModalInputScrollY;
+
+            requestAnimationFrame(() => {
+                if (!isEditable(document.activeElement)) {
+                    document.body?.classList.remove('has-input-focus');
+                    preModalInputScrollY = null;
+                    if (isIosTouch && cameFromOpenModal && restoreY !== null) {
+                        setTimeout(() => {
+                            if (!isEditable(document.activeElement) && isModalActuallyOpen(ownerModal)) {
+                                const curY = window.scrollY || 0;
+                                if (Math.abs(curY - restoreY) > 2) {
+                                    window.scrollTo(0, restoreY);
+                                }
+                            }
+                        }, 85);
+                    }
+                }
+            });
+        }, true);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && isIosTouch && isEditable(document.activeElement)) {
+                const ownerModal = document.activeElement?.closest?.('.modal');
+                if (ownerModal && isModalActuallyOpen(ownerModal)) {
+                    const targetY = preModalInputScrollY !== null ? preModalInputScrollY : (window.scrollY || 0);
+                    preModalInputScrollY = null;
+                    try { document.activeElement.blur(); } catch (_) {}
+                    if (Math.abs((window.scrollY || 0) - targetY) > 2) {
+                        window.scrollTo(0, targetY);
+                    }
+                }
+            }
+        });
+    }
 };
 
     if (document.readyState === 'loading') {
@@ -3086,7 +3122,7 @@ window.syncNativeLocalNotifications = async (opts = {}) => {
                 toSchedule.push({
                     id: 7101 + off,
                     title: '¿Registraste tus movimientos hoy?',
-                    body: 'Anota tus gastos en 10 segundos o marca «Hoy no gasté» desde el panel.',
+                    body: 'Anota tus gastos en 10 segundos o marca "Hoy no gasté" desde el panel.',
                     channelId: LUMEN_NATIVE_CHANNEL_DAILY_ID,
                     sound: 'lumen_notify.wav',
                     iconColor: '#00C49F',
@@ -3565,6 +3601,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
     const MONEY_SELECTOR = 'input.money-input, input.qs-inline-money-input, input.shared-extra-amount, input.split-item-amount, input.sim-money-input';
 
     let sheetEl = null;
+    let backdropEl = null;
     let activeInput = null;
     let calcExpr = '';
     let scrollTargetEl = null;
@@ -3634,17 +3671,36 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         return 'Monto';
     };
 
-    const resolveCalcAccent = (inp) => {
-        const txModal = inp?.closest?.('#transaction-modal');
-        if (txModal) {
-            const mode = txModal.getAttribute('data-tx-mode')
+    const resolveCalcTxMode = (inp) => {
+        const txModal = inp?.closest?.('#transaction-modal') || document.getElementById('transaction-modal');
+        if (txModal && !txModal.classList.contains('hidden')) {
+            const rawMode = (
+                txModal.getAttribute('data-tx-mode')
+                || document.getElementById('type')?.value
                 || txModal.querySelector('.tx-type-btn.active')?.getAttribute('data-type')
-                || 'expense';
-            if (mode === 'expense') return '#E11D48';
-            if (mode === 'income') return '#059669';
-            if (mode === 'transfer') return '#0033AA';
+                || 'expense'
+            ).toLowerCase();
+            if (rawMode === 'income' || rawMode === 'ingreso') return 'income';
+            if (rawMode === 'transfer' || rawMode === 'transferencia') return 'transfer';
+            return 'expense';
         }
+        return 'default';
+    };
+
+    const resolveCalcAccent = (inp) => {
+        const mode = resolveCalcTxMode(inp);
+        if (mode === 'expense') return 'var(--tx-tone, #E11D48)';
+        if (mode === 'income') return 'var(--tx-tone, #059669)';
+        if (mode === 'transfer') return 'var(--tx-tone, #0033AA)';
         return 'var(--accent)';
+    };
+
+    const resolveCurrencySymbol = (inp) => {
+        if (inp && inp.id === 'amount') {
+            const sym = String(document.getElementById('tx-hero-curr-symbol')?.textContent || '').trim();
+            if (sym) return sym;
+        }
+        return '$';
     };
 
     const restoreScrollPadding = () => {
@@ -3668,77 +3724,77 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
     };
 
     const ensureInputVisibleAboveSheet = (inp) => {
-        if (!inp || !sheetEl) return;
+        void inp;
         restoreScrollPadding();
-        const scroller = findScrollParent(inp);
-        const sheetH = Math.max(sheetEl.offsetHeight || 0, 320);
-
-        if (scroller) {
-            scrollTargetEl = scroller;
-            prevScrollPaddingBottom = scroller.style.paddingBottom || '';
-            const basePad = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
-            scroller.style.paddingBottom = `${Math.max(basePad, sheetH + 24)}px`;
-        }
-
-        requestAnimationFrame(() => {
-            if (!inp || !sheetEl?.classList.contains('is-open')) return;
-            const rect = inp.getBoundingClientRect();
-            const safeBottom = window.innerHeight - sheetH - 18;
-            if (rect.bottom > safeBottom) {
-                const delta = rect.bottom - safeBottom;
-                if (scroller) {
-                    scroller.scrollBy({ top: delta, behavior: 'smooth' });
-                } else {
-                    window.scrollBy({ top: delta, behavior: 'smooth' });
-                }
-            } else if (rect.top < 70 && scroller) {
-                scroller.scrollBy({ top: rect.top - 90, behavior: 'smooth' });
-            }
-        });
     };
 
     const ensureCalcSheetDom = () => {
+        if (!backdropEl) {
+            backdropEl = document.createElement('div');
+            backdropEl.id = 'lumen-calc-backdrop';
+            backdropEl.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(backdropEl);
+
+            backdropEl.addEventListener('pointerdown', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+            });
+            backdropEl.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeCalcSheet(true);
+            });
+        }
+
         if (sheetEl) return sheetEl;
         sheetEl = document.createElement('div');
         sheetEl.id = 'lumen-calc-sheet';
         sheetEl.setAttribute('role', 'dialog');
-        sheetEl.setAttribute('aria-label', 'Calculadora numérica Lumen');
+        sheetEl.setAttribute('aria-modal', 'true');
+        sheetEl.setAttribute('aria-label', 'Calculadora num\u00E9rica Lumen');
+        sheetEl.inert = true;
         sheetEl.setAttribute('aria-hidden', 'true');
         sheetEl.innerHTML = `
             <div class="lcs-head">
                 <div class="lcs-head-left">
-                    <span id="lcs-field-pill" class="lcs-field-pill">Monto</span>
                     <button type="button" id="lcs-tip10-btn" class="lcs-tip-btn hidden">+10% Serv.</button>
+                    <span id="lcs-field-pill" class="lcs-field-pill">Monto</span>
                 </div>
-                <button type="button" id="lcs-close-btn" class="lcs-close-btn" aria-label="Cerrar calculadora">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
+                <div class="lcs-head-right">
+                    <button type="button" class="lcs-pct-pill" data-lcs-key="%" aria-label="Porcentaje">%</button>
+                    <button type="button" id="lcs-close-btn" class="lcs-close-btn" aria-label="Cerrar calculadora">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="lcs-display">
                 <span id="lcs-expr" class="lcs-expr">0</span>
                 <strong id="lcs-res" class="lcs-res">$ 0</strong>
             </div>
             <div class="lcs-grid">
-                <button type="button" class="lcs-key is-util" data-lcs-key="BACK" aria-label="Borrar">⌫</button>
-                <button type="button" class="lcs-key is-clear" data-lcs-key="C" aria-label="Limpiar todo">AC</button>
-                <button type="button" class="lcs-key is-util" data-lcs-key="%">%</button>
-                <button type="button" class="lcs-key is-op" data-lcs-key="÷">÷</button>
-                <button type="button" class="lcs-key" data-lcs-key="7">7</button>
-                <button type="button" class="lcs-key" data-lcs-key="8">8</button>
-                <button type="button" class="lcs-key" data-lcs-key="9">9</button>
-                <button type="button" class="lcs-key is-op" data-lcs-key="×">×</button>
-                <button type="button" class="lcs-key" data-lcs-key="4">4</button>
-                <button type="button" class="lcs-key" data-lcs-key="5">5</button>
-                <button type="button" class="lcs-key" data-lcs-key="6">6</button>
-                <button type="button" class="lcs-key is-op" data-lcs-key="-">−</button>
-                <button type="button" class="lcs-key" data-lcs-key="1">1</button>
-                <button type="button" class="lcs-key" data-lcs-key="2">2</button>
-                <button type="button" class="lcs-key" data-lcs-key="3">3</button>
-                <button type="button" class="lcs-key is-op" data-lcs-key="+">+</button>
-                <button type="button" class="lcs-key is-zero3" data-lcs-key="000">000</button>
-                <button type="button" class="lcs-key" data-lcs-key="0">0</button>
-                <button type="button" class="lcs-key" data-lcs-key=",">,</button>
-                <button type="button" class="lcs-key is-ok" data-lcs-key="OK" aria-label="Confirmar">✓</button>
+                <button type="button" class="lcs-key is-util is-clear" data-lcs-key="C" aria-label="Limpiar todo">AC</button>
+                <button type="button" class="lcs-key is-util" data-lcs-key="BACK" aria-label="Borrar">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+                </button>
+                <button type="button" class="lcs-key is-op" data-lcs-key="\u00F7" aria-label="Dividir">\u00F7</button>
+                <button type="button" class="lcs-key is-op" data-lcs-key="\u00D7" aria-label="Multiplicar">\u00D7</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="7">7</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="8">8</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="9">9</button>
+                <button type="button" class="lcs-key is-op" data-lcs-key="-" aria-label="Restar">\u2212</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="4">4</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="5">5</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="6">6</button>
+                <button type="button" class="lcs-key is-op" data-lcs-key="+" aria-label="Sumar">+</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="1">1</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="2">2</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="3">3</button>
+                <button type="button" class="lcs-key is-ok" data-lcs-key="OK" aria-label="Confirmar">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button type="button" class="lcs-key is-num is-zero3" data-lcs-key="000">000</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key="0">0</button>
+                <button type="button" class="lcs-key is-num" data-lcs-key=",">,</button>
             </div>
         `;
         document.body.appendChild(sheetEl);
@@ -3773,15 +3829,45 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         const exprEl = sheetEl.querySelector('#lcs-expr');
         const resEl = sheetEl.querySelector('#lcs-res');
         const tipBtn = sheetEl.querySelector('#lcs-tip10-btn');
+        const pctBtn = sheetEl.querySelector('.lcs-pct-pill');
 
         const evalRes = evalCalc(calcExpr);
         const prettyExpr = formatExprPretty(calcExpr);
+        const currSym = resolveCurrencySymbol(activeInput);
+        const hasCompoundExpr = /[+\-\u00D7\u00F7%]/.test(calcExpr.replace(/^-/, ''));
+        const hasPendingDecimalTyping = !hasCompoundExpr && /,(?:0)?$/.test(calcExpr);
 
-        if (exprEl) exprEl.textContent = prettyExpr;
+        if (exprEl) {
+            if (hasCompoundExpr) {
+                exprEl.textContent = prettyExpr;
+                exprEl.classList.add('is-active-expr');
+            } else if (calcExpr) {
+                exprEl.textContent = resolveFieldLabel(activeInput);
+                exprEl.classList.remove('is-active-expr');
+            } else {
+                exprEl.textContent = '0';
+                exprEl.classList.remove('is-active-expr');
+            }
+            exprEl.scrollLeft = exprEl.scrollWidth;
+        }
+
         if (resEl) {
-            resEl.textContent = evalRes.valid
-                ? (calcExpr ? `$ ${formatForField(evalRes.value)}` : '$ 0')
-                : 'Error';
+            let displayVal = `${currSym} 0`;
+            if (!evalRes.valid) {
+                displayVal = 'Error';
+            } else if (calcExpr) {
+                if (hasPendingDecimalTyping) {
+                    const [iPart, dPart] = calcExpr.split(',');
+                    displayVal = `${currSym} ${formatThousands(iPart || '0')},${dPart || ''}`;
+                } else {
+                    const eqPrefix = hasCompoundExpr ? '= ' : '';
+                    displayVal = `${eqPrefix}${currSym} ${formatForField(evalRes.value)}`;
+                }
+            }
+            resEl.textContent = displayVal;
+            resEl.classList.toggle('is-long', displayVal.length > 12 && displayVal.length <= 16);
+            resEl.classList.toggle('is-long-xl', displayVal.length > 16);
+
             if (popResult && !document.body.classList.contains('no-animations')) {
                 resEl.classList.remove('is-pop');
                 void resEl.offsetWidth;
@@ -3804,12 +3890,12 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         if (tipBtn) {
             tipBtn.classList.toggle('is-active', /\+10%$/.test(calcExpr));
         }
+        if (pctBtn) {
+            pctBtn.classList.toggle('is-active', calcExpr.endsWith('%') && !/\+10%$/.test(calcExpr));
+        }
 
         if (syncInput && activeInput && evalRes.valid) {
             let nextFieldVal = '';
-            const hasPendingDecimalTyping = !/[+\-×÷%]/.test(calcExpr.replace(/^-/, ''))
-                && /,(?:0)?$/.test(calcExpr);
-
             if (!calcExpr) {
                 nextFieldVal = '';
             } else if (hasPendingDecimalTyping) {
@@ -3833,7 +3919,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             syncDisplayAndInput({ syncInput: true, popResult: true });
             return;
         }
-        const cleaned = calcExpr.replace(/[+\-×÷,]+$/, '');
+        const cleaned = calcExpr.replace(/[+\-\u00D7\u00F7,]+$/, '');
         const ev = evalCalc(cleaned);
         if (!ev.valid || ev.value <= 0) return;
         const baseStr = formatForField(ev.value).replace(/\./g, '');
@@ -3841,8 +3927,13 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         syncDisplayAndInput({ syncInput: true, popResult: true });
     };
 
-    const handleCalcKey = (key) => {
+    const handleCalcKey = (rawKey) => {
+        let key = rawKey;
         if (!key) return;
+        if (key === '.') key = ',';
+        if (key === '*') key = '\u00D7';
+        if (key === '/') key = '\u00F7';
+
         if (key === 'C') {
             calcExpr = '';
             syncDisplayAndInput({ syncInput: true, popResult: true });
@@ -3851,6 +3942,14 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         if (key === 'BACK') {
             calcExpr = calcExpr.slice(0, -1);
             syncDisplayAndInput({ syncInput: true, popResult: true });
+            return;
+        }
+        if (key === '=') {
+            const ev = evalCalc(calcExpr);
+            if (ev.valid && calcExpr) {
+                calcExpr = ev.value > 0 ? formatForField(ev.value).replace(/\./g, '') : '0';
+                syncDisplayAndInput({ syncInput: true, popResult: true });
+            }
             return;
         }
         if (key === 'OK') {
@@ -3877,7 +3976,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             return;
         }
         if (key === ',') {
-            const lastSegment = calcExpr.split(/[+\-×÷]/).pop() || '';
+            const lastSegment = calcExpr.split(/[+\-\u00D7\u00F7]/).pop() || '';
             if (lastSegment.includes(',') || lastSegment.includes('%')) return;
             calcExpr += lastSegment ? ',' : '0,';
             syncDisplayAndInput({ syncInput: true, popResult: false });
@@ -3886,8 +3985,13 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         if (calcExpr.endsWith('%')) return;
         if (key === '000' && (!calcExpr || OPS.includes(calcExpr.slice(-1)))) return;
 
-        // Evitar más de 2 decimales tras la coma en el segmento activo
-        const lastSeg = calcExpr.split(/[+\-×÷]/).pop() || '';
+        const lastSeg = calcExpr.split(/[+\-\u00D7\u00F7]/).pop() || '';
+        if (lastSeg === '0') {
+            if (key === '0' || key === '000') return;
+            calcExpr = calcExpr.slice(0, -1) + key;
+            syncDisplayAndInput({ syncInput: true, popResult: true });
+            return;
+        }
         if (lastSeg.includes(',')) {
             const decDigits = lastSeg.split(',')[1] || '';
             if (decDigits.length >= 2) return;
@@ -3907,7 +4011,11 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
     };
 
     const closeCalcSheet = (commit = true) => {
-        if (!sheetEl || !sheetEl.classList.contains('is-open')) return;
+        if (!sheetEl || !sheetEl.classList.contains('is-open')) {
+            backdropEl?.classList.remove('is-open');
+            if (sheetEl) sheetEl.inert = true;
+            return;
+        }
 
         const prevInput = activeInput;
         if (commit && prevInput) {
@@ -3928,12 +4036,23 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         detachModalObserver();
         restoreScrollPadding();
 
+        if (document.activeElement && sheetEl.contains(document.activeElement)) {
+            try { document.activeElement.blur(); } catch (_) {}
+        }
+        backdropEl?.classList.remove('is-open');
         sheetEl.classList.remove('is-open');
+        sheetEl.inert = true;
         sheetEl.setAttribute('aria-hidden', 'true');
         const exprEl = sheetEl.querySelector('#lcs-expr');
         const resEl = sheetEl.querySelector('#lcs-res');
-        if (exprEl) exprEl.textContent = '0';
-        if (resEl) resEl.textContent = '$ 0';
+        if (exprEl) {
+            exprEl.textContent = '0';
+            exprEl.classList.remove('is-active-expr');
+        }
+        if (resEl) {
+            resEl.textContent = '$ 0';
+            resEl.classList.remove('is-long', 'is-long-xl');
+        }
     };
 
     const openCalcSheetFor = (inp) => {
@@ -3966,18 +4085,24 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             ? formatForField(curVal).replace(/\./g, '')
             : (String(inp.value || '').trim() === '0' ? '0' : '');
 
+        const calcMode = resolveCalcTxMode(inp);
+        sheetEl.setAttribute('data-tx-mode', calcMode);
         sheetEl.style.setProperty('--calc-accent', resolveCalcAccent(inp));
-        const pillEl = sheetEl.querySelector('#lcs-field-pill');
-        if (pillEl) pillEl.textContent = resolveFieldLabel(inp);
-
+        const showTip = inp.id === 'amount' || inp.id === 'shared-owed-amount';
         const tipBtn = sheetEl.querySelector('#lcs-tip10-btn');
         if (tipBtn) {
-            const showTip = inp.id === 'amount' || inp.id === 'shared-owed-amount';
             tipBtn.classList.toggle('hidden', !showTip);
+        }
+        const pillEl = sheetEl.querySelector('#lcs-field-pill');
+        if (pillEl) {
+            pillEl.textContent = resolveFieldLabel(inp);
+            pillEl.classList.toggle('hidden', inp.id === 'amount');
         }
 
         syncDisplayAndInput({ syncInput: false, popResult: false });
 
+        backdropEl?.classList.add('is-open');
+        sheetEl.inert = false;
         sheetEl.classList.add('is-open');
         sheetEl.setAttribute('aria-hidden', 'false');
         try { sheetEl.querySelector('#lcs-close-btn')?.focus({ preventScroll: true }); } catch (_) {}
@@ -4002,6 +4127,11 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         if (isLumenMoneyInput(t)) {
             t.setAttribute('inputmode', 'none');
             t.dataset.lumenCalcManaged = '1';
+            return;
+        }
+        if (backdropEl && (t === backdropEl || backdropEl.contains(t))) {
+            ev.preventDefault();
+            ev.stopPropagation();
             return;
         }
         if (isCalcOpen() && sheetEl && !sheetEl.contains(t)) {
@@ -4568,7 +4698,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         box.innerHTML = `
             <label class="eqc-alias-learn-label">
                 <input type="checkbox" id="tx-wallet-alias-learn-check" checked />
-                <span>Recordar <b>\u00ab${esc(cleanAlias)}\u00bb</b> para la cuenta elegida en pr\u00f3ximos pagos m\u00f3viles</span>
+                <span>Recordar <b>"${esc(cleanAlias)}"</b> para la cuenta elegida en pr\u00f3ximos pagos m\u00f3viles</span>
             </label>
         `;
     };
@@ -5160,7 +5290,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                         <span class="rules-example-num">1</span>
                                         <div>
                                             <strong>Llega una compra o alerta local</strong>
-                                            <small id="eqc-guide-step1-desc">Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.</small>
+                                            <small id="eqc-guide-step1-desc">Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>"Compra por $ 36.400 en Supermercado Central con Tarjeta Digital"</i>.</small>
                                         </div>
                                     </div>
                                     <div class="rules-example-step">
@@ -5225,7 +5355,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                 <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
                                     <ol class="eqc-steps">
                                         <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Transacci\u00f3n</b> (Wallet), marca tus tarjetas, activa <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
-                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje (verifica que <i>Monto</i>, <i>Comercio</i> y <i>Tarjeta</i> queden ligados a la transacci\u00f3n):</li>
+                                        <li>En <b>"Describir un atajo"</b>, pega este mensaje (verifica que <i>Monto</i>, <i>Comercio</i> y <i>Tarjeta</i> queden ligados a la transacci\u00f3n):</li>
                                     </ol>
                                     <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-pay-prompt"></div>
                                     <div class="eqc-btn-row" style="flex-wrap:wrap;">
@@ -5252,7 +5382,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                 <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
                                     <ol class="eqc-steps">
                                         <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Mensaje</b>, filtra tu banco o palabras como <i>Compra / Pagaste</i>, elige <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
-                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje para que cree autom\u00e1ticamente la codificaci\u00f3n y apertura local:</li>
+                                        <li>En <b>"Describir un atajo"</b>, pega este mensaje para que cree autom\u00e1ticamente la codificaci\u00f3n y apertura local:</li>
                                     </ol>
                                     <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-sms-prompt"></div>
                                     <div class="eqc-btn-row" style="flex-wrap:wrap;">
@@ -5279,7 +5409,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                                 <div class="eqc-ios-mode-view hidden" data-ios-view="prompt">
                                     <ol class="eqc-steps">
                                         <li>En <b>Atajos</b> \u2192 <b>Automatizaci\u00f3n</b> \u2192 <b>+</b> \u2192 <b>Correo electr\u00f3nico</b>, elige los remitentes de tu banco, activa <b>Ejecutar de inmediato</b> y toca <b>Crear nuevo atajo</b>.</li>
-                                        <li>En <b>\u00abDescribir un atajo\u00bb</b>, pega este mensaje listo con tu enlace privado <span class="eqc-ios-mail-mode-note">(abre (+) al instante)</span>:</li>
+                                        <li>En <b>"Describir un atajo"</b>, pega este mensaje listo con tu enlace privado <span class="eqc-ios-mail-mode-note">(abre (+) al instante)</span>:</li>
                                     </ol>
                                     <div class="eqc-code-box eqc-prompt-box" id="eqc-ios-mail-prompt"></div>
                                     <div class="eqc-btn-row" style="flex-wrap:wrap;">
@@ -5582,8 +5712,8 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
             const step1El = modalEl.querySelector('#eqc-guide-step1-desc');
             if (step1El) {
                 step1El.innerHTML = activePlat === 'ios'
-                    ? 'Desde <b>Apple Pay</b> o tus <b>Atajos</b> locales (SMS / Correo) entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.'
-                    : 'Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>\u00abCompra por $ 36.400 en Supermercado Central con Tarjeta Digital\u00bb</i>.';
+                    ? 'Desde <b>Apple Pay</b> o tus <b>Atajos</b> locales (SMS / Correo) entra el aviso: <i>"Compra por $ 36.400 en Supermercado Central con Tarjeta Digital"</i>.'
+                    : 'Desde <b>Compartir</b>, <b>Rutinas</b> o el <b>Lector local de alertas</b> entra el aviso: <i>"Compra por $ 36.400 en Supermercado Central con Tarjeta Digital"</i>.';
             }
             const badgeEl = modalEl.querySelector('#eqc-ios-plat-badge');
 
@@ -5985,7 +6115,7 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
                             </div>
                         </div>
                     </div>
-                    <small class="rules-guide-footnote">• En la pantalla de Android que se abrirá, activa <b>Lumen • Lectura local de alertas</b> y regresa aquí para encender el interruptor. Puedes revocarlo en cualquier momento.</small>
+                    <small class="rules-guide-footnote">- En la pantalla de Android que se abrirá, activa <b>Lumen | Lectura local de alertas</b> y regresa aquí para encender el interruptor. Puedes revocarlo en cualquier momento.</small>
                     <div style="display:flex; gap:8px;">
                         <button type="button" id="btn-cancel-notif-disc" class="btn btn-secondary" style="min-height:40px; padding:0 14px; font-size:0.7812rem;">Ahora no</button>
                         <button type="button" id="btn-accept-notif-disc" class="btn btn-primary" style="flex:1; min-height:40px; font-size:0.8125rem;">Entendido, abrir ajustes</button>
@@ -6243,3 +6373,306 @@ window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change'
         }
     });
 })();
+
+/* === LUMEN GLOBAL VALIDATION POPOVER === */
+(() => {
+    if (window._lumenGlobalValidationInit) return;
+    window._lumenGlobalValidationInit = true;
+
+    let popEl = null;
+    let activeField = null;
+    let activeAnchor = null;
+    let activeRingEl = null;
+    let modalObs = null;
+    let hideTimer = null;
+    let scrollSyncRaf = null;
+    let shownAt = 0;
+    let batchLocked = false;
+
+    const ensurePopoverDom = () => {
+        if (popEl && document.body.contains(popEl)) return popEl;
+        popEl = document.createElement('div');
+        popEl.id = 'lumen-validation-popover';
+        popEl.className = 'lumen-val-popover';
+        popEl.setAttribute('role', 'alert');
+        popEl.setAttribute('aria-live', 'assertive');
+        popEl.setAttribute('aria-hidden', 'true');
+        popEl.innerHTML = `
+            <span class="lvp-arrow" aria-hidden="true"></span>
+            <span class="lvp-icon" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="6" x2="12" y2="14"></line>
+                    <circle cx="12" cy="18.2" r="0.9" fill="currentColor" stroke="none"></circle>
+                </svg>
+            </span>
+            <span class="lvp-text"></span>
+        `;
+        document.body.appendChild(popEl);
+        return popEl;
+    };
+
+    const resolveFriendlyMessage = (el, customMsg = '') => {
+        if (customMsg && String(customMsg).trim()) return String(customMsg).trim();
+        const v = el?.validity;
+        if (!v) return 'Completa este campo';
+        if (v.customError && el.validationMessage) return el.validationMessage;
+        if (v.valueMissing) {
+            if (el.tagName === 'SELECT') return 'Selecciona una opci\u00F3n';
+            if (el.type === 'checkbox' || el.type === 'radio') return 'Marca esta opci\u00F3n para continuar';
+            return 'Completa este campo';
+        }
+        if (v.typeMismatch) {
+            if (el.type === 'email') return 'Ingresa un correo v\u00E1lido';
+            if (el.type === 'url') return 'Ingresa un enlace v\u00E1lido';
+            return 'Revisa el formato de este campo';
+        }
+        if (v.rangeUnderflow && el.min !== '') return `El valor m\u00EDnimo es ${el.min}`;
+        if (v.rangeOverflow && el.max !== '') return `El valor m\u00E1ximo es ${el.max}`;
+        if (v.tooShort && el.minLength > 0) return `Escribe al menos ${el.minLength} caracteres`;
+        if (v.tooLong && el.maxLength > 0) return `M\u00E1ximo ${el.maxLength} caracteres`;
+        if (v.stepMismatch) return 'Ingresa un valor v\u00E1lido';
+        if (v.patternMismatch) return el.title ? el.title : 'El formato no es v\u00E1lido';
+        return el.validationMessage || 'Completa este campo';
+    };
+
+    const isVisibleRect = (el) => {
+        if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+    };
+
+    const ensureAncestorsOpen = (el) => {
+        if (!el) return;
+        let cur = el.parentElement;
+        while (cur && cur !== document.body) {
+            if (cur.tagName === 'DETAILS' && !cur.open) {
+                cur.open = true;
+            }
+            if (cur.id === 'tx-advanced-drawer-body' && cur.classList.contains('hidden')) {
+                document.getElementById('tx-advanced-toggle-btn')?.click();
+            }
+            cur = cur.parentElement;
+        }
+    };
+
+    const resolveVisualAnchor = (el) => {
+        if (!el) return null;
+        ensureAncestorsOpen(el);
+
+        // Si es un <select> oculto con disparador Bento visible, anclar al disparador
+        if (el.tagName === 'SELECT' && el.id && (!isVisibleRect(el) || el.classList.contains('hidden'))) {
+            const bentoBtn = document.querySelector(`[data-target-select="${CSS.escape(el.id)}"]`);
+            if (bentoBtn && isVisibleRect(bentoBtn)) return bentoBtn;
+        }
+
+        if (isVisibleRect(el)) return el;
+
+        // Respaldo: contenedor visible mas cercano del campo
+        const wrap = el.closest('.form-group, label, .bento-select-trigger, .tx-hero-amount-card');
+        return (wrap && isVisibleRect(wrap)) ? wrap : el;
+    };
+
+    const resolveRingTarget = (el, anchor) => {
+        if (!el) return anchor;
+        if (el.id === 'amount') {
+            return el.closest('#tx-hero-amount-card') || anchor;
+        }
+        return anchor;
+    };
+
+    const detachObservers = () => {
+        if (modalObs) {
+            modalObs.disconnect();
+            modalObs = null;
+        }
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+        if (scrollSyncRaf) {
+            cancelAnimationFrame(scrollSyncRaf);
+            scrollSyncRaf = null;
+        }
+    };
+
+    const hidePopover = () => {
+        detachObservers();
+        if (activeRingEl) {
+            activeRingEl.classList.remove('lumen-field-invalid-ring');
+            activeRingEl = null;
+        }
+        activeField = null;
+        activeAnchor = null;
+        if (popEl) {
+            popEl.classList.remove('is-open');
+            popEl.setAttribute('aria-hidden', 'true');
+        }
+    };
+
+    const positionPopover = () => {
+        if (!popEl || !activeAnchor || !popEl.classList.contains('is-open')) return;
+        if (!document.body.contains(activeAnchor) || !isVisibleRect(activeAnchor)) {
+            hidePopover();
+            return;
+        }
+
+        const rect = activeAnchor.getBoundingClientRect();
+        const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 844;
+        const margin = 12;
+
+        // Ocultar si el campo salio completamente del area visible
+        if (rect.bottom < 20 || rect.top > vh - 20) {
+            hidePopover();
+            return;
+        }
+
+        const popW = Math.min(popEl.offsetWidth || 220, vw - margin * 2);
+        const popH = popEl.offsetHeight || 42;
+
+        let targetX = rect.left + Math.min(rect.width * 0.42, 92);
+        if (activeField && activeField.id === 'amount') {
+            targetX = rect.left + Math.min(rect.width * 0.24, 54);
+        }
+        targetX = Math.max(rect.left + 18, Math.min(rect.right - 18, targetX));
+
+        let left = targetX - Math.min(popW * 0.26, 56);
+        left = Math.max(margin, Math.min(vw - popW - margin, left));
+
+        const gap = 10;
+        const safeBottomLimit = vh - 76;
+        let placement = 'bottom';
+        let top = rect.bottom + gap;
+
+        if (top + popH > safeBottomLimit && (rect.top - popH - gap) >= 56) {
+            placement = 'top';
+            top = rect.top - popH - gap;
+        } else if (top + popH > vh - margin) {
+            top = Math.max(margin, vh - popH - margin);
+        }
+
+        const arrowLeft = Math.max(20, Math.min(popW - 20, targetX - left));
+
+        popEl.setAttribute('data-placement', placement);
+        popEl.style.left = `${Math.round(left)}px`;
+        popEl.style.top = `${Math.round(top)}px`;
+        popEl.style.setProperty('--lvp-arrow-left', `${Math.round(arrowLeft)}px`);
+    };
+
+    const showValidationPopover = (el, customMsg = '') => {
+        if (!(el instanceof HTMLElement)) return;
+        const anchor = resolveVisualAnchor(el);
+        if (!anchor) return;
+
+        hidePopover();
+
+        const pop = ensurePopoverDom();
+        const textEl = pop.querySelector('.lvp-text');
+        if (textEl) textEl.textContent = resolveFriendlyMessage(el, customMsg);
+
+        activeField = el;
+        activeAnchor = anchor;
+        activeRingEl = resolveRingTarget(el, anchor);
+        shownAt = Date.now();
+
+        if (activeRingEl) {
+            activeRingEl.classList.remove('lumen-field-invalid-ring');
+            void activeRingEl.offsetWidth;
+            activeRingEl.classList.add('lumen-field-invalid-ring');
+        }
+
+        try {
+            anchor.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch (_) {}
+
+        // Enfocar suavemente sin abrir teclado OS en campos money-input en movil
+        const isMoneyManaged = el.matches?.('input.money-input, input.qs-inline-money-input, input.shared-extra-amount, input.split-item-amount, input.sim-money-input');
+        if (!isMoneyManaged) {
+            try {
+                if (anchor === el && typeof el.focus === 'function') {
+                    el.focus({ preventScroll: true });
+                } else if (typeof anchor.focus === 'function') {
+                    anchor.focus({ preventScroll: true });
+                }
+            } catch (_) {}
+        }
+
+        pop.classList.add('is-open');
+        pop.setAttribute('aria-hidden', 'false');
+        positionPopover();
+
+        // Reajustar durante la animacion de scrollIntoView
+        const syncUntil = Date.now() + 420;
+        const tickPos = () => {
+            if (!popEl || !popEl.classList.contains('is-open')) return;
+            positionPopover();
+            if (Date.now() < syncUntil) {
+                scrollSyncRaf = requestAnimationFrame(tickPos);
+            }
+        };
+        scrollSyncRaf = requestAnimationFrame(tickPos);
+
+        // Ocultar si el modal dueno se cierra
+        const ownerModal = anchor.closest('.modal');
+        if (ownerModal) {
+            modalObs = new MutationObserver(() => {
+                if (ownerModal.classList.contains('hidden')) hidePopover();
+            });
+            modalObs.observe(ownerModal, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        hideTimer = setTimeout(hidePopover, 6000);
+    };
+
+    // 1. Captura global de TODOS los eventos HTML5 invalid en cualquier formulario de la app
+    document.addEventListener('invalid', (ev) => {
+        const el = ev.target;
+        if (!(el instanceof HTMLElement)) return;
+        ev.preventDefault();
+        if (batchLocked) return;
+        batchLocked = true;
+        Promise.resolve().then(() => { batchLocked = false; });
+        showValidationPopover(el);
+    }, true);
+
+    // 2. Cierre automatico al corregir el campo, interactuar, pulsar Esc o bloquear boveda
+    const onFieldEdit = (ev) => {
+        if (!activeField) return;
+        if (ev.target === activeField || ev.target === activeAnchor) {
+            hidePopover();
+        }
+    };
+    document.addEventListener('input', onFieldEdit, true);
+    document.addEventListener('change', onFieldEdit, true);
+
+    document.addEventListener('pointerdown', (ev) => {
+        if (!popEl || !popEl.classList.contains('is-open')) return;
+        if (Date.now() - shownAt < 140) return;
+        if (popEl.contains(ev.target)) {
+            hidePopover();
+            return;
+        }
+        hidePopover();
+    }, true);
+
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && popEl?.classList.contains('is-open')) {
+            hidePopover();
+        }
+    }, true);
+
+    window.addEventListener('resize', () => {
+        if (popEl?.classList.contains('is-open')) positionPopover();
+    });
+
+    document.addEventListener('scroll', () => {
+        if (popEl?.classList.contains('is-open')) positionPopover();
+    }, true);
+
+    window.addEventListener('lumen:vault-locked', hidePopover);
+    document.addEventListener('lumen:tx-modal-close', hidePopover);
+
+    window.showLumenFieldValidation = (el, msg = '') => showValidationPopover(el, msg);
+    window.hideLumenFieldValidation = hidePopover;
+})();
+/* === END LUMEN GLOBAL VALIDATION POPOVER === */

@@ -235,7 +235,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                 : '';
 
             const discLine = m.hasActiveDiscount
-                ? `<small style="display:block; font-size:0.625rem; color:var(--positive); font-weight:700;">Pronto pago (-${m.discPct}%): hasta ${esc(ob.discountDate)} • Ahorras ${formatCompact(m.discSaving)}</small>`
+                ? `<small style="display:block; font-size:0.625rem; color:var(--positive); font-weight:700;">Pronto pago (-${m.discPct}%): hasta ${esc(ob.discountDate)} - Ahorras ${formatCompact(m.discSaving)}</small>`
                 : '';
 
             return `
@@ -246,7 +246,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                                 <strong style="font-size:0.7812rem; color:var(--text-main);">${esc(ob.label)}</strong>
                                 ${recBadge}
                             </div>
-                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted);">Límite: ${esc(ob.dueDate || 'Sin fecha')} • ${formatMoney(m.effectiveTargetAmount)}</small>
+                            <small style="display:block; font-size:0.6562rem; color:var(--text-muted);">Límite: ${esc(ob.dueDate || 'Sin fecha')} - ${formatMoney(m.effectiveTargetAmount)}</small>
                             ${discLine}
                         </div>
                         <span class="widget-badge ${badgeCls}" style="font-size:0.5938rem; padding:2px 7px; flex-shrink:0;">${badgeTxt}</span>
@@ -292,8 +292,8 @@ const renderAssetAnnualObligationsUI = (asset) => {
                 const cClean = cleanCatName(String(s.category || '').split('::')[0] || '');
                 const subClean = s.subcategory && s.subcategory !== 'General' ? ` › ${cleanCatName(s.subcategory)}` : '';
                 const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(s) : round2(s.amount);
-                const pttoTag = s.reserveInBudget ? ' • Ptto Sinc.' : '';
-                html += `<option value="${escA(s.id)}">${esc(`${stripLeadingEmoji(s.name)} (${cClean}${subClean} • ${formatMoney(amtCop)})${pttoTag}`)}</option>`;
+                const pttoTag = s.reserveInBudget ? ' - Ptto Sinc.' : '';
+                html += `<option value="${escA(s.id)}">${esc(`${stripLeadingEmoji(s.name)} (${cClean}${subClean} - ${formatMoney(amtCop)})${pttoTag}`)}</option>`;
             });
             html += `</optgroup>`;
         }
@@ -308,7 +308,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                     <span>Obligaciones Anuales</span>
                 </strong>
                 <small style="font-size:0.6562rem; color:var(--text-muted);">
-                    ${enriched.length > 0 ? `Total anual: ${formatCompact(totalAnnualCost)} • Sugerido: ${formatCompact(totalMonthlyReserve)}/mes` : 'SOAT, Tecnomecánica, Predial y Seguros'}
+                    ${enriched.length > 0 ? `Total anual: ${formatCompact(totalAnnualCost)} - Sugerido: ${formatCompact(totalMonthlyReserve)}/mes` : 'SOAT, Tecnomecánica, Predial y Seguros'}
                 </small>
             </div>
         </div>
@@ -366,7 +366,7 @@ const renderAssetAnnualObligationsUI = (asset) => {
                     <small id="asset-ob-rec-match-hint" class="hidden" style="display:block; font-size:0.625rem; color:var(--positive); font-weight:700; line-height:1.35; margin-bottom:4px;"></small>
                     <div id="asset-ob-new-cat-wrap">
                         <div class="form-group" style="margin-bottom:6px;">
-                            <label style="font-size:0.625rem;">Categoría • Subcategoría al pagar</label>
+                            <label style="font-size:0.625rem;">Categoría | Subcategoría al pagar</label>
                             <select id="asset-ob-new-cat-select" style="font-size:max(16px, 1rem) !important; min-height:38px; padding:6px 8px;">
                                 ${buildExpenseCatSubOptionsHtml()}
                             </select>

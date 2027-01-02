@@ -23,7 +23,7 @@ const syncTripBudgetIsolationInModal = () => {
             : { spent: 0, budget: 0, remaining: 0, slug: 'viaje' };
 
         const tripSubInfo = st.budget > 0
-            ? `Tope viaje: ${formatMoney(st.budget)} • Quedan: <b>${formatMoney(st.remaining)}</b>`
+            ? `Tope viaje: ${formatMoney(st.budget)} - Quedan: <b>${formatMoney(st.remaining)}</b>`
             : `Acumulado en #${st.slug}: <b>${formatMoney(st.spent)}</b>`;
 
         infoBanner.innerHTML = `
@@ -1267,7 +1267,7 @@ window.renderTripModeUI = () => {
         if (Array.isArray(financeData.pockets) && financeData.pockets.length > 0) {
             financeData.pockets.forEach((p) => {
                 const m = getMetrics(p);
-                html += `<option value="${escTrA(p.id)}" ${String(cfg.linkedPocketId) === String(p.id) ? 'selected' : ''}>• ${escTr(cleanName(p.name))} (${fmtAmount(m.balance)} disp.)</option>`;
+                html += `<option value="${escTrA(p.id)}" ${String(cfg.linkedPocketId) === String(p.id) ? 'selected' : ''}>- ${escTr(cleanName(p.name))} (${fmtAmount(m.balance)} disp.)</option>`;
             });
         } else {
             html += `<option value="" disabled>No tienes bolsillos creados</option>`;
@@ -2376,7 +2376,7 @@ window.openTripLeftoverModal = (pocket, remainingBalance, tripName) => {
         optionsHtml += `<optgroup label="Otros Bolsillos de Ahorro">`;
         otherPockets.forEach(p => {
             const m = getMetrics(p);
-            optionsHtml += `<option value="${escLeftA(p.id)}">• ${escLeft(cleanText(p.name))} (${formatMoney(m.balance)})</option>`;
+            optionsHtml += `<option value="${escLeftA(p.id)}">- ${escLeft(cleanText(p.name))} (${formatMoney(m.balance)})</option>`;
         });
         optionsHtml += `</optgroup>`;
     }
@@ -2650,7 +2650,7 @@ const _updateTripTxSplitLivePreview = (cfgOverride = null) => {
         chip.classList.toggle('is-excluded', !included);
         const effPct = split ? Math.round(split.effectivePctByTraveler?.[trvId] || 0) : Math.round(trv.sharePct || 0);
         const shortName = trv.isMe ? 'Tú' : trv.name;
-        chip.textContent = included ? `✓ ${shortName} ${effPct}%` : `${shortName} — excl.`;
+        chip.textContent = included ? `✓ ${shortName} ${effPct}%` : `${shortName} - excl.`;
     });
 
     if (!previewEl || !split) return;

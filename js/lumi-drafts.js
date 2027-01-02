@@ -467,19 +467,19 @@
         const draftId = storeDraftInRam(payload);
 
         const summaryRows = [
-            `• <b>Tipo y monto:</b> ${typeLabel} por <b>${fmt(amount)}</b>`,
-            catSel.label ? `• <b>Categoría:</b> ${esc(catSel.label)}` : '',
-            textFields.merchant ? `• <b>Comercio:</b> ${esc(textFields.merchant)}` : '',
-            textFields.description ? `• <b>Descripción:</b> ${esc(textFields.description)}` : '',
+            `- <b>Tipo y monto:</b> ${typeLabel} por <b>${fmt(amount)}</b>`,
+            catSel.label ? `- <b>Categoría:</b> ${esc(catSel.label)}` : '',
+            textFields.merchant ? `- <b>Comercio:</b> ${esc(textFields.merchant)}` : '',
+            textFields.description ? `- <b>Descripción:</b> ${esc(textFields.description)}` : '',
             draftType === 'transfer'
-                ? `• <b>Ruta:</b> ${payload.accountName ? esc(payload.accountName) : '<i>Elegir origen</i>'} → ${payload.toAccountName ? esc(payload.toAccountName) : '<i>Elegir destino</i>'}`
-                : (payload.accountName ? `• <b>Cuenta / Medio:</b> ${esc(payload.accountName)}${installments > 1 ? ` (${installments} cuotas)` : ''}` : '• <b>Cuenta / Medio:</b> <i>Confirmar en el formulario</i>'),
-            `• <b>Fecha:</b> ${esc(dateInfo.dateIso)}`
+                ? `- <b>Ruta:</b> ${payload.accountName ? esc(payload.accountName) : '<i>Elegir origen</i>'} → ${payload.toAccountName ? esc(payload.toAccountName) : '<i>Elegir destino</i>'}`
+                : (payload.accountName ? `- <b>Cuenta / Medio:</b> ${esc(payload.accountName)}${installments > 1 ? ` (${installments} cuotas)` : ''}` : '- <b>Cuenta / Medio:</b> <i>Confirmar en el formulario</i>'),
+            `- <b>Fecha:</b> ${esc(dateInfo.dateIso)}`
         ].filter(Boolean).join('<br>');
 
         const __stdDraftOut = {
             title: `Borrador listo: ${typeLabel}`,
-            answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Borrador en RAM — aún sin guardar]</b> Preparé los campos para que los revises y confirmes en el formulario oficial de Lumen:<br><br>${summaryRows}<br><br><small style="color:var(--text-muted);">No se ha modificado ningún saldo ni movimiento. Toca el botón para abrir el formulario prellenado, ajustar cualquier campo y guardar con todas las validaciones activas.</small>`,
+            answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Borrador en RAM - aún sin guardar]</b> Preparé los campos para que los revises y confirmes en el formulario oficial de Lumen:<br><br>${summaryRows}<br><br><small style="color:var(--text-muted);">No se ha modificado ningún saldo ni movimiento. Toca el botón para abrir el formulario prellenado, ajustar cualquier campo y guardar con todas las validaciones activas.</small>`,
             intentId: 'H-DRAFT-READY',
             draftMeta: { draftId, type: draftType, amount },
             actions: [

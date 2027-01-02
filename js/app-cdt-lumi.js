@@ -39,14 +39,19 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
     const d2 = resolvedDays[1] || 30;
     const payDayMonthly = resolvedDays[0] || 30;
 
+    const evalDateObj = new Date(evY, Math.max(0, (evM || 1) - 1), 15, 12, 0, 0);
+    const evalSalCfg = { ...salCfg, frequency: isMonthly ? 'monthly' : 'biweekly' };
+    const splitBoundary = isMonthly ? payDayMonthly : Math.floor((d1 + d2) / 2);
+
     let netMonthlyBase = 0;
     let baseQ1 = 0, baseQ2 = 0;
+    let evalMetrics = null;
     if (typeof calculateLaborMetrics === 'function' && Object.keys(salCfg).length > 0) {
-        const m = calculateLaborMetrics(salCfg, refNow);
-        if (m && m.net > 0) {
-            netMonthlyBase = round2(m.net);
-            baseQ1 = round2(m.net1Q ?? (netMonthlyBase / 2));
-            baseQ2 = round2(m.net2Q ?? (netMonthlyBase - baseQ1));
+        evalMetrics = calculateLaborMetrics(evalSalCfg, evalDateObj);
+        if (evalMetrics && evalMetrics.net > 0) {
+            netMonthlyBase = round2(evalMetrics.net);
+            baseQ1 = round2(evalMetrics.net1Q ?? (netMonthlyBase / 2));
+            baseQ2 = round2(evalMetrics.net2Q ?? (netMonthlyBase - baseQ1));
         }
     }
     if (!netMonthlyBase) {
@@ -67,26 +72,40 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
 
     let monthAdvances = 0;
     let adv1Q = 0, adv2Q = 0;
-    if (applyCurrentMonthContext) {
-        (financeData.transactions || []).forEach(t => {
-            if (!t.isDeleted && getTxMonthId(t) === currMonthId && t.type === 'income' && stripLeadingEmoji(t.category || '') === 'Salario / Nómina' && t.subcategory === 'Anticipo' && t.status !== 'pending') {
+    if (options.deductCurrentAdvances) {
+        if (typeof getPayrollMonthStatus === 'function' && evalMetrics && Number(evalSalCfg.basicSalary) > 0) {
+            const pSt = getPayrollMonthStatus(evalMonthId, evalSalCfg, evalMetrics);
+            monthAdvances = round2(pSt.advancesTotal || 0);
+            adv1Q = round2(pSt.advances1Q || 0);
+            adv2Q = round2(pSt.advances2Q || 0);
+        } else {
+            (financeData.transactions || []).forEach(t => {
+                if (t.isDeleted || getTxMonthId(t) !== evalMonthId || t.status === 'pending') return;
+                const isAdv = typeof isTxPayrollAdvance === 'function'
+                    ? isTxPayrollAdvance(t)
+                    : (t.type === 'income' && stripLeadingEmoji(t.category || '') === 'Salario / Nómina' && t.subcategory === 'Anticipo');
+                if (!isAdv) return;
                 const amt = round2(t.amount || 0);
                 monthAdvances = round2(monthAdvances + amt);
                 const txEffDate = typeof getTxEffectiveDateObj === 'function'
-                    ? getTxEffectiveDateObj(t, refNow)
+                    ? getTxEffectiveDateObj(t, evalDateObj)
                     : new Date(Number(t.id) || Date.now());
                 const txDay = txEffDate.getDate();
-                if (txDay <= d1) adv1Q = round2(adv1Q + amt);
-                else adv2Q = round2(adv2Q + amt);
-            }
-        });
+                const descStr = String(t.description || '');
+                const isAdv2Q = t.payrollPeriod === '2Q' || /\(2Q\)|\b2da?\s*quincena\b/i.test(descStr) || (t.payrollPeriod !== '1Q' && !/\(1Q\)|\b1ra?\s*quincena\b/i.test(descStr) && txDay > splitBoundary);
+                if (isAdv2Q) adv2Q = round2(adv2Q + amt);
+                else adv1Q = round2(adv1Q + amt);
+            });
+        }
     }
 
     const effectiveMonthly = Math.max(0, round2(netMonthlyBase - monthAdvances));
     const rawQ1 = round2(baseQ1 - adv1Q);
-    const rawQ2 = round2(baseQ2 - adv2Q);
-    const q1Income = Math.max(0, rawQ1 < 0 ? 0 : (rawQ2 < 0 ? round2(rawQ1 + rawQ2) : rawQ1));
-    const q2Income = Math.max(0, rawQ1 < 0 ? round2(rawQ2 + rawQ1) : rawQ2);
+    const overflowQ1 = rawQ1 < 0 ? Math.abs(rawQ1) : 0;
+    const rawQ2 = round2(baseQ2 - adv2Q - overflowQ1);
+    const overflowQ2 = rawQ2 < 0 ? Math.abs(rawQ2) : 0;
+    const q1Income = Math.max(0, round2(Math.max(0, rawQ1) - overflowQ2));
+    const q2Income = Math.max(0, rawQ2);
 
     const classifyDayToQuincena = (dayNum) => {
         const day = Math.max(1, Math.min(31, Number(dayNum) || 1));
@@ -95,7 +114,7 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
 
     let q1Committed = 0;
     let q2Committed = 0;
-    const currSnap = computeBalancesUpTo(currMonthId);
+    const currSnap = computeBalancesUpTo(evalMonthId);
 
     const addCommitment = (day, amt) => {
         if (amt <= 0) return;
@@ -103,16 +122,16 @@ window.getQuincenaPlanSummary = (extraAmount = 0, extraDay = null, splitBothQuin
         else q2Committed = round2(q2Committed + amt);
     };
 
-    // 1. Pagos recurrentes de gasto activos (excluye ingresos recurrentes, cesantías y los ya pagados este mes)
+    // 1. Pagos recurrentes de gasto activos (excluye ingresos recurrentes, cesantías y los ya pagados en el mes evaluado)
     (financeData.subscriptions || []).filter(s => s.status === 'active' && s.type !== 'income' && !s.isPatrimonialOnly).forEach(sub => {
         if (sub.nextBillingDate && typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, sub.nextBillingDate)) {
             return;
         }
-        if (applyCurrentMonthContext && sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, currMonthId)) {
+        if (applyCurrentMonthContext && sub.cycle !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, evalMonthId)) {
             return;
         }
         const nextDate = String(sub.nextBillingDate || '');
-        const isDueThisMonth = !nextDate || nextDate.startsWith(currMonthId) || sub.cycle === 'monthly' || sub.cycle === 'weekly';
+        const isDueThisMonth = !nextDate || nextDate.startsWith(evalMonthId) || sub.cycle === 'monthly' || sub.cycle === 'weekly';
         if (!isDueThisMonth) return;
 
         const day = nextDate ? Number(nextDate.split('-')[2]) : 1;
@@ -275,7 +294,7 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
         return `
             <div class="lumi-quincena-tip ${autoTone ? `is-${autoTone}` : ''}">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi • Plan Mensual'}</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi | Plan Mensual'}</span>
                     <span class="lumi-quincena-badge">Nómina Mensual</span>
                 </div>
                 <div>${safeLabel ? `<b>${safeLabel}:</b> ` : ''}${advice}</div>
@@ -330,7 +349,7 @@ window.buildLumiQuincenaTipHTML = ({ plan, label = '', payDay = null, amount = 0
     return `
         <div class="lumi-quincena-tip ${autoTone ? `is-${autoTone}` : ''}">
             <div class="lumi-quincena-header">
-                <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi • Plan Quincenal'}</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} ${headerTitle || 'Tip de Lumi | Plan Quincenal'}</span>
                 <span class="lumi-quincena-badge">${badgeLabel}</span>
             </div>
             <div>${safeLabel ? `<b>${safeLabel}:</b> ` : ''}${advice}</div>
@@ -439,7 +458,7 @@ window.renderLumiDebtPaymentTipTx = () => {
             box.innerHTML = `
                 <div class="lumi-quincena-tip ${isCardSrc ? 'is-warn' : 'is-good'} ${isCompact ? 'is-compact' : ''}">
                     <div class="lumi-quincena-header">
-                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isCardSrc ? 'Tarjeta Prestada' : 'Cupo / Crédito Prestado'}</span>
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | ${isCardSrc ? 'Tarjeta Prestada' : 'Cupo / Crédito Prestado'}</span>
                         <span class="lumi-quincena-badge">${inst} ${inst === 1 ? 'cuota' : 'cuotas'}</span>
                     </div>
                     <div>${isCompact
@@ -493,7 +512,7 @@ window.renderLumiDebtPaymentTipTx = () => {
             box.innerHTML = `
                 <div class="lumi-quincena-tip is-danger ${isCompact ? 'is-compact' : ''}">
                     <div class="lumi-quincena-header">
-                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Avance de Tarjeta</span>
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Avance de Tarjeta</span>
                         <span class="lumi-quincena-badge">${inst > 1 ? `${inst} cuotas` : (advFee > 0 ? `Comisión ${formatCompact(advFee)}` : 'Interés día 1')}</span>
                     </div>
                     <div>${isCompact
@@ -523,7 +542,7 @@ window.renderLumiDebtPaymentTipTx = () => {
             box.innerHTML = `
                 <div class="lumi-quincena-tip is-${tone} ${isCompact ? 'is-compact' : ''}">
                     <div class="lumi-quincena-header">
-                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Ahorro a Bolsillo</span>
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Ahorro a Bolsillo</span>
                         <span class="lumi-quincena-badge">${goal > 0 ? `Meta ${pctAfter}%` : 'Ahorro protegido'}</span>
                     </div>
                     <div>${isCompact
@@ -554,7 +573,7 @@ window.renderLumiDebtPaymentTipTx = () => {
             box.innerHTML = `
                 <div class="lumi-quincena-tip ${tone !== 'neutral' ? `is-${tone}` : ''} ${isCompact ? 'is-compact' : ''}">
                     <div class="lumi-quincena-header">
-                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isFromCxC ? 'Cobro Recibido' : 'Préstamo a Favor'}</span>
+                        <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | ${isFromCxC ? 'Cobro Recibido' : 'Préstamo a Favor'}</span>
                         <span class="lumi-quincena-badge">${isFromCxC ? '+Liquidez' : 'Por Cobrar'}</span>
                     </div>
                     <div>${isCompact
@@ -579,7 +598,7 @@ window.renderLumiDebtPaymentTipTx = () => {
         box.innerHTML = `
             <div class="lumi-quincena-tip is-${tone} ${isCompact ? 'is-compact' : ''}">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Movimiento Interno</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Movimiento Interno</span>
                     <span class="lumi-quincena-badge">${gmfCheck ? `GMF ${formatCompact(gmfCheck.taxAmt)}` : 'Sin costo'}</span>
                 </div>
                 <div>${isCompact
@@ -598,7 +617,7 @@ window.renderLumiDebtPaymentTipTx = () => {
         box.innerHTML = `
             <div class="lumi-quincena-tip is-good is-compact">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Obligación en Ceros</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Obligación en Ceros</span>
                     <span class="lumi-quincena-badge">Al día</span>
                 </div>
                 <div><b>${escT(stripLeadingEmoji(toAcc.name))}</b> no registra deuda pendiente en este corte.</div>
@@ -619,7 +638,7 @@ window.renderLumiDebtPaymentTipTx = () => {
         box.innerHTML = `
             <div class="lumi-quincena-tip is-${overCxc ? 'danger' : 'good'}">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Pago Directo de Tercero</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Pago Directo de Tercero</span>
                     <span class="lumi-quincena-badge">Sin 4x1000</span>
                 </div>
                 <div><b>${safeFrom}</b> paga directamente a <b>${safeTo}</b>: baja tu deuda y su saldo por cobrar (${formatMoney(cxcBalNow)}) sin mover tus cuentas bancarias ni sumar a Consignaciones DIAN.${overCxc ? ` <b style="color:var(--negative);">El capital ingresado supera el saldo por cobrar (${formatMoney(cxcBalNow)}).</b>` : ''}</div>
@@ -740,7 +759,7 @@ window.renderLumiDebtPaymentTipTx = () => {
         bodyText = `El ciclo actual de <b>${safeName}</b> ya está al día. Si deseas abonar extra o liquidar, tu saldo vigente es de <b>${formatMoney(curBal)}</b>.`;
     } else if (suggestedMin > 0) {
         const labelTipo = toAcc.category === 'credit_card' ? 'pago mínimo estimado' : 'cuota estimada';
-        const breakdownStr = parts.length > 0 ? `<div style="margin-top:4px; font-size:0.6875rem; color:var(--text-muted);">${parts.join(' • ')}</div>` : '';
+        const breakdownStr = parts.length > 0 ? `<div style="margin-top:4px; font-size:0.6875rem; color:var(--text-muted);">${parts.join(' - ')}</div>` : '';
         const partialStr = paidSoFar > 0 ? ` <span style="color:var(--text-muted);">(Ya abonaste ${formatCompact(paidSoFar)} en este ciclo).</span>` : '';
         bodyText = `Para <b>${safeName}</b>, Lumen calcula un ${labelTipo} de <b>${formatMoney(suggestedMin)}</b> este ciclo.${partialStr}${breakdownStr}`;
     } else {
@@ -789,7 +808,7 @@ window.renderLumiDebtPaymentTipTx = () => {
     box.innerHTML = `
         <div class="lumi-quincena-tip is-${payTone}">
             <div class="lumi-quincena-header">
-                <span style="display:inline-flex; align-items:center; gap:5px;">${sparkleSvg} Tip de Lumi • Pago del Ciclo</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;">${sparkleSvg} Tip de Lumi | Pago del Ciclo</span>
                 <span class="lumi-quincena-badge">${esc(badgeLabel)}</span>
             </div>
             <div>${bodyText}${originNote}</div>
@@ -918,7 +937,7 @@ window.renderLumiIncomeTipTx = (box) => {
         box.innerHTML = `
             <div class="lumi-quincena-tip ${isCompactCxc ? 'is-compact' : ''}">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • Venta por Cobrar</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | Venta por Cobrar</span>
                     <span class="lumi-quincena-badge">${isCompactCxc ? accName : `+${formatCompact(amountCop)} CxC`}</span>
                 </div>
                 <div>${isCompactCxc
@@ -934,7 +953,7 @@ window.renderLumiIncomeTipTx = (box) => {
         box.innerHTML = `
             <div class="lumi-quincena-tip is-good is-compact">
                 <div class="lumi-quincena-header">
-                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isRefund ? 'Modo Reembolso' : 'Nuevo Ingreso'}</span>
+                    <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | ${isRefund ? 'Modo Reembolso' : 'Nuevo Ingreso'}</span>
                     <span class="lumi-quincena-badge">${accName}</span>
                 </div>
                 <div>${isRefund
@@ -1005,7 +1024,7 @@ const tipTone = (!isRefund && shortfall > 0) ? 'is-warn' : 'is-good';
 box.innerHTML = `
     <div class="lumi-quincena-tip ${tipTone}">
         <div class="lumi-quincena-header">
-            <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi • ${isRefund ? 'Impacto Reembolso' : (shortfall > 0 ? 'Respaldo de Compromisos' : 'Impulso Financiero')}</span>
+            <span style="display:inline-flex; align-items:center; gap:5px;">${LUMI_SPARKLE_SVG} Tip de Lumi | ${isRefund ? 'Impacto Reembolso' : (shortfall > 0 ? 'Respaldo de Compromisos' : 'Impulso Financiero')}</span>
             <span class="lumi-quincena-badge">+${formatCompact(amountCop)}</span>
         </div>
         <div>${bodyTxt}</div>
@@ -1864,7 +1883,7 @@ document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) 
 
             openQuickActionModal({
                 title: `Liquidar ${target.tipo}`,
-                subtitle: `${target.entidad} • Capital ${fmtCOP(target.capital)}`,
+                subtitle: `${target.entidad} - Capital ${fmtCOP(target.capital)}`,
                 infoLabel: st.estaVencido ? 'Total proyectado al vencimiento:' : 'Capital + causado a hoy:',
                 infoValue: fmtCOP(suggestedTotal),
                 showAccountSelect: true,
@@ -1942,7 +1961,7 @@ document.getElementById('lumen-assistant-form')?.addEventListener('submit', (e) 
                 const escC = window.escapeHtml || ((s) => String(s ?? ''));
                 window.openBentoConfirmModal({
                     title: 'Eliminar título de Renta Fija',
-                    subtitle: targetItem ? `${targetItem.tipo} • ${targetItem.entidad}` : 'CDT / CDAT',
+                    subtitle: targetItem ? `${targetItem.tipo} - ${targetItem.entidad}` : 'CDT / CDAT',
                     message: `¿Confirmas que deseas eliminar este registro${targetItem ? ` de <b>${escC(targetItem.entidad)}</b>` : ''}? Recuerda registrar primero el ingreso en tu cuenta si ya venció.`,
                     confirmText: 'Sí, eliminar',
                     cancelText: 'Cancelar',
@@ -2787,7 +2806,7 @@ const isLumiVaultBlocked = () => Boolean(
                             </div>
                             <div class="switch-row pe-flat-row" data-lumi-pref-row="healthNba" data-min-mode="expert">
                                 <div>
-                                    <strong>«Siguiente mejor acción» en Salud Financiera</strong>
+                                    <strong>"Siguiente mejor acción" en Salud Financiera</strong>
                                     <small>Tarjeta automática con la prioridad #1 sobre tus 4 pilares</small>
                                 </div>
                                 <label class="switch"><input type="checkbox" id="pref-lumi-health-nba" data-lumi-pref-key="healthNba" checked><span class="slider"></span></label>

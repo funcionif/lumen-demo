@@ -67,7 +67,7 @@
             const rh = c.rows.map((r) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--border-color);"><span>${esc(r.label)}</span><span><b>${r.isMoney ? fmtHtml(r.value) : esc(String(r.value ?? ""))}</b>${r.note ? ` <small style="color:var(--text-muted);">(${esc(r.note)})</small>` : ""}</span></div>`).join("");
             p.push(`<div class="lumi-evo-table" style="margin:10px 0 8px;padding:8px 11px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-color);">${rh}</div>`);
         }
-        if (c.highlights?.length) p.push(c.highlights.map((h) => `<div style="margin-top:5px;">\u2022 ${h}</div>`).join(""));
+        if (c.highlights?.length) p.push(c.highlights.map((h) => `<div style="margin-top:5px;">- ${h}</div>`).join(""));
         if (c.recommendation) p.push(`<div style="margin-top:10px;padding:8px 11px;border-radius:10px;background:var(--accent-soft);border-left:3px solid var(--accent);font-size:0.7813rem;"><b>Sugerencia:</b> ${esc(c.recommendation)}</div>`);
         return { title: c.title, answer: p.join(""), intentId: c.intentId, actions: [...c.actions], quickOptions: [...c.quickOptions], provenance: c.provenance, dataContract: c };
     };
@@ -138,10 +138,10 @@
         smsQueue = qLoad.slice(1).map((it, idx) => ({ ...it, smsQueueMeta: { index: idx + 2, total: qLoad.length } }));
         smsTotal = qLoad.length;
         const firstId = helpers.storeDraftInRam(first);
-        const rows = items.map((it, i) => `\u2022 <b>#${i + 1} ${it.type === "income" ? "Ingreso" : "Gasto"}:</b> ${it.currency !== "COP" ? `${esc(it.currency)} ${esc(String(it.amount))}` : fmtHtml(it.amount)} \u00b7 ${esc(it.merchant || it.description)}${it.isDuplicateSuspect ? " <span style=\"color:var(--sem-alert);font-weight:700;\">[Posible duplicado]</span>" : ""}`).join("<br>");
+        const rows = items.map((it, i) => `- <b>#${i + 1} ${it.type === "income" ? "Ingreso" : "Gasto"}:</b> ${it.currency !== "COP" ? `${esc(it.currency)} ${esc(String(it.amount))}` : fmtHtml(it.amount)} \u00b7 ${esc(it.merchant || it.description)}${it.isDuplicateSuspect ? " <span style=\"color:var(--sem-alert);font-weight:700;\">[Posible duplicado]</span>" : ""}`).join("<br>");
         return {
             title: items.length === 1 ? "Notificaci\u00f3n bancaria interpretada" : `Lote de ${items.length} notificaciones listo`,
-            answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Cola local en RAM \u2014 cero guardado silencioso]</b>:<br><br>${rows}`,
+            answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Cola local en RAM - cero guardado silencioso]</b>:<br><br>${rows}`,
             intentId: "H-DRAFT-SMS-BATCH",
             actions: [{ cmd: "openLumiDraftTxFlow", args: [firstId], label: qLoad.length > 1 ? `Revisar cola SMS (1/${qLoad.length})` : "Revisar SMS en (+)", icon: "plus", variant: "primary" }]
         };
@@ -191,7 +191,7 @@
                     const id = helpers.storeDraftInRam({ draftKind: "budget_rebalance", amount: amt, monthId: mId, monthIdx: mIdx, year: yr, fromRawName: fC.cat.name, fromClean: fC.clean, toRawName: tC.cat.name, toClean: tC.clean, fromBefore: fBef, fromAfter: fAft, toBefore: tBef, toAfter: tAft });
                     return {
                         title: "Rebalanceo de presupuesto listo",
-                        answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Ajuste pendiente de confirmaci\u00f3n \u00b7 ${esc(mId)}]</b>:<br><br>\u2022 <b>${esc(fC.clean)}:</b> ${fmtHtml(fBef)} \u2192 <b>${fmtHtml(fAft)}</b><br>\u2022 <b>${esc(tC.clean)}:</b> ${fmtHtml(tBef)} \u2192 <b>${fmtHtml(tAft)}</b>`,
+                        answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Ajuste pendiente de confirmaci\u00f3n \u00b7 ${esc(mId)}]</b>:<br><br>- <b>${esc(fC.clean)}:</b> ${fmtHtml(fBef)} \u2192 <b>${fmtHtml(fAft)}</b><br>- <b>${esc(tC.clean)}:</b> ${fmtHtml(tBef)} \u2192 <b>${fmtHtml(tAft)}</b>`,
                         intentId: "H-DRAFT-BUDGET-REBALANCE",
                         actions: [{ cmd: "openLumiDraftTxFlow", args: [id], label: "Confirmar traslado de tope", icon: "scale", variant: "primary" }]
                     };
@@ -255,8 +255,8 @@
                 });
                 const dt = helpers.resolveDraftDate(ctx);
                 const id = helpers.storeDraftInRam({ draftKind: "tx_split", type: "expense", modalTitle: "Revisar Gasto Dividido", amount: base, account: fromAcc ? String(fromAcc.id) : "", description: "Gasto dividido preparado con Lumi", dateMs: dt.dateMs, dateIso: dt.dateIso, splitItems });
-                const lh = splitItems.map((it, idx) => `\u2022 <b>Parte ${idx + 1}:</b> ${fmtHtml(it.amount)} \u2192 ${esc(it.categoryLabel)}`).join("<br>");
-                return { title: "Borrador listo: Gasto Dividido (Split)", answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Divisi\u00f3n en RAM \u2014 Total ${fmtHtml(base)}]</b>:<br><br>${lh}`, intentId: "H-DRAFT-READY", actions: [{ cmd: "openLumiDraftTxFlow", args: [id], label: "Revisar divisi\u00f3n (+)", icon: "plus", variant: "primary" }] };
+                const lh = splitItems.map((it, idx) => `- <b>Parte ${idx + 1}:</b> ${fmtHtml(it.amount)} \u2192 ${esc(it.categoryLabel)}`).join("<br>");
+                return { title: "Borrador listo: Gasto Dividido (Split)", answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[Divisi\u00f3n en RAM - Total ${fmtHtml(base)}]</b>:<br><br>${lh}`, intentId: "H-DRAFT-READY", actions: [{ cmd: "openLumiDraftTxFlow", args: [id], label: "Revisar divisi\u00f3n (+)", icon: "plus", variant: "primary" }] };
             }
         }
 
@@ -512,7 +512,7 @@
                         const id = helpers.storeDraftInRam({ draftKind: "commitment_save", commitment });
                         return {
                             title: "Compromiso listo para fijar",
-                            answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[B\u00f3veda local \u2014 cero historial de chat]</b> ${isSav ? "Ahorrar al menos" : `Limitar <b>${esc(catClean)}</b> a`} <b>${fmtHtml(amt)}</b> en <b>${esc(mId)}</b>.`,
+                            answer: `<span style="color:var(--positive);">${SVG?.ok || SP_SVG}</span> <b>[B\u00f3veda local - cero historial de chat]</b> ${isSav ? "Ahorrar al menos" : `Limitar <b>${esc(catClean)}</b> a`} <b>${fmtHtml(amt)}</b> en <b>${esc(mId)}</b>.`,
                             intentId: "H-DRAFT-COMMITMENT",
                             actions: [{ cmd: "openLumiDraftTxFlow", args: [id], label: "Guardar compromiso", icon: "check", variant: "primary" }]
                         };
@@ -728,7 +728,6 @@
             return acc.category === "credit_card" ? `\u00bfCu\u00e1ndo corta y cu\u00e1nto debo pagar en ${nm}?` : (acc.category === "debt" ? `\u00bfQu\u00e9 pasa si abono 300.000 a ${nm}?` : `\u00bfCu\u00e1l es el saldo y movimientos recientes de ${nm}?`);
         };
         [
-            { sel: "#account-detail-view", id: "lumi-ctx-btn-acc-detail", dyn: accPrompt, lbl: "Analizar cuenta con Lumi" },
             { sel: "#health-modal", id: "lumi-ctx-btn-health", q: "\u00bfCu\u00e1l es mi siguiente mejor acci\u00f3n hoy?", lbl: "Profundizar con Lumi", heroSlot: "#health-hero-lumi-slot", shortLbl: "Lumi" },
             { sel: "#debt-planner-modal", id: "lumi-ctx-btn-debt-plan", q: "\u00bfCu\u00e1l es mi plan de salida de deudas?", lbl: "Consultar estrategia a Lumi" },
             { sel: "#profile-tax-params-view", id: "lumi-ctx-btn-tax", q: "\u00bfDebo declarar renta seg\u00fan mis topes UVT?", lbl: "Auditar Renta y 4\u00d71000 con Lumi" }
@@ -1198,7 +1197,7 @@
         else if (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0 && bal > gmfRemCap && bal > 0) rec = `Tu saldo supera el cupo exento restante (${fmtRaw(gmfRemCap)}); eso es lo m\u00e1ximo que puedes mover este mes sin pagar 4\u00d71000.`;
         else if (gmfInfo?.applies && gmfInfo.monthlyCapCop === 0 && st.outMonth >= 500000) rec = "Esta cuenta grava 4\u00d71000 desde el primer peso; prioriza pagos a terceros desde tu cuenta exenta de 350 UVT.";
         else if (!acc.isRemunerated && bal >= 2500000 && acc.id !== "Efectivo" && accCurr === "COP") rec = `Concentras ${priv ? "gran parte" : `${String(liqSharePct).replace(".", ",")}%`} de tu liquidez aqu\u00ed sin tasa % E.A. activa; si el banco te renta, act\u00edvala en la cuenta o mueve el excedente a un bolsillo remunerado.`;
-        else if (!recDt && bal > 0) rec = `Verifica este saldo en tu app bancaria y pulsa \u00abCuadra hoy\u00bb en el detalle de ${nm} para dejar certificado tu arqueo.`;
+        else if (!recDt && bal > 0) rec = `Verifica este saldo en tu app bancaria y pulsa "Cuadra hoy" en el detalle de ${nm} para dejar certificado tu arqueo.`;
         else if (gmfInfo?.applies && gmfInfo.monthlyCapCop > 0 && bal > 0) rec = `Todo tu saldo disponible cabe dentro de tu tope restante libre de 4\u00d71000 (${fmtRaw(gmfRemCap)}) para el resto de ${mName}.`;
 
         const html = `<div class="lumi-acc-card"><div class="lumi-acc-badges">${badges.slice(0, 4).join("")}</div><div class="lumi-acc-hero"><div class="lumi-acc-hero-main"><small class="lumi-acc-hero-kicker">Saldo disponible hoy</small><strong class="lumi-acc-hero-val privacy-sensitive">${esc(fmtRaw(bal))}</strong></div><div class="lumi-acc-hero-side"><span class="lumi-acc-net-pill ${netCls} privacy-sensitive">${esc(`${netSign}${fmtCompactRaw(Math.abs(netMonth))} en ${mName}`)}</span><small class="lumi-acc-share-lbl">${esc(shareTxt)}</small></div></div><div class="lumi-acc-tabs"><span class="lumi-acc-tab lumi-tab-k-overview is-active">Panorama</span><span class="lumi-acc-tab lumi-tab-k-trend">Tendencia</span><span class="lumi-acc-tab lumi-tab-k-cats">Destinos</span><span class="lumi-acc-tab lumi-tab-k-txs">Movimientos</span></div><div class="lumi-acc-pane lumi-pane-k-overview is-active">${paneOverview}</div><div class="lumi-acc-pane lumi-pane-k-trend">${paneTrend}</div><div class="lumi-acc-pane lumi-pane-k-cats">${paneCats}</div><div class="lumi-acc-pane lumi-pane-k-txs">${paneTxs}</div>${renderRecBoxHtml(rec)}</div>`;
@@ -1332,7 +1331,10 @@
         if (typeof document === "undefined") return;
         const btn = document.getElementById("lumi-ctx-btn-acc-detail"); if (!btn) return;
         const acc = accOverride || resolveActiveAccountObj(), meta = getAccountBtnMeta(acc);
-        const span = btn.querySelector("span"); if (span) span.textContent = meta.label;
+        btn.title = meta.label;
+        btn.setAttribute("aria-label", meta.label);
+        const span = btn.querySelector("span");
+        if (span) span.textContent = "Lumi";
         if (acc?.id) btn.setAttribute("data-acc-id", String(acc.id));
     };
 
@@ -1340,23 +1342,28 @@
         if (typeof document === "undefined" || typeof document.querySelector !== "function") return;
         const accHost = document.querySelector("#account-detail-view");
         if (accHost) {
+            const headRow = accHost.querySelector(".detail-acc-head-row");
             const existingAccBtn = document.getElementById("lumi-ctx-btn-acc-detail");
-            const anchor = accHost.querySelector("#detail-account-rename-box") || accHost.querySelector(".detail-acc-head-row");
-            const targetParent = anchor?.parentNode || accHost.querySelector(".sim-sheet-body") || accHost;
-            if (existingAccBtn && existingAccBtn.parentElement?.parentNode !== targetParent) existingAccBtn.closest(".lumi-ctx-trigger-row")?.remove();
-            if (!document.getElementById("lumi-ctx-btn-acc-detail") && targetParent) {
-                const w = document.createElement("div"); w.className = "lumi-ctx-trigger-row is-account-detail";
-                const b = document.createElement("button"); b.type = "button"; b.id = "lumi-ctx-btn-acc-detail"; b.className = "lumi-ctx-trigger-btn";
-                b.innerHTML = `${SP_SVG}<span>Analizar cuenta con Lumi</span>`;
+            if (existingAccBtn && existingAccBtn.parentNode !== headRow) {
+                existingAccBtn.closest(".lumi-ctx-trigger-row")?.remove() || existingAccBtn.remove();
+            }
+            if (headRow && !document.getElementById("lumi-ctx-btn-acc-detail")) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.id = "lumi-ctx-btn-acc-detail";
+                b.className = "lumi-ctx-trigger-btn detail-acc-lumi-pill";
+                b.title = "Analizar con Lumi";
+                b.setAttribute("aria-label", "Analizar con Lumi");
+                b.innerHTML = `${SP_SVG}<span>Lumi</span>`;
                 b.addEventListener("click", (ev) => {
                     ev.preventDefault(); ev.stopPropagation();
                     const acc = resolveActiveAccountObj();
                     if (acc?.id) pendingCtxAcc = { id: String(acc.id), at: Date.now() };
                     evo.openLumiWithContext(getAccountBtnMeta(acc).query);
                 });
-                w.appendChild(b);
-                if (anchor && anchor.parentNode === targetParent) targetParent.insertBefore(w, anchor.nextSibling);
-                else if (typeof targetParent.prepend === "function") targetParent.prepend(w);
+                const liqBadge = headRow.querySelector("#detail-account-liquidity-badge");
+                if (liqBadge) headRow.insertBefore(b, liqBadge);
+                else headRow.appendChild(b);
             }
             syncAccountDetailTriggerUI();
         }

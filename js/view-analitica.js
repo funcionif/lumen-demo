@@ -1236,7 +1236,7 @@ const renderAnalyticsAntExpensesCard = () => {
             <strong style="display:block; font-size:0.6875rem; color:#d97706; margin-bottom:4px;">Pagos recurrentes que subieron (≥ 10%)</strong>
             ${data.relevantSubHikes.map(h => `
                 <div style="display:flex; justify-content:space-between; font-size:0.6875rem; color:var(--text-main); margin-top:2px; gap:8px;">
-                    <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">• ${esc(h.name)}</span>
+                    <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">- ${esc(h.name)}</span>
                     <b class="negative" style="white-space:nowrap; flex-shrink:0;">+${formatMoney(h.delta)} (+${Math.round(h.pctIncrease)}%)</b>
                 </div>
             `).join('')}
@@ -2335,7 +2335,7 @@ window.addEventListener('lumen:vault-locked', () => {
                     <div class="wif-head">
                         <div>
                             <span class="wif-eyebrow">Laboratorio en vivo</span>
-                            <h4>\u00abQu\u00e9 pasar\u00eda si\u00bb</h4>
+                            <h4>"Qu\u00e9 pasar\u00eda si"</h4>
                             <small>Cuando registres suscripciones, gastos variables o deudas con tasa, aqu\u00e1 podr\u00e1s encender recortes y abonos para medir y aplicar su impacto.</small>
                         </div>
                     </div>
@@ -2397,7 +2397,7 @@ window.addEventListener('lumen:vault-locked', () => {
                 <div class="wif-head">
                     <div class="wif-head-copy">
                         <div class="wif-eyebrow-row">
-                            <span class="wif-eyebrow">Laboratorio \u00abQu\u00e9 pasar\u00eda si\u00bb</span>
+                            <span class="wif-eyebrow">Laboratorio "Qu\u00e9 pasar\u00eda si"</span>
                             <div class="wif-preset-links">
                                 <button type="button" class="wif-link-btn" data-wif-preset="all">Todo</button>
                                 <span>\u00b7</span>

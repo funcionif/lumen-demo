@@ -266,7 +266,7 @@ const registerBiometricCredential = async (userName = 'Usuario') => {
             await nativeBio.verifyIdentity({
                 reason: 'Confirma tu huella o rostro para activar el desbloqueo biometrico',
                 title: 'Activar Biometria',
-                subtitle: 'Lumen • Funcion IF',
+                subtitle: 'Lumen | Funcion IF',
                 negativeButtonText: 'Cancelar'
             });
             const credId = 'capacitor_native_biometric';
@@ -291,7 +291,7 @@ const registerBiometricCredential = async (userName = 'Usuario') => {
         const credential = await globalThis.navigator.credentials.create({
             publicKey: {
                 challenge,
-                rp: { name: 'Lumen • Funcion IF' },
+                rp: { name: 'Lumen | Funcion IF' },
                 user: {
                     id: userId,
                     name: `${String(userName).trim() || 'usuario'}@misfinanzas.local`,
@@ -343,7 +343,7 @@ const verifyBiometricCredential = async () => {
             }
             await nativeBio.verifyIdentity({
                 reason: 'Desbloquea tu boveda financiera',
-                title: 'Lumen • Funcion IF',
+                title: 'Lumen | Funcion IF',
                 subtitle: 'Autenticacion biometrica',
                 negativeButtonText: 'Usar PIN'
             });
@@ -515,6 +515,20 @@ const normalizeLumenPreferences = (prefsObj) => {
     if (p.showPerceptionCard === undefined) p.showPerceptionCard = true;
     if (p.walletCardAliases !== undefined && (!p.walletCardAliases || typeof p.walletCardAliases !== 'object' || Array.isArray(p.walletCardAliases))) {
         p.walletCardAliases = {};
+    }
+    if (!p.txModalLayout || typeof p.txModalLayout !== 'object' || Array.isArray(p.txModalLayout)) {
+        p.txModalLayout = { expense: {}, income: {}, transfer: {} };
+    } else {
+        ['expense', 'income', 'transfer'].forEach((tKey) => {
+            const branch = p.txModalLayout[tKey];
+            if (!branch || typeof branch !== 'object' || Array.isArray(branch)) {
+                p.txModalLayout[tKey] = {};
+            } else {
+                Object.keys(branch).forEach((fKey) => {
+                    if (typeof branch[fKey] !== 'boolean') delete branch[fKey];
+                });
+            }
+        });
     }
     return p;
 };
@@ -4856,7 +4870,7 @@ const LUMEN_BUDGET_RULES_CATALOG = Object.freeze([
         title: 'P\u00e1gate a Ti Primero (80 / 20)',
         tag: 'Minimalista',
         tone: 'green',
-        whatIs: 'El \u00abanti-presupuesto\u00bb ideal para quien no quiere vigilar veinte categor\u00edas: aseguras primero tu ahorro, reservas tus obligaciones fijas y todo lo dem\u00e1s queda en una sola Bolsa Libre.',
+        whatIs: 'El "anti-presupuesto" ideal para quien no quiere vigilar veinte categor\u00edas: aseguras primero tu ahorro, reservas tus obligaciones fijas y todo lo dem\u00e1s queda en una sola Bolsa Libre.',
         howItWorks: 'Lumen toma tu ingreso mensual, descuenta primero tu Meta de Ahorro (o el 20% sugerido si no has fijado una) y tus gastos fijos/recurrentes, y te muestra cu\u00e1nto te queda en tu Bolsa Libre total y por d\u00eda frente a tus gastos variables.',
         buildExample: (fmt) => 'De ' + fmt(4000000) + ' apartas al inicio ' + fmt(800000) + ' de ahorro (20%) y reservas ' + fmt(1700000) + ' de pagos fijos. Te quedan ' + fmt(1500000) + ' libres (' + fmt(50000) + '/d\u00eda) para gastar con tranquilidad sin controlar micro-topes.'
     }),

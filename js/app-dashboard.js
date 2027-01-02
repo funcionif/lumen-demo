@@ -147,8 +147,13 @@ window.updateDashboard = () => {
         : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
 
     if (typeof window.syncPayrollToRecurring === 'function' && localStorage.getItem('myFinancesSalary')) {
-        const hasAutoPayrollSubs = Array.isArray(financeData.subscriptions) && financeData.subscriptions.some(s => s && s.isPayrollAuto);
-        if (!hasAutoPayrollSubs) {
+        const autoSubs = Array.isArray(financeData.subscriptions) ? financeData.subscriptions.filter(s => s && s.isPayrollAuto) : [];
+        const activeSalarySubs = autoSubs.filter(s => s.status === 'active' && /^salary_/.test(String(s.payrollKind || '')));
+        const needsPayrollAutoRefresh = autoSubs.length === 0 || activeSalarySubs.some(s =>
+            s.payrollEvalMonth !== currentMonthId ||
+            s.payrollBillingMonth !== String(s.nextBillingDate || '').slice(0, 7)
+        );
+        if (needsPayrollAutoRefresh) {
             try { window.syncPayrollToRecurring(); } catch (e) { console.error(e); window.LumenSecurity?.recordTechError?.(e, 'auto_payroll_sub'); }
         }
     }
@@ -1187,7 +1192,7 @@ const renderCalendar = (baseDate, containerId) => {
             const upCount = items.length - paidCount;
             const summaryTag = items.length === 0
                 ? 'Sin movimientos'
-                : [paidCount > 0 ? `Pagado · ${paidCount}` : '', upCount > 0 ? `Próximo · ${upCount}` : ''].filter(Boolean).join(' • ');
+                : [paidCount > 0 ? `Pagado · ${paidCount}` : '', upCount > 0 ? `Próximo · ${upCount}` : ''].filter(Boolean).join(' - ');
 
             const rowsHtml = items.length === 0
                 ? `<div style="font-size:0.6875rem; color:var(--text-muted); padding:4px 2px;">Sin cargos ni entradas en esta fecha. ${isCardsScope ? 'Deuda TC' : 'Saldo'} al cierre: <b class="privacy-sensitive" style="color:var(--text-main);">${formatMoney(inspectedObj.displayBalance)}</b></div>`
@@ -4740,7 +4745,7 @@ const buildFallbackWidgetSampleHtml = (widgetId) => {
         'upcoming-7d': `
             <div class="widget-header" style="margin-bottom:8px;">
                 <h3 style="font-size:0.9375rem; font-weight:800; margin:0;">Próximos 7 Días</h3>
-                <span class="widget-badge warn">2 • $ 383.333</span>
+                <span class="widget-badge warn">2 | $ 383.333</span>
             </div>
             <div class="extra-widget-row" style="margin-bottom:6px;">
                 <span style="font-weight:700; color:var(--text-main);">Arriendo <small style="color:var(--text-muted);">· En 2d</small></span>
@@ -4753,7 +4758,7 @@ const buildFallbackWidgetSampleHtml = (widgetId) => {
         'credit-cards': `
             <div class="widget-header" style="margin-bottom:10px;">
                 <h3 style="font-size:0.9375rem; font-weight:800; margin:0;">Tarjetas de Crédito</h3>
-                <span class="widget-badge good">2 activas • 24%</span>
+                <span class="widget-badge good">2 activas | 24%</span>
             </div>
             <div class="dash-liability-kpi-stack" style="margin-bottom:8px;">
                 <div class="dash-liability-hero-box"><small>Deuda Total</small><strong class="negative">$ 1.450.000,00</strong></div>
@@ -4766,7 +4771,7 @@ const buildFallbackWidgetSampleHtml = (widgetId) => {
         'debts-summary': `
             <div class="widget-header" style="margin-bottom:10px;">
                 <h3 style="font-size:0.9375rem; font-weight:800; margin:0;">Préstamos Vigentes</h3>
-                <span class="widget-badge">1 activo • 32%</span>
+                <span class="widget-badge">1 activo | 32%</span>
             </div>
             <div class="dash-liability-kpi-stack" style="margin-bottom:8px;">
                 <div class="dash-liability-hero-box"><small>Saldo Total</small><strong class="negative">$ 8.200.000,00</strong></div>
@@ -5437,7 +5442,7 @@ const renderDashboardWidgetsPickerPanel = (dashContainer) => {
         <div class="widget-picker-header">
             <div style="min-width:0;">
                 <strong class="widget-picker-title">Widgets en Resumen</strong>
-                <small class="widget-picker-sub">${activeOptionalCount} de ${optionalCatalog.length} widgets activos • Toca el ojo para vista previa</small>
+                <small class="widget-picker-sub">${activeOptionalCount} de ${optionalCatalog.length} widgets activos | Toca el ojo para vista previa</small>
             </div>
             <button type="button" id="btn-reset-default-widgets" class="widget-default-pill-btn" ${isDashboardLayoutAtDefault() ? 'disabled' : ''}>Por defecto</button>
         </div>

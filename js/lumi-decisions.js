@@ -150,9 +150,9 @@
         const safeNow = r2(safe.safeToSpend || 0);
         const after = r2(safeNow - capital);
         if (after >= 0) {
-            return `<br>• <b>Impacto en liquidez (Libre Seguro Hoy):</b> pasaría de ${fmt(safeNow)} a <strong style="color:var(--positive);">${fmt(after)}</strong> (cubre compromisos del ciclo).`;
+            return `<br>- <b>Impacto en liquidez (Libre Seguro Hoy):</b> pasaría de ${fmt(safeNow)} a <strong style="color:var(--positive);">${fmt(after)}</strong> (cubre compromisos del ciclo).`;
         }
-        return `<br>• <b>Alerta de liquidez:</b> tu Libre Seguro Hoy actual es ${fmt(safeNow)}; comprometer ${fmt(capital)} completos dejaría un déficit operativo de <strong style="color:var(--negative);">${fmt(Math.abs(after))}</strong> frente a tus compromisos del mes (evalúa usar solo el excedente libre).`;
+        return `<br>- <b>Alerta de liquidez:</b> tu Libre Seguro Hoy actual es ${fmt(safeNow)}; comprometer ${fmt(capital)} completos dejaría un déficit operativo de <strong style="color:var(--negative);">${fmt(Math.abs(after))}</strong> frente a tus compromisos del mes (evalúa usar solo el excedente libre).`;
     };
 
     // =========================================================================
@@ -246,7 +246,7 @@
         if ((targetDebt.acc.category === 'credit_card' || targetDebt.acc.debtType === 'revolving') && typeof simulateExtraPaymentCardOrRevolving === 'function') {
             const simExtra = simulateExtraPaymentCardOrRevolving(targetDebt.id, appliedToDebt, ctx.now);
             if (simExtra && simExtra.valid && simExtra.hasPromptInput && simExtra.termPlan?.interestSaved > 0) {
-                extraPlanNote = `<br>• <b>Ahorro acumulado en tus cuotas actuales (motor rotativos):</b> ${fmt(simExtra.termPlan.interestSaved)} en intereses${simExtra.termPlan.monthsSaved > 0 ? ` y sales <b>${plural(simExtra.termPlan.monthsSaved, 'mes', 'meses')} antes</b>` : ''}.`;
+                extraPlanNote = `<br>- <b>Ahorro acumulado en tus cuotas actuales (motor rotativos):</b> ${fmt(simExtra.termPlan.interestSaved)} en intereses${simExtra.termPlan.monthsSaved > 0 ? ` y sales <b>${plural(simExtra.termPlan.monthsSaved, 'mes', 'meses')} antes</b>` : ''}.`;
             }
         }
 
@@ -260,7 +260,7 @@
 
         return {
             title: debtWins ? `Arbitraje: conviene más abonar a ${esc(targetDebt.name)}` : `Arbitraje: conviene más ${esc(invProj.label)}`,
-            answer: `<span style="color:${debtWins ? 'var(--positive)' : 'var(--accent)'};">${SVG.chart}</span> <b>[Comparación A vs. B — horizonte ${esc(horizonLabel)}]</b> Evaluando <b>${fmt(capital)}</b>:<br><br>• <b>Opción A — ${esc(invProj.label)} (${fmtPct(invProj.ea)} E.A.):</b> rendimiento bruto ${fmt(invProj.gross)} − retención (${fmtPct(invProj.withholdingPct)}) ${fmt(invProj.tax)} = <strong style="color:var(--positive);">+${fmt(invProj.net)} netos</strong>.<br>• <b>Opción B — Abonar a ${esc(targetDebt.name)} (${fmtPct(targetDebt.ea)} E.A.):</b> evitas aprox. <strong style="color:var(--positive);">${fmt(totalOptionBDebtBenefit)}</strong> en intereses comparables a ${horizon.days} días${leftoverTxt}.${extraPlanNote}<br><br><b>Diferencia neta a favor de ${debtWins ? `abonar a ${esc(targetDebt.name)}` : esc(invProj.label)}:</b> <strong style="color:var(--positive);">+${fmt(absDiff)}</strong>.${liqLine}${arbViz}<br><small style="color:var(--text-muted);"><b>Supuestos y liquidez:</b> ${esc(invProj.taxRuleNote)} ${esc(invProj.liquidityNote)} En deuda se compara contra el costo efectivo configurado de ${esc(targetDebt.name)} (asumiendo saldo financiado con intereses).</small>`,
+            answer: `<span style="color:${debtWins ? 'var(--positive)' : 'var(--accent)'};">${SVG.chart}</span> <b>[Comparación A vs. B - horizonte ${esc(horizonLabel)}]</b> Evaluando <b>${fmt(capital)}</b>:<br><br>- <b>Opción A - ${esc(invProj.label)} (${fmtPct(invProj.ea)} E.A.):</b> rendimiento bruto ${fmt(invProj.gross)} − retención (${fmtPct(invProj.withholdingPct)}) ${fmt(invProj.tax)} = <strong style="color:var(--positive);">+${fmt(invProj.net)} netos</strong>.<br>- <b>Opción B - Abonar a ${esc(targetDebt.name)} (${fmtPct(targetDebt.ea)} E.A.):</b> evitas aprox. <strong style="color:var(--positive);">${fmt(totalOptionBDebtBenefit)}</strong> en intereses comparables a ${horizon.days} días${leftoverTxt}.${extraPlanNote}<br><br><b>Diferencia neta a favor de ${debtWins ? `abonar a ${esc(targetDebt.name)}` : esc(invProj.label)}:</b> <strong style="color:var(--positive);">+${fmt(absDiff)}</strong>.${liqLine}${arbViz}<br><small style="color:var(--text-muted);"><b>Supuestos y liquidez:</b> ${esc(invProj.taxRuleNote)} ${esc(invProj.liquidityNote)} En deuda se compara contra el costo efectivo configurado de ${esc(targetDebt.name)} (asumiendo saldo financiado con intereses).</small>`,
             intentId: 'H-ARB-INV-DEBT',
             copilotMeta: { family: 'simulacion', inheritableEntities: ['monto', 'cuentaOCard', 'tasa', 'plazoDias'] },
             quickOptions: ['¿De dónde salió ese número?', '¿Conviene reducir plazo o reducir cuota?'],
@@ -315,7 +315,7 @@
 
         return {
             title: cdtWins ? `Por rendimiento neto gana ${projCdt.label}` : `Por rendimiento neto y liquidez gana ${cleanLbl(bestRem.account.name)}`,
-            answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Comparación ${projCdt.label} vs. Cuenta Remunerada — ${esc(horizonLbl)}]</b> Sobre <b>${fmt(capital)}</b>${capitalAssumed ? ' <i>(monto base referencial)</i>' : ''}:<br><br>• <b>${projCdt.label} (${fmtPct(projCdt.ea)} E.A., ret. ${fmtPct(projCdt.withholdingPct)}):</b> <strong style="color:var(--positive);">+${fmt(projCdt.net)} netos</strong> (retención ${fmt(projCdt.tax)}).<br>• <b>${esc(cleanLbl(bestRem.account.name))} (${fmtPct(projRem.ea)} E.A., ret. ${fmtPct(projRem.withholdingPct)}):</b> <strong style="color:var(--positive);">+${fmt(projRem.net)} netos</strong> (retención ${fmt(projRem.tax)}).<br><br><b>Diferencia neta:</b> <b>${fmt(Math.abs(diff))}</b> a favor de <b>${cdtWins ? projCdt.label : esc(cleanLbl(bestRem.account.name))}</b>.${cdtRemViz}<small style="color:var(--text-muted);">${esc(projCdt.liquidityNote)} En cambio, tu cuenta remunerada mantiene liquidez inmediata (tasa variable sujeta a cambios del banco).</small>`,
+            answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Comparación ${projCdt.label} vs. Cuenta Remunerada - ${esc(horizonLbl)}]</b> Sobre <b>${fmt(capital)}</b>${capitalAssumed ? ' <i>(monto base referencial)</i>' : ''}:<br><br>- <b>${projCdt.label} (${fmtPct(projCdt.ea)} E.A., ret. ${fmtPct(projCdt.withholdingPct)}):</b> <strong style="color:var(--positive);">+${fmt(projCdt.net)} netos</strong> (retención ${fmt(projCdt.tax)}).<br>- <b>${esc(cleanLbl(bestRem.account.name))} (${fmtPct(projRem.ea)} E.A., ret. ${fmtPct(projRem.withholdingPct)}):</b> <strong style="color:var(--positive);">+${fmt(projRem.net)} netos</strong> (retención ${fmt(projRem.tax)}).<br><br><b>Diferencia neta:</b> <b>${fmt(Math.abs(diff))}</b> a favor de <b>${cdtWins ? projCdt.label : esc(cleanLbl(bestRem.account.name))}</b>.${cdtRemViz}<small style="color:var(--text-muted);">${esc(projCdt.liquidityNote)} En cambio, tu cuenta remunerada mantiene liquidez inmediata (tasa variable sujeta a cambios del banco).</small>`,
             intentId: 'H-ARB-CDT-REM',
             copilotMeta: { family: 'simulacion', inheritableEntities: ['monto', 'tasa', 'plazoDias'] },
             provenance: {
@@ -356,7 +356,7 @@
                 const extraSavedByTerm = Math.max(0, r2(sim.termPlan.interestSaved - sim.quotaPlan.interestSaved));
                 return {
                     title: `Reducir plazo vs. cuota en ${esc(target.name)}`,
-                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Simulación sobre ${esc(target.name)}]</b> Aplicando un abono extra de <b>${fmt(extra)}</b>${extraAssumed ? ' <i>(25% referencial de tu saldo)</i>' : ''}:<br><br>• <b>Opción A — Reducir plazo:</b> ahorras <strong style="color:var(--positive);">${fmt(sim.termPlan.interestSaved)}</strong> en intereses y terminas <b>${plural(sim.termPlan.monthsSaved, 'mes', 'meses')} antes</b> (${sim.termPlan.months} vs. ${sim.basePlan.months}).<br>• <b>Opción B — Reducir cuota:</b> bajas tu cuota en <strong style="color:var(--positive);">${fmt(sim.quotaPlan.quotaSavedMonthly)}/mes</strong> (queda en ${fmt(sim.quotaPlan.monthlyQuota)}) y ahorras ${fmt(sim.quotaPlan.interestSaved)} en intereses.<br><br><b>Conclusión:</b> Reducir plazo ahorra <b>${fmt(extraSavedByTerm)} adicionales</b> en intereses totales; reducir cuota conviene solo si hoy necesitas liberar <b>${fmt(sim.quotaPlan.quotaSavedMonthly)}/mes</b> de flujo de caja.`,
+                    answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Simulación sobre ${esc(target.name)}]</b> Aplicando un abono extra de <b>${fmt(extra)}</b>${extraAssumed ? ' <i>(25% referencial de tu saldo)</i>' : ''}:<br><br>- <b>Opción A - Reducir plazo:</b> ahorras <strong style="color:var(--positive);">${fmt(sim.termPlan.interestSaved)}</strong> en intereses y terminas <b>${plural(sim.termPlan.monthsSaved, 'mes', 'meses')} antes</b> (${sim.termPlan.months} vs. ${sim.basePlan.months}).<br>- <b>Opción B - Reducir cuota:</b> bajas tu cuota en <strong style="color:var(--positive);">${fmt(sim.quotaPlan.quotaSavedMonthly)}/mes</strong> (queda en ${fmt(sim.quotaPlan.monthlyQuota)}) y ahorras ${fmt(sim.quotaPlan.interestSaved)} en intereses.<br><br><b>Conclusión:</b> Reducir plazo ahorra <b>${fmt(extraSavedByTerm)} adicionales</b> en intereses totales; reducir cuota conviene solo si hoy necesitas liberar <b>${fmt(sim.quotaPlan.quotaSavedMonthly)}/mes</b> de flujo de caja.`,
                     intentId: 'H-ARB-TERM-QUOTA',
                     copilotMeta: { family: 'simulacion', inheritableEntities: ['monto', 'cuentaOCard'] },
                     provenance: {
@@ -403,7 +403,7 @@
         let oppCostLine = '';
         if (isZero && remSummary && remSummary.avgRateEA > 0) {
             const approxOppGain = r2(amt * (remSummary.avgRateEA / 100) * (months / 24) * 0.93);
-            oppCostLine = `<br>• <b>Costo de oportunidad:</b> al ser 0% interés, diferirlo mientras el capital rinde en tu cuenta remunerada (${fmtPct(remSummary.avgRateEA)} E.A.) puede dejarte ~<b>${fmt(approxOppGain)}</b> netos adicionales.`;
+            oppCostLine = `<br>- <b>Costo de oportunidad:</b> al ser 0% interés, diferirlo mientras el capital rinde en tu cuenta remunerada (${fmtPct(remSummary.avgRateEA)} E.A.) puede dejarte ~<b>${fmt(approxOppGain)}</b> netos adicionales.`;
         }
 
         const verdict = isZero
@@ -414,7 +414,7 @@
 
         return {
             title: `Contado vs. ${plural(months, 'cuota', 'cuotas')} (${fmtPlain(amt)})`,
-            answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Comparación de compra]</b><br><br>• <b>Opción A — De contado:</b> pagas exactamente <b>${fmt(amt)}</b> ($0 intereses). Tu Libre Seguro Hoy pasaría de ${fmt(safeNow)} a <strong style="color:${cashFits ? 'var(--positive)' : 'var(--negative)'};">${fmt(r2(safeNow - amt))}</strong>.<br>• <b>Opción B — A ${plural(months, 'cuota', 'cuotas')}:</b> cuota mensual de <b>${fmt(amort.payment)}</b>, total a pagar <b>${fmt(amort.totalWithInterest)}</b> (intereses: <strong style="color:${amort.totalInterest > 0 ? 'var(--negative)' : 'var(--positive)'};">${fmt(amort.totalInterest)}</strong>).${oppCostLine}<br><br><b>Lectura:</b> ${verdict}`,
+            answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Comparación de compra]</b><br><br>- <b>Opción A - De contado:</b> pagas exactamente <b>${fmt(amt)}</b> ($0 intereses). Tu Libre Seguro Hoy pasaría de ${fmt(safeNow)} a <strong style="color:${cashFits ? 'var(--positive)' : 'var(--negative)'};">${fmt(r2(safeNow - amt))}</strong>.<br>- <b>Opción B - A ${plural(months, 'cuota', 'cuotas')}:</b> cuota mensual de <b>${fmt(amort.payment)}</b>, total a pagar <b>${fmt(amort.totalWithInterest)}</b> (intereses: <strong style="color:${amort.totalInterest > 0 ? 'var(--negative)' : 'var(--positive)'};">${fmt(amort.totalInterest)}</strong>).${oppCostLine}<br><br><b>Lectura:</b> ${verdict}`,
             intentId: 'H-ARB-CASH-FINANCE',
             copilotMeta: { family: 'simulacion', inheritableEntities: ['monto', 'cuotas', 'cuentaOCard'] },
             provenance: {
@@ -462,7 +462,7 @@
 
         const rows = byRate.slice(0, 3).map((d, i) => {
             const costPer100k = r2(100000 * (Math.pow(1 + d.mRate, 12) - 1));
-            return `${i + 1}. <b>${esc(d.name)}</b>: tasa <b>${fmtPct(d.ea)} E.A.</b> • saldo ${fmt(d.bal)} (${fmt(costPer100k)}/año por cada $ 100.000)`;
+            return `${i + 1}. <b>${esc(d.name)}</b>: tasa <b>${fmtPct(d.ea)} E.A.</b> - saldo ${fmt(d.bal)} (${fmt(costPer100k)}/año por cada $ 100.000)`;
         }).join('<br>');
 
         const sameWinner = topAvalanche.id === topSnowball.id;
@@ -517,7 +517,7 @@
                     intentId: 'H-SCENARIO-LIST'
                 };
             }
-            const rows = list.map((s) => `• <b>${esc(s.id)}</b> (${s.horizonMonths}m): flujo liberado <b>${fmt(s.totalMonthlyDelta)}/mes</b> — ${esc(s.labels.join(' + '))}`).join('<br>');
+            const rows = list.map((s) => `- <b>${esc(s.id)}</b> (${s.horizonMonths}m): flujo liberado <b>${fmt(s.totalMonthlyDelta)}/mes</b> - ${esc(s.labels.join(' + '))}`).join('<br>');
             return {
                 title: `Escenarios activos en memoria (${list.length})`,
                 answer: `<span style="color:var(--accent);">${SVG.chart}</span> <b>[Historial de simulaciones en RAM]</b><br><br>${rows}`,
@@ -569,16 +569,16 @@
             if (baseSim?.optRes && accelSim?.optRes && !baseSim.optRes.isUnpayable && !accelSim.optRes.isUnpayable) {
                 const mSaved = Math.max(0, baseSim.optRes.months - accelSim.optRes.months);
                 const iSaved = Math.max(0, r2(baseSim.optRes.interest - accelSim.optRes.interest));
-                debtImpactBlock = `<br>• <b>Impacto en tu plan de deudas (Avalancha):</b> ahorras <strong style="color:var(--positive);">${fmt(iSaved)}</strong> en intereses totales${mSaved > 0 ? ` y recortas <b>${plural(mSaved, 'mes', 'meses')}</b> del plazo` : ''}.`;
+                debtImpactBlock = `<br>- <b>Impacto en tu plan de deudas (Avalancha):</b> ahorras <strong style="color:var(--positive);">${fmt(iSaved)}</strong> en intereses totales${mSaved > 0 ? ` y recortas <b>${plural(mSaved, 'mes', 'meses')}</b> del plazo` : ''}.`;
             } else if (targetDebt.mRate > 0) {
                 const yearlyAvoided = r2(monthlyExtra * 6 * targetDebt.mRate * 12);
-                debtImpactBlock = `<br>• <b>Ahorro estimado sobre ${esc(targetDebt.name)} (${fmtPct(targetDebt.ea)} E.A.):</b> cada mes reduces capital en ${fmt(monthlyExtra)} adicionales (efecto estimado ~${fmt(yearlyAvoided)} menos en intereses al año).`;
+                debtImpactBlock = `<br>- <b>Ahorro estimado sobre ${esc(targetDebt.name)} (${fmtPct(targetDebt.ea)} E.A.):</b> cada mes reduces capital en ${fmt(monthlyExtra)} adicionales (efecto estimado ~${fmt(yearlyAvoided)} menos en intereses al año).`;
             }
 
             const layersTxt = updatedSc.layers.map((l, idx) => `${idx + 1}. ${esc(l.label)}`).join('<br>');
             return {
                 title: `Escenario combinado (${esc(updatedSc.id)})`,
-                answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Simulación acumulable en RAM — sin modificar registros]</b><br>Integré ambos ajustes en un solo escenario:<br><br>${layersTxt}<br><br>• <b>Excedente mensual redirigido a ${esc(targetDebt.name)}:</b> <b>${fmt(monthlyExtra)}/mes</b>${debtImpactBlock}`,
+                answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Simulación acumulable en RAM - sin modificar registros]</b><br>Integré ambos ajustes en un solo escenario:<br><br>${layersTxt}<br><br>- <b>Excedente mensual redirigido a ${esc(targetDebt.name)}:</b> <b>${fmt(monthlyExtra)}/mes</b>${debtImpactBlock}`,
                 intentId: 'H-SCENARIO-CHAIN',
                 copilotMeta: { family: 'simulacion', inheritableEntities: ['cuentaOCard', 'monto'] },
                 quickOptions: ['¿Y si lo hago durante seis meses?', 'Compara mis escenarios', 'Descarta el escenario'],
@@ -618,13 +618,13 @@
                 const capReduced = Math.min(targetDebt.bal, totalInjected);
                 const estIntAvoided = targetDebt.mRate > 0 ? r2(capReduced * targetDebt.mRate * ((nMonths + 1) / 2)) : 0;
                 const remBalEst = Math.max(0, r2(targetDebt.bal - capReduced));
-                debtProjectionLine = `<br>• <b>Capital adicional amortizado en ${esc(targetDebt.name)}:</b> <strong style="color:var(--positive);">${fmt(capReduced)}</strong> (saldo proyectado bajaría hacia ${fmt(remBalEst)})` +
-                    (estIntAvoided > 0 ? `<br>• <b>Intereses evitados estimados en el periodo:</b> <strong style="color:var(--positive);">~${fmt(estIntAvoided)}</strong>` : '');
+                debtProjectionLine = `<br>- <b>Capital adicional amortizado en ${esc(targetDebt.name)}:</b> <strong style="color:var(--positive);">${fmt(capReduced)}</strong> (saldo proyectado bajaría hacia ${fmt(remBalEst)})` +
+                    (estIntAvoided > 0 ? `<br>- <b>Intereses evitados estimados en el periodo:</b> <strong style="color:var(--positive);">~${fmt(estIntAvoided)}</strong>` : '');
             }
 
             return {
                 title: `Proyección a ${plural(nMonths, 'mes', 'meses')} (${esc(updatedSc.id)})`,
-                answer: `<span style="color:var(--positive);">${SVG.chart}</span> <b>[Simulación acumulable — ${plural(updatedSc.layers.length, 'capa activa', 'capas activas')}]</b><br>Manteniendo tus ajustes (${fmt(monthlyFlow)}/mes) durante <b>${plural(nMonths, 'mes', 'meses')}</b>:<br><br>• <b>Flujo total acumulado liberado:</b> <strong style="color:var(--positive);">${fmt(totalInjected)}</strong>${debtProjectionLine}`,
+                answer: `<span style="color:var(--positive);">${SVG.chart}</span> <b>[Simulación acumulable - ${plural(updatedSc.layers.length, 'capa activa', 'capas activas')}]</b><br>Manteniendo tus ajustes (${fmt(monthlyFlow)}/mes) durante <b>${plural(nMonths, 'mes', 'meses')}</b>:<br><br>- <b>Flujo total acumulado liberado:</b> <strong style="color:var(--positive);">${fmt(totalInjected)}</strong>${debtProjectionLine}`,
                 intentId: 'H-SCENARIO-HORIZON',
                 copilotMeta: { family: 'simulacion', inheritableEntities: ['cuentaOCard'] },
                 quickOptions: ['Compara mis escenarios', '¿De dónde salió ese número?', 'Descarta el escenario'],
@@ -668,7 +668,7 @@
         if (isPlanOrFactors) {
             const plan = typeof buildCreditScorePlan === 'function' ? buildCreditScorePlan(base) : [];
             const weakFactors = [...(base.factors || [])].sort((a, b) => a.score100 - b.score100).slice(0, 3);
-            const factorLines = weakFactors.map((f) => `• <b>${esc(f.label)}:</b> ${f.score100}/100 — ${esc(f.detail || '')}`).join('<br>');
+            const factorLines = weakFactors.map((f) => `- <b>${esc(f.label)}:</b> ${f.score100}/100 - ${esc(f.detail || '')}`).join('<br>');
             const planLines = plan.length > 0
                 ? '<br><br><b>Prioridades sugeridas por el motor:</b><br>' + plan.slice(0, 2).map((p, i) => `${i + 1}. <b>${esc(p.title)}</b>: ${esc(p.detail)}`).join('<br>')
                 : '';
@@ -745,13 +745,13 @@
             })
             : '';
 
-        const changesHtml = (sim.changes || []).slice(0, 3).map((ch) => `• ${esc(ch)}`).join('<br>');
+        const changesHtml = (sim.changes || []).slice(0, 3).map((ch) => `- ${esc(ch)}`).join('<br>');
 
         return {
             title: `Simulación perfil crediticio: ${base.centerScore} → ${sim.simulated.centerScore}`,
-            answer: `<span style="color:var(--positive);">${SVG.chart}</span> <b>[Simulación educativa local — sin modificar registros]</b><br>Escenario: <b>${esc(simLabel)}</b>.<br><br>` +
-                `• <b>Resultado estimado:</b> pasaría de <b>${base.centerScore}</b> a <strong style="color:var(--positive);">${sim.simulated.centerScore}</strong> (<b>${esc(deltaTxt)}</b>; rango ${sim.simulated.minScore}–${sim.simulated.maxScore}).<br>` +
-                `• <b>Utilización rotativa:</b> de ${fmtPct(base.metrics?.utilPct || 0)} a <b>${fmtPct(sim.simulated.metrics?.utilPct || 0)}</b>.` +
+            answer: `<span style="color:var(--positive);">${SVG.chart}</span> <b>[Simulación educativa local - sin modificar registros]</b><br>Escenario: <b>${esc(simLabel)}</b>.<br><br>` +
+                `- <b>Resultado estimado:</b> pasaría de <b>${base.centerScore}</b> a <strong style="color:var(--positive);">${sim.simulated.centerScore}</strong> (<b>${esc(deltaTxt)}</b>; rango ${sim.simulated.minScore}–${sim.simulated.maxScore}).<br>` +
+                `- <b>Utilización rotativa:</b> de ${fmtPct(base.metrics?.utilPct || 0)} a <b>${fmtPct(sim.simulated.metrics?.utilPct || 0)}</b>.` +
                 (changesHtml ? `<br><br>${changesHtml}` : '') + viz +
                 `<small style="color:var(--text-muted); display:block; margin-top:6px;">Modelo orientativo interno de Lumen (150–950). No constituye un reporte oficial de centrales de riesgo ni una promesa de incremento real de puntaje.</small>`,
             intentId: 'H-CREDIT-SCORE-SIM',
@@ -868,10 +868,10 @@
 
             return {
                 title: `Sensibilidad cambiaria: ${esc(scenarioDesc)}`,
-                answer: `<span style="color:${tone};">${SVG.chart}</span> <b>[Escenario hipotético cambiario — tasa local no modificada]</b><br><br>` +
-                    `• <b>Posición actual en ${code}:</b> <b>${esc(bucket.native.toLocaleString('es-CO', { maximumFractionDigits: 2 }))} ${code}</b> (hoy ${fmt(bucket.cop)} a tasa configurada ${fmt(curRate)}).<br>` +
-                    `• <b>Con ${esc(scenarioDesc)}:</b> equivaldría a <b>${fmt(newCopVal)}</b> → impacto en tu patrimonio: <strong style="color:${tone};">${sign}${fmt(Math.abs(deltaCop))}</strong>.<br>` +
-                    `• <b>Patrimonio financiero proyectado:</b> pasaría de ${fmt(totalNetWorthCop)} a <b>${fmt(newNetWorth)}</b>.${viz}` +
+                answer: `<span style="color:${tone};">${SVG.chart}</span> <b>[Escenario hipotético cambiario - tasa local no modificada]</b><br><br>` +
+                    `- <b>Posición actual en ${code}:</b> <b>${esc(bucket.native.toLocaleString('es-CO', { maximumFractionDigits: 2 }))} ${code}</b> (hoy ${fmt(bucket.cop)} a tasa configurada ${fmt(curRate)}).<br>` +
+                    `- <b>Con ${esc(scenarioDesc)}:</b> equivaldría a <b>${fmt(newCopVal)}</b> → impacto en tu patrimonio: <strong style="color:${tone};">${sign}${fmt(Math.abs(deltaCop))}</strong>.<br>` +
+                    `- <b>Patrimonio financiero proyectado:</b> pasaría de ${fmt(totalNetWorthCop)} a <b>${fmt(newNetWorth)}</b>.${viz}` +
                     `<small style="color:var(--text-muted); display:block; margin-top:6px;">Cálculo 100% local usando tu tasa configurada en Lumen; no consulta TRM externa.</small>`,
                 intentId: 'H-FX-PORTFOLIO',
                 provenance: {
@@ -893,14 +893,14 @@
         ['USD', 'EUR'].forEach((code) => {
             if (byCode[code].accounts.length > 0 && (!targetCode || targetCode === code)) {
                 const accNames = byCode[code].accounts.map((a) => esc(a.name)).join(', ');
-                lines.push(`• <b>${code}:</b> <b>${esc(byCode[code].native.toLocaleString('es-CO', { maximumFractionDigits: 2 }))} ${code}</b> ≈ ${fmt(byCode[code].cop)} (tasa local ${fmt(rates[code])} • ${accNames})`);
+                lines.push(`- <b>${code}:</b> <b>${esc(byCode[code].native.toLocaleString('es-CO', { maximumFractionDigits: 2 }))} ${code}</b> ≈ ${fmt(byCode[code].cop)} (tasa local ${fmt(rates[code])} - ${accNames})`);
             }
         });
 
         return {
             title: targetCode ? `Posición en ${targetCode}` : 'Exposición multidivisa',
             answer: `<span style="color:var(--accent);">${SVG.chart}</span> Tus cuentas en moneda extranjera:<br><br>${lines.join('<br>')}<br><br>` +
-                `• <b>Exposición total en divisas:</b> ${fmt(totalFxCop)} (<b>${fmtPct(sharePct)}</b> de tu patrimonio financiero de ${fmt(totalNetWorthCop)}).`,
+                `- <b>Exposición total en divisas:</b> ${fmt(totalFxCop)} (<b>${fmtPct(sharePct)}</b> de tu patrimonio financiero de ${fmt(totalNetWorthCop)}).`,
             intentId: 'H-FX-PORTFOLIO',
             quickOptions: ['¿Qué sucede si el dólar llega a $ 4.300?'],
             provenance: {
@@ -990,15 +990,15 @@
             : '';
 
         const transpLine = (tr26 > 0 || tr27 > 0)
-            ? `<br>• <b>Auxilio de transporte:</b> 2026 = ${fmt(tr26)} → 2027 = ${fmt(tr27)}.`
+            ? `<br>- <b>Auxilio de transporte:</b> 2026 = ${fmt(tr26)} → 2027 = ${fmt(tr27)}.`
             : '';
 
         return {
             title: 'Comparativo neto 2026 vs. 2027',
             answer: `<span style="color:${tone};">${SVG.chart}</span> Comparación sobre salario base de <b>${fmt(evalCfg.basicSalary)}</b>${explicitSalary > 0 ? ' <i>(hipotético)</i>' : ' <i>(tu perfil)</i>'}:<br><br>` +
-                `• <b>Año 2026 (UVT ${fmt(p26.uvt)} • SMMLV ${fmt(p26.smmlv)}):</b> neto mensual <b>${fmt(net26)}</b> (seg. social ${fmt(ss26)}, retención ${fmt(ret26)}).<br>` +
-                `• <b>Año 2027 (UVT ${fmt(p27.uvt)} • SMMLV ${fmt(p27.smmlv)}):</b> neto mensual <b>${fmt(net27)}</b> (seg. social ${fmt(ss27)}, retención ${fmt(ret27)}).${transpLine}<br><br>` +
-                `• <b>Variación neta mensual:</b> <strong style="color:${tone};">${signM}${fmt(Math.abs(diffMonth))}/mes</strong> (${signY}${fmt(Math.abs(diffYear))} en paquete anual total).${viz}` +
+                `- <b>Año 2026 (UVT ${fmt(p26.uvt)} - SMMLV ${fmt(p26.smmlv)}):</b> neto mensual <b>${fmt(net26)}</b> (seg. social ${fmt(ss26)}, retención ${fmt(ret26)}).<br>` +
+                `- <b>Año 2027 (UVT ${fmt(p27.uvt)} - SMMLV ${fmt(p27.smmlv)}):</b> neto mensual <b>${fmt(net27)}</b> (seg. social ${fmt(ss27)}, retención ${fmt(ret27)}).${transpLine}<br><br>` +
+                `- <b>Variación neta mensual:</b> <strong style="color:${tone};">${signM}${fmt(Math.abs(diffMonth))}/mes</strong> (${signY}${fmt(Math.abs(diffYear))} en paquete anual total).${viz}` +
                 `<small style="color:var(--text-muted); display:block; margin-top:6px;">Parámetros cargados desde tu configuración tributaria local de Lumen (2026: ${esc(p26.taxRegime || 'ley2277')} vs. 2027: ${esc(p27.taxRegime || 'rescate2027')}). Verifica cambios definitivos en Perfil › Topes y UVT.</small>`,
             intentId: 'H-TAX-COMPARE-26-27',
             actions: [{ cmd: 'openPayrollView', args: [], label: 'Ver Nómina CO', icon: 'briefcase', variant: 'primary' }],

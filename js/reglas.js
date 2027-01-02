@@ -119,7 +119,7 @@
         }
         if (rule.accountId) targetParts.push(rule.accountId);
         if (rule.tag) targetParts.push(`#${rule.tag}`);
-        return `Regla «${rule.pattern}» → ${targetParts.join(' · ')}`;
+        return `Regla "${rule.pattern}" → ${targetParts.join(' · ')}`;
     };
 
     const evaluateRulesForDraft = (input = {}, dataObj = null) => {

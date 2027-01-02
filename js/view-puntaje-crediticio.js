@@ -282,7 +282,7 @@
             <section class="pcs-section-box">
                 <strong class="pcs-box-title">Factores que amplían el rango actual</strong>
                 <div style="display:flex; flex-direction:column; gap:5px; font-size:0.7031rem; color:var(--text-muted); line-height:1.4;">
-                    ${evalObj.missingHints.map(h => `<span>• ${esc(h)}</span>`).join('')}
+                    ${evalObj.missingHints.map(h => `<span>- ${esc(h)}</span>`).join('')}
                 </div>
             </section>
         ` : '';

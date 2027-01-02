@@ -285,7 +285,7 @@
             if (deltas.length > 0 && Math.abs(deltas[0].delta) > 0) {
                 const topD = deltas[0];
                 const dirTxt = topD.delta > 0 ? `+${fmt(topD.delta)}` : `-${fmt(Math.abs(topD.delta))}`;
-                topDriverLine = `<br>• <b>Mayor rubro asociado:</b> <b>${esc(topD.name)}</b> (${dirTxt}, pasando de ${fmt(topD.prev)} a ${fmt(topD.cur)}).`;
+                topDriverLine = `<br>- <b>Mayor rubro asociado:</b> <b>${esc(topD.name)}</b> (${dirTxt}, pasando de ${fmt(topD.prev)} a ${fmt(topD.cur)}).`;
             }
         }
 
@@ -322,9 +322,9 @@
             const noOutTxt = diffNoOutlierPct !== null
                 ? `Al excluir ${outliers.length === 1 ? 'esa compra' : `esas ${outliers.length} compras`}, el gasto queda en <b>${fmt(curSumWithoutOutliers)}</b> (${diffNoOutlierPct > 0 ? '+' : ''}${fmtPct(diffNoOutlierPct)} frente a ${esc(formatMonthShort(prevMonthId))}).`
                 : `Sin esa compra extraordinaria, el gasto del periodo queda en <b>${fmt(curSumWithoutOutliers)}</b>.`;
-            outlierBlock = `<br>• <b>Movimiento atípico detectado (Q3 + 1,5×IQR = ${fmt(statsCur.upperFence)}):</b> ${esc(outLabel)} por <strong style="color:var(--warning);">${fmt(topOut.amount)}</strong>${topOut.dateIso ? ` (${esc(topOut.dateIso)})` : ''}. ${noOutTxt}`;
+            outlierBlock = `<br>- <b>Movimiento atípico detectado (Q3 + 1,5×IQR = ${fmt(statsCur.upperFence)}):</b> ${esc(outLabel)} por <strong style="color:var(--warning);">${fmt(topOut.amount)}</strong>${topOut.dateIso ? ` (${esc(topOut.dateIso)})` : ''}. ${noOutTxt}`;
         } else if (!isFixed && !statsCur.iqrEnabled && statsCur.n > 0) {
-            outlierBlock = `<br>• <b>Atípicos:</b> con solo ${plural(statsCur.n, 'compra', 'compras')} (n &lt; 5) no se aplica regla IQR para evitar falsas alarmas.`;
+            outlierBlock = `<br>- <b>Atípicos:</b> con solo ${plural(statsCur.n, 'compra', 'compras')} (n &lt; 5) no se aplica regla IQR para evitar falsas alarmas.`;
         }
 
         const vizItems = [
@@ -336,7 +336,7 @@
         }
         const vizHtml = renderCompareBarsSvg({ caption: `Comparativo ${subjectLbl}`, items: vizItems });
 
-        const factorsHtml = factors.map((f) => `• ${f}`).join('<br>');
+        const factorsHtml = factors.map((f) => `- ${f}`).join('<br>');
         const methodNote = [
             'Nota epistémica: los factores anteriores son asociaciones estadísticas en tus registros, no causalidad demostrada fuera de Lumen.',
             partialMonthNote
@@ -413,7 +413,7 @@
         else if (deltaLast < 0) series[2].tone = 'positive';
 
         const subjectLbl = catClean || (exclLabels.length > 0 ? `Gastos sin ${exclLabels.join(', ')}` : 'Gastos totales');
-        const vizHtml = renderThreeMonthTrendSvg({ caption: `Evolución 3 meses — ${subjectLbl}`, months: series });
+        const vizHtml = renderThreeMonthTrendSvg({ caption: `Evolución 3 meses - ${subjectLbl}`, months: series });
         const deltaLine = deltaPct !== null
             ? `${deltaLast >= 0 ? '+' : ''}${fmt(deltaLast)} (${deltaPct >= 0 ? '+' : ''}${fmtPct(deltaPct)}) frente a ${esc(series[1].label)}`
             : `sin base previa en ${esc(series[1].label)}`;
@@ -421,8 +421,8 @@
         return {
             title: `Tendencia 3 meses: ${esc(subjectLbl)}`,
             answer: `<span style="color:var(--accent);">${SVG.chart}</span> Resumen trimestral de <b>${esc(subjectLbl)}</b>:<br><br>` +
-                `• <b>Promedio mensual (3m):</b> ${fmt(stats3.mean)} • <b>Mediana:</b> ${fmt(stats3.median)}<br>` +
-                `• <b>Último cambio (${esc(series[2].label)}):</b> ${deltaLine}${vizHtml}`,
+                `- <b>Promedio mensual (3m):</b> ${fmt(stats3.mean)} - <b>Mediana:</b> ${fmt(stats3.median)}<br>` +
+                `- <b>Último cambio (${esc(series[2].label)}):</b> ${deltaLine}${vizHtml}`,
             intentId: 'H-TREND-3M',
             copilotMeta: { family: 'gastos', inheritableEntities: ['categoria'] },
             quickOptions: [catClean ? `¿Por qué cambió ${catClean} este mes?` : '¿Por qué aumentaron mis gastos este mes?'],
@@ -567,7 +567,7 @@
             const sevColor = al.severity >= 3 ? 'var(--negative)' : (al.severity === 2 ? 'var(--warning)' : 'var(--accent)');
             return `<div style="margin-top:${i === 0 ? '2px' : '8px'}; padding-left:8px; border-left:2px solid ${sevColor};">` +
                 `<b>${i + 1}. ${al.what}</b> <small style="color:var(--text-muted);">[Confianza: ${esc(al.confidence)}]</small><br>` +
-                `<small style="color:var(--text-muted);"><b>Cuándo:</b> ${esc(al.when)} • <b>Datos:</b> ${al.dataTxt}</small><br>` +
+                `<small style="color:var(--text-muted);"><b>Cuándo:</b> ${esc(al.when)} - <b>Datos:</b> ${al.dataTxt}</small><br>` +
                 `${esc(al.why)} <i>Sugerencia: ${al.suggestion}</i></div>`;
         }).join('');
 
@@ -679,17 +679,17 @@
             const lowest30 = r2(proj30?.lowestBalance || 0);
 
             const cupoAlert = (buyAmt > 0 && avail !== null && buyAmt > avail)
-                ? `<br>• <strong style="color:var(--negative);">Alerta de cupo:</strong> la compra de ${fmt(buyAmt)} excede tu cupo disponible actual (${fmt(avail)}).`
-                : (avail !== null ? `<br>• <b>Cupo disponible hoy:</b> ${fmt(avail)} (saldo actual ${fmt(bal)} de ${fmt(lim)}).` : '');
+                ? `<br>- <strong style="color:var(--negative);">Alerta de cupo:</strong> la compra de ${fmt(buyAmt)} excede tu cupo disponible actual (${fmt(avail)}).`
+                : (avail !== null ? `<br>- <b>Cupo disponible hoy:</b> ${fmt(avail)} (saldo actual ${fmt(bal)} de ${fmt(lim)}).` : '');
 
             const cashCheck = buyAmt > 0
-                ? `<br>• <b>Respaldo en flujo de caja (30d):</b> tu liquidez mínima proyectada es ${fmt(lowest30)}; ${lowest30 >= buyAmt ? 'cubre la compra a 1 cuota sin comprometer vencimientos.' : 'no cubre el 100% de la compra de contado tras tus compromisos próximos.'}`
-                : `<br>• <b>Liquidez mínima proyectada (30d):</b> ${fmt(lowest30)} (el ${esc(formatIsoShortEs(proj30?.lowestDateStr))}).`;
+                ? `<br>- <b>Respaldo en flujo de caja (30d):</b> tu liquidez mínima proyectada es ${fmt(lowest30)}; ${lowest30 >= buyAmt ? 'cubre la compra a 1 cuota sin comprometer vencimientos.' : 'no cubre el 100% de la compra de contado tras tus compromisos próximos.'}`
+                : `<br>- <b>Liquidez mínima proyectada (30d):</b> ${fmt(lowest30)} (el ${esc(formatIsoShortEs(proj30?.lowestDateStr))}).`;
 
             return {
                 title: `Fecha óptima con ${esc(cleanLbl(targetCard.name))}`,
                 answer: `<span style="color:var(--accent);">${SVG.calendar || SVG.chart}</span> Tu tarjeta <b>${esc(cleanLbl(targetCard.name))}</b> corta el <b>día ${cutDay}</b> y tiene pago el <b>día ${payDay}</b>:<br><br>` +
-                    `• <b>Mejor fecha de ciclo:</b> desde el <b>${esc(formatIsoShortEs(idealIso))}</b> (día ${idealDay}, justo después del corte), para maximizar el plazo de facturación sin intereses a 1 cuota.${cupoAlert}${cashCheck}<br><br>` +
+                    `- <b>Mejor fecha de ciclo:</b> desde el <b>${esc(formatIsoShortEs(idealIso))}</b> (día ${idealDay}, justo después del corte), para maximizar el plazo de facturación sin intereses a 1 cuota.${cupoAlert}${cashCheck}<br><br>` +
                     `<small style="color:var(--text-muted);"><b>Regla de prudencia:</b> una fecha favorable de corte mejora el plazo de facturación, pero no reemplaza tu capacidad económica real ni autoriza descuidar vencimientos próximos.</small>`,
                 intentId: 'H-CAL-BEST-DAY',
                 actions: [{ cmd: 'openCardAdvisorModal', args: [], label: 'Asesor de tarjetas', icon: 'card', variant: 'primary' }],
@@ -714,8 +714,8 @@
             return {
                 title: 'Reserva sugerida para vencimientos',
                 answer: `<span style="color:var(--accent);">${SVG.calendar || SVG.chart}</span> Según tu proyección de caja:<br><br>` +
-                    `• <b>Próximos 7 días:</b> reserva <b>${fmt(total7)}</b> (${plural(up7?.items?.length || 0, 'compromiso', 'compromisos')}).<br>` +
-                    `• <b>Próximos 30 días:</b> salidas programadas/estimadas por <b>${fmt(totalOut30)}</b> frente a liquidez inicial de ${fmt(proj30?.startBalance || 0)} (punto más bajo proyectado: <b>${fmt(proj30?.lowestBalance || 0)}</b> el ${esc(formatIsoShortEs(proj30?.lowestDateStr))}).`,
+                    `- <b>Próximos 7 días:</b> reserva <b>${fmt(total7)}</b> (${plural(up7?.items?.length || 0, 'compromiso', 'compromisos')}).<br>` +
+                    `- <b>Próximos 30 días:</b> salidas programadas/estimadas por <b>${fmt(totalOut30)}</b> frente a liquidez inicial de ${fmt(proj30?.startBalance || 0)} (punto más bajo proyectado: <b>${fmt(proj30?.lowestBalance || 0)}</b> el ${esc(formatIsoShortEs(proj30?.lowestDateStr))}).`,
                 intentId: 'H-CAL-BEST-DAY',
                 actions: [{ cmd: 'openCashProjectionFlow', args: [], label: 'Ver proyección 30d', icon: 'calendar', variant: 'primary' }],
                 provenance: {
@@ -775,9 +775,9 @@
                 return {
                     title: `Mejor ventana para comprar ${fmtPlain(buyAmt)}`,
                     answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>Ventana segura detectada (horizonte 30 días):</b><br><br>` +
-                        `• <b>Fecha sugerida:</b> desde el <b>${esc(formatIsoShortEs(chosen.dateStr))}</b> (saldo proyectado ese día: ${fmt(chosen.endBalance)}).<br>` +
-                        `• <b>Colchón mínimo posterior:</b> incluso cubriendo todos los vencimientos del horizonte, tu saldo no bajaría de <strong style="color:var(--positive);">${fmt(bestViableMargin)}</strong>.<br>` +
-                        `• <b>Pico máximo de caja:</b> ${fmt(peak.endBalance)} el ${esc(formatIsoShortEs(peak.dateStr))}.${viz}` +
+                        `- <b>Fecha sugerida:</b> desde el <b>${esc(formatIsoShortEs(chosen.dateStr))}</b> (saldo proyectado ese día: ${fmt(chosen.endBalance)}).<br>` +
+                        `- <b>Colchón mínimo posterior:</b> incluso cubriendo todos los vencimientos del horizonte, tu saldo no bajaría de <strong style="color:var(--positive);">${fmt(bestViableMargin)}</strong>.<br>` +
+                        `- <b>Pico máximo de caja:</b> ${fmt(peak.endBalance)} el ${esc(formatIsoShortEs(peak.dateStr))}.${viz}` +
                         `<small style="color:var(--text-muted); display:block; margin-top:6px;">Proyección basada en saldo líquido actual (${fmt(proj.startBalance)}), pendientes confirmados y nómina/recurrentes estimados.</small>`,
                     intentId: 'H-CAL-BEST-DAY',
                     actions: [{ cmd: 'openCashProjectionFlow', args: [], label: 'Abrir proyección', icon: 'calendar', variant: 'primary' }],
@@ -797,8 +797,8 @@
             return {
                 title: `Sin ventana segura en 30 días para ${fmtPlain(buyAmt)}`,
                 answer: `<span style="color:var(--negative);">${SVG.warn}</span> En los próximos 30 días <b>no hay una fecha que cubra ${fmt(buyAmt)} de contado sin comprometer tus obligaciones proyectadas</b>:<br><br>` +
-                    `• <b>Saldo inicial hoy:</b> ${fmt(proj.startBalance)} • <b>Pico máximo:</b> ${fmt(peak.endBalance)} (${esc(formatIsoShortEs(peak.dateStr))}).<br>` +
-                    `• <b>Punto más bajo proyectado:</b> ${fmt(trough.endBalance)} (${esc(formatIsoShortEs(trough.dateStr))}); faltarían aprox. <strong style="color:var(--negative);">${fmt(shortfall)}</strong> para sostener el gasto con margen positivo.${viz}`,
+                    `- <b>Saldo inicial hoy:</b> ${fmt(proj.startBalance)} - <b>Pico máximo:</b> ${fmt(peak.endBalance)} (${esc(formatIsoShortEs(peak.dateStr))}).<br>` +
+                    `- <b>Punto más bajo proyectado:</b> ${fmt(trough.endBalance)} (${esc(formatIsoShortEs(trough.dateStr))}); faltarían aprox. <strong style="color:var(--negative);">${fmt(shortfall)}</strong> para sostener el gasto con margen positivo.${viz}`,
                 intentId: 'H-CAL-BEST-DAY',
                 actions: [{ cmd: 'openCashProjectionFlow', args: [], label: 'Revisar calendario', icon: 'calendar', variant: 'primary' }],
                 provenance: {
@@ -826,9 +826,9 @@
         return {
             title: `Mayor liquidez: ${esc(formatIsoShortEs(peak.dateStr))}`,
             answer: `<span style="color:var(--positive);">${SVG.calendar || SVG.chart}</span> Según tu proyección a 30 días:<br><br>` +
-                `• <b>Día de mayor liquidez:</b> <b>${esc(formatIsoShortEs(peak.dateStr))}</b> con <strong style="color:var(--positive);">${fmt(peak.endBalance)}</strong>.<br>` +
-                `• <b>Día más ajustado:</b> <b>${esc(formatIsoShortEs(trough.dateStr))}</b> con <b>${fmt(trough.endBalance)}</b>.<br>` +
-                `• <b>Flujo proyectado 30d:</b> entradas ${fmt(proj.totalIn)} − salidas ${fmt(proj.totalOut)} → cierre estimado ${fmt(proj.endBalance)}.${vizLiq}`,
+                `- <b>Día de mayor liquidez:</b> <b>${esc(formatIsoShortEs(peak.dateStr))}</b> con <strong style="color:var(--positive);">${fmt(peak.endBalance)}</strong>.<br>` +
+                `- <b>Día más ajustado:</b> <b>${esc(formatIsoShortEs(trough.dateStr))}</b> con <b>${fmt(trough.endBalance)}</b>.<br>` +
+                `- <b>Flujo proyectado 30d:</b> entradas ${fmt(proj.totalIn)} − salidas ${fmt(proj.totalOut)} → cierre estimado ${fmt(proj.endBalance)}.${vizLiq}`,
             intentId: 'H-CAL-BEST-DAY',
             actions: [{ cmd: 'openCashProjectionFlow', args: [], label: 'Ver proyección', icon: 'calendar', variant: 'primary' }],
             provenance: {
@@ -917,8 +917,8 @@
         return {
             title: `Pico de gasto: ${esc(dist.topWeek.label)}`,
             answer: `<span style="color:var(--accent);">${SVG.chart}</span> Analizando <b>${plural(dist.totalCount, 'gasto cerrado', 'gastos cerrados')}</b> de los últimos 3 meses (${fmt(dist.totalSum)}):<br><br>` +
-                `• <b>Semana de mayor concentración:</b> <b>${esc(dist.topWeek.label)}</b> acumula <b>${fmt(dist.topWeek.sum)}</b> (<b>${fmtPct(topShare)}</b> del total, ${plural(dist.topWeek.count, 'movimiento', 'movimientos')}).<br>` +
-                `• <b>Efecto post-quincena (días 1-5 y 16-20):</b> concentra el <b>${fmtPct(dist.postQuincenaPct)}</b> de tus salidas (${fmt(dist.postQuincenaSum)}).${viz}`,
+                `- <b>Semana de mayor concentración:</b> <b>${esc(dist.topWeek.label)}</b> acumula <b>${fmt(dist.topWeek.sum)}</b> (<b>${fmtPct(topShare)}</b> del total, ${plural(dist.topWeek.count, 'movimiento', 'movimientos')}).<br>` +
+                `- <b>Efecto post-quincena (días 1-5 y 16-20):</b> concentra el <b>${fmtPct(dist.postQuincenaPct)}</b> de tus salidas (${fmt(dist.postQuincenaSum)}).${viz}`,
             intentId: 'H-CAL-WEEKLY-PATTERN',
             provenance: {
                 epistemicClass: 'Estimación estadística sobre datos reales',
@@ -1032,9 +1032,9 @@
         return {
             title: `Fecha estimada: ${esc(etaLabel)} (${esc(pName)})`,
             answer: `<span style="color:var(--positive);">${SVG.calendar || SVG.chart}</span> Proyección para <b>${esc(pName)}</b>:<br><br>` +
-                `• <b>Avance actual:</b> ${fmt(currentBal)} de ${fmt(goalAmt)} (<b>${fmtPct(progressPct)}</b>) • faltan <b>${fmt(remaining)}</b>.<br>` +
-                `• <b>Ritmo mensual usado:</b> <b>${fmt(monthlyPace)}/mes</b> (${esc(paceSource)}).<br>` +
-                `• <b>Fecha estimada de cumplimiento:</b> <b>${esc(etaLabel)}</b> (en aprox. <b>${plural(monthsNeeded, 'mes', 'meses')}</b>).${viz}` +
+                `- <b>Avance actual:</b> ${fmt(currentBal)} de ${fmt(goalAmt)} (<b>${fmtPct(progressPct)}</b>) | faltan <b>${fmt(remaining)}</b>.<br>` +
+                `- <b>Ritmo mensual usado:</b> <b>${fmt(monthlyPace)}/mes</b> (${esc(paceSource)}).<br>` +
+                `- <b>Fecha estimada de cumplimiento:</b> <b>${esc(etaLabel)}</b> (en aprox. <b>${plural(monthsNeeded, 'mes', 'meses')}</b>).${viz}` +
                 `<small style="color:var(--text-muted); display:block; margin-top:6px;">Proyección lineal sin asumir rendimientos futuros ni aportes extraordinarios.</small>`,
             intentId: 'H-CAL-GOAL-ETA',
             actions: [{ cmd: 'openPocketsFlow', args: [], label: 'Ver bolsillo', icon: 'piggy-bank', variant: 'primary' }],

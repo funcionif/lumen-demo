@@ -1020,7 +1020,7 @@
 
                             <div class="pe-flat-row" data-min-mode="intermediate">
                                 <div>
-                                    <strong>Mostrar \u00abComercio / Lugar\u00bb afuera en (+)</strong>
+                                    <strong>Mostrar "Comercio / Lugar" afuera en (+)</strong>
                                     <small>Apagado por defecto para mantenerlo dentro de Opciones adicionales</small>
                                 </div>
                                 <label class="switch"><input type="checkbox" id="pref-ab-always-merchant"><span class="slider"></span></label>

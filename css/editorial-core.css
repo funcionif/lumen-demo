@@ -2528,6 +2528,9 @@ body.quick-cal-open {
 .tx-confirm-wave.is-closing {
     transition-duration: calc(180ms * var(--lumen-anim-scale, 1)) !important;
 }
+#lumen-calc-backdrop {
+    transition-duration: calc(180ms * var(--lumen-anim-scale, 1)), 0s !important;
+}
 #lumen-calc-sheet {
     transition-duration: calc(210ms * var(--lumen-anim-scale, 1)), calc(160ms * var(--lumen-anim-scale, 1)), 0s !important;
 }

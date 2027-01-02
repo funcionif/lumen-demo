@@ -3885,3 +3885,1196 @@ html.lumen-theme-switching *::after {
         font-size: max(16px, 1rem) !important;
     }
 }
+
+/* === LUMEN FIX: FRANJA DISCRETA PRESUPUESTO EN OMNIMODAL === */
+#transaction-modal #group-budgeted-amount {
+    margin: 0 0 8px 0 !important;
+    padding: 0 !important;
+}
+
+#transaction-modal #group-budgeted-amount.tx-budget-no-limit {
+    display: none !important;
+}
+
+#transaction-modal #tx-budget-info-banner {
+    padding: 6px 11px !important;
+    margin: 0 !important;
+    border-radius: 11px !important;
+    background-color: var(--surface-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+#transaction-modal .tx-budget-strip-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px 10px;
+    flex-wrap: wrap;
+}
+
+#transaction-modal .tx-budget-strip-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7188rem;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+#transaction-modal .tx-budget-strip-ico {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    opacity: 0.85;
+    flex-shrink: 0;
+}
+
+#transaction-modal .tx-budget-strip-lbl {
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+#transaction-modal .tx-budget-strip-val {
+    font-size: 0.75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+#transaction-modal .tx-budget-strip-meta {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0.9;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+/* === END LUMEN FIX: FRANJA DISCRETA PRESUPUESTO EN OMNIMODAL === */
+
+/* === LUMEN GLOBAL VALIDATION POPOVER === */
+#lumen-validation-popover.lumen-val-popover {
+    --lvp-bg: #FFF1F2;
+    --lvp-border: #E11D48;
+    --lvp-ink: #9F1239;
+    --lvp-ico-bg: #E11D48;
+    --lvp-ico-ink: #FFFFFF;
+    --lvp-shadow: 0 12px 28px rgba(225, 29, 72, 0.16), 0 3px 10px rgba(15, 23, 42, 0.08);
+    --lvp-arrow-left: 34px;
+
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 3250;
+    max-width: min(310px, calc(100vw - 24px));
+    padding: 9px 14px 9px 11px;
+    border-radius: 14px;
+    background-color: var(--lvp-bg);
+    border: 1.25px solid var(--lvp-border);
+    box-shadow: var(--lvp-shadow);
+    color: var(--lvp-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, -5px, 0) scale(0.96);
+    transform-origin: var(--lvp-arrow-left) top;
+    transition:
+        opacity calc(150ms * var(--lumen-anim-scale, 1)) ease,
+        transform calc(180ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear calc(160ms * var(--lumen-anim-scale, 1));
+    will-change: transform, opacity;
+}
+
+#lumen-validation-popover.lumen-val-popover[data-placement="top"] {
+    transform: translate3d(0, 5px, 0) scale(0.96);
+    transform-origin: var(--lvp-arrow-left) bottom;
+}
+
+#lumen-validation-popover.lumen-val-popover.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+        opacity calc(150ms * var(--lumen-anim-scale, 1)) ease,
+        transform calc(180ms * var(--lumen-anim-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 0s;
+}
+
+#lumen-validation-popover .lvp-arrow {
+    position: absolute;
+    left: var(--lvp-arrow-left);
+    top: -6px;
+    width: 11px;
+    height: 11px;
+    margin-left: -5.5px;
+    background-color: var(--lvp-bg);
+    border-top: 1.25px solid var(--lvp-border);
+    border-left: 1.25px solid var(--lvp-border);
+    border-radius: 2px 0 0 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+#lumen-validation-popover[data-placement="top"] .lvp-arrow {
+    top: auto;
+    bottom: -6px;
+    border-top: none;
+    border-left: none;
+    border-right: 1.25px solid var(--lvp-border);
+    border-bottom: 1.25px solid var(--lvp-border);
+    border-radius: 0 0 2px 0;
+}
+
+#lumen-validation-popover .lvp-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--lvp-ico-bg);
+    color: var(--lvp-ico-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+#lumen-validation-popover .lvp-text {
+    min-width: 0;
+    word-break: break-word;
+}
+
+/* Realce sutil en el campo o tarjeta invalida */
+.lumen-field-invalid-ring {
+    border-color: #E11D48 !important;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14) !important;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) #lumen-validation-popover.lumen-val-popover {
+        --lvp-bg: #2B0F18;
+        --lvp-border: #FB7185;
+        --lvp-ink: #FFE4E6;
+        --lvp-ico-bg: #F43F5E;
+        --lvp-ico-ink: #FFFFFF;
+        --lvp-shadow: 0 14px 34px rgba(0, 0, 0, 0.58);
+    }
+}
+
+html[data-color-mode="dark"] #lumen-validation-popover.lumen-val-popover,
+html[data-color-mode="black"] #lumen-validation-popover.lumen-val-popover,
+[data-theme="dark"] #lumen-validation-popover.lumen-val-popover,
+[data-theme="amoled"] #lumen-validation-popover.lumen-val-popover {
+    --lvp-bg: #2B0F18;
+    --lvp-border: #FB7185;
+    --lvp-ink: #FFE4E6;
+    --lvp-ico-bg: #F43F5E;
+    --lvp-ico-ink: #FFFFFF;
+    --lvp-shadow: 0 14px 34px rgba(0, 0, 0, 0.58);
+}
+
+html[data-color-mode="black"] #lumen-validation-popover.lumen-val-popover,
+[data-theme="amoled"] #lumen-validation-popover.lumen-val-popover {
+    --lvp-bg: #220A12;
+}
+
+body.no-animations #lumen-validation-popover.lumen-val-popover {
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #lumen-validation-popover.lumen-val-popover {
+        transition: none !important;
+    }
+}
+/* === END LUMEN GLOBAL VALIDATION POPOVER === */
+
+/* === LUMEN OMNI-MODAL LAYOUT CUSTOMIZER === */
+#transaction-modal .tx-cust-hidden {
+    display: none !important;
+}
+
+/* Header del Omni-Modal: titulo a la izquierda, boton personalizar + X alineados a la derecha */
+#transaction-modal .tx-modal-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+}
+
+#transaction-modal .tx-modal-header > #modal-title {
+    margin-right: auto !important;
+    min-width: 0;
+}
+
+#transaction-modal .tx-modal-header > #btn-open-tx-customizer,
+#transaction-modal .tx-modal-header > .btn-close-modal {
+    position: static !important;
+    flex-shrink: 0 !important;
+}
+
+#transaction-modal #btn-open-tx-customizer {
+    position: relative !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#transaction-modal #btn-open-tx-customizer:hover,
+#transaction-modal #btn-open-tx-customizer.is-customized {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--border-color));
+}
+
+/* Punto permanente de .is-customized::after removido para no confundirse con indicador Nuevo */
+
+/* Cuando + Otro esta oculto, el boton Guardar ocupa el 100% limpio */
+#transaction-modal #tx-primary-submit-row:has(#btn-save-and-another.tx-cust-hidden),
+#transaction-modal #tx-primary-submit-row:has(#btn-save-and-another.hidden) {
+    display: flex !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+#transaction-modal #tx-primary-submit-row > button[type="submit"] {
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+/* Evitar borde inferior huerfano en el ultimo elemento visible de Opciones adicionales */
+#transaction-modal .tx-adv-slot > :not(.hidden):not(.tx-cust-hidden):not(:has(~ :not(.hidden):not(.tx-cust-hidden))) {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+}
+
+/* Hoja Nivel 1: Personalizar registro (#tx-layout-customizer-modal) */
+#tx-layout-customizer-modal {
+    align-items: stretch !important;
+    justify-content: center !important;
+    padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 6px) 0 0 0 !important;
+    z-index: 2650 !important;
+}
+
+#tx-layout-customizer-modal > .modal-content.txc-modal-sheet {
+    width: 100% !important;
+    max-width: 540px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 24px 24px 0 0 !important;
+    border-bottom: none !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--modal-bg);
+}
+
+@media (min-width: 640px) {
+    #tx-layout-customizer-modal {
+        padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 10px) 20px 16px 20px !important;
+    }
+
+    #tx-layout-customizer-modal > .modal-content.txc-modal-sheet {
+        border-radius: 24px !important;
+        border-bottom: 1px solid var(--border-color) !important;
+    }
+}
+
+#tx-layout-customizer-modal .txc-header {
+    padding: 16px 18px 12px 18px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+#tx-layout-customizer-modal .txc-title-wrap {
+    min-width: 0;
+}
+
+#tx-layout-customizer-modal .txc-title-wrap h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.015em;
+}
+
+#tx-layout-customizer-modal .txc-title-wrap small {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.7188rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+#tx-layout-customizer-modal .txc-Subbar {
+    padding: 10px 16px 10px 16px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+#tx-layout-customizer-modal .txc-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+}
+
+#tx-layout-customizer-modal .txc-tabs .tx-type-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    padding: 6px 4px !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    min-width: 0 !important;
+}
+
+@media (min-width: 440px) {
+    #tx-layout-customizer-modal .txc-tabs .tx-type-btn {
+        flex-direction: row !important;
+        gap: 6px !important;
+        padding: 7px 8px !important;
+    }
+}
+
+#tx-layout-customizer-modal .txc-tab-badge {
+    font-style: normal;
+    font-size: 0.625rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+    font-variant-numeric: tabular-nums;
+}
+
+#tx-layout-customizer-modal .txc-presets-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+#tx-layout-customizer-modal .txc-preset-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+#tx-layout-customizer-modal .txc-preset-pill:hover,
+#tx-layout-customizer-modal .txc-preset-pill:active {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--border-color));
+    background-color: var(--accent-soft);
+}
+
+#tx-layout-customizer-modal .txc-switches-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 16px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#tx-layout-customizer-modal .txc-fixed-note {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-size: 0.7188rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
+#tx-layout-customizer-modal .txc-fixed-note-ico {
+    display: inline-flex;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+#tx-layout-customizer-modal .txc-sec-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#tx-layout-customizer-modal .txc-sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 3px;
+    flex-wrap: wrap;
+}
+
+#tx-layout-customizer-modal .txc-sec-head > span {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+#tx-layout-customizer-modal .txc-sec-head > small {
+    font-size: 0.6562rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0.85;
+}
+
+#tx-layout-customizer-modal .txc-sec-card {
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+    overflow: hidden;
+}
+
+#tx-layout-customizer-modal .txc-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 13px;
+    margin: 0;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.12s ease;
+}
+
+#tx-layout-customizer-modal .txc-switch-row:last-child {
+    border-bottom: none;
+}
+
+#tx-layout-customizer-modal .txc-switch-row:active {
+    background-color: var(--surface-subtle);
+}
+
+#tx-layout-customizer-modal .txc-row-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#tx-layout-customizer-modal .txc-row-copy strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-main);
+}
+
+#tx-layout-customizer-modal .txc-row-copy small {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--text-muted);
+}
+
+#tx-layout-customizer-modal .txc-switch-ctrl {
+    margin: 0 !important;
+    flex-shrink: 0;
+}
+
+#tx-layout-customizer-modal .txc-footer {
+    padding: 12px 18px calc(14px + var(--safe-bottom)) 18px;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--modal-bg);
+    flex-shrink: 0;
+}
+
+#tx-layout-customizer-modal .txc-done-btn {
+    width: 100%;
+    min-height: 45px;
+    border-radius: 13px;
+    font-weight: 800;
+}
+/* === END LUMEN OMNI-MODAL LAYOUT CUSTOMIZER === */
+
+/* === LUMEN FIX: NOMINA HERO AZUL + OPCIONES CALCULO + NOMINA DARK === */
+/* 1. Opciones de Calculo: apilar titulo y pildora en TODAS las grillas de 2 columnas (incl. GMF Al peso) */
+#profile-calc-options-view {
+    padding-bottom: calc(28px + var(--safe-bottom)) !important;
+}
+
+#profile-calc-options-view :not(.pe-choice-stack) > .pe-choice-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+}
+
+#profile-calc-options-view :not(.pe-choice-stack) > .pe-choice-card .pe-choice-top {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 5px !important;
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+#profile-calc-options-view :not(.pe-choice-stack) > .pe-choice-card .pe-choice-top strong {
+    line-height: 1.22;
+    font-size: 0.8125rem;
+}
+
+#profile-calc-options-view :not(.pe-choice-stack) > .pe-choice-card .pe-choice-top .pe-choice-pill {
+    align-self: flex-start;
+    margin: 0 !important;
+    font-size: 0.625rem;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+
+#profile-calc-options-view #calc-extra-credit-rules-wrap > div > div:first-child {
+    gap: 8px;
+}
+
+#profile-calc-options-view .pe-section-meta {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* 2. Nomina y Prestaciones: tarjeta Hero con degradado sutil y contraste alto en TODOS los temas (incl. Turquesa) */
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)),
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)),
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) {
+    background-color: var(--hero-bg) !important;
+    background-image: var(--hero-surface, linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(4, 9, 20, 0.14) 100%)) !important;
+    color: var(--hero-ink, #FFFFFF) !important;
+    border: 1px solid var(--hero-border) !important;
+    border-left: 1px solid var(--hero-border) !important;
+    border-radius: 22px !important;
+    padding: 18px !important;
+    box-shadow: none !important;
+    --sem-income: var(--hero-ink, #FFFFFF);
+    --sem-income-soft: rgba(4, 18, 30, 0.34);
+    --sem-danger: var(--hero-danger, #FCA5A5);
+    --sem-danger-soft: var(--hero-danger-soft, rgba(252, 165, 165, 0.18));
+    --positive: var(--hero-ink, #FFFFFF);
+    --negative: var(--hero-danger, #FCA5A5);
+}
+
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) *,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) *,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) * {
+    border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Cifras principales */
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) strong,
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) b,
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) #calc-net-salary,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) strong,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) b,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) strong,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) b {
+    color: var(--hero-ink, #FFFFFF) !important;
+    text-shadow: 0 1px 2px rgba(2, 6, 23, 0.14);
+}
+
+/* Etiquetas y subtitulos: nitidos (sin deslavarse sobre fondos turquesa o saturados) */
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) small,
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) [style*="text-muted"],
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) span:has(+ #calc-net-salary),
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) small,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) [style*="text-muted"],
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) small,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) [style*="text-muted"] {
+    color: var(--hero-ink, #FFFFFF) !important;
+    opacity: 0.90 !important;
+    font-weight: 700 !important;
+    text-shadow: 0 1px 2px rgba(2, 6, 23, 0.14);
+}
+
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) #calc-pay-frequency-label {
+    color: var(--hero-ink, #FFFFFF) !important;
+    opacity: 0.95 !important;
+    font-weight: 700 !important;
+}
+
+/* Pildoras, badges y botones sobre Hero de Nomina: velo oscuro translucido + blanco puro (contraste AA/AAA) */
+#profile-salary-view #proj-total-paid-pill,
+#profile-salary-view #btn-copy-liquidation,
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) .widget-badge,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) .widget-badge,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) .widget-badge,
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) button,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) button,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) button {
+    background-color: rgba(4, 18, 30, 0.36) !important;
+    background-image: none !important;
+    border: 1px solid rgba(255, 255, 255, 0.30) !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.30) !important;
+    color: #FFFFFF !important;
+    opacity: 1 !important;
+    border-radius: 999px !important;
+    text-shadow: none !important;
+}
+
+#profile-salary-view #proj-total-paid-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    padding: 4px 11px !important;
+    margin-top: 6px !important;
+    font-size: 0.6875rem !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+
+#profile-salary-view #proj-total-paid-pill *,
+#profile-salary-view #btn-copy-liquidation *,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) .widget-badge *,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) button * {
+    color: #FFFFFF !important;
+    opacity: 1 !important;
+}
+
+#profile-salary-view #salary-tab-monthly > div:first-child:not(:has(.glass-sub-box)) button svg,
+#profile-salary-view #salary-tab-annual > div:first-child:not(:has(.glass-sub-box)) button svg,
+#profile-salary-view #salary-tab-liquidation > div:first-child:not(:has(.glass-sub-box)) button svg {
+    color: #FFFFFF !important;
+    stroke: currentColor !important;
+}
+
+/* 3. Nuevo Ingreso (Claro, Oscuro y AMOLED): Autocompletar Nomina y Registrar Anticipo igual a Guardar Ingreso */
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn,
+#transaction-modal #quick-payroll-shortcut #btn-tx-quick-payroll,
+#transaction-modal #quick-payroll-shortcut #btn-tx-advance-payroll {
+    background-color: #059669 !important;
+    background-image: linear-gradient(160deg, #065F46 0%, #059669 52%, #00C49F 100%) !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+    font-weight: 800 !important;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.20) !important;
+    transition: transform 110ms ease, filter 140ms ease;
+}
+
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn:active,
+#transaction-modal #quick-payroll-shortcut #btn-tx-quick-payroll:active,
+#transaction-modal #quick-payroll-shortcut #btn-tx-advance-payroll:active {
+    transform: scale(0.98);
+    filter: brightness(0.96);
+}
+
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn span,
+#transaction-modal #quick-payroll-shortcut #btn-tx-quick-payroll span,
+#transaction-modal #quick-payroll-shortcut #btn-tx-advance-payroll span {
+    color: #FFFFFF !important;
+}
+
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn svg,
+#transaction-modal #quick-payroll-shortcut #btn-tx-quick-payroll svg,
+#transaction-modal #quick-payroll-shortcut #btn-tx-advance-payroll svg {
+    color: #FFFFFF !important;
+    stroke: currentColor !important;
+}
+
+/* 4. Punto luminoso "Nuevo" limpio sobre #btn-open-tx-customizer + blindaje .tx-cust-hidden */
+#btn-open-tx-customizer.lumen-new-dot-host {
+    overflow: visible !important;
+}
+
+#btn-open-tx-customizer > .lumen-new-dot.is-corner {
+    top: -1px !important;
+    right: -1px !important;
+    border-color: var(--modal-bg, #FFFFFF) !important;
+}
+
+#transaction-modal .tx-cust-hidden {
+    display: none !important;
+}
+/* === END LUMEN FIX: NOMINA HERO AZUL + OPCIONES CALCULO + NOMINA DARK === */
+
+/* === LUMEN FIX: DETALLE CUENTA HEAD + BOTON LUMI EN LINEA === */
+#account-detail-view .detail-acc-head-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 6px 10px !important;
+    margin: 0 !important;
+}
+
+#account-detail-view .detail-acc-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+#account-detail-view #detail-account-name {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+#account-detail-view #lumi-ctx-btn-acc-detail.detail-acc-lumi-pill {
+    order: 2;
+    flex-shrink: 0;
+    margin-left: auto;
+    min-height: 30px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.7188rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+#account-detail-view #detail-account-liquidity-badge:not(.hidden) {
+    order: 3;
+    flex-basis: auto;
+}
+/* === END LUMEN FIX: DETALLE CUENTA HEAD + BOTON LUMI EN LINEA === */
+
+/* === LUMEN FIX: IOS NO-ZOOM + BORDES LIMPIOS EN BOTONES DEGRADADOS === */
+/* 1. Eliminar costura de color invertido en esquinas curvas de botones con degradado en iOS Safari */
+#transaction-modal #transaction-form button[type="submit"],
+#transaction-modal .tx-essential-card #quick-payroll-shortcut .btn,
+#transaction-modal #quick-payroll-shortcut #btn-tx-quick-payroll,
+#transaction-modal #quick-payroll-shortcut #btn-tx-advance-payroll {
+    border: 0 !important;
+    background-origin: border-box !important;
+    background-clip: border-box !important;
+    -webkit-background-clip: border-box !important;
+    background-repeat: no-repeat !important;
+}
+
+.btn-primary,
+.btn-danger,
+.lumen-hero-card,
+.harmony-mini-hero,
+.profile-hero-card {
+    background-origin: border-box;
+    background-clip: border-box;
+    background-repeat: no-repeat;
+}
+
+/* 2. Contencion horizontal estricta y prevencion de zoom por doble toque en #transaction-modal */
+#transaction-modal,
+#transaction-modal > .modal-content.tx-modal-shell,
+#transaction-modal .tx-form-shell {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+#transaction-modal .tx-form-scroll {
+    overflow-x: hidden !important;
+    touch-action: pan-y;
+}
+
+#transaction-modal .tx-essential-card,
+#transaction-modal .tx-essential-card .form-group {
+    min-width: 0;
+    max-width: 100%;
+}
+
+#transaction-modal .tx-essential-card #tx-freq-desc-chips {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+}
+
+#transaction-modal button,
+#transaction-modal .pill-btn,
+#transaction-modal .tx-freq-desc-chip {
+    touch-action: manipulation;
+}
+/* === END LUMEN FIX: IOS NO-ZOOM + BORDES LIMPIOS EN BOTONES DEGRADADOS === */
+
+/* === LUMEN FIX: ESCALA COMPACTA EN COLILLA NOMINA Y LIQUIDACION === */
+/* 0. Aire lateral optimizado en la caja de colilla para dar mas ancho a las 3 columnas */
+html body #transaction-modal #tx-payroll-settlement-box {
+    padding: 10px 10px !important;
+}
+
+/* 1. Selector de periodo (1ra Quincena / Mensual): boton Bento compacto + fallback select */
+html body #transaction-modal #tx-payroll-settlement-box .bento-select-trigger,
+html body #transaction-modal #tx-payroll-settlement-box button[data-target-select="tx-payroll-period-select"],
+html body #transaction-modal #tx-payroll-settlement-box select#tx-payroll-period-select,
+html body #transaction-modal #tx-payroll-settlement-box .tx-payroll-period-sel {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 148px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 3px 10px !important;
+    gap: 5px !important;
+    font-size: 0.7188rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+}
+
+html body #transaction-modal #tx-payroll-settlement-box .bento-select-trigger .bento-trigger-text {
+    font-size: 0.7188rem !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+}
+
+html body #transaction-modal #tx-payroll-settlement-box .bento-select-trigger svg {
+    width: 13px !important;
+    height: 13px !important;
+}
+
+/* 2. Campo Neto laboral antes de libranzas (14 px) */
+html body #transaction-modal #tx-payroll-settlement-box input#tx-payroll-base-net {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 6px 11px !important;
+    font-size: 0.875rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.2px;
+    border-radius: 10px !important;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 3. Tarjetas de libranza: 3 columnas limpias (12.5 px) con ambos decimales visibles */
+html body #transaction-modal #tx-payroll-settlement-box #tx-payroll-items-list > *,
+html body #transaction-modal #tx-payroll-settlement-box .tx-payroll-lib-card {
+    padding: 8px 9px !important;
+    gap: 6px !important;
+}
+
+html body #transaction-modal #tx-payroll-settlement-box #tx-payroll-items-list .tx-settle-grid,
+html body #transaction-modal #tx-payroll-settlement-box #tx-payroll-items-list [style*="grid-template-columns"] {
+    gap: 5px !important;
+}
+
+html body #transaction-modal #tx-payroll-settlement-box #tx-payroll-items-list input:not([type="checkbox"]):not([type="hidden"]),
+html body #transaction-modal #tx-payroll-settlement-box .tx-payroll-lib-card input:not([type="checkbox"]):not([type="hidden"]) {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 4px 5px !important;
+    font-size: 0.7812rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.35px !important;
+    line-height: 1.2 !important;
+    border-radius: 9px !important;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (max-width: 360px) {
+    html body #transaction-modal #tx-payroll-settlement-box #tx-payroll-items-list input:not([type="checkbox"]):not([type="hidden"]),
+    html body #transaction-modal #tx-payroll-settlement-box .tx-payroll-lib-card input:not([type="checkbox"]):not([type="hidden"]) {
+        font-size: 0.7188rem !important;
+    }
+}
+
+/* 4. Misma escala proporcional para rubros numericos en Aplicacion del abono (Transferencias) */
+html body #transaction-modal #transfer-debt-allocation-box .tx-settle-grid input.money-input,
+html body #transaction-modal #transfer-debt-allocation-box .tx-settle-grid input[type="text"] {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 5px 9px !important;
+    font-size: 0.8125rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.2px !important;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+/* === END LUMEN FIX: ESCALA COMPACTA EN COLILLA NOMINA Y LIQUIDACION === */
+
+/* === LUMEN FIX: ANCLAJE DEL PUNTO NUEVO EN PERSONALIZAR REGISTRO === */
+#transaction-modal .tx-modal-header #btn-open-tx-customizer,
+#transaction-modal #btn-open-tx-customizer,
+#btn-open-tx-customizer.lumen-new-dot-host {
+    position: relative !important;
+    overflow: visible !important;
+}
+
+#transaction-modal #btn-open-tx-customizer > .lumen-new-dot.is-corner {
+    position: absolute !important;
+    top: -1px !important;
+    right: -1px !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: 8px !important;
+    height: 8px !important;
+    min-width: 8px !important;
+    max-width: 8px !important;
+    border: 1.5px solid var(--modal-bg, #FFFFFF) !important;
+    box-sizing: content-box !important;
+}
+/* === END LUMEN FIX: ANCLAJE DEL PUNTO NUEVO EN PERSONALIZAR REGISTRO === */
+
+/* === LUMEN FIX: ACORDEON DESPLEGABLE DE CATEGORIAS EN BENTO PICKER === */
+#bento-picker-list:has(.bento-cat-accordion),
+#bento-picker-list:has(.bento-cat-single-wrap) {
+    gap: 8px;
+}
+
+.bento-picker-group-wrap,
+.bento-cat-accordion,
+.bento-cat-single-wrap {
+    flex-shrink: 0;
+}
+
+.bento-cat-accordion,
+.bento-cat-single-wrap {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 15px;
+    overflow: hidden;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.bento-cat-accordion[open],
+.bento-cat-accordion.has-selected {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border-color));
+}
+
+.bento-cat-acc-head {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 13px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+.bento-cat-acc-head::-webkit-details-marker {
+    display: none;
+}
+
+.bento-cat-acc-head:active {
+    background-color: var(--hover-bg);
+}
+
+.bento-cat-acc-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.bento-cat-acc-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background-color: var(--entity-soft, var(--accent-soft));
+    color: var(--entity-fg, var(--accent));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.bento-cat-acc-ico.is-grp-liquid {
+    background-color: var(--sem-income-soft);
+    color: var(--sem-income);
+}
+
+.bento-cat-acc-ico.is-grp-pocket {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.bento-cat-acc-ico.is-grp-card {
+    background-color: rgba(37, 99, 235, 0.12);
+    color: #2563EB;
+}
+
+.bento-cat-acc-ico.is-grp-debt {
+    background-color: var(--sem-danger-soft);
+    color: var(--sem-danger);
+}
+
+.bento-cat-acc-ico.is-grp-cxc {
+    background-color: var(--sem-alert-soft);
+    color: var(--sem-alert);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) .bento-cat-acc-ico.is-grp-card {
+        background-color: rgba(96, 165, 250, 0.16);
+        color: #60A5FA;
+    }
+}
+
+html[data-color-mode="dark"] .bento-cat-acc-ico.is-grp-card,
+html[data-color-mode="black"] .bento-cat-acc-ico.is-grp-card,
+[data-theme="dark"] .bento-cat-acc-ico.is-grp-card,
+[data-theme="amoled"] .bento-cat-acc-ico.is-grp-card {
+    background-color: rgba(96, 165, 250, 0.16);
+    color: #60A5FA;
+}
+
+.bento-cat-acc-title {
+    font-size: 0.8438rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.25;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bento-cat-acc-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.bento-cat-acc-count {
+    font-size: 0.6562rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-color);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.bento-cat-accordion.has-selected .bento-cat-acc-count {
+    color: var(--accent-text, var(--accent));
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+}
+
+.bento-cat-acc-chev {
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: transform 170ms ease, color 150ms ease;
+}
+
+.bento-cat-accordion[open] > .bento-cat-acc-head .bento-cat-acc-chev {
+    transform: rotate(180deg);
+    color: var(--accent);
+}
+
+.bento-cat-acc-body {
+    border-top: 1px solid var(--border-color);
+    background-color: var(--surface-card);
+}
+
+.bento-cat-sub-opt {
+    padding: 10px 14px 10px 16px !important;
+}
+
+.bento-cat-sub-opt .bento-picker-opt-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.bento-cat-single-btn {
+    padding: 10px 13px !important;
+    border-bottom: none !important;
+}
+
+body.no-animations .bento-cat-acc-chev {
+    transition: none !important;
+}
+/* === END LUMEN FIX: ACORDEON DESPLEGABLE DE CATEGORIAS EN BENTO PICKER === */
+
+/* === LUMEN FIX: ALTURA ESTANDAR NIVEL 1 EN SELECTOR BENTO === */
+#bento-picker-modal#bento-picker-modal#bento-picker-modal#bento-picker-modal.modal {
+    position: fixed !important;
+    inset: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    box-sizing: border-box !important;
+    padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 68px) 0 0 0 !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    z-index: 2910 !important;
+}
+
+#bento-picker-modal#bento-picker-modal#bento-picker-modal#bento-picker-modal.modal > .bento-picker-sheet {
+    width: 100% !important;
+    max-width: 540px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 1px solid var(--border-color) !important;
+    border-bottom: none !important;
+    border-radius: 24px 24px 0 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    box-shadow: 0 -10px 28px rgba(11, 15, 25, 0.14) !important;
+}
+
+#bento-picker-modal .bento-picker-handle {
+    display: none !important;
+}
+
+#bento-picker-modal .bento-picker-header {
+    padding: 15px 18px 12px 18px !important;
+    flex-shrink: 0 !important;
+}
+
+#bento-picker-modal #bento-picker-search-wrap {
+    flex-shrink: 0 !important;
+}
+
+#bento-picker-modal #bento-picker-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+#bento-picker-modal #bento-picker-footer {
+    flex-shrink: 0 !important;
+}
+
+@media (min-width: 640px) {
+    #bento-picker-modal#bento-picker-modal#bento-picker-modal#bento-picker-modal.modal {
+        padding: calc(var(--lumen-top-bar-h, calc(var(--header-h) + var(--safe-top))) + 72px) 20px 16px 20px !important;
+    }
+
+    #bento-picker-modal#bento-picker-modal#bento-picker-modal#bento-picker-modal.modal > .bento-picker-sheet {
+        border-radius: 24px !important;
+        border-bottom: 1px solid var(--border-color) !important;
+    }
+}
+/* === END LUMEN FIX: ALTURA ESTANDAR NIVEL 1 EN SELECTOR BENTO === */

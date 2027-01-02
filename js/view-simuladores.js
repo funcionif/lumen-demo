@@ -464,12 +464,12 @@ const _renderRescueInsightsCardHtml = (sim) => {
     if (Math.abs(ins.dailySafeRelief) >= 100) {
         const sign = ins.dailySafeRelief > 0 ? '+' : '-';
         const tone = ins.dailySafeRelief > 0 ? 'var(--sem-income, var(--positive))' : 'var(--sem-danger, var(--negative))';
-        lines.push(`<div>• <b>Impacto en tu Libre Seguro Diario:</b> <b class="privacy-sensitive" style="color:${tone};">${sign}${formatMoney(Math.abs(ins.dailySafeRelief))}/día</b> en tu flujo proyectado.</div>`);
+        lines.push(`<div>- <b>Impacto en tu Libre Seguro Diario:</b> <b class="privacy-sensitive" style="color:${tone};">${sign}${formatMoney(Math.abs(ins.dailySafeRelief))}/día</b> en tu flujo proyectado.</div>`);
     }
 
     if (ins.extraCostTotal > 100) {
         if (ins.breakEvenEA !== null) {
-            lines.push(`<div>• <b>Tasa de empate para negociar:</b> a ${sim.newMonths} meses necesitarías una tasa máxima de <b>${String(ins.breakEvenEA).replace('.', ',')}% E.A.</b> para no pagar intereses adicionales frente a tu situación actual.</div>`);
+            lines.push(`<div>- <b>Tasa de empate para negociar:</b> a ${sim.newMonths} meses necesitarías una tasa máxima de <b>${String(ins.breakEvenEA).replace('.', ',')}% E.A.</b> para no pagar intereses adicionales frente a tu situación actual.</div>`);
         }
         if (ins.extraMonthlyToBreakEven > 0) {
             const lumpTxt = ins.lumpSumToBreakEven > 0
@@ -478,7 +478,7 @@ const _renderRescueInsightsCardHtml = (sim) => {
             const lawScope = ins.eligibleUnder880 === false
                 ? 'Nota: este capital supera 880 SMMLV; valida en tu contrato si existen condiciones de prepago.'
                 : 'Referencia Ley 1555 de 2012 (créditos de consumo en pesos ≤ 880 SMMLV en entidades vigiladas SFC permiten abonos extraordinarios sin penalidad; verifica tu contrato).';
-            lines.push(`<div>• <b>Ruta de prepago para anular sobrecosto:</b> abonando <b class="privacy-sensitive">${formatMoney(ins.extraMonthlyToBreakEven)}/mes</b> extra a capital${lumpTxt} neutralizas los ${formatCompact(ins.extraCostTotal)} adicionales${ins.monthsSavedWithExtra > 0 ? ` y acortas ${ins.monthsSavedWithExtra} mes(es)` : ''}.<br><span style="font-size:0.625rem; color:var(--text-muted);">${lawScope}</span></div>`);
+            lines.push(`<div>- <b>Ruta de prepago para anular sobrecosto:</b> abonando <b class="privacy-sensitive">${formatMoney(ins.extraMonthlyToBreakEven)}/mes</b> extra a capital${lumpTxt} neutralizas los ${formatCompact(ins.extraCostTotal)} adicionales${ins.monthsSavedWithExtra > 0 ? ` y acortas ${ins.monthsSavedWithExtra} mes(es)` : ''}.<br><span style="font-size:0.625rem; color:var(--text-muted);">${lawScope}</span></div>`);
         }
     }
 
@@ -559,8 +559,8 @@ window.openPortfolioBuyoutModal = (presetConfig = null) => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                            <span>• Usa <b style="color:var(--text-main);">Compra de Cartera</b> cuando <b style="color:var(--text-main);">otro banco u otra tarjeta</b> recoge una o varias deudas tuyas con tasa preferencial.</span>
-                            <span>• Si vas a rediferir compras o renegociar plazo <b style="color:var(--text-main);">dentro de la misma tarjeta o crédito</b>, toca <button type="button" id="btn-pbo-switch-to-refi" class="rst-inline-link">Refinanciación y Rediferido ›</button></span>
+                            <span>- Usa <b style="color:var(--text-main);">Compra de Cartera</b> cuando <b style="color:var(--text-main);">otro banco u otra tarjeta</b> recoge una o varias deudas tuyas con tasa preferencial.</span>
+                            <span>- Si vas a rediferir compras o renegociar plazo <b style="color:var(--text-main);">dentro de la misma tarjeta o crédito</b>, toca <button type="button" id="btn-pbo-switch-to-refi" class="rst-inline-link">Refinanciación y Rediferido ›</button></span>
                         </div>
                     </details>
 
@@ -1062,7 +1062,7 @@ window.openPortfolioBuyoutModal = (presetConfig = null) => {
 
             ${extraWarnings.length > 0 ? `
                 <div class="rst-alert-box is-info">
-                    ${extraWarnings.map(w => `<div style="font-size:0.7031rem; line-height:1.4;">• ${w}</div>`).join('')}
+                    ${extraWarnings.map(w => `<div style="font-size:0.7031rem; line-height:1.4;">- ${w}</div>`).join('')}
                 </div>
             ` : ''}
 
@@ -1168,9 +1168,9 @@ window.openPortfolioBuyoutModal = (presetConfig = null) => {
             const originNames = sim.chosen.map(c => esc(c.name)).join(', ');
             const confirmMsg = `
                 Se recogerán <b>${formatMoney(sim.absorbedBalance)}</b> de <b>${originNames}</b> hacia <b>${esc(destTargetLabel)}</b> (${sim.newMonths} cuotas al ${String(rate).replace('.', ',')}% ${rateType === 'annual' ? 'E.A.' : 'M.V.'}).<br><br>
-                • Tus compras e historial pasado se conservan intactos.<br>
-                • No duplica gastos en Presupuesto ni topes del Radar DIAN.<br>
-                • Puedes deshacer toda la operación desde la Papelera si lo necesitas.
+                - Tus compras e historial pasado se conservan intactos.<br>
+                - No duplica gastos en Presupuesto ni topes del Radar DIAN.<br>
+                - Puedes deshacer toda la operación desde la Papelera si lo necesitas.
             `;
 
             if (typeof window.openBentoConfirmModal === 'function') {
@@ -1332,8 +1332,8 @@ window.openDebtRefinanceModal = (presetAccountId = null) => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                            <span>• Usa este asesor cuando renegocias <b style="color:var(--text-main);">una misma tarjeta, cupo rotativo o préstamo</b> (todas sus compras internas o solo algunas) sin borrar compras pasadas ni crear cuentas puente.</span>
-                            <span>• Si vas a <b style="color:var(--text-main);">unificar varias obligaciones distintas</b> o trasladar la deuda a otro banco/tarjeta, abre <button type="button" id="btn-drf-switch-to-buyout" class="rst-inline-link">Compra de Cartera ›</button></span>
+                            <span>- Usa este asesor cuando renegocias <b style="color:var(--text-main);">una misma tarjeta, cupo rotativo o préstamo</b> (todas sus compras internas o solo algunas) sin borrar compras pasadas ni crear cuentas puente.</span>
+                            <span>- Si vas a <b style="color:var(--text-main);">unificar varias obligaciones distintas</b> o trasladar la deuda a otro banco/tarjeta, abre <button type="button" id="btn-drf-switch-to-buyout" class="rst-inline-link">Compra de Cartera ›</button></span>
                         </div>
                     </details>
 
@@ -1798,7 +1798,7 @@ window.openDebtRefinanceModal = (presetAccountId = null) => {
 
             ${alerts.length > 0 ? `
                 <div class="rst-alert-box is-info">
-                    ${alerts.map(a => `<div style="font-size:0.7031rem; line-height:1.4;">• ${a}</div>`).join('')}
+                    ${alerts.map(a => `<div style="font-size:0.7031rem; line-height:1.4;">- ${a}</div>`).join('')}
                 </div>
             ` : ''}
 
@@ -1862,17 +1862,17 @@ window.openDebtRefinanceModal = (presetAccountId = null) => {
             };
 
             const deltaLine = Math.abs(sim.principalDelta) > 0.01
-                ? `• Ajuste contable de capital incluido: <b>${sim.principalDelta > 0 ? '+' : '-'}${formatMoney(Math.abs(sim.principalDelta))}</b>.<br>`
+                ? `- Ajuste contable de capital incluido: <b>${sim.principalDelta > 0 ? '+' : '-'}${formatMoney(Math.abs(sim.principalDelta))}</b>.<br>`
                 : '';
             const actLine = sim.activationPayment > 0
-                ? `• Se registrará el pago de activación hoy por <b>${formatMoney(sim.activationPayment)}</b>.<br>`
+                ? `- Se registrará el pago de activación hoy por <b>${formatMoney(sim.activationPayment)}</b>.<br>`
                 : '';
 
             const confirmMsg = `
                 Se aplicará el acuerdo por <b>${formatMoney(sim.financedPrincipal)}</b> a <b>${sim.newMonths} cuotas</b> (${String(rate).replace('.', ',')}% ${rateType === 'annual' ? 'E.A.' : 'M.V.'}) en <b>${esc(targetNameLabel)}</b>.<br><br>
-                ${actLine}${deltaLine}• Tus compras e historial anterior permanecen intactos (cero cuentas puente).<br>
-                • No infla tu Presupuesto del mes ni duplica consumos en el Radar DIAN.<br>
-                • Reversión completa en 1 toque desde la Papelera si necesitas deshacerlo.
+                ${actLine}${deltaLine}- Tus compras e historial anterior permanecen intactos (cero cuentas puente).<br>
+                - No infla tu Presupuesto del mes ni duplica consumos en el Radar DIAN.<br>
+                - Reversión completa en 1 toque desde la Papelera si necesitas deshacerlo.
             `;
 
             if (typeof window.openBentoConfirmModal === 'function') {
@@ -2605,7 +2605,7 @@ document.getElementById('btn-generate-pdf-report')?.addEventListener('click', ()
     });
 
     const cxcBalanceRowHtml = snap.cxcTotal > 0
-        ? `<tr><td style="padding-left:18px; color:#555;">• Incluye A Favor (Por Cobrar):</td><td class="print-text-right">${formatMoney(snap.cxcTotal)}</td></tr>`
+        ? `<tr><td style="padding-left:18px; color:#555;">- Incluye A Favor (Por Cobrar):</td><td class="print-text-right">${formatMoney(snap.cxcTotal)}</td></tr>`
         : '';
 
     rc.innerHTML = `<style>${basePrintStyles}</style>
@@ -2691,7 +2691,7 @@ window.printReceivablesPdf = (selectedIds = null) => {
                     <strong style="font-family:'Montserrat',sans-serif; font-size:23pt; font-weight:800; letter-spacing:-0.9px; color:#0B0F19; line-height:1;">Lumen</strong>
                 </div>
                 <div style="font-family:'Montserrat',sans-serif; font-size:9.5pt; font-weight:800; letter-spacing:0.4px; color:#0f172a; text-transform:uppercase;">
-                    ${docTitle} <small style="font-size:8.5pt; font-weight:600; color:#64748b; text-transform:none; letter-spacing:0;">• por Función IF</small>
+                    ${docTitle} <small style="font-size:8.5pt; font-weight:600; color:#64748b; text-transform:none; letter-spacing:0;">- por Función IF</small>
                 </div>
             </div>
             <div class="print-meta">
@@ -2713,7 +2713,7 @@ window.printReceivablesPdf = (selectedIds = null) => {
         if (cxcMeta?.originSubtitle) metaLineParts.push(esc(cxcMeta.originSubtitle));
         if (cxcMeta?.dueInfo?.hasDueDate) metaLineParts.push(esc(cxcMeta.dueInfo.label));
         const metaLineHtml = metaLineParts.length > 0
-            ? `<p style="margin:-4px 0 8px 0; font-size:9pt; color:#555;">${metaLineParts.join(' • ')}</p>`
+            ? `<p style="margin:-4px 0 8px 0; font-size:9pt; color:#555;">${metaLineParts.join(' - ')}</p>`
             : '';
 
         let txHtml = '';
@@ -2731,8 +2731,8 @@ window.printReceivablesPdf = (selectedIds = null) => {
                 if (typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
                     const srcLiab = getAccountObj(t.linkedLiabilityId || t.account);
                     const instCnt = Math.max(1, parseInt(t.installments, 10) || 1);
-                    const qTag = instCnt > 1 ? ` • ${t.paidInstallments || 0}/${instCnt}c` : ' • 1c';
-                    const wTag = t.cxcWaiveInterest ? ' • Solo capital' : '';
+                    const qTag = instCnt > 1 ? ` - ${t.paidInstallments || 0}/${instCnt}c` : ' - 1c';
+                    const wTag = t.cxcWaiveInterest ? ' - Solo capital' : '';
                     concept = `Cupo / Crédito: ${esc(stripLeadingEmoji(srcLiab.name))}${qTag}${wTag}`;
                 } else if (typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) {
                     concept = `Venta / Servicio (${esc(cleanCatName(t.category || 'Otros Ingresos'))})`;
@@ -2835,7 +2835,7 @@ window.openReceivablesPdfPickerModal = () => {
                     <div style="min-width:0; flex:1;">
                         <strong style="display:block; font-size:0.8438rem; font-weight:800; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cleanDebtor}</strong>
                         <small style="display:block; font-size:0.6875rem; color:var(--text-muted); font-weight:600; margin-top:1px;">
-                            <span class="positive privacy-sensitive" style="font-weight:800;">${formatMoney(bal)}</span> • ${txCount} mov${txCount === 1 ? '' : 's'}.
+                            <span class="positive privacy-sensitive" style="font-weight:800;">${formatMoney(bal)}</span> - ${txCount} mov${txCount === 1 ? '' : 's'}.
                         </small>
                     </div>
                 </label>
@@ -2898,7 +2898,7 @@ window.openReceivablesPdfPickerModal = () => {
         if (toggleAllBtn) toggleAllBtn.textContent = allChecked ? 'Desmarcar' : 'Marcar todas';
         if (summaryEl) {
             summaryEl.innerHTML = count > 0
-                ? `${count} seleccionado${count === 1 ? '' : 's'} • <b class="positive privacy-sensitive">${formatMoney(sumBal)}</b>`
+                ? `${count} seleccionado${count === 1 ? '' : 's'} - <b class="positive privacy-sensitive">${formatMoney(sumBal)}</b>`
                 : 'Marca uno o varios deudores';
         }
         if (confirmBtn) {
@@ -2976,7 +2976,7 @@ document.getElementById('btn-print-liquidation-report')?.addEventListener('click
                 </div>
                 <div>
                     <h1>ANÁLISIS LABORAL Y LIQUIDACIÓN</h1>
-                    <span>Función IF • Lumen</span>
+                    <span>Función IF | Lumen</span>
                 </div>
             </div>
             <div class="print-meta">
@@ -3077,7 +3077,7 @@ window.generateExecutivePdfReport = () => {
                     : (t.isCxcWriteOff
                         ? 'Condonación / Incobrable'
                         : (isRealizedCollection
-                            ? `Cobro • ${cleanCatName(t.realizedCategory || 'Ingreso')}`
+                            ? `Cobro | ${cleanCatName(t.realizedCategory || 'Ingreso')}`
                             : (t.type === 'transfer' ? 'Transferencia' : cleanCatName(t.category || 'General'))))
             );
             const accStr = t.type === 'transfer'
@@ -3329,7 +3329,7 @@ const renderCashProjectionView = () => {
                 const detailId = `cash-proj-det-${idx}`;
                 const detailsRows = day.items.map(i => `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">• ${escProj(i.label)}</span>
+                        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">- ${escProj(i.label)}</span>
                         <b class="${i.type === 'income' ? 'positive' : 'negative'} privacy-sensitive" style="flex-shrink:0;">${i.type === 'income' ? '+' : '−'}${fmtValHtml(i.amount)}</b>
                     </div>
                 `).join('');
@@ -3709,9 +3709,9 @@ const renderCardAdvisorResults = () => {
                     const utilVal = Math.min(999, Math.max(0, round2(c.newUtilPct || 0)));
                     const utilCls = utilVal >= 85 ? 'is-danger' : (utilVal >= 70 ? 'is-warn' : (utilVal <= 30 ? 'is-good' : 'is-neutral'));
                     const utilLbl = utilVal >= 85
-                        ? `Uso crítico de cupo (${String(utilVal).replace('.', ',')}% — puede presionar tu perfil crediticio)`
+                        ? `Uso crítico de cupo (${String(utilVal).replace('.', ',')}% - puede presionar tu perfil crediticio)`
                         : (utilVal >= 70
-                            ? `Uso alto de cupo (${String(utilVal).replace('.', ',')}% — por encima del 70%)`
+                            ? `Uso alto de cupo (${String(utilVal).replace('.', ',')}% - por encima del 70%)`
                             : (utilVal <= 30
                                 ? `Uso saludable de cupo (${String(utilVal).replace('.', '%').replace('%', ',')}%)`
                                 : `Uso proyectado del cupo: ${String(utilVal).replace('.', ',')}%`));
@@ -4131,9 +4131,9 @@ window.openCreditSimulatorModal = () => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); display:flex; flex-direction:column; gap:8px; font-size:0.7188rem; color:var(--text-muted); line-height:1.45;">
-                            <span>• <strong style="color:var(--text-main);">Simular monto:</strong> ingresa el capital, plazo y tasa reales que estás cotizando para conocer tu cuota fija y tabla de amortización.</span>
-                            <span>• <strong style="color:var(--text-main);">Calcular cupo máximo:</strong> ingresa el plazo y la tasa que te ofrece el banco para saber cuánto capital máximo puedes asumir sin superar tu capacidad saludable.</span>
-                            <span>• <strong style="color:var(--text-main);">Conversión Colombia:</strong> si ingresas tasa Efectiva Anual (% E.A.), se convierte automáticamente a tasa mensual (% M.V.).</span>
+                            <span>- <strong style="color:var(--text-main);">Simular monto:</strong> ingresa el capital, plazo y tasa reales que estás cotizando para conocer tu cuota fija y tabla de amortización.</span>
+                            <span>- <strong style="color:var(--text-main);">Calcular cupo máximo:</strong> ingresa el plazo y la tasa que te ofrece el banco para saber cuánto capital máximo puedes asumir sin superar tu capacidad saludable.</span>
+                            <span>- <strong style="color:var(--text-main);">Conversión Colombia:</strong> si ingresas tasa Efectiva Anual (% E.A.), se convierte automáticamente a tasa mensual (% M.V.).</span>
                         </div>
                     </details>
 
@@ -4289,8 +4289,8 @@ window.openCreditCompareModal = () => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:7px;">
-                            <span>• A veces un banco ofrece una tasa más baja pero cobra un <b style="color:var(--text-main);">seguro costoso</b> o un <b style="color:var(--text-main);">estudio inicial</b> que encarece el préstamo.</span>
-                            <span>• Aquí sumamos <b style="color:var(--text-main);">capital + intereses + seguros + comisiones</b> para revelarte el costo real de cada oferta.</span>
+                            <span>- A veces un banco ofrece una tasa más baja pero cobra un <b style="color:var(--text-main);">seguro costoso</b> o un <b style="color:var(--text-main);">estudio inicial</b> que encarece el préstamo.</span>
+                            <span>- Aquí sumamos <b style="color:var(--text-main);">capital + intereses + seguros + comisiones</b> para revelarte el costo real de cada oferta.</span>
                         </div>
                     </details>
 

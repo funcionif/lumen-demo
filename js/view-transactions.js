@@ -94,59 +94,311 @@
         return true;
     };
 
-    const syncOmniModalModeMarkers = () => {
-        const setMin = (el, minMode) => {
-            if (el && el.getAttribute('data-min-mode') !== minMode) {
-                el.setAttribute('data-min-mode', minMode);
-            }
-        };
+    // --- CATALOGO DE PERSONALIZACION DEL OMNI-MODAL POR PESTANA ---
+    const TX_CUSTOMIZER_CATALOG = Object.freeze([
+        // Vista principal
+        { key: 'templates',        section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'intermediate', label: 'Plantillas r\u00E1pidas',             desc: 'Bot\u00F3n + Guardar plantilla y atajos frecuentes' },
+        { key: 'smsImporter',      section: 'main',     tabs: ['expense', 'income'],             defaultMinMode: 'expert',       label: 'Pegar SMS bancario',                  desc: 'Autocompletar leyendo el mensaje del banco' },
+        { key: 'multicurrency',    section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'expert',       label: 'Multimoneda (COP / USD / EUR)',       desc: 'Selector de divisa y tasa de cambio' },
+        { key: 'budgetStrip',      section: 'main',     tabs: ['expense', 'income'],             defaultMinMode: 'essential',    label: 'Presupuesto disponible',              desc: 'Franja discreta de tope y gastado bajo el monto' },
+        { key: 'descChips',        section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'essential',    label: 'Sugerencias en descripci\u00F3n',     desc: 'Chips r\u00E1pidos con tus conceptos frecuentes' },
+        { key: 'receipt',          section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'essential',    label: 'Comprobante fotogr\u00E1fico (Recibo)', desc: 'Bot\u00F3n junto a la fecha para adjuntar foto o factura' },
+        { key: 'postingDate',      section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'intermediate', label: 'Fecha contable / extracto',           desc: 'Ajustar fecha bancaria dentro de Cambiar fecha' },
+        { key: 'pendingToggle',    section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'intermediate', label: 'Programar como pendiente',            desc: 'Switch en Cambiar fecha para no afectar saldo hoy' },
+        { key: 'ccInstallments',   section: 'main',     tabs: ['expense', 'transfer'],           defaultMinMode: 'intermediate', label: 'Cuotas e intereses',                  desc: 'Diferido al usar tarjeta de cr\u00E9dito o cupo rotativo' },
+        { key: 'debtAllocation',   section: 'main',     tabs: ['transfer'],                      defaultMinMode: 'essential',    label: 'Aplicaci\u00F3n del abono a deuda',   desc: 'Distribuir capital, intereses o cuotas al pagar cr\u00E9ditos' },
+        { key: 'payrollShortcuts', section: 'main',     tabs: ['income'],                        defaultMinMode: 'expert',       label: 'Atajos y colilla de n\u00F3mina',     desc: 'Autocompletar salario, anticipos y deducciones' },
+        { key: 'expenseSurcharge', section: 'main',     tabs: ['expense'],                       defaultMinMode: 'expert',       label: 'Separar mora, recargo o comisi\u00F3n', desc: 'Registrar cargo financiero aparte del gasto base' },
+        { key: 'budgetVariance',   section: 'main',     tabs: ['expense', 'income'],             defaultMinMode: 'essential',    label: 'Diferencia y variaci\u00F3n (%)',     desc: 'Barra comparativa frente al presupuesto del mes' },
+        { key: 'gmfImpact',        section: 'main',     tabs: ['expense', 'transfer'],           defaultMinMode: 'expert',       label: 'Impacto 4\u00D71000 (GMF)',           desc: 'C\u00E1lculo y control en vivo del impuesto bancario' },
+        { key: 'lumiTips',         section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'intermediate', label: 'Consejos en vivo de Lumi',            desc: 'Avisos contextuales de quincena, corte y saldo' },
+        { key: 'saveAndAnother',   section: 'main',     tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'essential',    label: 'Bot\u00F3n "+ Otro"',       desc: 'Guardar y registrar otro movimiento seguido' },
 
-        // Nivel Intermedio
-        setMin(document.getElementById('tx-templates-strip'), 'intermediate');
-        setMin(document.getElementById('tx-pending-toggle-row'), 'intermediate');
-        setMin(document.getElementById('tx-advanced-disclosure'), 'intermediate');
-        setMin(document.getElementById('lumi-quincena-tip-tx'), 'intermediate');
-        document.getElementById('transfer-debt-allocation-box')?.removeAttribute('data-min-mode');
+        // Dentro de Opciones adicionales
+        { key: 'merchant',         section: 'advanced', tabs: ['expense', 'income'],             defaultMinMode: 'intermediate', label: 'Comercio / Lugar',                    desc: 'Establecimiento, tienda o entidad del movimiento', shortTag: 'Comercio' },
+        { key: 'tags',             section: 'advanced', tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'expert',       label: 'Etiquetas (#tags)',                   desc: 'Agrupar y filtrar movimientos con etiquetas',      shortTag: 'Etiquetas' },
+        { key: 'split',            section: 'advanced', tabs: ['expense', 'income'],             defaultMinMode: 'intermediate', label: 'Dividir movimiento',                  desc: 'Repartir un pago o ingreso en varias categor\u00EDas', shortTag: 'Dividir' },
+        { key: 'sharedExpense',    section: 'advanced', tabs: ['expense'],                       defaultMinMode: 'intermediate', label: 'Gasto compartido',                    desc: 'Registrar cu\u00E1nto te deben otras personas',   shortTag: 'Compartido' },
+        { key: 'coinRound',        section: 'advanced', tabs: ['expense'],                       defaultMinMode: 'intermediate', label: 'Ahorrar monedas del vuelto',          desc: 'Redondear pagos en efectivo hacia tu alcanc\u00EDa', shortTag: 'Vuelto' },
+        { key: 'refundIncome',     section: 'advanced', tabs: ['income'],                        defaultMinMode: 'intermediate', label: 'Reembolso de un gasto',               desc: 'Descontar devoluci\u00F3n de una categor\u00EDa de gasto', shortTag: 'Reembolso' },
+        { key: 'deferIncome',      section: 'advanced', tabs: ['income'],                        defaultMinMode: 'expert',       label: 'Imputar al pr\u00F3ximo mes',         desc: 'Recibir hoy pero contarlo en el siguiente ciclo',  shortTag: 'Pr\u00F3x. ciclo' },
+        { key: 'recurrence',       section: 'advanced', tabs: ['expense', 'income', 'transfer'], defaultMinMode: 'intermediate', label: 'Repetir movimiento',                  desc: 'Generar repeticiones peri\u00F3dicas al guardar',  shortTag: 'Repetir' }
+    ]);
 
-        // Cuotas TC: ocultas en Esencial para registros nuevos (1 cuota por defecto), visibles si edita compra diferida previa
-        const ccBox = document.getElementById('cc-installments-box');
-        if (ccBox) {
-            const instVal = parseInt(document.getElementById('trans-installments')?.value, 10) || 1;
-            if (isEditMode() && instVal > 1) {
-                ccBox.removeAttribute('data-min-mode');
-            } else {
-                setMin(ccBox, 'intermediate');
-            }
+    const CATALOG_BY_KEY = new Map(TX_CUSTOMIZER_CATALOG.map((item) => [item.key, item]));
+
+    const getModeRankLocal = (m) => (m === 'essential' ? 1 : (m === 'intermediate' ? 2 : 3));
+    const getActiveLumenModeLocal = () => {
+        if (window.LumenModes?.getMode) return window.LumenModes.getMode();
+        const attr = document.documentElement?.getAttribute('data-lumen-mode') || '';
+        return (attr === 'essential' || attr === 'intermediate' || attr === 'expert') ? attr : 'expert';
+    };
+
+    // Lectura pura (nunca muta financeData mientras la boveda este bloqueada o en arranque)
+    const readTxModalLayoutBranch = (txType) => {
+        const layout = (typeof financeData !== 'undefined' && financeData?.preferences?.txModalLayout);
+        if (!layout || typeof layout !== 'object' || Array.isArray(layout)) return null;
+        const branch = layout[txType];
+        return (branch && typeof branch === 'object' && !Array.isArray(branch)) ? branch : null;
+    };
+
+    // Escritura explicita (solo cuando el usuario mueve un switch o elige un preset)
+    const ensureTxModalLayoutPrefsForWrite = () => {
+        if (typeof financeData === 'undefined' || !financeData || Object.isFrozen(financeData)) {
+            return { expense: {}, income: {}, transfer: {} };
         }
-
-        // Atajo "Mañana" en píldoras rápidas de fecha -> desde Intermedio (Esencial deja Hoy / Ayer)
-        document.querySelectorAll('#tx-quick-date-pills button').forEach((btn) => {
-            const txt = (btn.textContent || '').trim().toLowerCase();
-            if (txt === 'mañana' || btn.getAttribute('data-day-offset') === '1') {
-                setMin(btn, 'intermediate');
+        if (!financeData.preferences || typeof financeData.preferences !== 'object') {
+            financeData.preferences = {};
+        }
+        const prefs = financeData.preferences;
+        if (!prefs.txModalLayout || typeof prefs.txModalLayout !== 'object' || Array.isArray(prefs.txModalLayout)) {
+            prefs.txModalLayout = { expense: {}, income: {}, transfer: {} };
+        }
+        ['expense', 'income', 'transfer'].forEach((t) => {
+            if (!prefs.txModalLayout[t] || typeof prefs.txModalLayout[t] !== 'object' || Array.isArray(prefs.txModalLayout[t])) {
+                prefs.txModalLayout[t] = {};
             }
         });
+        return prefs.txModalLayout;
+    };
 
-        // Nivel Experto
-        setMin(document.getElementById('tx-currency-pills'), 'expert');
-        setMin(document.getElementById('quick-payroll-shortcut'), 'expert');
-        setMin(document.getElementById('btn-toggle-sms-importer'), 'expert');
-        setMin(document.getElementById('tx-sms-importer-wrap'), 'expert');
-        setMin(document.getElementById('tx-gmf-impact-box'), 'expert');
-        setMin(document.getElementById('tx-shared-trip-controls'), 'expert');
+    const getDefaultForFeatureInMode = (featureKey, modeOverride = null) => {
+        const meta = CATALOG_BY_KEY.get(featureKey);
+        if (!meta) return true;
+        const activeRank = getModeRankLocal(modeOverride || getActiveLumenModeLocal());
+        const reqRank = getModeRankLocal(meta.defaultMinMode || 'essential');
+        return activeRank >= reqRank;
+    };
 
-        const tagsGroup = document.getElementById('group-tags') || document.getElementById('trans-tags')?.closest('.form-group');
-        setMin(tagsGroup, 'expert');
+    const isTxFeatureEnabled = (featureKey, tabOverride = null) => {
+        const txType = (tabOverride === 'expense' || tabOverride === 'income' || tabOverride === 'transfer')
+            ? tabOverride
+            : getCurrentType();
+        const meta = CATALOG_BY_KEY.get(featureKey);
+        if (!meta) return true;
+        if (!meta.tabs.includes(txType)) return false;
 
-        const fianzaBox = document.getElementById('trans-fianza')?.closest('.form-row, .form-group');
-        setMin(fianzaBox, 'expert');
-        const fianzaIvaRow = document.getElementById('trans-fianza-iva')?.closest('.switch-row, .form-group, label');
-        setMin(fianzaIvaRow, 'expert');
+        const branch = readTxModalLayoutBranch(txType);
+        if (branch && typeof branch[featureKey] === 'boolean') {
+            return branch[featureKey];
+        }
+        return getDefaultForFeatureInMode(featureKey);
+    };
 
-        const cxcRepayBox = document.getElementById('tx-cxc-repay-mode')?.closest('.glass-sub-box, .form-group');
-        setMin(cxcRepayBox, 'expert');
-        const cxcWaiveRow = document.getElementById('tx-cxc-waive-interest')?.closest('.switch-row, .form-group, label');
-        setMin(cxcWaiveRow, 'expert');
+    window.isTxModalFeatureEnabled = isTxFeatureEnabled;
+
+    // Evita reescrituras no-op del atributo class (previene bucles de MutationObserver en Chromium)
+    const setClassFlag = (el, cls, shouldHave) => {
+        if (!el) return;
+        const has = el.classList.contains(cls);
+        if (shouldHave && !has) el.classList.add(cls);
+        else if (!shouldHave && has) el.classList.remove(cls);
+    };
+
+    const setCustHidden = (el, shouldHide) => {
+        setClassFlag(el, 'tx-cust-hidden', Boolean(shouldHide));
+    };
+
+    let _applyingCustomLayout = false;
+    let _syncingAdvSections = false;
+    const isInternalDomSync = () => _applyingCustomLayout || _syncingAdvSections;
+
+    const applyTxModalCustomLayout = () => {
+        if (_applyingCustomLayout) return;
+        const modal = document.getElementById(MODAL_ID);
+        if (!modal) return;
+
+        _applyingCustomLayout = true;
+        try {
+            modal.querySelectorAll('[data-min-mode]').forEach((node) => {
+                node.removeAttribute('data-min-mode');
+            });
+
+            const txType = getCurrentType();
+            const editing = isEditMode();
+
+            const custBtn = document.getElementById('btn-open-tx-customizer');
+            if (custBtn) {
+                const branch = readTxModalLayoutBranch(txType);
+                const hasCustomOverrides = Boolean(branch && Object.keys(branch).some((k) => typeof branch[k] === 'boolean'));
+                setClassFlag(custBtn, 'is-customized', hasCustomOverrides);
+            }
+
+            // 1. Plantillas y Pegar SMS
+            const allowTemplates = isTxFeatureEnabled('templates', txType);
+            const allowSms = txType !== 'transfer' && !editing && isTxFeatureEnabled('smsImporter', txType);
+            const tplStrip = document.getElementById('tx-templates-strip');
+            const smsWrap = document.getElementById('tx-sms-importer-wrap');
+            const smsBtn = document.getElementById('btn-toggle-sms-importer');
+            const smsPanel = document.getElementById('tx-sms-importer-panel');
+
+            const smsInsideTpl = Boolean(
+                tplStrip && ((smsWrap && tplStrip.contains(smsWrap)) || (smsBtn && tplStrip.contains(smsBtn)))
+            );
+
+            if (smsInsideTpl && tplStrip) {
+                Array.from(tplStrip.children).forEach((ch) => {
+                    const isSmsNode = ch === smsWrap || ch === smsBtn || (smsBtn && ch.contains(smsBtn)) || (smsWrap && ch.contains(smsWrap));
+                    setCustHidden(ch, isSmsNode ? !allowSms : !allowTemplates);
+                });
+                setCustHidden(tplStrip, !allowTemplates && !allowSms);
+            } else {
+                setCustHidden(tplStrip, !allowTemplates);
+                setCustHidden(smsWrap, !allowSms);
+                if (smsBtn && (!smsWrap || !smsWrap.contains(smsBtn))) {
+                    setCustHidden(smsBtn, !allowSms);
+                }
+                const sharedTopRow = tplStrip?.parentElement;
+                if (
+                    sharedTopRow &&
+                    sharedTopRow.id !== 'tx-form-scroll-body' &&
+                    sharedTopRow.id !== FORM_ID &&
+                    ((smsWrap && sharedTopRow.contains(smsWrap)) || (smsBtn && sharedTopRow.contains(smsBtn)))
+                ) {
+                    const anyTopVisible = Array.from(sharedTopRow.children).some((c) =>
+                        !c.classList.contains('hidden') && !c.classList.contains('tx-cust-hidden')
+                    );
+                    setCustHidden(sharedTopRow, !anyTopVisible);
+                }
+            }
+            if (!allowSms) {
+                setClassFlag(smsPanel, 'hidden', true);
+                setClassFlag(smsBtn, 'is-open', false);
+            }
+
+            // 2. Multimoneda
+            const activeCurr = typeof window.getActiveTxCurrency === 'function' ? window.getActiveTxCurrency() : 'COP';
+            const showMulti = isTxFeatureEnabled('multicurrency', txType) || (editing && activeCurr !== 'COP');
+            setCustHidden(document.getElementById('tx-currency-pills'), !showMulti);
+            setCustHidden(document.getElementById('tx-currency-preview'), !showMulti);
+            setCustHidden(document.getElementById('tx-custom-fx-rate-wrap'), !showMulti);
+            if (!showMulti && activeCurr !== 'COP' && typeof window.setActiveTxCurrency === 'function') {
+                window.setActiveTxCurrency('COP', { preserveAmount: true, clearOnSwitch: false });
+            }
+
+            // 3. Franja de Presupuesto disponible
+            const showBudgetStrip = (txType === 'expense' || txType === 'income') && isTxFeatureEnabled('budgetStrip', txType);
+            setCustHidden(document.getElementById('group-budgeted-amount'), !showBudgetStrip);
+
+            // 4. Chips rapidos en Descripcion
+            const showDescChips = isTxFeatureEnabled('descChips', txType);
+            setCustHidden(document.getElementById('tx-freq-desc-chips'), !showDescChips);
+            setCustHidden(document.getElementById('omni-sub-suggest-box'), !showDescChips);
+
+            // 5. Comprobante fotografico (Recibo)
+            const hasAttachedReceipt = Boolean(
+                document.getElementById('tx-receipt-preview-wrap') &&
+                !document.getElementById('tx-receipt-preview-wrap').classList.contains('hidden')
+            );
+            const showReceipt = isTxFeatureEnabled('receipt', txType) || hasAttachedReceipt;
+            const receiptPill = document.getElementById('btn-tx-inline-receipt-pill');
+            const receiptDrawer = document.getElementById('tx-drawer-receipt');
+            setCustHidden(receiptPill, !showReceipt);
+            setCustHidden(receiptDrawer, !showReceipt);
+            if (!showReceipt) {
+                setClassFlag(receiptDrawer, 'is-open', false);
+                if (receiptPill?.getAttribute('aria-expanded') === 'true') {
+                    receiptPill.setAttribute('aria-expanded', 'false');
+                }
+            }
+
+            // 6. Fecha contable y Programar como pendiente
+            const hasPostingVal = Boolean((document.getElementById('trans-posting-date')?.value || '').trim());
+            const showPosting = isTxFeatureEnabled('postingDate', txType) || hasPostingVal;
+            setCustHidden(document.getElementById('tx-posting-date-box'), !showPosting);
+
+            const isCurrentlyPending = Boolean(
+                document.getElementById('tx-status-pending-check')?.checked ||
+                document.getElementById('trans-status')?.value === 'pending'
+            );
+            const showPending = isTxFeatureEnabled('pendingToggle', txType) || isCurrentlyPending;
+            const pendingRowEl = document.getElementById('tx-pending-toggle-row');
+            setCustHidden(pendingRowEl, !showPending);
+            if (showPending && pendingRowEl) {
+                setClassFlag(pendingRowEl, 'hidden', false);
+            }
+
+            // 7. Cuotas TC / Cupo rotativo
+            const instEl = document.getElementById('trans-installments');
+            const curInst = parseInt(instEl?.value, 10) || 1;
+            const showCc = (txType === 'expense' || txType === 'transfer') && (isTxFeatureEnabled('ccInstallments', txType) || (editing && curInst > 1));
+            setCustHidden(document.getElementById('cc-installments-box'), !showCc);
+
+            // 8. Aplicacion del abono a deuda (Transferencia)
+            const showAlloc = txType === 'transfer' && isTxFeatureEnabled('debtAllocation', 'transfer');
+            setCustHidden(document.getElementById('transfer-debt-allocation-box'), !showAlloc);
+
+            // 9. Atajos y colilla de nomina (Ingreso)
+            const hasPayrollBase = Boolean((document.getElementById('tx-payroll-base-net')?.value || '').trim());
+            const showPayroll = txType === 'income' && (isTxFeatureEnabled('payrollShortcuts', 'income') || hasPayrollBase);
+            setCustHidden(document.getElementById('quick-payroll-shortcut'), !showPayroll);
+            setCustHidden(document.getElementById('tx-payroll-settlement-box'), !showPayroll);
+
+            // 10. Recargo / mora / comision (Gasto)
+            const rawSurcharge = typeof window.parseMoneyInput === 'function'
+                ? window.parseMoneyInput(document.getElementById('tx-expense-surcharge-amount')?.value || '')
+                : 0;
+            const showSurcharge = txType === 'expense' && (isTxFeatureEnabled('expenseSurcharge', 'expense') || rawSurcharge > 0);
+            setCustHidden(document.getElementById('tx-expense-surcharge-box'), !showSurcharge);
+
+            // 11. Diferencia / Variacion (%), Impacto 4x1000 y Consejos de Lumi
+            const showVariance = (txType === 'expense' || txType === 'income') && isTxFeatureEnabled('budgetVariance', txType);
+            setCustHidden(document.getElementById('tx-budget-variance-box'), !showVariance);
+
+            const showGmf = (txType === 'expense' || txType === 'transfer') && isTxFeatureEnabled('gmfImpact', txType);
+            setCustHidden(document.getElementById('tx-gmf-impact-box'), !showGmf);
+
+            const showTips = isTxFeatureEnabled('lumiTips', txType);
+            setCustHidden(document.getElementById('lumi-quincena-tip-tx'), !showTips);
+            setCustHidden(document.getElementById('tx-live-tips-container'), !showTips);
+            setCustHidden(document.getElementById('tx-bnpl-impact-box'), !showTips);
+
+            // 12. Boton + Otro
+            const showAnother = !editing && isTxFeatureEnabled('saveAndAnother', txType);
+            setCustHidden(document.getElementById('btn-save-and-another'), !showAnother);
+
+            // 13. Elementos de Opciones adicionales
+            const hasMerchVal = Boolean((document.getElementById('trans-merchant')?.value || '').trim());
+            const showMerch = (txType === 'expense' || txType === 'income') && (isTxFeatureEnabled('merchant', txType) || hasMerchVal);
+            setCustHidden(document.getElementById('group-tx-merchant'), !showMerch);
+
+            const hasTagsVal = Boolean((document.getElementById('trans-tags')?.value || '').trim());
+            const showTags = isTxFeatureEnabled('tags', txType) || hasTagsVal;
+            const tagsGroup = document.getElementById('group-tags') || document.getElementById('trans-tags')?.closest('.form-group');
+            setCustHidden(tagsGroup, !showTags);
+
+            const showSplit = !editing && (txType === 'expense' || txType === 'income') && isTxFeatureEnabled('split', txType);
+            setCustHidden(document.getElementById('tx-adv-split-trigger'), !showSplit);
+
+            const hasSharedOn = Boolean(document.getElementById('is-shared-expense')?.checked);
+            const showShared = txType === 'expense' && (isTxFeatureEnabled('sharedExpense', 'expense') || hasSharedOn);
+            setCustHidden(document.getElementById('shared-expense-wrapper'), !showShared);
+            setCustHidden(document.getElementById('tx-shared-trip-controls'), !showShared);
+
+            const hasCoinOn = Boolean(document.getElementById('is-coin-round')?.checked);
+            const showCoin = txType === 'expense' && (isTxFeatureEnabled('coinRound', 'expense') || hasCoinOn);
+            setCustHidden(document.getElementById('coin-round-wrapper'), !showCoin);
+
+            const hasRefundOn = Boolean(document.getElementById('tx-is-refund-check')?.checked);
+            const showRefund = txType === 'income' && (isTxFeatureEnabled('refundIncome', 'income') || hasRefundOn);
+            setCustHidden(document.getElementById('tx-refund-income-box'), !showRefund);
+
+            const hasDeferOn = Boolean(document.getElementById('tx-defer-next-cycle-check')?.checked);
+            const showDefer = txType === 'income' && (isTxFeatureEnabled('deferIncome', 'income') || hasDeferOn);
+            setCustHidden(document.getElementById('tx-defer-income-wrap'), !showDefer);
+
+            const recSel = document.getElementById('trans-recurrence');
+            const hasRecVal = Boolean(!editing && recSel && recSel.value && recSel.value !== 'none');
+            const showRec = !editing && (isTxFeatureEnabled('recurrence', txType) || hasRecVal);
+            setCustHidden(document.getElementById('group-recurrence'), !showRec);
+            setCustHidden(document.getElementById('group-recurrence-count'), !showRec);
+        } finally {
+            _applyingCustomLayout = false;
+        }
+    };
+
+    const syncOmniModalModeMarkers = () => {
+        applyTxModalCustomLayout();
     };
 
     // --- 2. LIMPIAR BORDES EN LÍNEA Y OCULTAR BARRA DUPLICADA ---
@@ -368,7 +620,11 @@
         if (slotOrg) {
             if (merchGroup) { if (alwaysShowMerch && descGroup && descGroup.parentElement) { if (descGroup.nextElementSibling !== merchGroup) descGroup.insertAdjacentElement('afterend', merchGroup); } else if (merchGroup.parentElement !== slotOrg) { slotOrg.insertBefore(merchGroup, slotOrg.firstChild); } }
             if (tagsGroup && tagsGroup.parentElement !== slotOrg) slotOrg.appendChild(tagsGroup);
-            if (budgetGroup && budgetGroup.parentElement !== slotOrg) slotOrg.appendChild(budgetGroup);
+        }
+
+        const budgetAnchor = document.getElementById('tx-calculator-panel') || document.getElementById('tx-hero-amount-card');
+        if (budgetGroup && budgetAnchor && budgetAnchor.parentElement && budgetAnchor.nextElementSibling !== budgetGroup) {
+            budgetAnchor.insertAdjacentElement('afterend', budgetGroup);
         }
 
         if (slotDist) {
@@ -409,74 +665,80 @@
         syncAdvancedDrawerVisibility();
     };
 
+    const hasVisibleChildrenInSlot = (slotEl) => {
+        if (!slotEl) return false;
+        return Array.from(slotEl.children).some((ch) =>
+            !ch.classList.contains('hidden') && !ch.classList.contains('tx-cust-hidden')
+        );
+    };
+
     const syncAdvancedSectionsByMode = () => {
-        const txType = getCurrentType();
-        const editing = isEditMode();
-        const allowTags = hasModeFeature('tags');
-        const allowSharedTrip = hasModeFeature('trip_multileg_group');
+        if (_syncingAdvSections) return;
+        _syncingAdvSections = true;
+        try {
+            const txType = getCurrentType();
+            const editing = isEditMode();
 
-        const drawer = document.getElementById('tx-advanced-disclosure');
-        const secOrg = document.getElementById('tx-adv-sec-org');
-        const secDist = document.getElementById('tx-adv-sec-dist');
-        const secAuto = document.getElementById('tx-adv-sec-auto');
-        const splitBtn = document.getElementById('tx-adv-split-trigger');
-        const sharedWrap = document.getElementById('shared-expense-wrapper');
-        const coinWrap = document.getElementById('coin-round-wrapper');
-        const refundBox = document.getElementById('tx-refund-income-box');
-        const budgetGroup = document.getElementById('group-budgeted-amount');
-
-        const tripSharedActive = Boolean(
-            allowSharedTrip &&
-            document.getElementById('tx-shared-trip-controls') &&
-            !document.getElementById('tx-shared-trip-controls').classList.contains('hidden')
-        );
-
-        if (txType === 'expense') {
-            if (splitBtn) splitBtn.classList.toggle('hidden', editing);
-            if (sharedWrap) sharedWrap.classList.toggle('hidden', tripSharedActive);
-            // Nota: #coin-round-wrapper lo controla directamente updateCoinRoundingUI() en app.js
-            if (refundBox) refundBox.classList.add('hidden');
-            if (budgetGroup) budgetGroup.classList.remove('hidden');
-            if (secDist) secDist.classList.remove('hidden');
-        } else if (txType === 'income') {
-            if (splitBtn) splitBtn.classList.toggle('hidden', editing);
-            if (sharedWrap) sharedWrap.classList.add('hidden');
-            if (coinWrap) coinWrap.classList.add('hidden');
-            if (refundBox) refundBox.classList.remove('hidden');
-            if (budgetGroup) budgetGroup.classList.remove('hidden');
-            if (secDist) secDist.classList.remove('hidden');
-        } else {
-            if (splitBtn) splitBtn.classList.add('hidden');
-            if (sharedWrap) sharedWrap.classList.add('hidden');
-            if (coinWrap) coinWrap.classList.add('hidden');
-            if (refundBox) refundBox.classList.add('hidden');
-            if (budgetGroup) budgetGroup.classList.add('hidden');
-            if (secDist) secDist.classList.add('hidden');
-        }
-
-        if (secAuto) {
-            secAuto.classList.toggle('hidden', editing);
-        }
-
-        const budgetVisible = Boolean(
-            budgetGroup &&
-            !budgetGroup.classList.contains('hidden') &&
-            !budgetGroup.classList.contains('tx-budget-empty')
-        );
-        if (secOrg) {
+            const drawer = document.getElementById('tx-advanced-disclosure');
+            const secOrg = document.getElementById('tx-adv-sec-org');
+            const secDist = document.getElementById('tx-adv-sec-dist');
+            const secAuto = document.getElementById('tx-adv-sec-auto');
+            const slotOrg = document.getElementById('tx-adv-slot-org');
+            const slotDist = document.getElementById('tx-adv-slot-dist');
+            const slotAuto = document.getElementById('tx-adv-slot-auto');
+            const splitBtn = document.getElementById('tx-adv-split-trigger');
+            const sharedWrap = document.getElementById('shared-expense-wrapper');
+            const coinWrap = document.getElementById('coin-round-wrapper');
+            const refundBox = document.getElementById('tx-refund-income-box');
+            const deferIncomeWrap = document.getElementById('tx-defer-income-wrap');
+            const budgetGroup = document.getElementById('group-budgeted-amount');
             const merchGroup = document.getElementById('group-tx-merchant');
-        const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
-        if (merchGroup) merchGroup.classList.toggle('hidden', txType === 'transfer');
-        const allowMerchAdv = hasModeFeature('tx_merchant') && !alwaysShowMerch && txType !== 'transfer';
-        secOrg.classList.toggle('hidden', !allowTags && !allowMerchAdv && !budgetVisible);
-        }
 
-        if (drawer) {
-            syncOmniModalModeMarkers();
-            const noOrg = !secOrg || secOrg.classList.contains('hidden');
-            const noDist = !secDist || secDist.classList.contains('hidden');
-            const noAuto = !secAuto || secAuto.classList.contains('hidden');
-            drawer.classList.toggle('lumen-mode-empty-group', noOrg && noDist && noAuto);
+            const tripSharedActive = Boolean(
+                document.getElementById('tx-shared-trip-controls') &&
+                !document.getElementById('tx-shared-trip-controls').classList.contains('hidden')
+            );
+
+            if (txType === 'expense') {
+                setClassFlag(splitBtn, 'hidden', editing);
+                setClassFlag(sharedWrap, 'hidden', tripSharedActive);
+                setClassFlag(refundBox, 'hidden', true);
+                setClassFlag(deferIncomeWrap, 'hidden', true);
+                setClassFlag(budgetGroup, 'hidden', false);
+            } else if (txType === 'income') {
+                setClassFlag(splitBtn, 'hidden', editing);
+                setClassFlag(sharedWrap, 'hidden', true);
+                setClassFlag(coinWrap, 'hidden', true);
+                setClassFlag(refundBox, 'hidden', false);
+                setClassFlag(budgetGroup, 'hidden', false);
+            } else {
+                setClassFlag(splitBtn, 'hidden', true);
+                setClassFlag(sharedWrap, 'hidden', true);
+                setClassFlag(coinWrap, 'hidden', true);
+                setClassFlag(refundBox, 'hidden', true);
+                setClassFlag(deferIncomeWrap, 'hidden', true);
+                setClassFlag(budgetGroup, 'hidden', true);
+            }
+
+            setClassFlag(merchGroup, 'hidden', txType === 'transfer');
+
+            applyTxModalCustomLayout();
+
+            const orgVisible = hasVisibleChildrenInSlot(slotOrg);
+            const distVisible = (txType === 'expense' || txType === 'income') && hasVisibleChildrenInSlot(slotDist);
+            const autoVisible = !editing && hasVisibleChildrenInSlot(slotAuto);
+
+            setClassFlag(secOrg, 'hidden', !orgVisible);
+            setClassFlag(secDist, 'hidden', !distVisible);
+            setClassFlag(secAuto, 'hidden', !autoVisible);
+
+            if (drawer) {
+                const allEmpty = !orgVisible && !distVisible && !autoVisible;
+                setClassFlag(drawer, 'lumen-mode-empty-group', allEmpty);
+                setCustHidden(drawer, allEmpty);
+            }
+        } finally {
+            _syncingAdvSections = false;
         }
     };
 
@@ -484,23 +746,24 @@
         const activeLabels = [];
         const txType = getCurrentType();
         const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
-        if (!alwaysShowMerch && txType !== 'transfer' && (hasModeFeature('tx_merchant') || isEditMode())) { const merchVal = (document.getElementById('trans-merchant')?.value || '').trim(); if (merchVal.length > 0) activeLabels.push(merchVal.length > 16 ? (merchVal.slice(0, 15) + '\u2026') : merchVal); }
-        if (txType === 'income' && document.getElementById('tx-defer-next-cycle-check')?.checked) activeLabels.push('Pr\u00f3x. ciclo');
-        const allowTags = hasModeFeature('tags');
+        if (!alwaysShowMerch && txType !== 'transfer' && (isTxFeatureEnabled('merchant', txType) || isEditMode())) {
+            const merchVal = (document.getElementById('trans-merchant')?.value || '').trim();
+            if (merchVal.length > 0) activeLabels.push(merchVal.length > 16 ? (merchVal.slice(0, 15) + '\u2026') : merchVal);
+        }
+        if (txType === 'income' && document.getElementById('tx-defer-next-cycle-check')?.checked) {
+            activeLabels.push('Pr\u00F3x. ciclo');
+        }
         const tagsVal = (document.getElementById('trans-tags')?.value || '').trim();
-        if (tagsVal.length > 0 && (allowTags || isEditMode())) {
+        if (tagsVal.length > 0 && (isTxFeatureEnabled('tags', txType) || isEditMode())) {
             const firstTag = tagsVal.split(/\s+/)[0];
             activeLabels.push(firstTag.startsWith('#') ? firstTag : `#${firstTag}`);
         }
-
         if (document.getElementById('is-shared-expense')?.checked) {
             activeLabels.push('Compartido');
         }
-
         if (document.getElementById('tx-is-refund-check')?.checked) {
             activeLabels.push('Reembolso');
         }
-
         const coinChk = document.getElementById('is-coin-round');
         const coinAmt = typeof window.parseMoneyInput === 'function'
             ? window.parseMoneyInput(document.getElementById('coin-round-amount')?.value || '')
@@ -508,13 +771,11 @@
         if (coinChk && coinChk.checked && coinAmt > 0) {
             activeLabels.push('Vuelto');
         }
-
         const recSel = document.getElementById('trans-recurrence');
         if (!isEditMode() && recSel && recSel.value !== 'none') {
             const optTxt = recSel.options[recSel.selectedIndex]?.textContent?.trim() || 'Repetir';
             activeLabels.push(optTxt);
         }
-
         return activeLabels;
     };
 
@@ -524,46 +785,37 @@
         const subEl = document.getElementById('tx-adv-smart-subtitle');
         if (!drawer || !pill || !subEl) return;
 
-        const allowTags = hasModeFeature('tags');
         const activeLabels = getAdvancedActiveDetails();
         const count = activeLabels.length;
-
-        drawer.classList.toggle('has-active-opts', count > 0);
+        setClassFlag(drawer, 'has-active-opts', count > 0);
 
         if (count > 0) {
             pill.textContent = count === 1 ? '1 activa' : `${count} activas`;
-            pill.classList.remove('hidden');
-            subEl.textContent = activeLabels.join(' · ');
+            setClassFlag(pill, 'hidden', false);
+            subEl.textContent = activeLabels.join(' \u00B7 ');
             return;
         }
 
-        pill.classList.add('hidden');
+        setClassFlag(pill, 'hidden', true);
         const txType = getCurrentType();
-        if (txType === 'expense') {
-            const coinVisible = Boolean(document.getElementById('coin-round-wrapper') && !document.getElementById('coin-round-wrapper').classList.contains('hidden'));
-            const sharedVisible = Boolean(document.getElementById('shared-expense-wrapper') && !document.getElementById('shared-expense-wrapper').classList.contains('hidden'));
-            const parts = [];
-            if (hasModeFeature('tx_merchant') && !Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx)) parts.push('Comercio');
-            if (allowTags) parts.push('Etiquetas');
-            if (coinVisible) parts.push('Vuelto');
-            if (sharedVisible) parts.push('Compartido');
-            if (!isEditMode()) {
-                parts.push('Dividir', 'Repetir');
-            }
-            subEl.textContent = parts.join(' · ');
-        } else if (txType === 'income') {
-            const parts = []; if (hasModeFeature('tx_merchant') && !Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx)) parts.push('Comercio'); parts.push('Reembolso'); if (hasModeFeature('tx_defer_income')) parts.push('Pr\u00f3x. ciclo');
-            if (allowTags) parts.push('Etiquetas');
-            if (!isEditMode()) parts.push('Dividir', 'Repetir');
-            subEl.textContent = parts.join(' · ');
-        } else {
-            const parts = [];
-            if (allowTags) parts.push('Etiquetas');
-            if (!isEditMode()) parts.push('Repetir');
-            subEl.textContent = parts.join(' · ');
-        }
-    };
+        const editing = isEditMode();
+        const alwaysShowMerch = Boolean(typeof financeData !== 'undefined' && financeData?.preferences?.alwaysShowMerchantInTx);
+        const parts = [];
 
+        if (txType !== 'transfer' && !alwaysShowMerch && isTxFeatureEnabled('merchant', txType)) parts.push('Comercio');
+        if (txType === 'income' && isTxFeatureEnabled('refundIncome', 'income')) parts.push('Reembolso');
+        if (txType === 'income' && isTxFeatureEnabled('deferIncome', 'income')) parts.push('Pr\u00F3x. ciclo');
+        if (isTxFeatureEnabled('tags', txType)) parts.push('Etiquetas');
+        if (txType === 'expense' && isTxFeatureEnabled('coinRound', 'expense')) {
+            const coinEl = document.getElementById('coin-round-wrapper');
+            if (coinEl && !coinEl.classList.contains('hidden')) parts.push('Vuelto');
+        }
+        if (txType === 'expense' && isTxFeatureEnabled('sharedExpense', 'expense')) parts.push('Compartido');
+        if (!editing && txType !== 'transfer' && isTxFeatureEnabled('split', txType)) parts.push('Dividir');
+        if (!editing && isTxFeatureEnabled('recurrence', txType)) parts.push('Repetir');
+
+        subEl.textContent = parts.join(' \u00B7 ');
+    };
     const syncAdvancedDrawerVisibility = () => {
         const drawer = document.getElementById('tx-advanced-disclosure');
         const btn = document.getElementById('tx-advanced-toggle-btn');
@@ -585,7 +837,7 @@
 
         if (isNewOpen) {
             const activeCount = getAdvancedActiveDetails().length;
-            advancedUserExpanded = activeCount > 0;
+            advancedUserExpanded = isEditMode() && activeCount > 0;
             allocationUserExpanded = false;
             syncAdvancedDrawerVisibility();
             syncAllocationExpandedState();
@@ -683,58 +935,359 @@
     }, false);
 
     const installObservers = () => {
+        let allocObsRaf = 0;
         const allocBox = document.getElementById('transfer-debt-allocation-box');
         if (allocBox && allocBox.dataset.smartObs !== '1') {
             allocBox.dataset.smartObs = '1';
             new MutationObserver(() => {
-                if (!allocBox.classList.contains('hidden')) {
-                    enhanceTransferAllocationCard();
-                }
+                if (isInternalDomSync()) return;
+                const m = document.getElementById(MODAL_ID);
+                if (!m || m.classList.contains('hidden')) return;
+                if (allocObsRaf) return;
+                allocObsRaf = requestAnimationFrame(() => {
+                    allocObsRaf = 0;
+                    if (!allocBox.classList.contains('hidden')) {
+                        enhanceTransferAllocationCard();
+                    }
+                });
             }).observe(allocBox, { attributes: true, attributeFilter: ['class'], childList: true });
         }
 
+        let lumiObsRaf = 0;
         const lumiBox = document.getElementById('lumi-quincena-tip-tx');
         if (lumiBox && lumiBox.dataset.smartObs !== '1') {
             lumiBox.dataset.smartObs = '1';
             new MutationObserver(() => {
-                syncQuietLumiTip();
+                const m = document.getElementById(MODAL_ID);
+                if (!m || m.classList.contains('hidden')) return;
+                if (lumiObsRaf) return;
+                lumiObsRaf = requestAnimationFrame(() => {
+                    lumiObsRaf = 0;
+                    syncQuietLumiTip();
+                });
             }).observe(lumiBox, { childList: true });
         }
 
+        let coinObsRaf = 0;
         const coinWrap = document.getElementById('coin-round-wrapper');
         if (coinWrap && coinWrap.dataset.smartObs !== '1') {
             coinWrap.dataset.smartObs = '1';
             new MutationObserver(() => {
-                syncAdvancedSmartSummary();
+                if (isInternalDomSync()) return;
+                const m = document.getElementById(MODAL_ID);
+                if (!m || m.classList.contains('hidden')) return;
+                if (coinObsRaf) return;
+                coinObsRaf = requestAnimationFrame(() => {
+                    coinObsRaf = 0;
+                    syncAdvancedSectionsByMode();
+                    syncAdvancedSmartSummary();
+                });
             }).observe(coinWrap, { attributes: true, attributeFilter: ['class'] });
         }
+    };
 
+    // --- 8. PANEL MODAL «PERSONALIZAR REGISTRO» POR PESTANA ---
+    let customizerTab = 'expense';
+
+    const persistLayoutAndSyncLive = () => {
+        try {
+            if (typeof financeData !== 'undefined' && financeData && !Object.isFrozen(financeData)) {
+                localStorage.setItem('myFinances', JSON.stringify(financeData));
+            }
+        } catch (_) {}
+
+        const txModal = document.getElementById(MODAL_ID);
+        if (txModal && !txModal.classList.contains('hidden')) {
+            window.refreshTxSmsImporterUI?.();
+            window.refreshTxBudgetPreview?.();
+            window.refreshTxGmfPreview?.();
+            window.LumenAppOmnimodal?.updateCCInstallmentsPreview?.(false);
+            window.LumenAppOmnimodal?.updateTransferAllocationUI?.({ keepProvidedAmount: true });
+            window.renderLumiQuincenaTipTx?.();
+            refreshSmartTransactionView(false);
+        } else {
+            applyTxModalCustomLayout();
+        }
+    };
+
+    const getTabCounts = (tabKey) => {
+        const items = TX_CUSTOMIZER_CATALOG.filter((it) => it.tabs.includes(tabKey));
+        const enabled = items.filter((it) => isTxFeatureEnabled(it.key, tabKey)).length;
+        return { enabled, total: items.length };
+    };
+
+    const closeTxCustomizerModal = () => {
+        const custModal = document.getElementById('tx-layout-customizer-modal');
+        if (!custModal) return;
+        if (document.activeElement && custModal.contains(document.activeElement)) {
+            try { document.activeElement.blur(); } catch (_) {}
+        }
+        custModal.inert = true;
+        custModal.classList.add('hidden');
+        custModal.setAttribute('aria-hidden', 'true');
+    };
+
+    const renderTxCustomizerContent = () => {
+        const custModal = document.getElementById('tx-layout-customizer-modal');
+        if (!custModal) return;
+
+        custModal.setAttribute('data-txc-tab', customizerTab);
+
+        custModal.querySelectorAll('[data-txc-tab-btn]').forEach((btn) => {
+            const tKey = btn.getAttribute('data-txc-tab-btn');
+            const isAct = tKey === customizerTab;
+            btn.classList.toggle('active', isAct);
+            btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            const cntEl = btn.querySelector('[data-txc-count]');
+            if (cntEl) {
+                const { enabled, total } = getTabCounts(tKey);
+                cntEl.textContent = `${enabled}/${total}`;
+            }
+        });
+
+        const modeNames = { essential: 'Esencial', intermediate: 'Intermedio', expert: 'Experto' };
+        const modeResetBtn = custModal.querySelector('[data-txc-preset="mode"]');
+        if (modeResetBtn) {
+            modeResetBtn.textContent = `Seg\u00FAn modo (${modeNames[getActiveLumenModeLocal()] || 'Experto'})`;
+        }
+
+        const listEl = custModal.querySelector('#txc-switches-scroll');
+        if (!listEl) return;
+
+        const tabItems = TX_CUSTOMIZER_CATALOG.filter((it) => it.tabs.includes(customizerTab));
+        const mainItems = tabItems.filter((it) => it.section === 'main');
+        const advItems = tabItems.filter((it) => it.section === 'advanced');
+
+        const buildRow = (it) => {
+            const checked = isTxFeatureEnabled(it.key, customizerTab);
+            return `
+                <label class="txc-switch-row">
+                    <span class="txc-row-copy">
+                        <strong>${esc(it.label)}</strong>
+                        <small>${esc(it.desc)}</small>
+                    </span>
+                    <span class="switch txc-switch-ctrl">
+                        <input type="checkbox" data-txc-toggle="${esc(it.key)}" ${checked ? 'checked' : ''}>
+                        <span class="slider"></span>
+                    </span>
+                </label>
+            `;
         };
 
-    window.addEventListener('lumen:mode-changed', () => {
-                syncOmniModalModeMarkers();
-                const modal = document.getElementById(MODAL_ID);
-                if (modal && !modal.classList.contains('hidden')) {
-                    refreshSmartTransactionView(false);
+        const fixedNote = customizerTab === 'transfer'
+            ? 'Fijos siempre: Tipo, Monto, Cuenta origen y destino, Descripci\u00F3n, Fecha y Guardar.'
+            : 'Fijos siempre: Tipo, Monto, Cuenta, Categor\u00EDa, Descripci\u00F3n, Fecha y Guardar.';
+
+        listEl.innerHTML = `
+            <div class="txc-fixed-note">
+                <span class="txc-fixed-note-ico">${icon('check', 13)}</span>
+                <span>${esc(fixedNote)}</span>
+            </div>
+
+            <div class="txc-sec-block">
+                <div class="txc-sec-head">
+                    <span>EN LA VISTA PRINCIPAL</span>
+                </div>
+                <div class="txc-sec-card">
+                    ${mainItems.map(buildRow).join('')}
+                </div>
+            </div>
+
+            <div class="txc-sec-block">
+                <div class="txc-sec-head">
+                    <span>EN "OPCIONES ADICIONALES"</span>
+                    <small>Si apagas todas, la gaveta se oculta sola</small>
+                </div>
+                <div class="txc-sec-card">
+                    ${advItems.map(buildRow).join('')}
+                </div>
+            </div>
+        `;
+    };
+
+    const ensureTxCustomizerModalDom = () => {
+        let custModal = document.getElementById('tx-layout-customizer-modal');
+        if (custModal) return custModal;
+
+        custModal = document.createElement('div');
+        custModal.id = 'tx-layout-customizer-modal';
+        custModal.className = 'modal hidden';
+        custModal.inert = true;
+        custModal.setAttribute('role', 'dialog');
+        custModal.setAttribute('aria-modal', 'true');
+        custModal.setAttribute('aria-hidden', 'true');
+        custModal.setAttribute('aria-labelledby', 'txc-modal-title');
+
+        custModal.innerHTML = `
+            <div class="modal-content txc-modal-sheet">
+                <div class="modal-header txc-header">
+                    <div class="txc-title-wrap">
+                        <h3 id="txc-modal-title">Personalizar registro</h3>
+                        <small>Elige qu\u00E9 ver en cada tipo (aplica en todos los modos)</small>
+                    </div>
+                    <button type="button" class="sim-close-x txc-close-btn" aria-label="Cerrar">\u2715</button>
+                </div>
+
+                <div class="txc-Subbar">
+                    <div class="tx-type-segmented txc-tabs" role="tablist" aria-label="Tipo de movimiento a personalizar">
+                        <button type="button" class="tx-type-btn active" role="tab" data-txc-tab-btn="expense" aria-selected="true">
+                            <span>Gasto</span>
+                            <em class="txc-tab-badge" data-txc-count></em>
+                        </button>
+                        <button type="button" class="tx-type-btn" role="tab" data-txc-tab-btn="income" aria-selected="false">
+                            <span>Ingreso</span>
+                            <em class="txc-tab-badge" data-txc-count></em>
+                        </button>
+                        <button type="button" class="tx-type-btn" role="tab" data-txc-tab-btn="transfer" aria-selected="false">
+                            <span>Transferencia</span>
+                            <em class="txc-tab-badge" data-txc-count></em>
+                        </button>
+                    </div>
+
+                    <div class="txc-presets-row">
+                        <button type="button" class="txc-preset-pill" data-txc-preset="all">Mostrar todo</button>
+                        <button type="button" class="txc-preset-pill" data-txc-preset="clean">Solo b\u00E1sico</button>
+                        <button type="button" class="txc-preset-pill" data-txc-preset="mode">Seg\u00FAn modo</button>
+                    </div>
+                </div>
+
+                <div id="txc-switches-scroll" class="txc-switches-scroll"></div>
+
+                <div class="txc-footer">
+                    <button type="button" id="btn-txc-done" class="btn btn-primary txc-done-btn">Listo</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(custModal);
+
+        custModal.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+
+            if (ev.target === custModal || ev.target.closest('.txc-close-btn, #btn-txc-done')) {
+                closeTxCustomizerModal();
+                return;
+            }
+
+            const tabBtn = ev.target.closest('[data-txc-tab-btn]');
+            if (tabBtn) {
+                const nextTab = tabBtn.getAttribute('data-txc-tab-btn');
+                if (nextTab === 'expense' || nextTab === 'income' || nextTab === 'transfer') {
+                    customizerTab = nextTab;
+                    renderTxCustomizerContent();
+                }
+                return;
+            }
+
+            const presetBtn = ev.target.closest('[data-txc-preset]');
+            if (presetBtn) {
+                const preset = presetBtn.getAttribute('data-txc-preset');
+                const layout = ensureTxModalLayoutPrefsForWrite();
+                const tabItems = TX_CUSTOMIZER_CATALOG.filter((it) => it.tabs.includes(customizerTab));
+
+                if (preset === 'all') {
+                    tabItems.forEach((it) => { layout[customizerTab][it.key] = true; });
+                } else if (preset === 'clean') {
+                    tabItems.forEach((it) => { layout[customizerTab][it.key] = false; });
+                } else if (preset === 'mode') {
+                    layout[customizerTab] = {};
+                }
+
+                persistLayoutAndSyncLive();
+                renderTxCustomizerContent();
+            }
+        });
+
+        custModal.addEventListener('change', (ev) => {
+            const chk = ev.target.closest?.('input[data-txc-toggle]');
+            if (!chk) return;
+            ev.stopPropagation();
+            const fKey = chk.getAttribute('data-txc-toggle');
+            if (!fKey || !CATALOG_BY_KEY.has(fKey)) return;
+
+            const layout = ensureTxModalLayoutPrefsForWrite();
+            layout[customizerTab][fKey] = Boolean(chk.checked);
+            persistLayoutAndSyncLive();
+
+            custModal.querySelectorAll('[data-txc-tab-btn]').forEach((btn) => {
+                const tKey = btn.getAttribute('data-txc-tab-btn');
+                const cntEl = btn.querySelector('[data-txc-count]');
+                if (cntEl) {
+                    const { enabled, total } = getTabCounts(tKey);
+                    cntEl.textContent = `${enabled}/${total}`;
                 }
             });
+        });
 
-            window.addEventListener('lumen:vault-locked', () => {
-                const pill = document.getElementById('tx-adv-active-count-pill');
-                if (pill) { pill.textContent = ''; pill.classList.add('hidden'); }
-                const subEl = document.getElementById('tx-adv-smart-subtitle');
-                if (subEl) subEl.textContent = 'Comercio · Etiquetas · Vuelto';
-                const allocSub = document.getElementById('tx-alloc-sub-summary');
-                if (allocSub) allocSub.textContent = '';
-                const drawer = document.getElementById('tx-advanced-disclosure');
-                if (drawer) drawer.classList.remove('is-open', 'has-active-opts');
-                const body = document.getElementById('tx-advanced-drawer-body');
-                if (body) body.classList.add('hidden');
-                document.getElementById('tx-adv-toggle-btn')?.setAttribute('aria-expanded', 'false');
-            });
+        return custModal;
+    };
+
+    const openTxLayoutCustomizerModal = (tabOverride = null) => {
+        const custModal = ensureTxCustomizerModalDom();
+        customizerTab = (tabOverride === 'expense' || tabOverride === 'income' || tabOverride === 'transfer')
+            ? tabOverride
+            : getCurrentType();
+        renderTxCustomizerContent();
+        custModal.inert = false;
+        custModal.classList.remove('hidden');
+        custModal.setAttribute('aria-hidden', 'false');
+    };
+
+    window.openTxLayoutCustomizerModal = openTxLayoutCustomizerModal;
+
+    document.addEventListener('click', (ev) => {
+        const openBtn = ev.target.closest?.('#btn-open-tx-customizer');
+        if (!openBtn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.LumenWhatsNew?.markSeen?.('tx_layout_customizer_232d');
+        openTxLayoutCustomizerModal();
+    });
+
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const custModal = document.getElementById('tx-layout-customizer-modal');
+        if (custModal && !custModal.classList.contains('hidden')) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            closeTxCustomizerModal();
+        }
+    }, true);
+
+    window.addEventListener('lumen:mode-changed', () => {
+        const modal = document.getElementById(MODAL_ID);
+        if (modal && !modal.classList.contains('hidden')) {
+            refreshSmartTransactionView(false);
+        } else {
+            applyTxModalCustomLayout();
+        }
+        const custModal = document.getElementById('tx-layout-customizer-modal');
+        if (custModal && !custModal.classList.contains('hidden')) {
+            renderTxCustomizerContent();
+        }
+    });
+
+    window.addEventListener('lumen:vault-locked', () => {
+        closeTxCustomizerModal();
+        const pill = document.getElementById('tx-adv-active-count-pill');
+        if (pill) { pill.textContent = ''; setClassFlag(pill, 'hidden', true); }
+        const subEl = document.getElementById('tx-adv-smart-subtitle');
+        if (subEl) subEl.textContent = 'Comercio \u00B7 Etiquetas \u00B7 Vuelto';
+        const allocSub = document.getElementById('tx-alloc-sub-summary');
+        if (allocSub) allocSub.textContent = '';
+        const drawer = document.getElementById('tx-advanced-disclosure');
+        if (drawer) drawer.classList.remove('is-open', 'has-active-opts');
+        const body = document.getElementById('tx-advanced-drawer-body');
+        if (body) setClassFlag(body, 'hidden', true);
+        document.getElementById('tx-advanced-toggle-btn')?.setAttribute('aria-expanded', 'false');
+    });
 
     const boot = () => {
-        wrapSegmentedUISync(); /* bootEnsureAdv */ try { cleanModalChrome(); ensureAdvancedDisclosureDrawer(); } catch (_) {}
+        wrapSegmentedUISync();
+        try {
+            cleanModalChrome();
+            ensureAdvancedDisclosureDrawer();
+        } catch (_) {}
         installObservers();
     };
 
@@ -746,15 +1299,18 @@
 
     window.LumenTxView = Object.freeze({
         refresh: () => refreshSmartTransactionView(false),
+        applyCustomLayout: applyTxModalCustomLayout,
+        openCustomizer: openTxLayoutCustomizerModal,
+        isFeatureEnabled: isTxFeatureEnabled,
         syncActiveBadges: syncAdvancedSmartSummary,
         toggleAdvanced: (forceState) => {
             advancedUserExpanded = typeof forceState === 'boolean' ? forceState : !advancedUserExpanded;
             syncAdvancedDrawerVisibility();
         },
         toggleAllocation: (forceState) => {
-        allocationUserExpanded = typeof forceState === 'boolean' ? forceState : !allocationUserExpanded;
-        syncAllocationExpandedState();
-    }
-});
-globalThis.LumenViewTransactions = window.LumenTxView;
+            allocationUserExpanded = typeof forceState === 'boolean' ? forceState : !allocationUserExpanded;
+            syncAllocationExpandedState();
+        }
+    });
+    globalThis.LumenViewTransactions = window.LumenTxView;
 })();

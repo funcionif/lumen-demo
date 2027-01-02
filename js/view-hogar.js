@@ -203,7 +203,7 @@
             stepHtml = `
                 <div class="hogar-wiz-card">
                     <span class="hogar-wiz-step-pill">Paso 4 de 4 · Resumen</span>
-                    <h4>Todo listo para activar «${esc(d.name)}»</h4>
+                    <h4>Todo listo para activar "${esc(d.name)}"</h4>
                     <div class="hogar-summary-list">
                         <div><span>Integrantes</span><strong>${esc(d.myName || 'Tú')} y ${esc(d.partnerName || 'Pareja')}</strong></div>
                         <div><span>Esquema</span><strong>${esc(schemeMeta?.label || d.scheme)}</strong></div>
@@ -784,7 +784,7 @@
             return;
         }
         if (preview.pack.entries.length === 0) {
-            window.showLumenToast?.(`No tienes gastos propios marcados como «Del hogar» en ${mLbl}.`, 'info');
+            window.showLumenToast?.(`No tienes gastos propios marcados como "Del hogar" en ${mLbl}.`, 'info');
             return;
         }
         const password = typeof window.openLumenBackupPasswordModal === 'function'
@@ -900,7 +900,7 @@
 
         const hintMap = {
             mine: 'Gasto personal · no entra al balance del hogar.',
-            household: `Se suma a «${cfg.name}» (${window.LumenHousehold.resolveEffectiveSplitPct(cfg).myPct}% tú / ${window.LumenHousehold.resolveEffectiveSplitPct(cfg).partnerPct}% ${cfg.partnerName || 'pareja'}).`,
+            household: `Se suma a "${cfg.name}" (${window.LumenHousehold.resolveEffectiveSplitPct(cfg).myPct}% tú / ${window.LumenHousehold.resolveEffectiveSplitPct(cfg).partnerPct}% ${cfg.partnerName || 'pareja'}).`,
             surprise: 'Privado · queda solo en tus cuentas y jamás se incluye al compartir el paquete del hogar.'
         };
 

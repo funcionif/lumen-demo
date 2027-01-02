@@ -712,24 +712,24 @@ const getCxcAccountSummary = (accountId, currBalance = null, refDate = currentDa
     if (balance <= 0.01) {
         if (ledger.hasSaleHistory && !ledger.hasDirectLoanOrigin && !ledger.hasSharedOrigin && !ledger.hasBridgeOrigin) {
             originKind = 'sale';
-            originSubtitle = `Al día • Venta (${stripLeadingEmoji(primaryCategory || 'Otros Ingresos')})`;
+            originSubtitle = `Al día | Venta (${stripLeadingEmoji(primaryCategory || 'Otros Ingresos')})`;
         } else {
-            originSubtitle = 'Al día • Sin saldo pendiente';
+            originSubtitle = 'Al día | Sin saldo pendiente';
         }
     } else if (pendingSaleAmt > 0.01 && pendingLoanAmt > 0.01) {
         originKind = 'mixed';
-        originSubtitle = `Mixto • Venta ${formatCompact(pendingSaleAmt)} + Préstamo ${formatCompact(pendingLoanAmt)}`;
+        originSubtitle = `Mixto | Venta ${formatCompact(pendingSaleAmt)} + Préstamo ${formatCompact(pendingLoanAmt)}`;
     } else if (pendingSaleAmt > 0.01) {
         originKind = 'sale';
-        originSubtitle = `Venta al cobro • ${stripLeadingEmoji(primaryCategory || 'Otros Ingresos')}`;
+        originSubtitle = `Venta al cobro | ${stripLeadingEmoji(primaryCategory || 'Otros Ingresos')}`;
     } else if (bridgeInfo.hasActiveBridge) {
         originKind = 'bridge';
         const prefix = bridgeInfo.primaryLiabilityCategory === 'credit_card'
             ? 'Tarjeta prestada'
             : (bridgeInfo.primaryDebtType === 'revolving' ? 'Cupo prestado' : 'Crédito a mi nombre');
         const modeTag = bridgeInfo.defaultRepaymentMode === 'direct_to_lender' ? 'Paga directo' : 'Me transfiere';
-        const waiveTag = bridgeInfo.anyWaiveInterest ? ' • Solo capital' : '';
-        originSubtitle = `${prefix} • ${bridgeInfo.primaryLiabilityName} (${bridgeInfo.installmentsProgressLabel} • ${modeTag}${waiveTag})`;
+        const waiveTag = bridgeInfo.anyWaiveInterest ? ' - Solo capital' : '';
+        originSubtitle = `${prefix} - ${bridgeInfo.primaryLiabilityName} (${bridgeInfo.installmentsProgressLabel} - ${modeTag}${waiveTag})`;
     } else {
         originKind = 'loan';
         const openLoans = (ledger.openTranches || []).filter(tr => tr.kind === 'loan' && tr.rem > 0.005);
@@ -1141,7 +1141,7 @@ if (!globalThis.LumenSecurity?.isVaultLocked?.()) {
                 return { ok: false, reason: 'Elige la cuenta donde entra o sale el dinero hoy.' };
             }
             if (direction === 'borrowed' && bankAcc.category !== 'asset') {
-                return { ok: false, reason: 'Para «Le debo», elige una cuenta de efectivo, ahorro o billetera donde recibiste el dinero.' };
+                return { ok: false, reason: 'Para "Le debo", elige una cuenta de efectivo, ahorro o billetera donde recibiste el dinero.' };
             }
             if (direction === 'lent' && bankAcc.category !== 'asset' && bankAcc.category !== 'credit_card') {
                 return { ok: false, reason: 'Elige una cuenta bancaria, efectivo o tarjeta válida.' };

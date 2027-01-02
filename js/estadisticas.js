@@ -713,7 +713,7 @@ const evaluateDailyPulse = (options = {}) => {
     const secondaryChipLabel = secondaryCount === 0
         ? ''
         : (secondaryCount === 1 ? '+1 tema hoy' : `+${secondaryCount} temas hoy`);
-    const secondaryPreview = secondarySignals.slice(0, 2).map(s => s.badge).join(' • ');
+    const secondaryPreview = secondarySignals.slice(0, 2).map(s => s.badge).join(' - ');
 
     return {
         status: 'ready',
@@ -2696,7 +2696,7 @@ const evaluateNextBestAction = (options = {}) => {
             priority: 100,
             tone: 'critical',
             icon: 'alert',
-            badge: 'Prioridad #1 • Flujo',
+            badge: 'Prioridad #1 | Flujo',
             titleParts: [_ltTxt('Cubre el bache proyectado de caja de '), _ltMoney(gapAmt)],
             bodyParts: [
                 _ltTxt('Tus compromisos de los próximos 15 días superan tu liquidez operativa. Reprograma salidas variables o traslada respaldo desde reservas antes del vencimiento.')
@@ -2779,7 +2779,7 @@ const evaluateNextBestAction = (options = {}) => {
             priority: hasHighDebtBurden ? 90 : 86,
             tone: hasHighDebtBurden ? 'critical' : 'warn',
             icon: 'trending-up',
-            badge: `Pilar Deuda • ${eaStr}% E.A.`,
+            badge: `Pilar Deuda | ${eaStr}% E.A.`,
             titleParts: [_ltTxt('Prioriza abono a capital en '), _ltStrong(debtObjName)],
             bodyParts: [
                 _ltTxt('Es tu obligación más costosa (saldo '),
@@ -2892,7 +2892,7 @@ const evaluateNextBestAction = (options = {}) => {
             priority: curMonths < 1 ? 82 : 66,
             tone: curMonths < 1 ? 'warn' : 'calm',
             icon: 'shield',
-            badge: `Liquidez • ${curMStr}/${goalMStr} meses`,
+            badge: `Liquidez | ${curMStr}/${goalMStr} meses`,
             titleParts: [_ltTxt('Fortalece tu reserva de liquidez con '), _ltMoney(baseSuggestedSave)],
             bodyParts: [
                 _ltTxt(`Hoy cubres ${curMStr} de los ${goalMStr} meses meta (`),

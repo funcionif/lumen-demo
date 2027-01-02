@@ -663,6 +663,91 @@ const calcArt383TableUVT = (uvtBase, opts = {}) => {
 };
 globalThis.calcArt383TableUVT = calcArt383TableUVT;
 
+const resolveNonSalaryMonthBreakdown = (config = {}, monthIdx = new Date().getMonth()) => {
+    const targetMonthStr = String(monthIdx);
+    const isBiweekly = config?.frequency === 'biweekly';
+    let total = 0, taxable = 0;
+    let total1Q = 0, total2Q = 0;
+    let taxable1Q = 0, taxable2Q = 0;
+    let activeCount = 0;
+
+    if (Array.isArray(config?.nonSalaryItems)) {
+        if (config.hasNonSalary !== false) {
+            config.nonSalaryItems.forEach(item => {
+                const rawAmt = round2(item?.amount || 0);
+                if (rawAmt <= 0) return;
+                const rawMonth = item?.month !== undefined ? String(item.month) : 'all';
+                const normMonth = (rawMonth === 'biweekly_each' || rawMonth === 'all_1q' || rawMonth === 'all_2q' || rawMonth === 'all_split')
+                    ? 'all'
+                    : rawMonth;
+                if (normMonth !== 'all' && normMonth !== targetMonthStr) return;
+
+                const pMode = item?.periodMode || (
+                    rawMonth === 'biweekly_each' ? 'each_quincena' :
+                    rawMonth === 'all_1q' ? 'monthly_1q' :
+                    rawMonth === 'all_2q' ? 'monthly_2q' :
+                    normMonth === 'all' ? 'monthly_split' : 'single_month'
+                );
+                const qTarget = item?.quincenaTarget || (
+                    pMode === 'each_quincena' ? 'both' :
+                    pMode === 'monthly_1q' ? '1Q' :
+                    pMode === 'monthly_2q' ? '2Q' : 'split'
+                );
+
+                let itemMonthTotal = rawAmt;
+                let item1Q = 0;
+                let item2Q = 0;
+
+                if (normMonth === 'all' && pMode === 'each_quincena') {
+                    item1Q = rawAmt;
+                    item2Q = rawAmt;
+                    itemMonthTotal = round2(rawAmt * 2);
+                } else if (!isBiweekly) {
+                    itemMonthTotal = rawAmt;
+                    item1Q = round2(rawAmt / 2);
+                    item2Q = round2(rawAmt - item1Q);
+                } else if (qTarget === '1Q' || pMode === 'monthly_1q') {
+                    itemMonthTotal = rawAmt;
+                    item1Q = rawAmt;
+                    item2Q = 0;
+                } else if (qTarget === '2Q' || pMode === 'monthly_2q') {
+                    itemMonthTotal = rawAmt;
+                    item1Q = 0;
+                    item2Q = rawAmt;
+                } else {
+                    itemMonthTotal = rawAmt;
+                    item1Q = round2(rawAmt / 2);
+                    item2Q = round2(rawAmt - item1Q);
+                }
+
+                total = round2(total + itemMonthTotal);
+                total1Q = round2(total1Q + item1Q);
+                total2Q = round2(total2Q + item2Q);
+                if (item?.taxable !== false) {
+                    taxable = round2(taxable + itemMonthTotal);
+                    taxable1Q = round2(taxable1Q + item1Q);
+                    taxable2Q = round2(taxable2Q + item2Q);
+                }
+                activeCount++;
+            });
+        }
+    } else {
+        const legacy = round2(config?.nonSalary || 0);
+        if (legacy > 0 && config?.hasNonSalary !== false) {
+            total = legacy;
+            taxable = legacy;
+            total1Q = round2(legacy / 2);
+            total2Q = round2(legacy - total1Q);
+            taxable1Q = total1Q;
+            taxable2Q = total2Q;
+            activeCount = 1;
+        }
+    }
+
+    return { total, taxable, total1Q, total2Q, taxable1Q, taxable2Q, activeCount };
+};
+globalThis.resolveNonSalaryMonthBreakdown = resolveNonSalaryMonthBreakdown;
+
 const calculateLaborMetrics = (config, today = new Date(), customParams = null, overrideTransport = null, capOverrides = null) => {
     const params = customParams || getTaxParams();
     const uvt = round2(params.uvt || 52374);
@@ -671,29 +756,14 @@ const calculateLaborMetrics = (config, today = new Date(), customParams = null, 
 
     const basic = round2(config.basicSalary || 0);
 
-    // Cálculo dinámico de pagos no salariales para el mes evaluado (today)
-    let nonSalary = 0;
-    let taxableNonSalary = 0;
-    const targetMonthStr = String(today.getMonth());
-
-    if (Array.isArray(config.nonSalaryItems)) {
-        if (config.hasNonSalary !== false) {
-            config.nonSalaryItems.forEach(item => {
-                const amt = round2(item.amount || 0);
-                if (amt <= 0) return;
-                if (item.month === 'all' || String(item.month) === targetMonthStr) {
-                    nonSalary = round2(nonSalary + amt);
-                    if (item.taxable !== false) {
-                        taxableNonSalary = round2(taxableNonSalary + amt);
-                    }
-                }
-            });
-        }
-    } else {
-        // Compatibilidad con configuraciones anteriores de un solo valor
-        nonSalary = round2(config.nonSalary || 0);
-        taxableNonSalary = nonSalary;
-    }
+    // Cálculo dinámico de pagos no salariales para el mes evaluado (today) y su corte 1Q/2Q
+    const nsBreakdown = resolveNonSalaryMonthBreakdown(config, today.getMonth());
+    let nonSalary = nsBreakdown.total;
+    let taxableNonSalary = nsBreakdown.taxable;
+    const nonSalary1Q = nsBreakdown.total1Q;
+    const nonSalary2Q = nsBreakdown.total2Q;
+    const taxableNonSalary1Q = nsBreakdown.taxable1Q;
+    const taxableNonSalary2Q = nsBreakdown.taxable2Q;
 
     // Detección Salario Integral (Art. 132 CST: piso legal estricto de 13 SMMLV e IBC sobre el 70%)
         const isReform2027 = isRescateFiscalRegime(params);
@@ -807,21 +877,9 @@ let fsp = 0;
         for (let mIdx = firstWorkedMonthIdx; mIdx < today.getMonth(); mIdx++) {
             const mKey = `${today.getFullYear()}-${String(mIdx + 1).padStart(2, '0')}`;
             const mBasic = (raiseEffMonthStr && oldBasicPrior > 0 && mKey < raiseEffMonthStr) ? oldBasicPrior : basic;
-            let mNonSal = 0, mTaxNonSal = 0;
-            if (Array.isArray(config.nonSalaryItems)) {
-                if (config.hasNonSalary !== false) {
-                    config.nonSalaryItems.forEach(item => {
-                        const amt = round2(item.amount || 0);
-                        if (amt > 0 && (item.month === 'all' || String(item.month) === String(mIdx))) {
-                            mNonSal = round2(mNonSal + amt);
-                            if (item.taxable !== false) mTaxNonSal = round2(mTaxNonSal + amt);
-                        }
-                    });
-                }
-            } else {
-                mNonSal = nonSalary;
-                mTaxNonSal = taxableNonSalary;
-            }
+            const mNs = resolveNonSalaryMonthBreakdown(config, mIdx);
+            const mNonSal = mNs.total;
+            const mTaxNonSal = mNs.taxable;
             const mTotRem = round2(mBasic + mNonSal);
             const mExcess = mNonSal > round2(mTotRem * nonSalaryCapRatio) ? round2(mNonSal - round2(mTotRem * nonSalaryCapRatio)) : 0;
             const mIsIntegral = Boolean(config.isIntegral && minIntegral13Smmlv > 0 && mBasic >= minIntegral13Smmlv);
@@ -907,17 +965,150 @@ let fsp = 0;
     });
 
     const totalPayrollDeductions = round2(payrollDebtDeductions + payrollSavingsDeductions);
-                 const grossNet = round2(basic + effectiveTransport + nonSalary - health - pension - fsp - arl - ret);
-                 const net = Math.max(0, round2(grossNet - totalPayrollDeductions));
-                 const biweeklyRetMode = config.biweeklyRetMode || 'prorated';
-                 const gross1Q = round2((basic + effectiveTransport + nonSalary) / 2);
-                 const gross2Q = round2((basic + effectiveTransport + nonSalary) - gross1Q);
-                 const ssTotal = round2(health + pension + fsp + arl);
-    const ss1Q = round2(ssTotal / 2);
-    const ss2Q = round2(ssTotal - ss1Q);
+    const grossNet = round2(basic + effectiveTransport + nonSalary - health - pension - fsp - arl - ret);
+    const net = Math.max(0, round2(grossNet - totalPayrollDeductions));
+    const biweeklyRetMode = config.biweeklyRetMode || 'prorated';
+    const biweeklyLey1393Mode = config.biweeklyLey1393Mode === 'per_cut_reconcile' ? 'per_cut_reconcile' : 'consolidated';
 
-    const ret1Q = biweeklyRetMode === 'second_half' ? 0 : round2(ret / 2);
-    const ret2Q = biweeklyRetMode === 'second_half' ? ret : round2(ret - ret1Q);
+    const basic1Q = round2(basic / 2);
+    const basic2Q = round2(basic - basic1Q);
+    const transp1Q = round2(effectiveTransport / 2);
+    const transp2Q = round2(effectiveTransport - transp1Q);
+    const gross1Q = round2(basic1Q + transp1Q + nonSalary1Q);
+    const gross2Q = round2(basic2Q + transp2Q + nonSalary2Q);
+
+    const getFspRateForIbc = (targetIbc) => {
+        if (!(targetIbc >= fspThreshold && smmlv > 0)) return 0;
+        if (targetIbc < round2(smmlv * 16)) return 0.01;
+        if (targetIbc <= round2(smmlv * 17)) return 0.012;
+        if (targetIbc <= round2(smmlv * 18)) return 0.014;
+        if (targetIbc <= round2(smmlv * 19)) return 0.016;
+        if (targetIbc <= round2(smmlv * 20)) return 0.018;
+        return 0.02;
+    };
+
+    const ssTotal = round2(health + pension + fsp + arl);
+    let health1Q = round2(health / 2);
+    let health2Q = round2(health - health1Q);
+    let pension1Q = round2(pension / 2);
+    let pension2Q = round2(pension - pension1Q);
+    let fsp1Q = round2(fsp / 2);
+    let fsp2Q = round2(fsp - fsp1Q);
+    let arl1Q = round2(arl / 2);
+    let arl2Q = round2(arl - arl1Q);
+    let ss1Q = round2(health1Q + pension1Q + fsp1Q + arl1Q);
+    let ss2Q = round2(ssTotal - ss1Q);
+
+    if (Math.abs(nonSalary1Q - nonSalary2Q) >= 0.01 && ssTotal > 0) {
+        const symNonSal = round2(Math.min(nonSalary1Q, nonSalary2Q) * 2);
+        const symTotRem = round2(basic + symNonSal);
+        let symIbc = 0;
+        if (isIndependent) {
+            const symRaw = round2(symTotRem * 0.40);
+            if (symTotRem > 0) {
+                const symFloor = (smmlv > 0 && symTotRem >= smmlv) ? smmlv : 0;
+                symIbc = symFloor > 0 ? Math.min(Math.max(symFloor, symRaw), round2(smmlv * 25)) : (smmlv > 0 ? 0 : symRaw);
+            }
+        } else {
+            const symMaxNs = round2(symTotRem * nonSalaryCapRatio);
+            const symExc = symNonSal > symMaxNs ? round2(symNonSal - symMaxNs) : 0;
+            const symBase = isIntegral ? integralFactor70 : basic;
+            const symRaw = round2(symBase + symExc);
+            symIbc = smmlv > 0 ? Math.min(symRaw, round2(smmlv * 25)) : symRaw;
+        }
+        const symFsp = Math.min(fsp, round2(symIbc * getFspRateForIbc(symIbc)));
+        const symHRate = symIbc > 0 ? calcWorkerHealthRatePct(symIbc, smmlv, { isReform2027, workerType }) : (isIndependent ? 12.5 : 4.0);
+        const symHealth = Math.min(health, round2(symIbc * (symHRate / 100)));
+        const symPension = Math.min(pension, round2(symIbc * (pensionRatePct / 100)));
+        const symArl = Math.min(arl, round2(isIndependent && symIbc > 0 ? (symIbc * (arlRatePct / 100)) : 0));
+
+        const splitComp = (tot, symTot) => {
+            const b1 = round2(symTot / 2);
+            const b2 = round2(symTot - b1);
+            const ext = Math.max(0, round2(tot - symTot));
+            return nonSalary1Q > nonSalary2Q
+                ? [round2(b1 + ext), b2]
+                : [b1, round2(b2 + ext)];
+        };
+
+        [health1Q, health2Q] = splitComp(health, symHealth);
+        [pension1Q, pension2Q] = splitComp(pension, symPension);
+        [fsp1Q, fsp2Q] = splitComp(fsp, symFsp);
+        [arl1Q, arl2Q] = splitComp(arl, symArl);
+        ss1Q = round2(health1Q + pension1Q + fsp1Q + arl1Q);
+        ss2Q = round2(ssTotal - ss1Q);
+    }
+
+    const ss1QConsolidated = ss1Q;
+    const ss2QConsolidated = ss2Q;
+    let excess1Q = 0;
+    let ley1393SsReconcile2Q = 0;
+
+    // Modo B (Por corte 1Q + reliquidación en 2Q): liquida Ley 1393 sobre lo devengado en 1Q y cuadra PILA en 2Q
+    if (!isIndependent && biweeklyLey1393Mode === 'per_cut_reconcile' && ssTotal > 0 && nonSalary1Q > 0) {
+        const salIbcBaseMonth = isIntegral ? integralFactor70 : basic;
+        const maxIbcMonth = smmlv > 0 ? round2(smmlv * 25) : 0;
+        const alreadyAtMaxCap = maxIbcMonth > 0 && salIbcBaseMonth >= maxIbcMonth;
+
+        if (!alreadyAtMaxCap) {
+            const rem1Q = round2(basic1Q + nonSalary1Q);
+            const maxNs1Q = round2(rem1Q * nonSalaryCapRatio);
+            excess1Q = nonSalary1Q > maxNs1Q ? round2(nonSalary1Q - maxNs1Q) : 0;
+
+            if (excess1Q > 0) {
+                const ibcBase1Q = isIntegral ? round2(integralFactor70 / 2) : basic1Q;
+                const rawIbc1Q = round2(ibcBase1Q + excess1Q);
+                const ibc1Q = maxIbcMonth > 0 ? Math.min(rawIbc1Q, maxIbcMonth) : rawIbc1Q;
+                const hRate1Q = ibc1Q > 0
+                    ? calcWorkerHealthRatePct(Math.max(ibc, ibc1Q), smmlv, { isReform2027, workerType })
+                    : 4.0;
+                const fspRefIbc1Q = salIbcBaseMonth >= fspThreshold ? Math.max(salIbcBaseMonth, ibc1Q) : ibc1Q;
+                health1Q = round2(ibc1Q * (hRate1Q / 100));
+                health2Q = round2(health - health1Q);
+                pension1Q = round2(ibc1Q * (pensionRatePct / 100));
+                pension2Q = round2(pension - pension1Q);
+                fsp1Q = round2(ibc1Q * getFspRateForIbc(fspRefIbc1Q));
+                fsp2Q = round2(fsp - fsp1Q);
+                ss1Q = round2(health1Q + pension1Q + fsp1Q + arl1Q);
+                ss2Q = round2(ssTotal - ss1Q);
+                ley1393SsReconcile2Q = round2(ss1Q - ss1QConsolidated);
+            }
+        }
+    }
+
+    let ret1Q = biweeklyRetMode === 'second_half' ? 0 : round2(ret / 2);
+    let ret2Q = biweeklyRetMode === 'second_half' ? ret : round2(ret - ret1Q);
+
+    if (biweeklyRetMode !== 'second_half' && ret > 0 && (Math.abs(taxableNonSalary1Q - taxableNonSalary2Q) >= 0.01 || Math.abs(ss1QConsolidated - ss2QConsolidated) >= 0.01)) {
+        const symTaxNs = round2(Math.min(taxableNonSalary1Q, taxableNonSalary2Q) * 2);
+        const symIngBrutos = round2(basic + symTaxNs);
+        const symIncrngo = round2(Math.min(ss1QConsolidated, ss2QConsolidated) * 2);
+        const symRentaLiq = Math.max(0, round2(symIngBrutos - symIncrngo));
+        const symDedDep = (!skipDeductions && config.dedDependents) ? Math.min(round2(symIngBrutos * 0.10), round2((params.dependentsMonthlyUvt || 32) * uvt)) : 0;
+        const symDedVol = skipDeductions ? 0 : Math.min(round2(config.dedVoluntary || 0), Math.min(round2(symIngBrutos * 0.30), round2(((params.voluntaryAnnualUvt || 3800) / 12) * uvt)));
+        const symArt387 = round2(dedPrepaid + dedHousing + symDedDep);
+        const symBase25 = Math.max(0, round2(symRentaLiq - symArt387 - symDedVol));
+        const symEx25 = Math.min(round2(symBase25 * 0.25), exempt25MonthlyCapCOP);
+        const symBenLim = Math.min(round2(symArt387 + symDedVol + symEx25), round2(symRentaLiq * 0.40), globalUvtMonthlyCapCOP);
+        const symBaseGrav = Math.max(0, round2(symRentaLiq - symBenLim));
+        const symUvt = uvt > 0 ? round2(symBaseGrav / uvt) : 0;
+        let symRetTotal = 0;
+        if (retProc === '1') symRetTotal = round2(calcArt383TableUVT(symUvt, { isReform2027, isPublicForce }) * uvt);
+        else if (retProc === '2') symRetTotal = round2(symBaseGrav * (effectiveRetPct / 100));
+        symRetTotal = Math.min(ret, symRetTotal);
+
+        const baseRet1 = round2(symRetTotal / 2);
+        const baseRet2 = round2(symRetTotal - baseRet1);
+        const extraRet = round2(ret - symRetTotal);
+        const bonusIn1Q = taxableNonSalary1Q > taxableNonSalary2Q || (Math.abs(taxableNonSalary1Q - taxableNonSalary2Q) < 0.01 && nonSalary1Q > nonSalary2Q);
+        if (bonusIn1Q) {
+            ret1Q = Math.max(0, Math.min(ret, round2(baseRet1 + extraRet)));
+            ret2Q = Math.max(0, round2(ret - ret1Q));
+        } else {
+            ret2Q = Math.max(0, Math.min(ret, round2(baseRet2 + extraRet)));
+            ret1Q = Math.max(0, round2(ret - ret2Q));
+        }
+    }
 
     const ded1Q = round2(totalPayrollDeductions / 2);
     const ded2Q = round2(totalPayrollDeductions - ded1Q);
@@ -1215,11 +1406,11 @@ let fsp = 0;
                      workerType, isIndependent, isPublicForce,
                      healthRatePct, pensionRatePct, arlClass, arlRatePct, arl, isPilaWithheldByClient, employerExtraParafiscal23,
                      isIntegral, canBeIntegral, minIntegral13Smmlv, integralFactor70, integralFactor30,
-                     nonSalary, taxableNonSalary, excessNonSalary, ibc, effectiveTransport, benefitsTransport, health, pension, fsp,
+                     nonSalary, taxableNonSalary, nonSalary1Q, nonSalary2Q, taxableNonSalary1Q, taxableNonSalary2Q, excessNonSalary, ibc, effectiveTransport, benefitsTransport, health, pension, fsp,
         ingresosBrutos, incrngo, rentaLiquida, dedPrepaid, dedHousing, dedDependents, dedVoluntary, totalDeduccionesArt387,
         exempt25, exempt25MonthlyCapCOP, globalUvtMonthlyCapCOP, retCapEval, retOrder,
         totalBeneficiosBrutos, beneficiosLimitados, baseGravable, numeroUVT, retProc, effectiveRetPct, ret,
-        net, grossNet, payrollDebtDeductions, payrollSavingsDeductions, biweeklyRetMode, gross1Q, gross2Q, ss1Q, ss2Q, ret1Q, ret2Q, net1Q, net2Q,
+        net, grossNet, payrollDebtDeductions, payrollSavingsDeductions, biweeklyRetMode, biweeklyLey1393Mode, excess1Q, ley1393SsReconcile2Q, gross1Q, gross2Q, health1Q, health2Q, pension1Q, pension2Q, fsp1Q, fsp2Q, arl1Q, arl2Q, ss1Q, ss2Q, ret1Q, ret2Q, net1Q, net2Q,
         prestacionesBase: effProjCesantiasBase, primaBase: effPrimaBase, cesantiasBase: effCesantiasBase,
         projPrimaJunBase: effProjPrimaJunBase, projPrimaDecBase: effProjPrimaDecBase, projCesantiasBase: effProjCesantiasBase,
         projCesantiasAnnual, projAnnualIntereses, partialCesUnaccruedAnnualInt,
@@ -2127,20 +2318,29 @@ const buildAccountantTaxPackageData = async (targetYear) => {
     let laborSummary = null;
     const salCfg = safeJsonParse(localStorage.getItem('myFinancesSalary'), null);
     if (salCfg && Number(salCfg.basicSalary) > 0) {
-        const mSample = calculateLaborMetrics(salCfg, new Date(year, 5, 15), params);
+        const refSampleMonth = (year === currentDate.getFullYear()) ? currentDate.getMonth() : 5;
+        const mSample = calculateLaborMetrics(salCfg, new Date(year, refSampleMonth, 15), params);
         let anualNoSalarial = 0;
-        if (salCfg.hasNonSalary && Array.isArray(salCfg.nonSalaryItems)) {
-            salCfg.nonSalaryItems.forEach(it => {
-                const v = round2(it.amount || 0);
-                if (v <= 0) return;
-                anualNoSalarial = round2(anualNoSalarial + (it.month === 'all' ? round2(v * 12) : v));
-            });
+        let anualIncrngo = 0;
+        let firstActiveM = 0;
+        if (salCfg.startDate && /^\d{4}-\d{2}-\d{2}$/.test(salCfg.startDate)) {
+            const [sy, sm] = salCfg.startDate.split('-').map(Number);
+            if (sy > year) firstActiveM = 12;
+            else if (sy === year) firstActiveM = Math.max(0, Math.min(11, (sm || 1) - 1));
+        }
+        for (let mIdx = firstActiveM; mIdx < 12; mIdx++) {
+            const nsM = resolveNonSalaryMonthBreakdown(salCfg, mIdx);
+            anualNoSalarial = round2(anualNoSalarial + nsM.total);
+            const mMetrics = (mIdx === refSampleMonth)
+                ? mSample
+                : calculateLaborMetrics(salCfg, new Date(year, mIdx, 15), params);
+            anualIncrngo = round2(anualIncrngo + (mMetrics.incrngo || 0));
         }
         laborSummary = {
             basicSalary: round2(salCfg.basicSalary),
             monthlyNetEst: mSample.net,
             annualNonSalaryEst: anualNoSalarial,
-            annualHealthPensionFspEst: round2(mSample.incrngo * 12),
+            annualHealthPensionFspEst: anualIncrngo,
             retencionesAnualesEst: renta.taxSimulation.retencionesEstimadas,
             baseGravableAnual: renta.taxSimulation.baseGravableAnual,
             impuestoCedulaGeneralEst: renta.taxSimulation.impuestoEstimado,

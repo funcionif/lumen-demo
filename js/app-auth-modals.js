@@ -2149,7 +2149,7 @@ const ONBOARDING_SLIDES = [
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
                     <div style="background:var(--surface-card); border:1px solid var(--border-color); border-left:3px solid #2563EB; border-radius:12px; padding:8px 10px; text-align:left;">
                         <small style="font-size:0.5938rem; font-weight:700; color:var(--text-muted); display:block;">Nómina & UVT</small>
-                        <strong style="font-size:0.75rem; color:var(--text-main);">Art. 383 • 2026</strong>
+                        <strong style="font-size:0.75rem; color:var(--text-main);">Art. 383 | 2026</strong>
                     </div>
                     <div style="background:var(--surface-card); border:1px solid var(--border-color); border-left:3px solid #00C49F; border-radius:12px; padding:8px 10px; text-align:left;">
                         <small style="font-size:0.5938rem; font-weight:700; color:var(--text-muted); display:block;">Plan Deudas</small>
@@ -2197,7 +2197,7 @@ const ONBOARDING_SLIDES = [
                     </div>
                     <div style="display:flex; align-items:center; gap:6px; font-size:0.6875rem; font-weight:700; color:#FFFFFF;">
                         <span style="width:8px; height:8px; border-radius:50%; background:#00C49F; flex-shrink:0;"></span>
-                        <span>Tarjeta de Crédito <span style="color:#5EEAD4; font-weight:800;">• 44 días sin interés</span></span>
+                        <span>Tarjeta de Crédito <span style="color:#5EEAD4; font-weight:800;">- 44 días sin interés</span></span>
                     </div>
                 </div>
             </div>
@@ -3040,7 +3040,7 @@ window.openCxcCollectAction = (accountId, returnOrigin = 'receivable') => {
                             account: destAccId,
                             category: intCatName,
                             subcategory: 'General',
-                            description: `Intereses / Cargos (${entityName} • ${info.name})`,
+                            description: `Intereses / Cargos (${entityName} - ${info.name})`,
                             amount: totalBankInterestOut,
                             date: dateFmt,
                             isAdjustment: false,

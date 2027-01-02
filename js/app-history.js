@@ -378,7 +378,9 @@
         document.getElementById('btn-bento-filter-tags')?.remove();
 
         const sheetBody = document.getElementById('movements-sheet-body');
-        const pillsRow = sheetBody?.querySelector('.filter-pills-row');
+        const pillsRow = document.getElementById('history-status-pills-row')
+            || Array.from(sheetBody?.querySelectorAll('.filter-pills-row') || []).find((el) => el.id !== 'movements-period-tabs' && el.id !== 'history-tags-strip' && el.querySelector('[data-filter]'));
+        document.getElementById('movements-period-tabs')?.classList.remove('hidden');
         if (!sheetBody || !pillsRow) return;
 
         // Mantener .filter-pills-row oculta (sin eliminarla) para preservar accesos directos de alertas
@@ -407,11 +409,15 @@
         const showTagsBtn = tags.length > 0 || Boolean(curTagKey);
 
         let bar = document.getElementById('history-bento-filters-bar');
+        const toolbarHost = document.getElementById('mov-filters-toolbar');
         if (!bar) {
             bar = document.createElement('div');
             bar.id = 'history-bento-filters-bar';
             bar.className = 'history-bento-filters-grid';
-            pillsRow.insertAdjacentElement('beforebegin', bar);
+            if (toolbarHost) toolbarHost.prepend(bar);
+            else pillsRow.insertAdjacentElement('beforebegin', bar);
+        } else if (toolbarHost && bar.parentElement !== toolbarHost) {
+            toolbarHost.prepend(bar);
         }
 
         bar.classList.toggle('is-single-col', !showTagsBtn);
@@ -1109,6 +1115,22 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
             filteredTxs = filteredTxs.filter(t => t.status === 'pending');
             const currentMonthId = getMonthId(currentDate);
             if (monthId >= currentMonthId && financeData.preferences?.showProjections !== false) {
+                const salCfgProj = typeof safeJsonParse === 'function'
+                    ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null)
+                    : null;
+                let cachedSalMonthMetrics = null;
+                let cachedSalMonthStatus = null;
+                const getProjSalaryStatusForMonth = (mYr, mMo) => {
+                    if (!salCfgProj || !(Number(salCfgProj.basicSalary) > 0) || typeof calculateLaborMetrics !== 'function') return null;
+                    if (!cachedSalMonthMetrics) {
+                        cachedSalMonthMetrics = calculateLaborMetrics(salCfgProj, new Date(mYr, mMo - 1, 15, 12, 0, 0));
+                        cachedSalMonthStatus = typeof getPayrollMonthStatus === 'function'
+                            ? getPayrollMonthStatus(monthId, salCfgProj, cachedSalMonthMetrics)
+                            : null;
+                    }
+                    return { metrics: cachedSalMonthMetrics, status: cachedSalMonthStatus };
+                };
+
                 financeData.subscriptions.forEach(sub => {
                     if (sub.status === 'active' && !sub.isPatrimonialOnly && sub.nextBillingDate) {
                         const subMonthId = (/^\d{4}-\d{2}-\d{2}$/.test(String(sub.nextBillingDate)) && typeof getMonthId === 'function')
@@ -1128,15 +1150,29 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                             else if (cyc === 'semiannual' && monthsDiff % 6 === 0) matchesCycle = true;
                             else if (cyc === 'annual' && monthsDiff % 12 === 0) matchesCycle = true;
                         }
-                        const rawDueDay = parseInt(sub.nextBillingDate.split('-')[2], 10) || 1;
                         const [mYr, mMo] = monthId.split('-').map(Number);
+                        const pkSub = String(sub.payrollKind || '');
+                        const isAutoSalarySub = Boolean(sub.isPayrollAuto && (pkSub === 'salary_m' || pkSub === 'salary_1q' || pkSub === 'salary_2q'));
+                        let rawDueDay = parseInt(sub.nextBillingDate.split('-')[2], 10) || 1;
+                        if (isAutoSalarySub && monthId > subMonthId && salCfgProj && Number(salCfgProj.basicSalary) > 0 && typeof window.getResolvedSalaryPayDays === 'function') {
+                            const rPayDays = window.getResolvedSalaryPayDays(salCfgProj, mYr, mMo - 1);
+                            rawDueDay = pkSub === 'salary_2q' ? (rPayDays[1] || rPayDays[0] || rawDueDay) : (rPayDays[0] || rawDueDay);
+                        }
                         const clampedDay = String(Math.min(rawDueDay, new Date(mYr, mMo, 0).getDate())).padStart(2, '0');
                         const projDateIso = `${monthId}-${clampedDay}`;
                         const isExpired = typeof isRecurringExpiredAtDate === 'function' && isRecurringExpiredAtDate(sub, projDateIso);
 
                         if (matchesCycle && !isExpired && !(cyc !== 'weekly' && typeof isRecurringPaidInMonth === 'function' && isRecurringPaidInMonth(sub, monthId))) {
                             const isSubInc = sub.type === 'income';
-                            const baseSubCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                            let baseSubCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                            if (isAutoSalarySub && monthId > subMonthId) {
+                                const projSal = getProjSalaryStatusForMonth(mYr, mMo);
+                                if (projSal?.status?.hasSalary) {
+                                    baseSubCop = Math.max(0, round2(pkSub === 'salary_1q' ? projSal.status.effNet1Q : (pkSub === 'salary_2q' ? projSal.status.effNet2Q : projSal.status.netAfterAdvances)));
+                                } else if (projSal?.metrics) {
+                                    baseSubCop = Math.max(0, round2(pkSub === 'salary_1q' ? projSal.metrics.net1Q : (pkSub === 'salary_2q' ? projSal.metrics.net2Q : projSal.metrics.net)));
+                                }
+                            }
                             const cleanCat = String(sub.category || (isSubInc ? 'Otros Ingresos' : 'Otros Gastos')).split('::')[0];
                             filteredTxs.push({
                                 id: `v_sub_${sub.id}`, isVirtual: true, status: 'pending', type: isSubInc ? 'income' : 'expense',
@@ -1166,7 +1202,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                                 account: getDefaultAccountId(true), category: 'Cuotas / Intereses',
                                 description: `Préstamo: ${stripLeadingEmoji(d.name)}`,
                                 amount: st.remainingQuota,
-                                date: `${d.cutoffDay ? `Corte: Día ${d.cutoffDay} • ` : ''}Pago: Día ${d.paymentDay}`
+                                date: `${d.cutoffDay ? `Corte: Día ${d.cutoffDay} - ` : ''}Pago: Día ${d.paymentDay}`
                             });
                         }
                     } else {
@@ -1199,7 +1235,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                             account: getDefaultAccountId(true), category: 'Cuotas / Intereses',
                             description: `Tarjeta: ${stripLeadingEmoji(c.name)}`,
                             amount: st.remainingQuota,
-                            date: `Corte: Día ${c.cutoffDay || '-'} • Pago: Día ${pDay}`
+                            date: `Corte: Día ${c.cutoffDay || '-'} - Pago: Día ${pDay}`
                         });
                     }
                 });
@@ -1213,7 +1249,7 @@ window.renderTransactionHistory = (monthId, snap, projectionData) => {
                                 account: acc.id, category: 'Cuotas / Intereses',
                                 description: `Cuota de manejo: ${stripLeadingEmoji(acc.name)}`,
                                 amount: st.amount,
-                                date: `Cobro: Día ${st.day}${st.autoCharge ? ' • Auto' : ''}`
+                                date: `Cobro: Día ${st.day}${st.autoCharge ? ' - Auto' : ''}`
                             });
                         }
                     });
@@ -2141,13 +2177,28 @@ const resolveBatchConfirmables = (rawIds = []) => {
     const vMonthId = getMonthId(viewDate);
     const snap = computeBalancesUpTo(vMonthId);
 
+    const salCfgBatch = typeof safeJsonParse === 'function'
+        ? safeJsonParse(localStorage.getItem('myFinancesSalary'), null)
+        : null;
+
     rawIds.forEach(rawId => {
         const idStr = String(rawId);
         if (idStr.startsWith('v_sub_')) {
             const subId = idStr.replace('v_sub_', '');
             const sub = (financeData.subscriptions || []).find(s => String(s.id) === subId && s.status === 'active');
             if (sub) {
-                const amt = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                let amt = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount || 0);
+                const pkSub = String(sub.payrollKind || '');
+                const subMonthId = sub.nextBillingDate ? String(sub.nextBillingDate).slice(0, 7) : '';
+                if (sub.isPayrollAuto && (pkSub === 'salary_m' || pkSub === 'salary_1q' || pkSub === 'salary_2q') && subMonthId && vMonthId > subMonthId && salCfgBatch && Number(salCfgBatch.basicSalary) > 0 && typeof calculateLaborMetrics === 'function') {
+                    const mObj = calculateLaborMetrics(salCfgBatch, new Date(vYear, mIdx, 15, 12, 0, 0));
+                    const pSt = typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(vMonthId, salCfgBatch, mObj) : null;
+                    if (pSt && pSt.hasSalary) {
+                        amt = Math.max(0, round2(pkSub === 'salary_1q' ? pSt.effNet1Q : (pkSub === 'salary_2q' ? pSt.effNet2Q : pSt.netAfterAdvances)));
+                    } else if (mObj) {
+                        amt = Math.max(0, round2(pkSub === 'salary_1q' ? mObj.net1Q : (pkSub === 'salary_2q' ? mObj.net2Q : mObj.net)));
+                    }
+                }
                 if (amt > 0) items.push({ kind: 'v_sub', subId: sub.id, amount: amt });
             }
             return;
@@ -2274,7 +2325,7 @@ const confirmPendingTransactionsBatch = (rawIds = []) => {
 
     resolved.forEach(entry => {
         if (entry.kind === 'v_sub' && typeof processSubscriptionPayment === 'function') {
-            processSubscriptionPayment(entry.subId);
+            processSubscriptionPayment(entry.subId, { immediate: true });
             doneCount++;
             return;
         }

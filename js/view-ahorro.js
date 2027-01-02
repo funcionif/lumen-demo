@@ -62,18 +62,18 @@ let isAutoWelcomeRecap = false;
 
 const getMonthlyCelebrationTheme = (monthIndex) => {
     const themes = [
-        { badge: 'Año Nuevo • Nuevos Comienzos', color: '#8b5cf6', seasonalTip: 'Enero trae pagos anuales (SOAT, predial, matrículas): aparta desde hoy un bolsillo dedicado para evitar desajustes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>` },
-        { badge: 'Febrero • Cesantías y Enfoque', color: '#ec4899', seasonalTip: 'Este mes se consignan las cesantías. Verifica tu fondo y cuida los gastos impulsivos de San Valentín.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>` },
-        { badge: 'Marzo • Equilibrio Financiero', color: '#10b981', seasonalTip: 'Cierre de primer trimestre: audita suscripciones activas y recorta gastos hormiga antes de Semana Santa.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>` },
-        { badge: 'Abril • Siembra de Ahorro', color: '#0ea5e9', seasonalTip: 'Mantén tus gastos variables bajo control y usa el Modo Viaje si sales en descanso para no alterar tus topes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>` },
-        { badge: 'Mayo • Mes de las Madres', color: '#f43f5e', seasonalTip: 'Celebra en familia sin desbordarte: asigna un tope fijo en el presupuesto para detalles y restaurantes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>` },
-        { badge: 'Junio • Mes de Prima', color: '#f59e0b', seasonalTip: 'Si recibes prima este mes, destina al menos el 50% a reducir tu deuda más cara o fortalecer tus bolsillos.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>` },
-        { badge: 'Julio • Independencia Financiera', color: '#3b82f6', seasonalTip: 'Arranca el segundo semestre. Revisa qué tan cerca estás de tus metas de ahorro para diciembre.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>` },
-        { badge: 'Agosto • Vientos Tributarios', color: '#06b6d4', seasonalTip: 'Inician los vencimientos de Renta DIAN. Revisa tu "Radar de Renta" en Parámetros UVT para anticipar saldos.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>` },
-        { badge: 'Septiembre • Amor y Amistad', color: '#ec4899', seasonalTip: 'Disfruta compartir, pero ponle límite a los gastos hormiga, regalos y salidas a comer fuera de casa.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
-        { badge: 'Octubre • Finanzas sin Sustos', color: '#f97316', seasonalTip: 'Que no te asuste fin de año: empieza a fondear desde ahora los regalos, vacaciones y gastos de diciembre.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>` },
-        { badge: 'Noviembre • Compras Inteligentes', color: '#8b5cf6', seasonalTip: 'Mes de Black Friday: pasa toda oferta por el Simulador de Compra antes de diferirla a cuotas con interés.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>` },
-        { badge: 'Diciembre • Cierre de Ciclo', color: '#10b981', seasonalTip: 'Mes de celebraciones y prima navideña. Protege una parte para arrancar enero sin deudas ni guayabo financiero.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>` }
+        { badge: 'Año Nuevo | Nuevos Comienzos', color: '#8b5cf6', seasonalTip: 'Enero trae pagos anuales (SOAT, predial, matrículas): aparta desde hoy un bolsillo dedicado para evitar desajustes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>` },
+        { badge: 'Febrero | Cesantías y Enfoque', color: '#ec4899', seasonalTip: 'Este mes se consignan las cesantías. Verifica tu fondo y cuida los gastos impulsivos de San Valentín.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>` },
+        { badge: 'Marzo | Equilibrio Financiero', color: '#10b981', seasonalTip: 'Cierre de primer trimestre: audita suscripciones activas y recorta gastos hormiga antes de Semana Santa.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>` },
+        { badge: 'Abril | Siembra de Ahorro', color: '#0ea5e9', seasonalTip: 'Mantén tus gastos variables bajo control y usa el Modo Viaje si sales en descanso para no alterar tus topes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>` },
+        { badge: 'Mayo | Mes de las Madres', color: '#f43f5e', seasonalTip: 'Celebra en familia sin desbordarte: asigna un tope fijo en el presupuesto para detalles y restaurantes.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>` },
+        { badge: 'Junio | Mes de Prima', color: '#f59e0b', seasonalTip: 'Si recibes prima este mes, destina al menos el 50% a reducir tu deuda más cara o fortalecer tus bolsillos.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>` },
+        { badge: 'Julio | Independencia Financiera', color: '#3b82f6', seasonalTip: 'Arranca el segundo semestre. Revisa qué tan cerca estás de tus metas de ahorro para diciembre.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>` },
+        { badge: 'Agosto | Vientos Tributarios', color: '#06b6d4', seasonalTip: 'Inician los vencimientos de Renta DIAN. Revisa tu "Radar de Renta" en Parámetros UVT para anticipar saldos.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>` },
+        { badge: 'Septiembre | Amor y Amistad', color: '#ec4899', seasonalTip: 'Disfruta compartir, pero ponle límite a los gastos hormiga, regalos y salidas a comer fuera de casa.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
+        { badge: 'Octubre | Finanzas sin Sustos', color: '#f97316', seasonalTip: 'Que no te asuste fin de año: empieza a fondear desde ahora los regalos, vacaciones y gastos de diciembre.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>` },
+        { badge: 'Noviembre | Compras Inteligentes', color: '#8b5cf6', seasonalTip: 'Mes de Black Friday: pasa toda oferta por el Simulador de Compra antes de diferirla a cuotas con interés.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>` },
+        { badge: 'Diciembre | Cierre de Ciclo', color: '#10b981', seasonalTip: 'Mes de celebraciones y prima navideña. Protege una parte para arrancar enero sin deudas ni guayabo financiero.', svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>` }
     ];
     return themes[monthIndex] || themes[0];
 };
@@ -782,7 +782,7 @@ const renderMonthlyRecapView = () => {
         if (titleEl) titleEl.textContent = `¡Hola, ${data.incomingMonthCap}!`;
         if (subEl) {
             subEl.textContent = isJanuary
-                ? `Parte 1 de 2 • Cierre de ${data.closedMonthCap} ${data.closedYear}`
+                ? `Parte 1 de 2 | Cierre de ${data.closedMonthCap} ${data.closedYear}`
                 : `Balance de ${data.closedMonthCap} ${data.closedYear}`;
         }
 
@@ -803,7 +803,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:12px;">
                 <div>
                     <span style="display:inline-flex; align-items:center; gap:0.375rem; background:color-mix(in srgb, ${data.theme.color} 12%, transparent); color:${data.theme.color}; border:none; border-left:3px solid ${data.theme.color}; font-weight:800; border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin-bottom:0.5rem; font-size:0.6875rem; padding:0.25rem 0.6875rem 0.25rem 0.5625rem;">
-                        1 / 4 • ${data.theme.badge}
+                        1 / 4 | ${data.theme.badge}
                     </span>
                     <h4 style="margin:0 0 2px 0; font-size:1.25rem; font-weight:800; color:var(--text-main); line-height:1.2; letter-spacing:-0.4px;">
                         ${userFirstName}, así cerró ${data.closedMonthCap}
@@ -871,7 +871,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:11px;">
                 <div>
                     <span style="display:inline-flex; align-items:center; gap:0.375rem; background:var(--accent-soft); color:var(--accent); border:none; border-left:3px solid var(--accent); font-weight:800; border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin-bottom:0.375rem; font-size:0.6875rem; padding:0.25rem 0.6875rem 0.25rem 0.5625rem;">
-                        2 / 4 • Radiografía y Patrimonio
+                        2 / 4 | Radiografía y Patrimonio
                     </span>
                     <h4 style="margin:0; font-size:1.25rem; font-weight:800; color:var(--text-main); letter-spacing:-0.4px;">Salud y distribución</h4>
                 </div>
@@ -941,7 +941,7 @@ const renderMonthlyRecapView = () => {
                             <small style="font-size:0.625rem; font-weight:800; text-transform:uppercase;">Suscripciones</small>
                         </div>
                         <strong style="display:block; font-size:0.875rem; font-weight:800; color:var(--text-main); margin-bottom:2px;">${formatCompact(data.subsMonthlyTotal)}/mes</strong>
-                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">${data.activeSubsCount} activa${data.activeSubsCount !== 1 ? 's' : ''} • Libre hoy: ${formatCompact(data.safeToday)}</small>
+                        <small style="display:block; font-size:0.6875rem; color:var(--text-muted);">${data.activeSubsCount} activa${data.activeSubsCount !== 1 ? 's' : ''} - Libre hoy: ${formatCompact(data.safeToday)}</small>
                     </div>
                 </div>
 
@@ -992,7 +992,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:10px;">
                 <div>
                     <span style="display:inline-flex; align-items:center; gap:0.375rem; background:var(--accent-soft); color:var(--accent); border:none; border-left:3px solid var(--accent); font-weight:800; border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin-bottom:0.375rem; font-size:0.6875rem; padding:0.25rem 0.6875rem 0.25rem 0.5625rem;">
-                        3 / 4 • Radar Inteligente
+                        3 / 4 | Radar Inteligente
                     </span>
                     <h4 style="margin:0; font-size:1.25rem; font-weight:800; color:var(--text-main); letter-spacing:-0.4px;">Plan de acción para ${data.incomingMonthCap}</h4>
                 </div>
@@ -1024,7 +1024,7 @@ const renderMonthlyRecapView = () => {
                 </div>
 
                 <span style="display:inline-flex; align-items:center; justify-content:center; width:fit-content; background:var(--sem-income-soft); color:var(--sem-income); border:none; border-left:3px solid var(--sem-income); border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin:0 auto 0.625rem auto; font-size:0.6875rem; padding:0.25rem 0.75rem 0.25rem 0.625rem; font-weight:800;">
-                    4 / 4 • Privacidad Local-First
+                    4 / 4 | Privacidad Local-First
                 </span>
 
                 <h4 style="margin:0 0 6px 0; font-size:1.3125rem; font-weight:800; color:var(--text-main); letter-spacing:-0.4px;">Protege tu progreso</h4>
@@ -1077,7 +1077,7 @@ const renderMonthlyRecapView = () => {
         if (titleEl) titleEl.textContent = `Resumen Anual ${annualData.year}`;
         if (subEl) {
             subEl.textContent = isJanuary
-                ? `Parte 2 de 2 • Balance consolidado de ${annualData.year}`
+                ? `Parte 2 de 2 | Balance consolidado de ${annualData.year}`
                 : `Balance consolidado de enero a diciembre`;
         }
 
@@ -1091,7 +1091,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:12px;">
                 <div>
                     <span style="display:inline-flex; align-items:center; gap:0.375rem; background:var(--accent-soft); color:var(--accent); border:none; border-left:3px solid var(--accent); font-weight:800; border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin-bottom:0.5rem; font-size:0.6875rem; padding:0.25rem 0.6875rem 0.25rem 0.5625rem;">
-                        1 / 3 • Año ${annualData.year} en Cifras
+                        1 / 3 | Año ${annualData.year} en Cifras
                     </span>
                     <h4 style="margin:0 0 2px 0; font-size:1.25rem; font-weight:800; color:var(--text-main); line-height:1.2; letter-spacing:-0.4px;">
                         ${userFirstName}, así cerró tu ${annualData.year}
@@ -1137,7 +1137,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:11px;">
                 <div>
                     <span style="display:inline-flex; align-items:center; gap:0.375rem; background:var(--accent-soft); color:var(--accent); border:none; border-left:3px solid var(--accent); font-weight:800; border-radius:0.25rem 0.5rem 0.5rem 0.25rem; margin-bottom:0.375rem; font-size:0.6875rem; padding:0.25rem 0.6875rem 0.25rem 0.5625rem;">
-                        2 / 3 • Evolución Patrimonial
+                        2 / 3 | Evolución Patrimonial
                     </span>
                     <h4 style="margin:0; font-size:1.25rem; font-weight:800; color:var(--text-main); letter-spacing:-0.4px;">Hitos de enero a diciembre</h4>
                 </div>
@@ -1201,7 +1201,7 @@ const renderMonthlyRecapView = () => {
             <div class="onb-anim-enter" style="display:flex; flex-direction:column; gap:10px; padding-top:2px;">
                 <div>
                     <span style="font-size:0.625rem; font-weight:800; padding:2px 8px; border-radius:99px; background:${adv.badgeBg}; color:${adv.badgeColor}; flex-shrink:0;">
-                        3 / 3 • Mantenimiento y Nuevo Ciclo
+                        3 / 3 | Mantenimiento y Nuevo Ciclo
                     </span>
                     <h4 style="margin:0 0 2px 0; font-size:1.25rem; font-weight:800; color:var(--text-main); letter-spacing:-0.4px;">Prepara tu ${annualData.year + 1}</h4>
                     <small style="font-size:0.75rem; color:var(--text-muted);">Respalda tu historial, optimiza memoria y actualiza parámetros legales.</small>
@@ -1455,7 +1455,7 @@ const updateNewPocketQuotaPreview = (forceRecalc = false) => {
     if (needed > 0 && endStr) {
         const months = calcMonthsBetweenDates(startStr, endStr);
         const calcQuota = round2(needed / months);
-        if (hintEl) hintEl.innerText = `${months} mes${months !== 1 ? 'es' : ''} • Auto: ${formatMoney(calcQuota)}`;
+        if (hintEl) hintEl.innerText = `${months} mes${months !== 1 ? 'es' : ''} - Auto: ${formatMoney(calcQuota)}`;
         if (forceRecalc || !userEditedNewPocketQuota) {
             quotaInput.value = formatNumberInput(calcQuota);
         }
@@ -1583,30 +1583,28 @@ const renderPocketsView = () => {
                 : '';
 
             pocketParts.push(`
-                <article class="pocket-mate-card">
-                    <div class="pocket-mate-top">
-                        <div class="acc-mate-left">
+                <article class="pocket-mate-card pocket-mate-v2">
+                    <div class="pocket-card-head">
+                        <div class="pocket-card-title-group">
                             <span class="entity-icon-box" style="--entity-soft:${escA(tokens.softBg)}; --entity-fg:${escA(tokens.fgOnCard)};">
-                                ${renderIcon(p.icon || 'piggy', 18)}
+                                ${renderIcon(p.icon || 'piggy', 17)}
                             </span>
-                            <div class="acc-mate-copy">
-                                <div class="acc-mate-title" style="flex-wrap:wrap;">
-                                    <span>${safeName}${safeEntity}</span>
-                                    ${paceBadge}
-                                </div>
-                                <div class="acc-mate-sub">${esc(dateLabel)}${yieldsTag}</div>
+                            <div class="acc-mate-title" style="flex-wrap:wrap;">
+                                <span>${safeName}${safeEntity}</span>
+                                ${paceBadge}
                             </div>
                         </div>
-                        <div class="pocket-mate-right">
-                            <strong class="acc-mate-bal privacy-sensitive" style="color:var(--sem-income);">${formatMoneyHtml(m.balance)}</strong>
-                            <div class="pocket-mate-tools">
-                                <button type="button" class="btn-icon-only" data-lumen-cmd="openEntityColorSheet" data-lumen-args="${escA(JSON.stringify(['pocket', String(p.id), cleanName]))}" data-lumen-stop="1" title="Cambiar color mate" aria-label="Cambiar color de ${escA(cleanName)}">${window.LumenUI?.iconSvg ? window.LumenUI.iconSvg('palette', 13) : renderIcon('sliders', 13)}</button>
-                                <button type="button" class="btn-icon-only" data-lumen-cmd="openEditPocket" data-lumen-args="${idArg}" title="Editar bolsillo" aria-label="Editar ${escA(cleanName)}">${renderIcon('edit', 13)}</button>
-                                <button type="button" class="btn-icon-only" style="color:var(--sem-danger);" data-lumen-cmd="deletePocket" data-lumen-args="${idArg}" title="Eliminar bolsillo" aria-label="Eliminar ${escA(cleanName)}">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                                </button>
-                            </div>
+                        <div class="pocket-mate-tools">
+                            <button type="button" class="btn-icon-only" data-lumen-cmd="openEntityColorSheet" data-lumen-args="${escA(JSON.stringify(['pocket', String(p.id), cleanName]))}" data-lumen-stop="1" title="Cambiar color mate" aria-label="Cambiar color de ${escA(cleanName)}">${window.LumenUI?.iconSvg ? window.LumenUI.iconSvg('palette', 13) : renderIcon('sliders', 13)}</button>
+                            <button type="button" class="btn-icon-only" data-lumen-cmd="openEditPocket" data-lumen-args="${idArg}" title="Editar bolsillo" aria-label="Editar ${escA(cleanName)}">${renderIcon('edit', 13)}</button>
+                            <button type="button" class="btn-icon-only" style="color:var(--sem-danger);" data-lumen-cmd="deletePocket" data-lumen-args="${idArg}" title="Eliminar bolsillo" aria-label="Eliminar ${escA(cleanName)}">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            </button>
                         </div>
+                    </div>
+                    <div class="pocket-card-meta-row">
+                        <div class="acc-mate-sub">${esc(dateLabel)}${yieldsTag}</div>
+                        <strong class="pocket-card-bal privacy-sensitive" style="color:var(--sem-income);">${formatMoneyHtml(m.balance)}</strong>
                     </div>
                     ${barHtml}
                     <button type="button" class="pocket-history-trigger" data-lumen-cmd="openPocketHistoryModal" data-lumen-args="${idArg}">
@@ -1778,7 +1776,7 @@ const renderPocketsSavingsLadder = () => {
 
         const ctaLabel = data.hasDedicatedPocket
             ? `Aplicar a ${esc(data.dedicatedPocketName)} →`
-            : `Usar en «Fondo de Emergencia» →`;
+            : `Usar en "Fondo de Emergencia" →`;
 
         bodyContentHtml = `
             <div style="margin-top:9px;">
@@ -2129,7 +2127,7 @@ window.openPocketHistoryModal = (pocketId) => {
     const titleEl = document.getElementById('pocket-history-title');
     const subEl = document.getElementById('pocket-history-subtitle');
     if (titleEl) titleEl.innerText = cleanPocketName;
-    if (subEl) subEl.innerText = p.entity ? `${p.entity} • Historial de Ahorro` : 'Historial completo de movimientos';
+    if (subEl) subEl.innerText = p.entity ? `${p.entity} - Historial de Ahorro` : 'Historial completo de movimientos';
 
     const balEl = document.getElementById('pocket-history-balance');
     if (balEl) {
@@ -2655,7 +2653,7 @@ window.openPocketAction = (id, actionType) => {
         }
 
         document.getElementById('pocket-yield-id').value = p.id;
-        document.getElementById('pocket-yield-title').textContent = `Rendimiento • ${stripLeadingEmoji(p.name)}`;
+        document.getElementById('pocket-yield-title').textContent = `Rendimiento | ${stripLeadingEmoji(p.name)}`;
         document.getElementById('pocket-yield-amount').value = estMonthly > 0 ? formatNumberInput(estMonthly) : '';
         document.getElementById('pocket-yield-date').value = currentDate.toLocaleDateString('en-CA');
         const syncCheck = document.getElementById('pocket-yield-sync-income');
@@ -2889,9 +2887,9 @@ const initPocketsAndSimulatorTabs = () => {
                 <span style="color:var(--text-muted);">▾</span>
             </summary>
             <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:8px;">
-                <span>• <strong style="color:var(--text-main);">Efecto bola de nieve:</strong> tus rendimientos se suman al saldo en cada periodo y generan intereses sobre capital más intereses previos.</span>
-                <span>• <strong style="color:var(--text-main);">Retención e inflación:</strong> la retención se descuenta del interés ganado y la inflación calcula el poder adquisitivo equivalente a pesos de hoy.</span>
-                <span>• <strong style="color:var(--text-main);">Ejemplo rápido:</strong> de 30 a 40 años con $ 1.000.000 inicial y $ 300.000/mes al 8% E.A. (7% retención y 5% inflación).</span>
+                <span>- <strong style="color:var(--text-main);">Efecto bola de nieve:</strong> tus rendimientos se suman al saldo en cada periodo y generan intereses sobre capital más intereses previos.</span>
+                <span>- <strong style="color:var(--text-main);">Retención e inflación:</strong> la retención se descuenta del interés ganado y la inflación calcula el poder adquisitivo equivalente a pesos de hoy.</span>
+                <span>- <strong style="color:var(--text-main);">Ejemplo rápido:</strong> de 30 a 40 años con $ 1.000.000 inicial y $ 300.000/mes al 8% E.A. (7% retención y 5% inflación).</span>
                 <button type="button" id="btn-sav-sim-load-example" class="btn btn-secondary" style="width:100%; min-height:38px; padding:7px 12px; font-size:0.75rem; margin-top:2px;">
                     Probar ejemplo (10 años al 8% E.A.)
                 </button>
@@ -2964,7 +2962,7 @@ const initPocketsAndSimulatorTabs = () => {
                 </div>
                 <small style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-bottom:6px; line-height:1.2;">Tarifa sobre rendimientos (descontada cada periodo).</small>
                 <select id="sav-sim-tax" style="background:var(--card-bg); font-size:max(16px, 1rem); padding:8px; border-color:rgba(245, 158, 11, 0.25);">
-                    <option value="0">Sin retención (0%) — Ej. AFC / FPV</option>
+                    <option value="0">Sin retención (0%) - Ej. AFC / FPV</option>
                     <option value="7">Cuentas de Ahorro / Cajitas (7%)</option>
                     <option value="4">Certificados a Término / CDT (4%)</option>
                 </select>
@@ -3036,7 +3034,7 @@ const initPocketsAndSimulatorTabs = () => {
                         financeData.pockets.forEach(p => {
                             const m = computePocketMetrics(p);
                             if (m.balance > 0) {
-                                html += `<option value="${m.balance}">• ${escSimP(stripLeadingEmoji(p.name))} (${formatCompact(m.balance)})</option>`;
+                                html += `<option value="${m.balance}">- ${escSimP(stripLeadingEmoji(p.name))} (${formatCompact(m.balance)})</option>`;
                             }
                         });
                     }

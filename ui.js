@@ -1113,10 +1113,10 @@
                     const helpMsg = [
                         'Desde aquí puedes cambiar el color propio de tus cuentas, tarjetas y categorías más usadas en un toque.',
                         '',
-                        '• Toca cualquier botón para elegir entre 18 tonos mate o un color personalizado (con contraste legible automático).',
-                        '• En cuentas y tarjetas también puedes elegir si la tarjeta se ve Sólida, Tintada o con Borde.',
-                        '• Ese color se reflejará en Movimientos, Presupuesto, Cuentas y Tarjetas.',
-                        '• Para personalizar el resto de tus productos o categorías, toca el ícono de paleta dentro de cada sección.'
+                        '- Toca cualquier botón para elegir entre 18 tonos mate o un color personalizado (con contraste legible automático).',
+                        '- En cuentas y tarjetas también puedes elegir si la tarjeta se ve Sólida, Tintada o con Borde.',
+                        '- Ese color se reflejará en Movimientos, Presupuesto, Cuentas y Tarjetas.',
+                        '- Para personalizar el resto de tus productos o categorías, toca el ícono de paleta dentro de cada sección.'
                     ].join('\n');
                     if (typeof globalThis.openBentoAlertModal === 'function') {
                         globalThis.openBentoAlertModal(helpMsg, {

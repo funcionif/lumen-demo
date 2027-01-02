@@ -41,7 +41,7 @@ const updateTaxParamsHints = () => {
     setHint('hint-voluntary-cop', `${(volYear / 12).toFixed(2).replace('.', ',')} UVT/mes <span style="white-space:nowrap; font-weight:700;">(${formatCompact((volYear / 12) * uvt)})</span>`);
 
     const ruleHint = document.getElementById('salary-transport-rule-hint');
-    if (ruleHint) ruleHint.innerHTML = `<span style="white-space:nowrap;">Tope 2 SMMLV: <b style="color:var(--text-main);">${formatMoney(smmlv * 2)}</b></span> • <span style="white-space:nowrap;">Auxilio: <b style="color:var(--text-main);">${formatMoney(aux)}</b></span>`;
+    if (ruleHint) ruleHint.innerHTML = `<span style="white-space:nowrap;">Tope 2 SMMLV: <b style="color:var(--text-main);">${formatMoney(smmlv * 2)}</b></span> - <span style="white-space:nowrap;">Auxilio: <b style="color:var(--text-main);">${formatMoney(aux)}</b></span>`;
     const taxRuleHint = document.getElementById('tax-transport-rule-hint');
     if (taxRuleHint) taxRuleHint.innerHTML = ruleHint.innerHTML;
     const fspMult = parseMoneyInput(document.getElementById('param-fsp-smmlv')?.value) || ref.fspSmmlvThreshold || 4;
@@ -240,9 +240,9 @@ const renderInterannualTaxComparator = (baseYearInput) => {
                 <span style="color:var(--text-muted);">▾</span>
             </summary>
             <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                <span>• <b>Efecto de la UVT y Ley de Rescate (2027+):</b> En 2027 entra el tramo del <b>9% desde 65 UVT</b>, bajan los topes exentos (<b>630 y 1.180 UVT</b>) y el tope de ingresos para declarar pasa a <b>1.040 UVT</b> (manteniendo 1.400 UVT en TC/consignaciones y 4.500 UVT en patrimonio).</span>
-            <span>• <b>Efecto del SMMLV:</b> Redefine el tope de <b>2 SMMLV</b> (auxilio de transporte), los escalones de <b>Salud Progresiva (3, 4, 10 y 20 SMMLV)</b> y el umbral de <b>4 SMMLV</b> del Fondo de Solidaridad Pensional (FSP).</span>
-                <span>• <b>Modo seguro de prueba:</b> Los escenarios rápidos y valores que escribas aquí <b>no alteran</b> tus finanzas actuales a menos que pulses el botón inferior y luego guardes arriba.</span>
+                <span>- <b>Efecto de la UVT y Ley de Rescate (2027+):</b> En 2027 entra el tramo del <b>9% desde 65 UVT</b>, bajan los topes exentos (<b>630 y 1.180 UVT</b>) y el tope de ingresos para declarar pasa a <b>1.040 UVT</b> (manteniendo 1.400 UVT en TC/consignaciones y 4.500 UVT en patrimonio).</span>
+            <span>- <b>Efecto del SMMLV:</b> Redefine el tope de <b>2 SMMLV</b> (auxilio de transporte), los escalones de <b>Salud Progresiva (3, 4, 10 y 20 SMMLV)</b> y el umbral de <b>4 SMMLV</b> del Fondo de Solidaridad Pensional (FSP).</span>
+                <span>- <b>Modo seguro de prueba:</b> Los escenarios rápidos y valores que escribas aquí <b>no alteran</b> tus finanzas actuales a menos que pulses el botón inferior y luego guardes arriba.</span>
             </div>
         </details>
 
@@ -669,7 +669,7 @@ const updateQuickIncomePreviews = () => {
         netSummary.classList.remove('hidden');
         netSummary.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="color:var(--text-muted);">Neto a consignar (${periodLabel} • ${monthVal}):</span>
+                <span style="color:var(--text-muted);">Neto a consignar (${periodLabel} - ${monthVal}):</span>
                 <strong class="positive" style="font-size:0.8438rem;">${formatMoney(amount)}</strong>
             </div>
             ${libranzaHtml}`;
@@ -1069,7 +1069,7 @@ const openQuickIncomeModal = ({
         const fundSel = document.getElementById('quick-income-fund-select');
         const existingFunds = getCesantiasPockets();
         if (fundSel) {
-            let opts = existingFunds.map(f => `<option value="${escQmA(f.id)}">${escQm(stripLeadingEmoji(f.name))}${f.entity ? ` (${escQm(f.entity)})` : ''} • ${formatCompact(round2((f.principal || 0) + (f.yields || 0)))}</option>`).join('');
+            let opts = existingFunds.map(f => `<option value="${escQmA(f.id)}">${escQm(stripLeadingEmoji(f.name))}${f.entity ? ` (${escQm(f.entity)})` : ''} - ${formatCompact(round2((f.principal || 0) + (f.yields || 0)))}</option>`).join('');
             opts += `<option value="new">+ Crear Fondo de Cesantías...</option>`;
             fundSel.innerHTML = opts;
             fundSel.value = existingFunds.length > 0 ? existingFunds[0].id : 'new';
@@ -1293,8 +1293,8 @@ document.getElementById('quick-income-form')?.addEventListener('submit', (e) => 
     let libranzaMsg = '';
     if (appliedLibranzas.length > 0) {
         const details = appliedLibranzas.map(l => l.pocketId
-            ? `• Ahorro ${stripLeadingEmoji(l.name)}: +${formatMoney(l.pocketAmt)} (${l.quoteLabel})`
-            : `• Libranza ${stripLeadingEmoji(l.name)}: -${formatMoney(l.principal)} a capital (Cuota ${l.quoteLabel})`
+            ? `- Ahorro ${stripLeadingEmoji(l.name)}: +${formatMoney(l.pocketAmt)} (${l.quoteLabel})`
+            : `- Libranza ${stripLeadingEmoji(l.name)}: -${formatMoney(l.principal)} a capital (Cuota ${l.quoteLabel})`
         ).join('\n');
         libranzaMsg = `\n\nDescuentos aplicados automáticamente:\n${details}`;
     }
@@ -1315,11 +1315,16 @@ const renderBonusSimulator = () => {
     const hasNonSalDOM = !!document.getElementById('profile-has-non-salary')?.checked;
     const nsItemsDOM = hasNonSalDOM ? getNonSalaryItemsFromDOM() : [];
     const parsedSalSim = salaryStr ? (typeof safeJsonParse === 'function' ? safeJsonParse(salaryStr, null) : (() => { try { return JSON.parse(salaryStr); } catch { return null; } })()) : null;
+    const liveFreqSim = document.getElementById('profile-pay-frequency')?.value || parsedSalSim?.frequency || 'monthly';
     const config = (parsedSalSim && typeof parsedSalSim === 'object') ? parsedSalSim : {
         basicSalary: parseMoneyInput(document.getElementById('profile-basic-salary')?.value),
+        frequency: liveFreqSim,
+        payDay: document.getElementById('profile-pay-day')?.value || '30',
+        biweeklyRetMode: document.getElementById('profile-biweekly-ret-mode')?.value || 'prorated',
+        biweeklyLey1393Mode: document.getElementById('profile-biweekly-ley1393-mode')?.value || 'consolidated',
         hasNonSalary: hasNonSalDOM,
         nonSalaryItems: nsItemsDOM,
-        nonSalary: summarizeNonSalaryForMonth(nsItemsDOM, hasNonSalDOM, currentDate).totalMonth,
+        nonSalary: summarizeNonSalaryForMonth(nsItemsDOM, hasNonSalDOM, currentDate, liveFreqSim).totalMonth,
         transportAuto: document.getElementById('profile-transport-auto')?.checked !== false,
         retProc: document.getElementById('profile-retefuente-proc')?.value || '1',
         retPct: parseMoneyInput(document.getElementById('profile-retefuente-pct')?.value) || 0,
@@ -1338,7 +1343,7 @@ const renderBonusSimulator = () => {
     if (sim.triggeredLey1393) alertsHtml += `<div style="font-size:0.6562rem; color:#d97706; margin-top:6px; display:flex; align-items:flex-start; gap:5px;">${renderIcon('alert', 13)}<span><b>Ley 1393:</b> ${formatMoney(sim.deltaExcessLey1393)} suma a tu IBC.</span></div>`;
     if (sim.crossedFsp) alertsHtml += `<div style="font-size:0.6562rem; color:#d97706; margin-top:4px; display:flex; align-items:flex-start; gap:5px;">${renderIcon('alert', 13)}<span><b>Umbral FSP:</b> El bono activa aporte Solidaridad.</span></div>`;
     resultsBox.classList.remove('hidden');
-    resultsBox.innerHTML = `<div class="glass-sub-box" style="font-size:0.6875rem;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding-bottom:5px; border-bottom:1px dashed rgba(148,163,184,0.3);"><span style="color:var(--text-muted); font-size:0.625rem;">Regla aplicada:</span><span class="widget-badge" style="font-size:0.5938rem;">${orderTag} • ${capTag}</span></div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Bono Bruto:</span><b>${formatMoney(sim.bonus)}</b></div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>(-) Salud/Pens/FSP:</span><span class="negative">-${formatMoney(sim.deltaSS)}</span></div><div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>(-) Retefuente en bono:</span><span class="negative">-${formatMoney(sim.deltaRet)}</span></div><div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px dashed rgba(148,163,184,0.35);"><div><span style="display:block; font-size:0.625rem; color:var(--text-muted);">Neto (Desc. ${String(sim.effectiveTaxRate).replace('.', ',')}%)</span><strong class="positive" style="font-size:0.9375rem;">${formatMoney(sim.netBonus)}</strong></div><button type="button" id="btn-reg-simulated-bonus" class="btn-confirm-pending" style="margin-top:0;">+ Registrar</button></div>${alertsHtml}</div>`;
+    resultsBox.innerHTML = `<div class="glass-sub-box" style="font-size:0.6875rem;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding-bottom:5px; border-bottom:1px dashed rgba(148,163,184,0.3);"><span style="color:var(--text-muted); font-size:0.625rem;">Regla aplicada:</span><span class="widget-badge" style="font-size:0.5938rem;">${orderTag} - ${capTag}</span></div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Bono Bruto:</span><b>${formatMoney(sim.bonus)}</b></div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>(-) Salud/Pens/FSP:</span><span class="negative">-${formatMoney(sim.deltaSS)}</span></div><div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span>(-) Retefuente en bono:</span><span class="negative">-${formatMoney(sim.deltaRet)}</span></div><div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px dashed rgba(148,163,184,0.35);"><div><span style="display:block; font-size:0.625rem; color:var(--text-muted);">Neto (Desc. ${String(sim.effectiveTaxRate).replace('.', ',')}%)</span><strong class="positive" style="font-size:0.9375rem;">${formatMoney(sim.netBonus)}</strong></div><button type="button" id="btn-reg-simulated-bonus" class="btn-confirm-pending" style="margin-top:0;">+ Registrar</button></div>${alertsHtml}</div>`;
     document.getElementById('btn-reg-simulated-bonus')?.addEventListener('click', () => {
         const salCat = financeData.categories.income.find(c => stripLeadingEmoji(c.name) === 'Salario / Nómina');
         openQuickIncomeModal({
@@ -1357,16 +1362,37 @@ const getLiveSalaryConfigForNegotiation = () => {
     const salaryStr = localStorage.getItem('myFinancesSalary');
     const parsed = salaryStr ? (typeof safeJsonParse === 'function' ? safeJsonParse(salaryStr, null) : (() => { try { return JSON.parse(salaryStr); } catch { return null; } })()) : null;
     const formBasic = parseCleanCOP(document.getElementById('profile-basic-salary')?.value);
-    const hasNonSalDOM = !!document.getElementById('profile-has-non-salary')?.checked;
-    const nsItemsDOM = hasNonSalDOM ? getNonSalaryItemsFromDOM() : [];
     const baseObj = (parsed && typeof parsed === 'object') ? parsed : {};
+    const isFormHydrated = formBasic > 0;
+    const liveFreq = isFormHydrated
+        ? (document.getElementById('profile-pay-frequency')?.value || baseObj.frequency || 'monthly')
+        : (baseObj.frequency || document.getElementById('profile-pay-frequency')?.value || 'monthly');
+    const livePayDay = isFormHydrated
+        ? (document.getElementById('profile-pay-day')?.value || baseObj.payDay || '30')
+        : (baseObj.payDay || '30');
+    const liveBiRetMode = isFormHydrated
+        ? (document.getElementById('profile-biweekly-ret-mode')?.value || baseObj.biweeklyRetMode || 'prorated')
+        : (baseObj.biweeklyRetMode || 'prorated');
+    const liveBiLey1393Mode = isFormHydrated
+        ? (document.getElementById('profile-biweekly-ley1393-mode')?.value || baseObj.biweeklyLey1393Mode || 'consolidated')
+        : (baseObj.biweeklyLey1393Mode || 'consolidated');
+    const hasNonSalDOM = isFormHydrated && document.getElementById('profile-has-non-salary')
+        ? !!document.getElementById('profile-has-non-salary').checked
+        : !!baseObj.hasNonSalary;
+    const nsItemsDOM = isFormHydrated
+        ? (hasNonSalDOM ? getNonSalaryItemsFromDOM() : [])
+        : (baseObj.nonSalaryItems || []);
     return {
         ...baseObj,
-        basicSalary: formBasic > 0 ? formBasic : round2(baseObj.basicSalary || 0),
-        isIntegral: document.getElementById('profile-is-integral') ? !!document.getElementById('profile-is-integral').checked : !!baseObj.isIntegral,
-        hasNonSalary: document.getElementById('profile-has-non-salary') ? hasNonSalDOM : !!baseObj.hasNonSalary,
-        nonSalaryItems: nsItemsDOM.length > 0 || hasNonSalDOM ? nsItemsDOM : (baseObj.nonSalaryItems || []),
-        nonSalary: summarizeNonSalaryForMonth(nsItemsDOM.length > 0 || hasNonSalDOM ? nsItemsDOM : (baseObj.nonSalaryItems || []), hasNonSalDOM, currentDate).totalMonth,
+        basicSalary: isFormHydrated ? formBasic : round2(baseObj.basicSalary || 0),
+        frequency: liveFreq,
+        payDay: livePayDay,
+        biweeklyRetMode: liveBiRetMode,
+        biweeklyLey1393Mode: liveBiLey1393Mode,
+        isIntegral: isFormHydrated && document.getElementById('profile-is-integral') ? !!document.getElementById('profile-is-integral').checked : !!baseObj.isIntegral,
+        hasNonSalary: hasNonSalDOM,
+        nonSalaryItems: nsItemsDOM,
+        nonSalary: summarizeNonSalaryForMonth(nsItemsDOM, hasNonSalDOM, currentDate, liveFreq).totalMonth,
         transportAuto: document.getElementById('profile-transport-auto') ? document.getElementById('profile-transport-auto').checked !== false : (baseObj.transportAuto !== false),
         transportPayNet: document.getElementById('profile-transport-pay-net') ? document.getElementById('profile-transport-pay-net').checked !== false : (baseObj.transportPayNet !== false),
         transportInBenefits: document.getElementById('profile-transport-in-benefits') ? document.getElementById('profile-transport-in-benefits').checked !== false : (baseObj.transportInBenefits !== false),
@@ -1573,7 +1599,7 @@ const renderNegotiationSimulator = () => {
 
         planBHtml = `
             <div style="margin-top:9px; padding-top:8px; border-top:1px dashed var(--border-color); display:flex; flex-direction:column; gap:6px;">
-                <span style="font-size:0.625rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.3px;">Si dicen «No hay presupuesto salarial»</span>
+                <span style="font-size:0.625rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.3px;">Si dicen "No hay presupuesto salarial"</span>
                 ${itemsHtml}
             </div>
         `;
@@ -1614,7 +1640,7 @@ const renderNegotiationSimulator = () => {
                     fspSub = `A ${formatMoney(sim.fspMarginCOP)} del tope (${sim.fspThresholdSmmlv} SMMLV)`;
                     fspRight = `<span style="color:var(--text-muted); font-weight:700; white-space:nowrap;">No pagas ($ 0)</span>`;
                 } else if (curFsp === 0 && newFsp > 0) {
-                    fspSub = `<span style="color:#d97706;">Cruzas ${sim.fspThresholdSmmlv} SMMLV • 1% sobre tu IBC</span>`;
+                    fspSub = `<span style="color:#d97706;">Cruzas ${sim.fspThresholdSmmlv} SMMLV | 1% sobre tu IBC</span>`;
                     fspRight = `<strong class="negative" style="white-space:nowrap;">Sí, -${formatMoney(newFsp)}</strong>`;
                 } else if (curFsp > 0 && newFsp === 0) {
                     fspSub = `<span style="color:var(--positive);">Bajas del tope de ${sim.fspThresholdSmmlv} SMMLV</span>`;
@@ -1796,9 +1822,13 @@ document.getElementById('salary-negotiation-accordion')?.addEventListener('toggl
 });
 
 const toggleBiweeklyModeVisibility = () => {
-    const freq = document.getElementById('profile-pay-frequency')?.value || 'monthly', biweeklyGroup = document.getElementById('biweekly-ret-mode-group');
-    if (!biweeklyGroup) return;
-    if (freq === 'biweekly') biweeklyGroup.classList.remove('hidden'); else biweeklyGroup.classList.add('hidden');
+    const freq = document.getElementById('profile-pay-frequency')?.value || 'monthly';
+    const isBi = freq === 'biweekly';
+    const biweeklyGroup = document.getElementById('biweekly-ret-mode-group');
+    if (biweeklyGroup) biweeklyGroup.classList.toggle('hidden', !isBi);
+    const hasNonSal = !!document.getElementById('profile-has-non-salary')?.checked;
+    const ley1393Group = document.getElementById('biweekly-ley1393-mode-group');
+    if (ley1393Group) ley1393Group.classList.toggle('hidden', !(isBi && hasNonSal));
 };
 document.getElementById('profile-pay-frequency')?.addEventListener('change', toggleBiweeklyModeVisibility);
 
@@ -1879,7 +1909,7 @@ const syncCustomPayDaysUI = () => {
             const ruleTag = (payDayMode === 'antepenultimate' || payDayMode === 'penultimate') ? ' <span class="widget-badge neutral" style="font-size:0.5938rem; padding:1px 6px; margin-left:2px;">Hábil CO</span>' : '';
             hintEl.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:0.6875rem; color:var(--text-muted); margin:6px 0 12px 2px; line-height:1.4;';
             hintEl.classList.remove('hidden');
-            hintEl.innerHTML = `<span>Este mes: <b style="color:var(--accent);">${fmtList(currDays, nowDt.getFullYear(), nowDt.getMonth())}</b></span><span>•</span><span>Próx.: <b style="color:var(--text-main);">${fmtList(nextDays, nextDt.getFullYear(), nextDt.getMonth())}</b></span>${ruleTag}`;
+            hintEl.innerHTML = `<span>Este mes: <b style="color:var(--accent);">${fmtList(currDays, nowDt.getFullYear(), nowDt.getMonth())}</b></span><span>- </span><span>Próx.: <b style="color:var(--text-main);">${fmtList(nextDays, nextDt.getFullYear(), nextDt.getMonth())}</b></span>${ruleTag}`;
         } else {
             hintEl.classList.add('hidden');
             hintEl.innerHTML = '';
@@ -1980,7 +2010,6 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
     const hasNonSal = config.hasNonSalary !== undefined ? !!config.hasNonSalary : config.nonSalaryItems.length > 0;
     const hasNonSalCheck = document.getElementById('profile-has-non-salary');
     if (hasNonSalCheck) hasNonSalCheck.checked = hasNonSal;
-    renderNonSalaryItemsUI(config.nonSalaryItems, hasNonSal, currentDate);
     if (document.getElementById('profile-transport-auto')) document.getElementById('profile-transport-auto').checked = config.transportAuto !== false;
     if (document.getElementById('profile-transport-pay-net')) document.getElementById('profile-transport-pay-net').checked = config.transportPayNet !== false;
     if (document.getElementById('profile-transport-in-benefits')) document.getElementById('profile-transport-in-benefits').checked = config.transportInBenefits !== false;
@@ -2007,7 +2036,7 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         }
     }
     if (config.startDate && document.getElementById('profile-start-date')) document.getElementById('profile-start-date').value = config.startDate;
-    if (document.getElementById('profile-pay-frequency')) document.getElementById('profile-pay-frequency').value = config.frequency;
+    if (document.getElementById('profile-pay-frequency')) document.getElementById('profile-pay-frequency').value = config.frequency || 'monthly';
     if (document.getElementById('profile-pay-day')) document.getElementById('profile-pay-day').value = config.payDay || '30';
     if (document.getElementById('profile-custom-pay-day-1')) {
         document.getElementById('profile-custom-pay-day-1').value = config.customPayDay1 || (config.frequency === 'biweekly' ? 15 : 30);
@@ -2016,9 +2045,17 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         document.getElementById('profile-custom-pay-day-2').value = config.customPayDay2 || 30;
     }
     if (document.getElementById('profile-biweekly-ret-mode')) document.getElementById('profile-biweekly-ret-mode').value = config.biweeklyRetMode || 'prorated';
+    const biLeySel = document.getElementById('profile-biweekly-ley1393-mode');
+    if (biLeySel) {
+        biLeySel.value = config.biweeklyLey1393Mode === 'per_cut_reconcile' ? 'per_cut_reconcile' : 'consolidated';
+        if (typeof window.syncBentoSelect === 'function') {
+            try { window.syncBentoSelect(biLeySel); } catch (_e) {}
+        }
+    }
     if (document.getElementById('profile-sync-budget')) document.getElementById('profile-sync-budget').checked = config.syncBudget !== false;
     toggleBiweeklyModeVisibility();
     syncCustomPayDaysUI();
+    renderNonSalaryItemsUI(config.nonSalaryItems, hasNonSal, currentDate);
 
     const compDays = round2(config.vacDaysCompensated || config.vacDaysComp || 0);
     const effectiveVacationConfig = {
@@ -2101,7 +2138,68 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         }
         if (isBiweekly) {
             const [d1, d2] = window.getResolvedSalaryPayDays(config, currentDate.getFullYear(), currentDate.getMonth());
-            alertsHtml += `<div class="glass-sub-box" style="margin-bottom:12px; border-color:rgba(139,92,246,0.3); padding:10px 12px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><span style="font-size:0.7188rem; font-weight:700; color:var(--accent); display:inline-flex; align-items:center; gap:5px;">${renderIcon('calendar', 13)} Distribución Quincenal</span><span class="widget-badge" style="font-size:0.5938rem;">${metrics.biweeklyRetMode === 'second_half' ? 'Ret. en 2Q' : '50% / 50%'}</span></div><div class="debt-metrics-grid" style="margin-bottom:0;"><div class="debt-metric-cell"><small>1ra Quincena (Día ${d1})</small><strong class="positive">${formatMoney(metrics.net1Q)}</strong><small style="font-size:0.5938rem; margin-top:2px;">Retefuente: ${formatMoney(metrics.ret1Q)}</small></div><div class="debt-metric-cell"><small>2da Quincena (Día ${d2})</small><strong class="positive">${formatMoney(metrics.net2Q)}</strong><small style="font-size:0.5938rem; margin-top:2px;">Retefuente: ${formatMoney(metrics.ret2Q)}</small></div></div></div>`;
+            const nsBreakCard = typeof globalThis.resolveNonSalaryMonthBreakdown === 'function'
+                ? globalThis.resolveNonSalaryMonthBreakdown(effectiveVacationConfig, currentDate.getMonth())
+                : null;
+            const ns1Q = round2(metrics.nonSalary1Q ?? nsBreakCard?.total1Q ?? 0);
+            const ns2Q = round2(metrics.nonSalary2Q ?? nsBreakCard?.total2Q ?? 0);
+            const hasAnyNs = (ns1Q > 0 || ns2Q > 0);
+            const h1Q = round2(metrics.health1Q ?? ((metrics.health || 0) / 2));
+            const h2Q = round2(metrics.health2Q ?? ((metrics.health || 0) - h1Q));
+            const p1Q = round2(metrics.pension1Q ?? ((metrics.pension || 0) / 2));
+            const p2Q = round2(metrics.pension2Q ?? ((metrics.pension || 0) - p1Q));
+            const f1Q = round2(metrics.fsp1Q ?? ((metrics.fsp || 0) / 2));
+            const f2Q = round2(metrics.fsp2Q ?? ((metrics.fsp || 0) - f1Q));
+            const arl1QVal = round2(metrics.arl1Q ?? ((metrics.arl || 0) / 2));
+            const arl2QVal = round2(metrics.arl2Q ?? ((metrics.arl || 0) - arl1QVal));
+            const ss1QVal = round2(metrics.ss1Q ?? (h1Q + p1Q + f1Q + arl1QVal));
+            const ss2QVal = round2(metrics.ss2Q ?? (h2Q + p2Q + f2Q + arl2QVal));
+            const isAsymQ = Math.abs(ns1Q - ns2Q) >= 1 || Math.abs(ss1QVal - ss2QVal) >= 1;
+            const totBiNet = round2((metrics.net1Q || 0) + (metrics.net2Q || 0));
+            const q1SharePct = totBiNet > 0 ? Math.round(((metrics.net1Q || 0) / totBiNet) * 100) : 50;
+            const biBadgeLabel = isAsymQ
+                ? `${q1SharePct}% / ${100 - q1SharePct}%${metrics.biweeklyRetMode === 'second_half' ? ' · Ret. 2Q' : ''}`
+                : (metrics.biweeklyRetMode === 'second_half' ? 'Ret. en 2Q' : '50% / 50%');
+            const fmtDedLine = (label, val) => {
+                const v = round2(val || 0);
+                const valHtml = v < 0
+                    ? `<span class="positive">+${formatMoney(Math.abs(v))} dev.</span>`
+                    : (v > 0 ? `<span class="negative">-${formatMoney(v)}</span>` : formatMoney(0));
+                return `<small style="font-size:0.5938rem; margin-top:2px; color:var(--text-muted); display:block; font-variant-numeric:tabular-nums;">${label}: ${valHtml}</small>`;
+            };
+            const basic1QVal = round2((metrics.basic || 0) / 2);
+            const basic2QVal = round2((metrics.basic || 0) - basic1QVal);
+            const transpTotal = round2(metrics.effectiveTransport || 0);
+            const transp1QVal = round2(transpTotal / 2);
+            const transp2QVal = round2(transpTotal - transp1QVal);
+            const debtDedTot = round2(metrics.payrollDebtDeductions || 0);
+            const savDedTot = round2(metrics.payrollSavingsDeductions || 0);
+            const payDedTot = round2(debtDedTot + savDedTot);
+            const payDed1Q = round2(payDedTot / 2);
+            const payDed2Q = round2(payDedTot - payDed1Q);
+            const payDedLabel = (debtDedTot > 0 && savDedTot > 0)
+                ? 'Desc. nómina'
+                : (debtDedTot > 0 ? 'Libranzas' : 'Ahorro nómina');
+            const fmtAddLine = (label, val) => `<small style="font-size:0.5938rem; margin-top:2px; color:var(--text-muted); display:block; font-variant-numeric:tabular-nums;">${label}: <span style="color:var(--text-main); font-weight:700;">${formatMoney(val)}</span></small>`;
+            const sal1Line = fmtAddLine('Salario', basic1QVal) + (transpTotal > 0 ? fmtAddLine('Aux. transp.', transp1QVal) : '');
+            const sal2Line = fmtAddLine('Salario', basic2QVal) + (transpTotal > 0 ? fmtAddLine('Aux. transp.', transp2QVal) : '');
+            const ns1Line = hasAnyNs ? fmtAddLine('No salarial', ns1Q) : '';
+            const ns2Line = hasAnyNs ? fmtAddLine('No salarial', ns2Q) : '';
+            const hasFspAny = Math.abs(metrics.fsp || 0) >= 0.01 || Math.abs(f1Q) >= 0.01 || Math.abs(f2Q) >= 0.01;
+            const hasArlAny = Math.abs(metrics.arl || 0) >= 0.01 || Math.abs(arl1QVal) >= 0.01 || Math.abs(arl2QVal) >= 0.01;
+            const ss1Lines = fmtDedLine('Salud', h1Q) + fmtDedLine('Pensión', p1Q) + (hasFspAny ? fmtDedLine('FSP', f1Q) : '') + (hasArlAny ? fmtDedLine('ARL', arl1QVal) : '');
+            const ss2Lines = fmtDedLine('Salud', h2Q) + fmtDedLine('Pensión', p2Q) + (hasFspAny ? fmtDedLine('FSP', f2Q) : '') + (hasArlAny ? fmtDedLine('ARL', arl2QVal) : '');
+            const lib1Line = payDedTot > 0 ? fmtDedLine(payDedLabel, payDed1Q) : '';
+            const lib2Line = payDedTot > 0 ? fmtDedLine(payDedLabel, payDed2Q) : '';
+            const rec2Q = round2(metrics.ley1393SsReconcile2Q || 0);
+            let reconcileNoteHtml = '';
+            if (metrics.biweeklyLey1393Mode === 'per_cut_reconcile' && Math.abs(rec2Q) >= 1) {
+                const ssMonthTot = round2((metrics.health || 0) + (metrics.pension || 0) + (metrics.fsp || 0) + (metrics.arl || 0));
+                reconcileNoteHtml = rec2Q > 0
+                    ? `<div style="margin-top:8px; padding-top:7px; border-top:1px dashed rgba(148,163,184,0.3); font-size:0.625rem; color:var(--positive); line-height:1.35;"><b>Ajuste Ley 1393 en 2Q:</b> +${formatMoney(rec2Q)} a favor en Seg. Social tras consolidar el mes (PILA total: ${formatMoney(ssMonthTot)}).</div>`
+                    : `<div style="margin-top:8px; padding-top:7px; border-top:1px dashed rgba(148,163,184,0.3); font-size:0.625rem; color:#d97706; line-height:1.35;"><b>Ajuste PILA en 2Q:</b> +${formatMoney(Math.abs(rec2Q))} en Seg. Social al consolidar el mes (PILA total: ${formatMoney(ssMonthTot)}).</div>`;
+            }
+            alertsHtml += `<div class="glass-sub-box" style="margin-bottom:12px; border-color:rgba(139,92,246,0.3); padding:10px 12px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><span style="font-size:0.7188rem; font-weight:700; color:var(--accent); display:inline-flex; align-items:center; gap:5px;">${renderIcon('calendar', 13)} Distribución Quincenal</span><span class="widget-badge" style="font-size:0.5938rem;">${biBadgeLabel}</span></div><div class="debt-metrics-grid" style="margin-bottom:0;"><div class="debt-metric-cell"><small>1ra Quincena (Día ${d1})</small><strong class="positive">${formatMoney(metrics.net1Q)}</strong><div class="sal-q-breakdown">${sal1Line}${ns1Line}${ss1Lines}${fmtDedLine('Retefuente', metrics.ret1Q)}${lib1Line}</div></div><div class="debt-metric-cell"><small>2da Quincena (Día ${d2})</small><strong class="positive">${formatMoney(metrics.net2Q)}</strong><div class="sal-q-breakdown">${sal2Line}${ns2Line}${ss2Lines}${fmtDedLine('Retefuente', metrics.ret2Q)}${lib2Line}</div></div></div>${reconcileNoteHtml}</div>`;
         }
         const alertsContainer = document.getElementById('salary-dynamic-alerts');
         if (alertsContainer) alertsContainer.innerHTML = alertsHtml;
@@ -2132,10 +2230,10 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         }
         if (document.getElementById('calc-pay-frequency-label')) {
             const baseFreqText = isBiweekly
-                ? (metrics.net1Q === metrics.net2Q ? `Quincenal (${formatCompact(metrics.net1Q)} c/u)` : `1Q: ${formatCompact(metrics.net1Q)} • 2Q: ${formatCompact(metrics.net2Q)}`)
+                ? (metrics.net1Q === metrics.net2Q ? `Quincenal (${formatCompact(metrics.net1Q)} c/u)` : `1Q: ${formatCompact(metrics.net1Q)} - 2Q: ${formatCompact(metrics.net2Q)}`)
                 : 'Pago mensual';
             document.getElementById('calc-pay-frequency-label').innerText = advances > 0
-                ? `${baseFreqText} • Base: ${formatMoney(metrics.net)}`
+                ? `${baseFreqText} - Base: ${formatMoney(metrics.net)}`
                 : baseFreqText;
         }
 
@@ -2293,7 +2391,7 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         } else if ((metrics.vacCompAmount || 0) > 0) {
             parts.push(`Compensados (${metrics.vacDaysComp}d): <span style="white-space:nowrap;">${formatMoney(metrics.vacCompAmount)}</span>`);
         }
-        return parts.join(' • ');
+        return parts.join(' - ');
     };
     const vacPillHtml = buildVacStatusTag();
 
@@ -2316,8 +2414,8 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
         }
     }
 
-    if (document.getElementById('liq-days-year')) document.getElementById('liq-days-year').innerText = `${metrics.daysYear} días`;
-    if (document.getElementById('liq-days-semester')) document.getElementById('liq-days-semester').innerText = `${metrics.daysSemester} días`;
+    if (document.getElementById('liq-days-year')) document.getElementById('liq-days-year').innerText = `${metrics.daysYear} ${Number(metrics.daysYear) === 1 ? 'día' : 'días'}`;
+    if (document.getElementById('liq-days-semester')) document.getElementById('liq-days-semester').innerText = `${metrics.daysSemester} ${Number(metrics.daysSemester) === 1 ? 'día' : 'días'}`;
 
     if (document.getElementById('liq-prima')) document.getElementById('liq-prima').innerText = formatMoney(metrics.liqPrima);
     const liqPrimaSub = document.getElementById('liq-prima-sub');
@@ -2349,7 +2447,7 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
     if (document.getElementById('liq-vacaciones')) document.getElementById('liq-vacaciones').innerText = formatMoney(metrics.liqVacaciones);
     const liqVacHint = document.getElementById('liq-vac-summary-hint');
     if (liqVacHint) {
-        liqVacHint.innerHTML = `<span style="white-space:nowrap;">Causados: ${metrics.vacDaysEarned}d</span> • <span style="white-space:nowrap;">Pendientes: ${metrics.vacDaysPending}d</span>`;
+        liqVacHint.innerHTML = `<span style="white-space:nowrap;">Causados: ${metrics.vacDaysEarned}d</span> - <span style="white-space:nowrap;">Pendientes: ${metrics.vacDaysPending}d</span>`;
         let pill = document.getElementById('liq-vacaciones-paid-pill');
         if (!vacPillHtml) {
             if (pill) pill.remove();
@@ -2415,7 +2513,7 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
     };
     bindBenefitBtn('btn-reg-prima-junio', { title: 'Registrar Prima Junio', subtitle: 'Prima 1er semestre', category: 'Prima de Servicios', benefitType: 'prima', description: `Prima (Junio ${metrics.currentYear})`, amount: primaJunRem, defaultMonth: `${metrics.currentYear}-06`, defaultPeriod: config.frequency === 'biweekly' ? '2Q' : 'M' });
     bindBenefitBtn('btn-reg-prima-dic', { title: 'Registrar Prima Diciembre', subtitle: 'Prima 2do semestre', category: 'Prima de Servicios', benefitType: 'prima', description: `Prima (Dic ${metrics.currentYear})`, amount: primaDecRem, defaultMonth: `${metrics.currentYear}-12`, defaultPeriod: config.frequency === 'biweekly' ? '1Q' : 'M' });
-    bindBenefitBtn('btn-reg-proj-cesantias', { title: 'Consignar Cesantías Anuales', subtitle: `Año ${metrics.currentYear} • Fondo de Cesantías`, category: 'Cesantías e Intereses', benefitType: 'cesantias', description: `Cesantías Anuales (${metrics.currentYear})`, amount: cesantiasRem, defaultCesantiasMode: 'fund' });
+    bindBenefitBtn('btn-reg-proj-cesantias', { title: 'Consignar Cesantías Anuales', subtitle: `Año ${metrics.currentYear} - Fondo de Cesantías`, category: 'Cesantías e Intereses', benefitType: 'cesantias', description: `Cesantías Anuales (${metrics.currentYear})`, amount: cesantiasRem, defaultCesantiasMode: 'fund' });
     bindBenefitBtn('btn-reg-proj-intereses', { title: 'Registrar Int. de Cesantías', subtitle: 'Pago anual directo', category: 'Cesantías e Intereses', benefitType: 'intereses_cesantias', description: `Intereses sobre Cesantías (${metrics.currentYear})`, amount: interesesRem, defaultMonth: `${metrics.currentYear}-01`, defaultPeriod: config.frequency === 'biweekly' ? '2Q' : 'M' });
     bindBenefitBtn('btn-reg-liq-prima', { title: 'Prima Proporcional', subtitle: `Causada a hoy (${metrics.daysSemester}d)`, category: 'Prima de Servicios', benefitType: 'prima', description: `Prima Prop. (${metrics.daysSemester}d)`, amount: metrics.liqPrima });
     bindBenefitBtn('btn-reg-liq-cesantias', { title: 'Cesantías Proporcionales', subtitle: `Causadas a hoy (${metrics.daysYear}d)`, category: 'Cesantías e Intereses', benefitType: 'cesantias', description: `Cesantías Prop. (${metrics.daysYear}d)`, amount: metrics.liqCesantias, defaultCesantiasMode: 'fund' });
@@ -2444,7 +2542,7 @@ let renderSalaryUI = (shouldSyncBudget = false) => {
             raiseText.innerText = `+${formatMoney(config.lastRaise.diff)} (+${String(config.lastRaise.pct).replace('.', ',')}%)`;
             if (raiseSubtext) {
                 const effLabel = config.lastRaise.effectiveMonth ? `Aplica desde ${config.lastRaise.effectiveMonth}${config.lastRaise.effectivePeriod && config.lastRaise.effectivePeriod !== 'M' ? ` (${config.lastRaise.effectivePeriod})` : ''}` : config.lastRaise.date;
-                const retroLabel = (config.lastRaise.isRetro && config.lastRaise.retroNetAmount > 0) ? ` • Retroactivo: +${formatMoney(config.lastRaise.retroNetAmount)} en ${config.lastRaise.retroPayMonth}` : '';
+                const retroLabel = (config.lastRaise.isRetro && config.lastRaise.retroNetAmount > 0) ? ` - Retroactivo: +${formatMoney(config.lastRaise.retroNetAmount)} en ${config.lastRaise.retroPayMonth}` : '';
                 raiseSubtext.innerText = `${effLabel}${retroLabel}`;
             }
         } else {
@@ -2706,9 +2804,20 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
     };
 
     const resolveSalarySlot = (slotKey) => {
-        const slotPaidNow = pSt && pSt.hasSalary
+        const subIdForSlot = slotKey === '1Q' ? 'AutoPay_Salary_1Q' : (slotKey === '2Q' ? 'AutoPay_Salary_2Q' : 'AutoPay_Salary_M');
+        const existingSub = financeData.subscriptions.find(s => s && String(s.id) === subIdForSlot);
+        const existingNextMonth = String(existingSub?.nextBillingDate || '').slice(0, 7);
+        const advancedInSameEvalMonth = Boolean(
+            !salConfig &&
+            existingSub &&
+            existingSub.payrollEvalMonth === currMonthId &&
+            existingNextMonth > currMonthId
+        );
+        const txPaidNow = pSt && pSt.hasSalary
             ? (slotKey === '1Q' ? !!pSt.paid1Q : (slotKey === '2Q' ? !!pSt.paid2Q : !!pSt.paidMonthly))
             : false;
+        const slotPaidNow = txPaidNow || advancedInSameEvalMonth || (!salConfig && String(existingSub?.lastPaidMonthId || '') >= currMonthId);
+
         let targetProbe = slotPaidNow ? new Date(currYear, currMonthIdx + 1, 1) : new Date(currYear, currMonthIdx, 1);
         let ty = targetProbe.getFullYear();
         let tm = targetProbe.getMonth();
@@ -2729,21 +2838,32 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
                 day = slotKey === '2Q' ? (rDays[1] || rDays[0] || 30) : (rDays[0] || (slotKey === '1Q' ? 15 : 30));
             }
         }
-        const targetMObj = (ty === currYear && tm === currMonthIdx)
+        const nextIso = fmtIso(ty, tm, day);
+        const maxTargetD = new Date(ty, tm + 1, 0).getDate();
+        const targetCycleId = typeof getMonthId === 'function'
+            ? getMonthId(new Date(ty, tm, Math.min(day, maxTargetD), 12, 0, 0))
+            : nextIso.slice(0, 7);
+        const isSameCurrMonth = (ty === currYear && tm === currMonthIdx);
+        const targetMObj = isSameCurrMonth
             ? m
             : calculateLaborMetrics(effCfg, new Date(ty, tm, 15));
+        const targetPSt = isSameCurrMonth
+            ? pSt
+            : (typeof getPayrollMonthStatus === 'function' ? getPayrollMonthStatus(targetCycleId, effCfg, targetMObj) : null);
         const baseAmt = Math.max(0, round2(slotKey === '1Q' ? targetMObj.net1Q : (slotKey === '2Q' ? targetMObj.net2Q : targetMObj.net)));
         let amt = baseAmt;
-        if (!slotPaidNow && pSt && pSt.hasSalary && pSt.advancesTotal > 0) {
-            amt = slotKey === '1Q' ? pSt.effNet1Q : (slotKey === '2Q' ? pSt.effNet2Q : pSt.netAfterAdvances);
+        if (targetPSt && targetPSt.hasSalary && targetPSt.advancesTotal > 0) {
+            amt = slotKey === '1Q' ? targetPSt.effNet1Q : (slotKey === '2Q' ? targetPSt.effNet2Q : targetPSt.netAfterAdvances);
         }
         const cleanAmt = Math.max(0, round2(amt));
         return {
-            nextBillingDate: fmtIso(ty, tm, day),
+            nextBillingDate: nextIso,
+            payrollBillingMonth: nextIso.slice(0, 7),
+            payrollEvalMonth: currMonthId,
             amount: cleanAmt,
             payrollBaseAmount: baseAmt,
             appliedAdvanceOffset: Math.max(0, round2(baseAmt - cleanAmt)),
-           lastPaidMonthId: slotPaidNow ? currMonthId : ''
+            lastPaidMonthId: slotPaidNow ? currMonthId : ''
         };
     };
 
@@ -2793,13 +2913,15 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
         upsertAutoSub('AutoPay_Salary_1Q', {
             type: 'income', name: 'Pago Nómina (1Q)', amount: s1.amount, payrollBaseAmount: s1.payrollBaseAmount,
             appliedAdvanceOffset: s1.appliedAdvanceOffset, cycle: 'monthly',
-            nextBillingDate: s1.nextBillingDate, lastPaidMonthId: s1.lastPaidMonthId,
+            nextBillingDate: s1.nextBillingDate, payrollBillingMonth: s1.payrollBillingMonth, payrollEvalMonth: s1.payrollEvalMonth,
+            lastPaidMonthId: s1.lastPaidMonthId,
             category: salCat, reminderDays: 1, isPayrollAuto: true, payrollKind: 'salary_1q', isPatrimonialOnly: false
         });
         upsertAutoSub('AutoPay_Salary_2Q', {
             type: 'income', name: 'Pago Nómina (2Q)', amount: s2.amount, payrollBaseAmount: s2.payrollBaseAmount,
             appliedAdvanceOffset: s2.appliedAdvanceOffset, cycle: 'monthly',
-            nextBillingDate: s2.nextBillingDate, lastPaidMonthId: s2.lastPaidMonthId,
+            nextBillingDate: s2.nextBillingDate, payrollBillingMonth: s2.payrollBillingMonth, payrollEvalMonth: s2.payrollEvalMonth,
+            lastPaidMonthId: s2.lastPaidMonthId,
             category: salCat, reminderDays: 1, isPayrollAuto: true, payrollKind: 'salary_2q', isPatrimonialOnly: false
         });
     } else {
@@ -2809,7 +2931,8 @@ window.syncPayrollToRecurring = (salConfig = null, precalcMetrics = null) => {
         upsertAutoSub('AutoPay_Salary_M', {
             type: 'income', name: 'Pago Nómina', amount: sm.amount, payrollBaseAmount: sm.payrollBaseAmount,
             appliedAdvanceOffset: sm.appliedAdvanceOffset, cycle: 'monthly',
-            nextBillingDate: sm.nextBillingDate, lastPaidMonthId: sm.lastPaidMonthId,
+            nextBillingDate: sm.nextBillingDate, payrollBillingMonth: sm.payrollBillingMonth, payrollEvalMonth: sm.payrollEvalMonth,
+            lastPaidMonthId: sm.lastPaidMonthId,
             category: salCat, reminderDays: 2, isPayrollAuto: true, payrollKind: 'salary_m', isPatrimonialOnly: false
         });
     }
@@ -3389,20 +3512,321 @@ document.getElementById('raise-pct-input')?.addEventListener('input', (e) => {
 
 const NON_SALARY_MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
+const ensureNonSalaryPeriodicityStyles = () => {
+    if (document.getElementById('ns-periodicity-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'ns-periodicity-styles';
+    st.textContent = `
+        .non-salary-item-row .ns-row-bottom {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 8px !important;
+            width: 100%;
+        }
+        .non-salary-item-row .ns-month-wrap {
+            width: 100% !important;
+            min-width: 0 !important;
+            flex: none !important;
+        }
+        .non-salary-item-row .ns-month-wrap .bento-select-trigger {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            box-sizing: border-box;
+        }
+        .non-salary-item-row .ns-month-wrap select.ns-item-month {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box;
+        }
+        .non-salary-item-row .ns-month-wrap .bento-trigger-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: left;
+        }
+        .non-salary-item-row .ns-month-wrap .bento-trigger-chevron {
+            flex-shrink: 0;
+        }
+        .non-salary-item-row .ns-taxable-pill {
+            width: 100% !important;
+            max-width: 100% !important;
+            justify-content: flex-start !important;
+            box-sizing: border-box;
+            margin: 0 !important;
+        }
+        .ns-quincena-target-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 6px 8px;
+            border-radius: 10px;
+            background: var(--surface-subtle, rgba(148, 163, 184, 0.08));
+            border: 1px solid var(--border-color);
+        }
+        .ns-quincena-target-bar.hidden { display: none !important; }
+        .ns-q-chip-group { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+        .ns-q-chip {
+            appearance: none;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.6875rem;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .ns-q-chip.active {
+            background: rgba(16, 185, 129, 0.14);
+            color: var(--accent-text, var(--accent, #059669));
+            border-color: var(--accent, #10b981);
+        }
+        .ns-period-hint {
+            margin-top: 6px;
+            font-size: 0.6875rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            line-height: 1.35;
+        }
+    `;
+    document.head.appendChild(st);
+};
+
+const getLiveFormPaySchedule = (refDate = currentDate) => {
+    const saved = (typeof safeJsonParse === 'function' ? safeJsonParse(localStorage.getItem('myFinancesSalary'), {}) : {}) || {};
+    const freqEl = document.getElementById('profile-pay-frequency');
+    const payDayEl = document.getElementById('profile-pay-day');
+    const c1El = document.getElementById('profile-custom-pay-day-1');
+    const c2El = document.getElementById('profile-custom-pay-day-2');
+
+    const frequency = freqEl?.value || saved.frequency || 'monthly';
+    const isBiweekly = frequency === 'biweekly';
+    const payDay = payDayEl?.value || saved.payDay || '30';
+
+    let c1 = parseInt(c1El?.value, 10);
+    let c2 = parseInt(c2El?.value, 10);
+    if (!Number.isFinite(c1)) c1 = Number.isFinite(parseInt(saved.customPayDay1, 10)) ? parseInt(saved.customPayDay1, 10) : (isBiweekly ? 15 : 30);
+    if (!Number.isFinite(c2)) c2 = Number.isFinite(parseInt(saved.customPayDay2, 10)) ? parseInt(saved.customPayDay2, 10) : 30;
+    c1 = Math.min(31, Math.max(1, c1));
+    c2 = Math.min(31, Math.max(1, c2));
+    if (isBiweekly) {
+        if (c1 === c2) c2 = c1 < 31 ? c1 + 1 : Math.max(1, c1 - 1);
+        if (c1 > c2) [c1, c2] = [c2, c1];
+    }
+
+    const tempCfg = { frequency, payDay, customPayDay1: c1, customPayDay2: c2 };
+    const refYear = (refDate instanceof Date ? refDate : currentDate).getFullYear();
+    const resolveForMonth = (mIdx) => {
+        if (typeof window.getResolvedSalaryPayDays === 'function') {
+            return window.getResolvedSalaryPayDays(tempCfg, refYear, mIdx);
+        }
+        const maxD = new Date(refYear, mIdx + 1, 0).getDate();
+        return isBiweekly ? [Math.min(15, maxD), Math.min(30, maxD)] : [Math.min(30, maxD)];
+    };
+
+    let pairTag = 'Días 15 y 30';
+    let q1Tag = 'Día 15';
+    let q2Tag = 'Día 30';
+    let mFixedTag = 'Día 30';
+
+    if (payDay === 'custom') {
+        pairTag = `Días ${c1} y ${c2}`;
+        q1Tag = `Día ${c1}`;
+        q2Tag = `Día ${c2}`;
+        mFixedTag = `Día ${c1}`;
+    } else if (payDay === 'last') {
+        pairTag = '15 y Fin mes';
+        q1Tag = 'Día 15';
+        q2Tag = 'Fin mes';
+        mFixedTag = 'Último día';
+    } else if (payDay === 'penultimate') {
+        pairTag = '15 y Penúlt. hábil';
+        q1Tag = 'Día 15';
+        q2Tag = 'Penúlt. hábil';
+        mFixedTag = 'Penúlt. hábil';
+    } else if (payDay === 'antepenultimate') {
+        pairTag = '15 y Antepenúlt. hábil';
+        q1Tag = 'Día 15';
+        q2Tag = 'Antepenúlt. hábil';
+        mFixedTag = 'Antepenúlt. hábil';
+    }
+
+    return { frequency, isBiweekly, payDay, customPayDay1: c1, customPayDay2: c2, pairTag, q1Tag, q2Tag, mFixedTag, resolveForMonth };
+};
+
+const buildNonSalaryMonthOptionsHTML = (sched, selectedValue = 'all') => {
+    if (sched.isBiweekly) {
+        return [
+            `<option value="biweekly_each" ${selectedValue === 'biweekly_each' ? 'selected' : ''}>Cada quincena (${sched.pairTag})</option>`,
+            `<option value="all_1q" ${selectedValue === 'all_1q' ? 'selected' : ''}>Mensual fijo · 1Q (${sched.q1Tag})</option>`,
+            `<option value="all_2q" ${selectedValue === 'all_2q' ? 'selected' : ''}>Mensual fijo · 2Q (${sched.q2Tag})</option>`,
+            `<option value="all_split" ${selectedValue === 'all_split' ? 'selected' : ''}>Mensual fijo · 50/50 (${sched.pairTag})</option>`,
+            ...NON_SALARY_MONTH_NAMES.map((mName, idx) => `<option value="${idx}" ${selectedValue === String(idx) ? 'selected' : ''}>Solo en ${mName}</option>`)
+        ].join('');
+    }
+    return [
+        `<option value="all" ${selectedValue === 'all' ? 'selected' : ''}>Cada mes (Fijo · ${sched.mFixedTag})</option>`,
+        ...NON_SALARY_MONTH_NAMES.map((mName, idx) => {
+            const dM = sched.resolveForMonth(idx)[0] || 30;
+            return `<option value="${idx}" ${selectedValue === String(idx) ? 'selected' : ''}>Solo en ${mName} (Día ${dM})</option>`;
+        })
+    ].join('');
+};
+
+const resolveSelectValueForRowState = (sched, monthVal, periodMode) => {
+    const normM = (monthVal === undefined || monthVal === null || monthVal === '') ? 'all' : String(monthVal);
+    const isRecurring = normM === 'all' || normM === 'biweekly_each' || normM === 'all_1q' || normM === 'all_2q' || normM === 'all_split';
+    if (!isRecurring) return normM;
+    if (!sched.isBiweekly) return 'all';
+    if (periodMode === 'each_quincena') return 'biweekly_each';
+    if (periodMode === 'monthly_1q') return 'all_1q';
+    if (periodMode === 'monthly_2q') return 'all_2q';
+    return 'all_split';
+};
+
+const refreshSingleNonSalaryRowMeta = (row, sched = getLiveFormPaySchedule(currentDate)) => {
+    if (!row) return;
+    const sel = row.querySelector('.ns-item-month');
+    const amtInp = row.querySelector('.ns-item-amount');
+    const qBar = row.querySelector('.ns-quincena-target-bar');
+    const hintEl = row.querySelector('.ns-period-hint');
+    const selVal = sel?.value || 'all';
+    const amt = parseCleanCOP(amtInp?.value);
+
+    const isSpecificMonth = /^\d+$/.test(selVal) && Number(selVal) >= 0 && Number(selVal) <= 11;
+    const mIdx = isSpecificMonth ? Number(selVal) : currentDate.getMonth();
+    const mName = NON_SALARY_MONTH_NAMES[mIdx] || '';
+    const mDays = sched.resolveForMonth(mIdx);
+    const d1 = mDays[0] || 15;
+    const d2 = mDays[1] || mDays[0] || 30;
+
+    if (amtInp) {
+        if (sched.isBiweekly && selVal === 'biweekly_each') amtInp.placeholder = 'Valor por quincena ($)';
+        else if (isSpecificMonth) amtInp.placeholder = `Valor en ${mName} ($)`;
+        else amtInp.placeholder = 'Valor mensual ($)';
+    }
+
+    let qTarget = row.dataset.quincenaTarget || '2Q';
+    if (qTarget !== '1Q' && qTarget !== '2Q' && qTarget !== 'split') qTarget = '2Q';
+
+    if (qBar) {
+        const showQBar = sched.isBiweekly && isSpecificMonth;
+        qBar.classList.toggle('hidden', !showQBar);
+        const btn1 = qBar.querySelector('[data-q-target="1Q"]');
+        const btn2 = qBar.querySelector('[data-q-target="2Q"]');
+        const btnS = qBar.querySelector('[data-q-target="split"]');
+        if (btn1) btn1.textContent = `1Q · Día ${d1}`;
+        if (btn2) btn2.textContent = `2Q · Día ${d2}`;
+        if (btnS) btnS.textContent = '50 / 50';
+        [btn1, btn2, btnS].forEach(btn => {
+            if (!btn) return;
+            const act = btn.dataset.qTarget === qTarget;
+            btn.classList.toggle('active', act);
+            btn.setAttribute('aria-pressed', act ? 'true' : 'false');
+        });
+    }
+
+    if (hintEl) {
+        if (sched.isBiweekly) {
+            if (selVal === 'biweekly_each') {
+                hintEl.textContent = amt > 0
+                    ? `Recibes ${formatMoney(amt)} en cada corte (${sched.pairTag}) | Consolidado mes: ${formatMoney(round2(amt * 2))}`
+                    : `Se paga en ambos cortes (${sched.pairTag}) | El motor consolida ×2 al mes`;
+            } else if (selVal === 'all_1q') {
+                hintEl.textContent = `100% en 1ra Quincena (${sched.q1Tag}) | 2da Quincena: $ 0`;
+            } else if (selVal === 'all_2q') {
+                hintEl.textContent = `100% en 2da Quincena (${sched.q2Tag}) | 1ra Quincena: $ 0`;
+            } else if (selVal === 'all_split') {
+                hintEl.textContent = amt > 0
+                    ? `50% en 1Q (${formatMoney(round2(amt / 2))} · ${sched.q1Tag}) y 50% en 2Q (${formatMoney(round2(amt - round2(amt / 2)))} · ${sched.q2Tag})`
+                    : `Divide el valor mensual mitad en ${sched.q1Tag} y mitad en ${sched.q2Tag}`;
+            } else if (isSpecificMonth) {
+                if (qTarget === '1Q') hintEl.textContent = `Entra completo en la 1ra Quincena de ${mName} (Día ${d1})`;
+                else if (qTarget === '2Q') hintEl.textContent = `Entra completo en la 2da Quincena de ${mName} (Día ${d2})`;
+                else hintEl.textContent = `Se divide 50/50 entre Día ${d1} y Día ${d2} de ${mName}`;
+            }
+        } else {
+            if (isSpecificMonth) {
+                hintEl.textContent = `Entra en el pago de ${mName} (Día ${d1})`;
+            } else {
+                hintEl.textContent = `Se suma en cada pago mensual (${sched.mFixedTag})`;
+            }
+        }
+    }
+};
+
 const getNonSalaryItemsFromDOM = () => {
     const rows = document.querySelectorAll('#non-salary-items-list .non-salary-item-row');
+    const sched = getLiveFormPaySchedule(currentDate);
     const items = [];
     rows.forEach((row, idx) => {
         const rawName = (row.querySelector('.ns-item-name')?.value || '').trim();
         const amount = parseCleanCOP(row.querySelector('.ns-item-amount')?.value);
-        const month = row.querySelector('.ns-item-month')?.value || 'all';
+        const selVal = row.querySelector('.ns-item-month')?.value || 'all';
         const taxable = !!row.querySelector('.ns-item-taxable')?.checked;
+
+        let month = 'all';
+        let periodMode = 'monthly_split';
+        let quincenaTarget = 'split';
+
+        if (sched.isBiweekly) {
+            if (selVal === 'biweekly_each') {
+                month = 'all';
+                periodMode = 'each_quincena';
+                quincenaTarget = 'both';
+            } else if (selVal === 'all_1q') {
+                month = 'all';
+                periodMode = 'monthly_1q';
+                quincenaTarget = '1Q';
+            } else if (selVal === 'all_2q') {
+                month = 'all';
+                periodMode = 'monthly_2q';
+                quincenaTarget = '2Q';
+            } else if (selVal === 'all_split' || selVal === 'all') {
+                month = 'all';
+                periodMode = 'monthly_split';
+                quincenaTarget = 'split';
+            } else {
+                month = selVal;
+                periodMode = 'single_month';
+                const rq = row.dataset.quincenaTarget;
+                quincenaTarget = (rq === '1Q' || rq === '2Q' || rq === 'split') ? rq : '2Q';
+            }
+        } else {
+            if (selVal === 'all' || selVal === 'biweekly_each' || selVal === 'all_1q' || selVal === 'all_2q' || selVal === 'all_split') {
+                month = 'all';
+                periodMode = 'monthly_split';
+                quincenaTarget = 'split';
+            } else {
+                month = selVal;
+                periodMode = 'single_month';
+                const rq = row.dataset.quincenaTarget;
+                quincenaTarget = (rq === '1Q' || rq === '2Q' || rq === 'split') ? rq : '2Q';
+            }
+        }
+
         if (amount > 0 || rawName.length > 0) {
             items.push({
                 id: row.dataset.itemId || `ns_${Date.now()}_${idx}`,
                 name: rawName || `Concepto ${idx + 1}`,
                 amount,
                 month,
+                periodMode,
+                quincenaTarget,
                 taxable
             });
         }
@@ -3410,22 +3834,37 @@ const getNonSalaryItemsFromDOM = () => {
     return items;
 };
 
-const summarizeNonSalaryForMonth = (items = [], hasNonSalary = true, refDate = currentDate) => {
-    if (!hasNonSalary || !Array.isArray(items)) return { totalMonth: 0, taxableMonth: 0, activeCount: 0 };
+const summarizeNonSalaryForMonth = (items = [], hasNonSalary = true, refDate = currentDate, freqOverride = null) => {
+    if (!hasNonSalary || !Array.isArray(items)) {
+        return { totalMonth: 0, taxableMonth: 0, total1Q: 0, total2Q: 0, taxable1Q: 0, taxable2Q: 0, activeCount: 0 };
+    }
+    const freq = freqOverride || getLiveFormPaySchedule(refDate).frequency;
+    if (typeof globalThis.resolveNonSalaryMonthBreakdown === 'function') {
+        const res = globalThis.resolveNonSalaryMonthBreakdown({ frequency: freq, hasNonSalary, nonSalaryItems: items }, refDate.getMonth());
+        return {
+            totalMonth: res.total,
+            taxableMonth: res.taxable,
+            total1Q: res.total1Q,
+            total2Q: res.total2Q,
+            taxable1Q: res.taxable1Q,
+            taxable2Q: res.taxable2Q,
+            activeCount: res.activeCount
+        };
+    }
     const mIdx = String(refDate.getMonth());
-    let totalMonth = 0;
-    let taxableMonth = 0;
-    let activeCount = 0;
+    let totalMonth = 0, taxableMonth = 0, activeCount = 0;
     items.forEach(it => {
-        const amt = round2(it.amount || 0);
-        if (amt <= 0) return;
+        const rawAmt = round2(it.amount || 0);
+        if (rawAmt <= 0) return;
         if (it.month === 'all' || String(it.month) === mIdx) {
-            totalMonth = round2(totalMonth + amt);
-            if (it.taxable !== false) taxableMonth = round2(taxableMonth + amt);
+            const effAmt = (it.month === 'all' && it.periodMode === 'each_quincena') ? round2(rawAmt * 2) : rawAmt;
+            totalMonth = round2(totalMonth + effAmt);
+            if (it.taxable !== false) taxableMonth = round2(taxableMonth + effAmt);
             activeCount++;
         }
     });
-    return { totalMonth, taxableMonth, activeCount };
+    const half = round2(totalMonth / 2);
+    return { totalMonth, taxableMonth, total1Q: half, total2Q: round2(totalMonth - half), taxable1Q: round2(taxableMonth / 2), taxable2Q: round2(taxableMonth - round2(taxableMonth / 2)), activeCount };
 };
 
 const syncNonSalaryToggleBtnState = (isExpanded) => {
@@ -3445,34 +3884,120 @@ const syncNonSalaryToggleBtnState = (isExpanded) => {
 const updateNonSalaryMonthSummaryBadge = () => {
     const summaryEl = document.getElementById('non-salary-month-summary');
     if (!summaryEl) return;
+    const sched = getLiveFormPaySchedule(currentDate);
     const hasNonSal = !!document.getElementById('profile-has-non-salary')?.checked;
     const items = getNonSalaryItemsFromDOM();
     const validCount = items.filter(it => round2(it.amount) > 0).length;
-    const { totalMonth } = summarizeNonSalaryForMonth(items, hasNonSal, currentDate);
+    const { totalMonth, total1Q, total2Q } = summarizeNonSalaryForMonth(items, hasNonSal, currentDate, sched.frequency);
     const monthName = NON_SALARY_MONTH_NAMES[currentDate.getMonth()];
-    summaryEl.innerHTML = `${validCount} guardado${validCount !== 1 ? 's' : ''} • ${monthName}: <span style="white-space:nowrap;">${formatMoney(totalMonth)}</span>`;
+    const splitInfo = (sched.isBiweekly && totalMonth > 0)
+        ? ` <span style="opacity:0.85;">(1Q: <span style="white-space:nowrap;">${formatMoney(total1Q)}</span> · 2Q: <span style="white-space:nowrap;">${formatMoney(total2Q)}</span>)</span>`
+        : '';
+    summaryEl.innerHTML = `${validCount} guardado${validCount !== 1 ? 's' : ''} - ${monthName}: <span style="white-space:nowrap;">${formatMoney(totalMonth)}</span>${splitInfo}`;
+};
+
+const syncNonSalaryRowsWithPaySchedule = ({ convertAmountsOnFreqSwitch = false } = {}) => {
+    ensureNonSalaryPeriodicityStyles();
+    const list = document.getElementById('non-salary-items-list');
+    if (!list) return;
+    const sched = getLiveFormPaySchedule(currentDate);
+    const rows = list.querySelectorAll('.non-salary-item-row');
+
+    rows.forEach(row => {
+        const sel = row.querySelector('.ns-item-month');
+        const amtInp = row.querySelector('.ns-item-amount');
+        if (!sel) return;
+
+        let monthVal = row.dataset.monthVal || 'all';
+        let periodMode = row.dataset.periodMode || (sched.isBiweekly ? 'monthly_split' : 'monthly_split');
+        const amt = parseCleanCOP(amtInp?.value);
+
+        if (convertAmountsOnFreqSwitch) {
+            if (!sched.isBiweekly && monthVal === 'all') {
+                if (periodMode === 'each_quincena') {
+                    if (amt > 0 && amtInp) {
+                        amtInp.value = formatNumberInput(round2(amt * 2));
+                        row.dataset.scaledFromEachQuincena = '1';
+                    }
+                    periodMode = 'monthly_split';
+                } else if (periodMode === 'monthly_1q' || periodMode === 'monthly_2q') {
+                    row.dataset.savedBiweeklyMode = periodMode;
+                    periodMode = 'monthly_split';
+                }
+            } else if (sched.isBiweekly && monthVal === 'all') {
+                if (row.dataset.scaledFromEachQuincena === '1') {
+                    if (amt > 0 && amtInp) amtInp.value = formatNumberInput(round2(amt / 2));
+                    delete row.dataset.scaledFromEachQuincena;
+                    periodMode = 'each_quincena';
+                } else if (row.dataset.savedBiweeklyMode) {
+                    periodMode = row.dataset.savedBiweeklyMode;
+                    delete row.dataset.savedBiweeklyMode;
+                } else if (amt <= 0 && !(row.querySelector('.ns-item-name')?.value || '').trim()) {
+                    periodMode = 'each_quincena';
+                }
+            }
+        }
+
+        row.dataset.monthVal = monthVal;
+        row.dataset.periodMode = periodMode;
+
+        const targetSelVal = resolveSelectValueForRowState(sched, monthVal, periodMode);
+        sel.innerHTML = buildNonSalaryMonthOptionsHTML(sched, targetSelVal);
+        sel.value = targetSelVal;
+        if (typeof window.syncBentoSelect === 'function') {
+            try { window.syncBentoSelect(sel); } catch (_e) {}
+        }
+        refreshSingleNonSalaryRowMeta(row, sched);
+    });
+
+    updateNonSalaryMonthSummaryBadge();
 };
 
 const createNonSalaryItemRowHTML = (item = {}) => {
+    ensureNonSalaryPeriodicityStyles();
     const escNsA = window.escapeAttr || ((s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const sched = getLiveFormPaySchedule(currentDate);
     const id = escNsA(item.id || `ns_${Date.now()}_${Math.floor(Math.random() * 1000)}`);
     const name = escNsA(item.name || '');
     const amountVal = item.amount > 0 ? formatNumberInput(item.amount) : '';
-    const selectedMonth = item.month !== undefined ? String(item.month) : 'all';
+
+    const rawMonth = item.month !== undefined ? String(item.month) : 'all';
+    const normMonth = (rawMonth === 'biweekly_each' || rawMonth === 'all_1q' || rawMonth === 'all_2q' || rawMonth === 'all_split') ? 'all' : rawMonth;
+    const isNewBlank = !!item._isNewDefault;
+
+    let periodMode = item.periodMode || (
+        rawMonth === 'biweekly_each' ? 'each_quincena' :
+        rawMonth === 'all_1q' ? 'monthly_1q' :
+        rawMonth === 'all_2q' ? 'monthly_2q' :
+        normMonth === 'all' ? (isNewBlank && sched.isBiweekly ? 'each_quincena' : 'monthly_split') : 'single_month'
+    );
+    let qTarget = item.quincenaTarget || (
+        periodMode === 'monthly_1q' ? '1Q' :
+        periodMode === 'monthly_2q' ? '2Q' :
+        normMonth !== 'all' ? (isNewBlank ? '2Q' : 'split') : '2Q'
+    );
+    if (qTarget !== '1Q' && qTarget !== '2Q' && qTarget !== 'split') qTarget = '2Q';
+
+    const selectedVal = resolveSelectValueForRowState(sched, normMonth, periodMode);
+    const monthOptions = buildNonSalaryMonthOptionsHTML(sched, selectedVal);
     const isTaxable = item.taxable !== false;
 
-    const monthOptions = [
-        `<option value="all" ${selectedMonth === 'all' ? 'selected' : ''}>Todos los meses (Fijo)</option>`,
-        ...NON_SALARY_MONTH_NAMES.map((mName, idx) => `<option value="${idx}" ${selectedMonth === String(idx) ? 'selected' : ''}>Solo en ${mName}</option>`)
-    ].join('');
+    const isSpecificMonth = /^\d+$/.test(normMonth) && Number(normMonth) >= 0 && Number(normMonth) <= 11;
+    const mDays = sched.resolveForMonth(isSpecificMonth ? Number(normMonth) : currentDate.getMonth());
+    const d1 = mDays[0] || 15;
+    const d2 = mDays[1] || mDays[0] || 30;
+    const showQBar = sched.isBiweekly && isSpecificMonth;
+    const amtPlaceholder = (sched.isBiweekly && selectedVal === 'biweekly_each')
+        ? 'Valor por quincena ($)'
+        : (isSpecificMonth ? `Valor en ${NON_SALARY_MONTH_NAMES[Number(normMonth)] || 'el mes'} ($)` : 'Valor mensual ($)');
 
     return `
-        <div class="non-salary-item-row" data-item-id="${id}">
+        <div class="non-salary-item-row" data-item-id="${id}" data-month-val="${escNsA(normMonth)}" data-period-mode="${escNsA(periodMode)}" data-quincena-target="${escNsA(qTarget)}">
             <div class="ns-row-top">
                 <input type="text" class="ns-item-name" value="${name}" placeholder="Concepto (Ej. Prima extralegal)" aria-label="Descripción del concepto no salarial" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
                 <button type="button" class="btn-remove-ns-item" title="Eliminar concepto" aria-label="Eliminar concepto">✕</button>
             </div>
-            <input type="text" class="ns-item-amount money-input" inputmode="decimal" value="${amountVal}" placeholder="Valor ($)" aria-label="Valor del concepto no salarial" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
+            <input type="text" class="ns-item-amount money-input" inputmode="decimal" value="${amountVal}" placeholder="${escNsA(amtPlaceholder)}" aria-label="Valor del concepto no salarial" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
             <div class="ns-row-bottom">
                 <div class="ns-month-wrap">
                     <select class="ns-item-month" data-bento-compact="1" aria-label="Periodicidad o mes del concepto">
@@ -3484,6 +4009,15 @@ const createNonSalaryItemRowHTML = (item = {}) => {
                     <span>Base Retefuente</span>
                 </label>
             </div>
+            <div class="ns-quincena-target-bar ${showQBar ? '' : 'hidden'}" role="group" aria-label="Quincena de pago del concepto">
+                <span style="font-size:0.6875rem; font-weight:700; color:var(--text-muted); white-space:nowrap;">Pago en:</span>
+                <div class="ns-q-chip-group">
+                    <button type="button" class="ns-q-chip ${qTarget === '1Q' ? 'active' : ''}" data-q-target="1Q" aria-pressed="${qTarget === '1Q' ? 'true' : 'false'}">1Q · Día ${d1}</button>
+                    <button type="button" class="ns-q-chip ${qTarget === '2Q' ? 'active' : ''}" data-q-target="2Q" aria-pressed="${qTarget === '2Q' ? 'true' : 'false'}">2Q · Día ${d2}</button>
+                    <button type="button" class="ns-q-chip ${qTarget === 'split' ? 'active' : ''}" data-q-target="split" aria-pressed="${qTarget === 'split' ? 'true' : 'false'}">50 / 50</button>
+                </div>
+            </div>
+            <div class="ns-period-hint"></div>
         </div>
     `;
 };
@@ -3495,13 +4029,19 @@ const renderNonSalaryItemsUI = (items = [], hasNonSalary = false, refDate = curr
 
     section.classList.toggle('hidden', !hasNonSalary);
     const hasSavedItems = Array.isArray(items) && items.some(it => round2(it.amount) > 0);
-    const itemsToRender = items.length > 0 ? items : [{ id: `ns_${Date.now()}`, name: '', amount: 0, month: 'all', taxable: true }];
+    const itemsToRender = items.length > 0 ? items : [{ id: `ns_${Date.now()}`, name: '', amount: 0, month: 'all', taxable: true, _isNewDefault: true }];
     list.innerHTML = itemsToRender.map(it => createNonSalaryItemRowHTML(it)).join('');
+
+    const schedNow = getLiveFormPaySchedule(refDate);
+    list.querySelectorAll('.non-salary-item-row').forEach(row => refreshSingleNonSalaryRowMeta(row, schedNow));
 
     const shouldExpand = !hasSavedItems;
     list.classList.toggle('hidden', !shouldExpand);
     syncNonSalaryToggleBtnState(shouldExpand);
     updateNonSalaryMonthSummaryBadge();
+
+    // Re-sincroniza tras terminar renderSalaryUI en caso de que frecuencia/días personalizados se asignen líneas después
+    queueMicrotask(() => syncNonSalaryRowsWithPaySchedule({ convertAmountsOnFreqSwitch: false }));
 };
 
 document.getElementById('btn-toggle-non-salary-list')?.addEventListener('click', () => {
@@ -3518,13 +4058,15 @@ document.getElementById('profile-has-non-salary')?.addEventListener('change', (e
     if (e.target.checked) {
         section?.classList.remove('hidden');
         if (list && list.children.length === 0) {
-            list.insertAdjacentHTML('beforeend', createNonSalaryItemRowHTML({ name: '', amount: 0, month: 'all', taxable: true }));
+            list.insertAdjacentHTML('beforeend', createNonSalaryItemRowHTML({ name: '', amount: 0, month: 'all', taxable: true, _isNewDefault: true }));
+            refreshSingleNonSalaryRowMeta(list.lastElementChild, getLiveFormPaySchedule(currentDate));
         }
         list?.classList.remove('hidden');
         syncNonSalaryToggleBtnState(true);
     } else {
         section?.classList.add('hidden');
     }
+    toggleBiweeklyModeVisibility();
     updateNonSalaryMonthSummaryBadge();
 });
 
@@ -3532,7 +4074,8 @@ document.getElementById('btn-add-non-salary-item')?.addEventListener('click', ()
     const list = document.getElementById('non-salary-items-list');
     if (!list) return;
     list.classList.remove('hidden');
-    list.insertAdjacentHTML('beforeend', createNonSalaryItemRowHTML({ name: '', amount: 0, month: 'all', taxable: true }));
+    list.insertAdjacentHTML('beforeend', createNonSalaryItemRowHTML({ name: '', amount: 0, month: 'all', taxable: true, _isNewDefault: true }));
+    refreshSingleNonSalaryRowMeta(list.lastElementChild, getLiveFormPaySchedule(currentDate));
     syncNonSalaryToggleBtnState(true);
     updateNonSalaryMonthSummaryBadge();
     const newRow = list.lastElementChild;
@@ -3568,8 +4111,70 @@ document.getElementById('non-salary-items-list')?.addEventListener('click', (e) 
     }
 });
 
-document.getElementById('non-salary-items-list')?.addEventListener('input', () => updateNonSalaryMonthSummaryBadge());
-document.getElementById('non-salary-items-list')?.addEventListener('change', () => updateNonSalaryMonthSummaryBadge());
+document.getElementById('non-salary-items-list')?.addEventListener('click', (e) => {
+    const qChip = e.target.closest('.ns-q-chip');
+    if (!qChip) return;
+    const row = qChip.closest('.non-salary-item-row');
+    if (!row) return;
+    row.dataset.quincenaTarget = qChip.dataset.qTarget || '2Q';
+    refreshSingleNonSalaryRowMeta(row, getLiveFormPaySchedule(currentDate));
+    updateNonSalaryMonthSummaryBadge();
+    row.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+document.getElementById('non-salary-items-list')?.addEventListener('input', (e) => {
+    const row = e.target.closest?.('.non-salary-item-row');
+    if (row) {
+        if (e.target.classList?.contains('ns-item-amount')) delete row.dataset.scaledFromEachQuincena;
+        refreshSingleNonSalaryRowMeta(row, getLiveFormPaySchedule(currentDate));
+    }
+    updateNonSalaryMonthSummaryBadge();
+});
+
+document.getElementById('non-salary-items-list')?.addEventListener('change', (e) => {
+    const row = e.target.closest?.('.non-salary-item-row');
+    if (row && e.target.classList?.contains('ns-item-month')) {
+        const val = e.target.value || 'all';
+        if (val === 'biweekly_each') {
+            row.dataset.monthVal = 'all';
+            row.dataset.periodMode = 'each_quincena';
+        } else if (val === 'all_1q') {
+            row.dataset.monthVal = 'all';
+            row.dataset.periodMode = 'monthly_1q';
+            row.dataset.quincenaTarget = '1Q';
+        } else if (val === 'all_2q') {
+            row.dataset.monthVal = 'all';
+            row.dataset.periodMode = 'monthly_2q';
+            row.dataset.quincenaTarget = '2Q';
+        } else if (val === 'all_split' || val === 'all') {
+            row.dataset.monthVal = 'all';
+            row.dataset.periodMode = 'monthly_split';
+        } else {
+            row.dataset.monthVal = val;
+            row.dataset.periodMode = 'single_month';
+            if (!['1Q', '2Q', 'split'].includes(row.dataset.quincenaTarget)) {
+                row.dataset.quincenaTarget = '2Q';
+            }
+        }
+        delete row.dataset.scaledFromEachQuincena;
+        delete row.dataset.savedBiweeklyMode;
+        refreshSingleNonSalaryRowMeta(row, getLiveFormPaySchedule(currentDate));
+    }
+    updateNonSalaryMonthSummaryBadge();
+});
+
+document.getElementById('profile-pay-frequency')?.addEventListener('change', () => {
+    syncNonSalaryRowsWithPaySchedule({ convertAmountsOnFreqSwitch: true });
+});
+document.getElementById('profile-pay-day')?.addEventListener('change', () => {
+    syncNonSalaryRowsWithPaySchedule({ convertAmountsOnFreqSwitch: false });
+});
+['profile-custom-pay-day-1', 'profile-custom-pay-day-2'].forEach(inpId => {
+    const el = document.getElementById(inpId);
+    if (!el) return;
+    el.addEventListener('input', () => syncNonSalaryRowsWithPaySchedule({ convertAmountsOnFreqSwitch: false }));
+    el.addEventListener('change', () => syncNonSalaryRowsWithPaySchedule({ convertAmountsOnFreqSwitch: false }));
+});
 
 const buildSalaryConfigFromForm = (prevConfig = {}, customRaiseSchedule = null) => {
     const newBasic = parseCleanCOP(document.getElementById('profile-basic-salary').value);
@@ -3633,6 +4238,7 @@ const buildSalaryConfigFromForm = (prevConfig = {}, customRaiseSchedule = null) 
             return { customPayDay1: c1, customPayDay2: c2 };
         })(),
         biweeklyRetMode: document.getElementById('profile-biweekly-ret-mode')?.value || 'prorated',
+        biweeklyLey1393Mode: document.getElementById('profile-biweekly-ley1393-mode')?.value || 'consolidated',
         syncBudget: document.getElementById('profile-sync-budget')?.checked,
         lastRaise, raiseSchedule
     };
@@ -4260,7 +4866,7 @@ window.addEventListener('lumen:vault-locked', () => {
                     banner.style.cssText = 'margin-top:8px; padding:8px 11px; border-radius:11px; background:var(--surface-subtle); border:1px solid var(--border-color); font-size:0.6875rem; color:var(--text-muted); line-height:1.4;';
                     alertsBox.appendChild(banner);
                 }
-                banner.innerHTML = notes.map((n) => `<div>• ${esc(n)}</div>`).join('');
+                banner.innerHTML = notes.map((n) => `<div>- ${esc(n)}</div>`).join('');
             } else if (banner) {
                 banner.remove();
             }

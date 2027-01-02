@@ -238,7 +238,7 @@
                     actions: []
                 };
             }
-            const rows = entries.map((e) => `• <b>"${esc(e.alias)}"</b> → <b>${esc(e.targetName)}</b> <small style="color:var(--text-muted);">(${esc(e.targetKind)})</small>`).join('<br>');
+            const rows = entries.map((e) => `- <b>"${esc(e.alias)}"</b> → <b>${esc(e.targetName)}</b> <small style="color:var(--text-muted);">(${esc(e.targetKind)})</small>`).join('<br>');
             return {
                 title: `Tus alias en bóveda (${entries.length})`,
                 answer: `<span style="color:var(--positive);">${SVG.ok}</span> Vocabulario personal protegido dentro de tu bóveda cifrada:<br><br>${rows}<br><br><small style="color:var(--text-muted);">Para borrar alguno escribe: <i>"Elimina el alias ${esc(entries[0].alias)}"</i>.</small>`,
@@ -308,8 +308,8 @@
             return {
                 title: `Confirmar nuevo alias: "${esc(rawAlias)}"`,
                 answer: `<span style="color:var(--positive);">${SVG.ok}</span> <b>[Pendiente de confirmación en bóveda]</b><br><br>` +
-                    `• <b>Alias:</b> "${esc(rawAlias)}"<br>` +
-                    `• <b>Apunta a:</b> <b>${esc(resolved.name)}</b> (${esc(resolved.kind)})<br><br>` +
+                    `- <b>Alias:</b> "${esc(rawAlias)}"<br>` +
+                    `- <b>Apunta a:</b> <b>${esc(resolved.name)}</b> (${esc(resolved.kind)})<br><br>` +
                     `<small style="color:var(--text-muted);">Se guardará cifrado dentro de tu bóveda local solo cuando pulses confirmar. Lumi nunca modifica datos sin tu autorización.</small>`,
                 intentId: 'H-ALIAS-CONFIRM',
                 actions: [{ cmd: 'confirmLumiAliasFlow', args: [tokenId], label: 'Guardar alias', icon: 'check', variant: 'primary' }]
@@ -431,7 +431,7 @@
             const feasible = gap <= 0 && baseFlow.monthsUsed > 0;
             const cuts = gap > 0 ? findCuttableCategories(ctx) : [];
             const cutLine = cuts.length > 0
-                ? `<br>• <b>Rubros variables ajustables:</b> ${cuts.map((c) => `${esc(c.cleanName)} (${fmt(c.spent)}/mes)`).join(', ')}.`
+                ? `<br>- <b>Rubros variables ajustables:</b> ${cuts.map((c) => `${esc(c.cleanName)} (${fmt(c.spent)}/mes)`).join(', ')}.`
                 : '';
 
             const viz = globalThis.LumiAnalyticsCore?.renderCompareBarsSvg
@@ -453,8 +453,8 @@
             return {
                 title: `Plan de pago: ${esc(scopeLbl)} en ${plural(horizon, 'mes', 'meses')}`,
                 answer: `<span style="color:${feasible ? 'var(--positive)' : 'var(--accent)'};">${SVG.chart}</span> Para liquidar <b>${esc(scopeLbl)}</b> (saldo <b>${fmt(totalBal)}</b>) en <b>${plural(horizon, 'mes', 'meses')}</b>:<br><br>` +
-                    `• <b>Cuota mensual objetivo:</b> <b>${fmt(totalMonthlyReq)}/mes</b> (intereses estimados en el plazo: ${fmt(totalInterestEst)}).<br>` +
-                    `• <b>Viabilidad en tu flujo:</b> ${statusTxt}${cutLine}${viz}`,
+                    `- <b>Cuota mensual objetivo:</b> <b>${fmt(totalMonthlyReq)}/mes</b> (intereses estimados en el plazo: ${fmt(totalInterestEst)}).<br>` +
+                    `- <b>Viabilidad en tu flujo:</b> ${statusTxt}${cutLine}${viz}`,
                 intentId: 'H-GOAL-PLAN',
                 actions: [{ cmd: 'openDebtPlannerFlow', args: [], label: 'Abrir plan de deudas', icon: 'scale', variant: 'primary' }],
                 quickOptions: ['¿De dónde salió ese número?'],
@@ -491,16 +491,16 @@
 
         let actionSteps = '';
         if (baseFlow.monthsUsed === 0) {
-            actionSteps = `• <b>Paso 1:</b> Crea un bolsillo objetivo por ${fmt(targetAmt)} con aporte de ${fmt(reqMonthly)}/mes.<br>• <b>Paso 2:</b> Registra tus ingresos y gastos del mes para contrastar tu excedente real.`;
+            actionSteps = `- <b>Paso 1:</b> Crea un bolsillo objetivo por ${fmt(targetAmt)} con aporte de ${fmt(reqMonthly)}/mes.<br>- <b>Paso 2:</b> Registra tus ingresos y gastos del mes para contrastar tu excedente real.`;
         } else if (feasible) {
-            actionSteps = `• <b>Viabilidad:</b> <strong style="color:var(--positive);">Alcanzable con tu flujo actual</strong>. Tu excedente medio (${fmt(baseFlow.avgSurplus)}/mes) cubre ${fmt(reqMonthly)}/mes y te deja ${fmt(Math.abs(gap))}/mes libres.<br>` +
-                `• <b>Ejecución sugerida:</b> automatiza la transferencia mensual a un bolsillo o cuenta remunerada apenas recibas tu ingreso.`;
+            actionSteps = `- <b>Viabilidad:</b> <strong style="color:var(--positive);">Alcanzable con tu flujo actual</strong>. Tu excedente medio (${fmt(baseFlow.avgSurplus)}/mes) cubre ${fmt(reqMonthly)}/mes y te deja ${fmt(Math.abs(gap))}/mes libres.<br>` +
+                `- <b>Ejecución sugerida:</b> automatiza la transferencia mensual a un bolsillo o cuenta remunerada apenas recibas tu ingreso.`;
         } else {
             const cutPct = totalCuttable > 0 ? Math.min(100, Math.ceil((gap / totalCuttable) * 100)) : 0;
             const realisticMonths = baseFlow.avgSurplus > 0 ? Math.ceil(targetAmt / baseFlow.avgSurplus) : 0;
-            actionSteps = `• <b>Brecha detectada:</b> tu excedente medio (${fmt(baseFlow.avgSurplus)}/mes) está <strong style="color:var(--negative);">${fmt(gap)}/mes por debajo</strong> de la cuota requerida.<br>` +
-                (cuts.length > 0 ? `• <b>Opción A (ajuste de gasto):</b> reducir aprox. <b>${cutPct}%</b> combinado en ${cuts.map((c) => `${esc(c.cleanName)} (${fmt(c.spent)})`).join(', ')}.<br>` : '') +
-                (realisticMonths > 0 ? `• <b>Opción B (ajustar plazo):</b> manteniendo tu excedente actual (${fmt(baseFlow.avgSurplus)}/mes), alcanzarías ${fmt(targetAmt)} en aprox. <b>${plural(realisticMonths, 'mes', 'meses')}</b>.` : '');
+            actionSteps = `- <b>Brecha detectada:</b> tu excedente medio (${fmt(baseFlow.avgSurplus)}/mes) está <strong style="color:var(--negative);">${fmt(gap)}/mes por debajo</strong> de la cuota requerida.<br>` +
+                (cuts.length > 0 ? `- <b>Opción A (ajuste de gasto):</b> reducir aprox. <b>${cutPct}%</b> combinado en ${cuts.map((c) => `${esc(c.cleanName)} (${fmt(c.spent)})`).join(', ')}.<br>` : '') +
+                (realisticMonths > 0 ? `- <b>Opción B (ajustar plazo):</b> manteniendo tu excedente actual (${fmt(baseFlow.avgSurplus)}/mes), alcanzarías ${fmt(targetAmt)} en aprox. <b>${plural(realisticMonths, 'mes', 'meses')}</b>.` : '');
         }
 
         const viz = globalThis.LumiAnalyticsCore?.renderCompareBarsSvg
@@ -516,7 +516,7 @@
         return {
             title: `Plan para ahorrar ${fmtPlain(targetAmt)} en ${plural(horizon, 'mes', 'meses')}`,
             answer: `<span style="color:${feasible ? 'var(--positive)' : 'var(--accent)'};">${SVG.chart}</span> Para reunir <b>${fmt(targetAmt)}</b> en <b>${plural(horizon, 'mes', 'meses')}</b>${horizonAssumed ? ' <i>(horizonte base 12 meses)</i>' : ''}:<br><br>` +
-                `• <b>Cuota mensual requerida:</b> <b>${fmt(reqMonthly)}/mes</b>.<br>` +
+                `- <b>Cuota mensual requerida:</b> <b>${fmt(reqMonthly)}/mes</b>.<br>` +
                 `${actionSteps}${viz}` +
                 `<small style="color:var(--text-muted); display:block; margin-top:6px;">Cálculo lineal sin asumir rendimientos futuros (si usas cuenta remunerada o CDT, el esfuerzo mensual sería ligeramente menor).</small>`,
             intentId: 'H-GOAL-PLAN',

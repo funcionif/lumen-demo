@@ -275,11 +275,13 @@ const computeCashProjectionData = (horizon = 'eom') => {
                 ? getResolvedSalaryPayDays(salCfg, y, m)
                 : (salCfg.frequency === 'biweekly' ? [Math.min(15, daysInM), Math.min(30, daysInM)] : [Math.min(parseInt(salCfg.payDay, 10) || 30, daysInM)]);
             const isBi = salCfg.frequency === 'biweekly';
+            const calMonthMetrics = calculateLaborMetrics(salCfg, new Date(y, m, 15));
 
             calPayDays.forEach((dayNum, slotIdx) => {
                 const slotDate = new Date(y, m, Math.min(dayNum, daysInM), 12, 0, 0);
                 const slotCycleId = getMonthId(slotDate);
-                const pStatus = getPayrollMonthStatus(slotCycleId, salCfg);
+                const pStatus = getPayrollMonthStatus(slotCycleId, salCfg, calMonthMetrics);
+                const slotCode = isBi ? (slotIdx === 0 ? '1Q' : '2Q') : 'M';
                 const slotAmount = isBi
                     ? (slotIdx === 0 ? pStatus.remNet1Q : pStatus.remNet2Q)
                     : pStatus.remNetMonthly;
@@ -291,6 +293,9 @@ const computeCashProjectionData = (horizon = 'eom') => {
                     if (t.isDeleted || t.status !== 'pending' || t.type !== 'income') return false;
                     if (getTxMonthId(t) !== slotCycleId) return false;
                     if (!/salario|n[oó]mina|quincena/i.test(`${t.category || ''} ${t.description || ''}`)) return false;
+                    if (isBi && (t.payrollPeriod === '1Q' || t.payrollPeriod === '2Q')) {
+                        return t.payrollPeriod === slotCode;
+                    }
                     const pDt = typeof getTxEffectiveDateObj === 'function' ? getTxEffectiveDateObj(t, slotDate) : new Date(Number(t.id) || Date.now());
                     return Math.abs(pDt.getDate() - dayNum) <= 5;
                 });
@@ -1145,28 +1150,53 @@ const computeCalendarMonthMatrix = (baseDate, options = {}) => {
             const daysInM = new Date(y, m + 1, 0).getDate();
 
             if (salCfg && salCfg.basicSalary > 0 && typeof getPayrollMonthStatus === 'function') {
-                const pStatus = getPayrollMonthStatus(mId, salCfg);
-                const paySlots = pStatus.isBiweekly
-                    ? [
-                        { day: pStatus.d1, amount: pStatus.remNet1Q, label: 'Nómina (1Q)' },
-                        { day: pStatus.d2, amount: pStatus.remNet2Q, label: 'Nómina (2Q)' }
-                    ]
-                    : [
-                        { day: pStatus.d1, amount: pStatus.remNetMonthly, label: pStatus.advancesTotal > 0 ? 'Pago Nómina (Restante)' : 'Pago Nómina' }
-                    ];
+                const isBi = salCfg.frequency === 'biweekly';
+                const resolvePayDaysFn = typeof getResolvedSalaryPayDays === 'function'
+                    ? getResolvedSalaryPayDays
+                    : window.getResolvedSalaryPayDays;
+                const calPayDays = typeof resolvePayDaysFn === 'function'
+                    ? resolvePayDaysFn(salCfg, y, m)
+                    : (isBi ? [Math.min(15, daysInM), Math.min(30, daysInM)] : [Math.min(parseInt(salCfg.payDay, 10) || 30, daysInM)]);
+                const calMonthMetrics = typeof calculateLaborMetrics === 'function'
+                    ? calculateLaborMetrics(salCfg, new Date(y, m, 15, 12, 0, 0))
+                    : null;
 
-                paySlots.forEach(slot => {
-                    const hasPendingSameSlot = (financeData.transactions || []).some(t =>
-                        !t.isDeleted && t.status === 'pending' && getTxMonthId(t) === mId && t.type === 'income' &&
-                        /salario|n[oó]mina|quincena/i.test(`${t.category || ''} ${t.description || ''}`) &&
-                        Math.abs(new Date(Number(t.id) || Date.now()).getDate() - slot.day) <= 5
-                    );
-                    if (!hasPendingSameSlot && slot.amount > 0) {
-                        pushProj(new Date(y, m, Math.min(slot.day, daysInM)), {
+                calPayDays.forEach((dayNum, slotIdx) => {
+                    const clampedPayDay = Math.min(dayNum, daysInM);
+                    const slotDate = new Date(y, m, clampedPayDay, 12, 0, 0);
+                    const slotCycleId = getMonthId(slotDate);
+                    const pStatus = getPayrollMonthStatus(slotCycleId, salCfg, calMonthMetrics);
+                    const slotCode = isBi ? (slotIdx === 0 ? '1Q' : '2Q') : 'M';
+                    const slotAmount = isBi
+                        ? (slotIdx === 0 ? pStatus.remNet1Q : pStatus.remNet2Q)
+                        : pStatus.remNetMonthly;
+                    const slotLabel = isBi
+                        ? (slotIdx === 0 ? 'Nómina (1Q)' : 'Nómina (2Q)')
+                        : (pStatus.advancesTotal > 0 ? 'Pago Nómina (Restante)' : 'Pago Nómina');
+
+                    const hasPendingSameSlot = (financeData.transactions || []).some(t => {
+                        if (t.isDeleted || t.status !== 'pending' || t.type !== 'income') return false;
+                        if (t.benefitType || (typeof isTxPayrollAdvance === 'function' && isTxPayrollAdvance(t))) return false;
+                        if (getTxMonthId(t) !== slotCycleId) return false;
+                        const text = `${t.category || ''} ${t.subcategory || ''} ${t.description || ''}`;
+                        if (!/salario|n[oó]mina|quincena|sueldo/i.test(text)) return false;
+                        if (/prima|cesant[ií]a|vacaci[oó]n|bono|bonificaci[oó]n|retroactivo|liquidaci[oó]n|anticipo|adelanto/i.test(text)) return false;
+                        if (isBi && (t.payrollPeriod === '1Q' || t.payrollPeriod === '2Q')) {
+                            return t.payrollPeriod === slotCode;
+                        }
+                        const pDt = typeof getTxEffectiveDateObj === 'function'
+                            ? getTxEffectiveDateObj(t, slotDate)
+                            : new Date(Number(t.id) || Date.now());
+                        return Math.abs(pDt.getDate() - clampedPayDay) <= 5;
+                    });
+
+                    if (!hasPendingSameSlot && slotAmount > 0) {
+                        pushProj(slotDate, {
                             kind: 'payroll',
-                            amount: slot.amount,
-                            liqIn: slot.amount,
-                            label: slot.label,
+                            refId: `payroll_${slotCode}_${ymCalendar}`,
+                            amount: slotAmount,
+                            liqIn: slotAmount,
+                            label: slotLabel,
                             accountName: 'Nómina'
                         });
                     }
@@ -1791,7 +1821,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
                     kind: 'subscription',
                     refId: String(sub.id),
                     title: stripLeadingEmoji(sub.name || 'Recurrente'),
-                    subtitle: `${fmtShortDate(dueDate)} • Recurrente`,
+                    subtitle: `${fmtShortDate(dueDate)} - Recurrente`,
                     amount: amt,
                     diffDays: diff,
                     icon: 'repeat',
@@ -1815,7 +1845,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
             kind: 'card',
             refId: String(card.id),
             title: cardTitle,
-            subtitle: `${fmtShortDate(nextDue.dueDate)} • Pago mín.${cutNote}`,
+            subtitle: `${fmtShortDate(nextDue.dueDate)} - Pago mín.${cutNote}`,
             amount: nextDue.amount,
             diffDays: nextDue.diffDays,
             icon: 'card',
@@ -1837,7 +1867,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
                 kind: 'debt',
                 refId: String(debt.id),
                 title: stripLeadingEmoji(debt.name),
-                subtitle: `${fmtShortDate(dueDate)} \u2022 Acuerdo 0%`,
+                subtitle: `${fmtShortDate(dueDate)} - Acuerdo 0%`,
                 amount: bal,
                 diffDays: diff,
                 icon: 'users',
@@ -1855,7 +1885,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
             kind: 'debt',
             refId: String(debt.id),
             title: stripLeadingEmoji(debt.name),
-            subtitle: `${fmtShortDate(nextDue.dueDate)} • ${debt.debtType === 'revolving' ? 'Cupo rotativo' : 'Cuota'}`,
+            subtitle: `${fmtShortDate(nextDue.dueDate)} - ${debt.debtType === 'revolving' ? 'Cupo rotativo' : 'Cuota'}`,
             amount: nextDue.amount,
             diffDays: nextDue.diffDays,
             icon: 'scale',
@@ -1879,7 +1909,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
                         refId: String(acc.id),
                         monthId: mId,
                         title: `Manejo ${stripLeadingEmoji(acc.name)}`,
-                        subtitle: `${fmtShortDate(st.dueDate)} • ${st.insufficientFunds ? 'Saldo insuficiente' : 'Cuota de manejo'}`,
+                        subtitle: `${fmtShortDate(st.dueDate)} - ${st.insufficientFunds ? 'Saldo insuficiente' : 'Cuota de manejo'}`,
                         amount: st.amount,
                         diffDays: diff,
                         icon: 'bank',
@@ -1903,7 +1933,7 @@ const computeUpcoming7DaysCommitments = (refDate = currentDate) => {
                     kind: 'pending_tx',
                     refId: String(tx.id),
                     title: stripLeadingEmoji(tx.description || tx.category || 'Pago pendiente'),
-                    subtitle: `${fmtShortDate(txDate)} • Programado`,
+                    subtitle: `${fmtShortDate(txDate)} - Programado`,
                     amount: amt,
                     diffDays: diff,
                     icon: 'clock',

@@ -248,7 +248,7 @@ const calculateCardStatementProjection = (card, currentDebt, monthOffset = 0, re
             items.push({
                 kind: 'fee',
                 title: 'Cuota de manejo',
-                subtitle: `Exonerada • ${est.mgmtWaiverDetail}`,
+                subtitle: `Exonerada | ${est.mgmtWaiverDetail}`,
                 amount: 0,
                 principal: 0,
                 interest: 0,

@@ -307,24 +307,16 @@ window.openBentoCopyFallbackModal = (text, title = 'Copiar manualmente') => {
 
             const escPick = window.escapeHtml || ((s) => String(s ?? ''));
             const escPickAttr = window.escapeAttr || escPick;
-            html += `<div>`;
-            if (g.label) {
-                html += `
-                    <div class="bento-picker-group-label">
-                        <span style="color: var(--accent); display: inline-flex;">${getGroupIconSvg(g.label, isCategory)}</span>
-                        <span>${escPick(g.label)}</span>
-                    </div>
-                `;
-            }
-            html += `<div class="bento-picker-island">`;
-            filtered.forEach(opt => {
+
+            const buildOptionBtnHtml = (opt, extraCls = '', prefixIconHtml = '') => {
                 const isSelected = String(opt.value) === String(currentVal);
                 const { label, isDefault, amountBadge } = parseOptionLabel(opt.textContent);
                 const badge = getLiveAccountBadge(opt.value, amountBadge, isCategory);
-                html += `
-                    <button type="button" class="bento-picker-option ${isSelected ? 'selected' : ''}" data-opt-value="${escPickAttr(opt.value)}">
-                        <div style="min-width: 0; flex: 1;">
-                            <div class="bento-picker-opt-title">
+                return `
+                    <button type="button" class="bento-picker-option ${extraCls} ${isSelected ? 'selected' : ''}" data-opt-value="${escPickAttr(opt.value)}">
+                        <div style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px;">
+                            ${prefixIconHtml}
+                            <div class="bento-picker-opt-title" style="min-width: 0;">
                                 <span>${escPick(label)}</span>
                                 ${isDefault ? `<span class="bento-picker-star-pill">★ Predet.</span>` : ''}
                             </div>
@@ -335,8 +327,128 @@ window.openBentoCopyFallbackModal = (text, title = 'Copiar manualmente') => {
                         </div>
                     </button>
                 `;
-            });
-            html += `</div></div>`;
+            };
+
+            if (isCategory && g.label) {
+                const hasSelected = filtered.some(opt => String(opt.value) === String(currentVal));
+                const iconBoxHtml = (() => {
+                    const rawFromVal = String(filtered[0]?.value || g.options?.[0]?.value || '').split('::')[0].trim();
+                    const normKey = (s) => (typeof cleanCatName === 'function'
+                        ? cleanCatName(s || '')
+                        : (typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(s || '') : String(s || ''))
+                    ).trim().toLowerCase();
+                    const targetClean = normKey(g.label);
+                    const targetRaw = normKey(rawFromVal || g.label);
+                    const expCats = Array.isArray(financeData?.categories?.expense) ? financeData.categories.expense : [];
+                    const incCats = Array.isArray(financeData?.categories?.income) ? financeData.categories.income : [];
+                    const preferInc = Boolean(
+                        (document.getElementById('transaction-modal') && !document.getElementById('transaction-modal').classList.contains('hidden') && document.getElementById('type')?.value === 'income') ||
+                        (document.getElementById('subscriptions-modal') && !document.getElementById('subscriptions-modal').classList.contains('hidden') && document.getElementById('new-sub-type')?.value === 'income') ||
+                        (document.getElementById('receivables-modal') && !document.getElementById('receivables-modal').classList.contains('hidden'))
+                    );
+                    const searchOrder = preferInc
+                        ? [{ list: incCats, type: 'income' }, { list: expCats, type: 'expense' }]
+                        : [{ list: expCats, type: 'expense' }, { list: incCats, type: 'income' }];
+
+                    let matchedCat = null;
+                    let matchedType = preferInc ? 'income' : 'expense';
+                    for (const bucket of searchOrder) {
+                        const hit = bucket.list.find((c) => {
+                            if (!c) return false;
+                            return (rawFromVal && c.name === rawFromVal)
+                                || normKey(c.name) === targetRaw
+                                || normKey(c.name) === targetClean;
+                        });
+                        if (hit) {
+                            matchedCat = hit;
+                            matchedType = bucket.type;
+                            break;
+                        }
+                    }
+
+                    const fallbackKey = matchedCat?.name || rawFromVal || g.label;
+                    const iconName = (matchedCat && matchedCat.icon)
+                        ? matchedCat.icon
+                        : (typeof inferCategoryIcon === 'function' ? inferCategoryIcon(fallbackKey, matchedType) : 'layers');
+                    const tokens = window.LumenTheme?.resolveEntityTokens
+                        ? window.LumenTheme.resolveEntityTokens(matchedCat, fallbackKey)
+                        : { softBg: 'var(--accent-soft)', fgOnCard: 'var(--accent)' };
+                    const iconSvg = typeof renderIcon === 'function'
+                        ? renderIcon(iconName, 17)
+                        : (window.LumenUI?.iconSvg ? window.LumenUI.iconSvg(iconName, 17) : getGroupIconSvg(g.label, true));
+
+                    return `<span class="bento-cat-acc-ico" style="--entity-soft:${escPickAttr(tokens.softBg)}; --entity-fg:${escPickAttr(tokens.fgOnCard)};">${iconSvg}</span>`;
+                })();
+
+                if (g.options.length === 1 && filtered.length === 1) {
+                    html += `<div class="bento-cat-single-wrap">${buildOptionBtnHtml(filtered[0], 'bento-cat-single-btn', iconBoxHtml)}</div>`;
+                } else {
+                    const subCount = Math.max(0, filtered.length - 1);
+                    const countLabel = query
+                        ? `${filtered.length} ${filtered.length === 1 ? 'resultado' : 'resultados'}`
+                        : (subCount === 1 ? '1 subcat.' : `${subCount} subcat.`);
+                    const openAttr = (query || hasSelected) ? ' open' : '';
+                    const nameAttr = query ? '' : ' name="bento-cat-group"';
+                    html += `
+                        <details class="bento-cat-accordion${hasSelected ? ' has-selected' : ''}"${openAttr}${nameAttr}>
+                            <summary class="bento-cat-acc-head">
+                                <span class="bento-cat-acc-left">
+                                    ${iconBoxHtml}
+                                    <span class="bento-cat-acc-title">${escPick(g.label)}</span>
+                                </span>
+                                <span class="bento-cat-acc-right">
+                                    <span class="bento-cat-acc-count">${escPick(countLabel)}</span>
+                                    <svg class="bento-cat-acc-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                                </span>
+                            </summary>
+                            <div class="bento-cat-acc-body">
+                                ${filtered.map(opt => buildOptionBtnHtml(opt, 'bento-cat-sub-opt')).join('')}
+                            </div>
+                        </details>
+                    `;
+                }
+            } else if (g.label) {
+                const labeledGroupCount = groups.filter(grp => grp.label && grp.options && grp.options.length > 0).length;
+                const hasSelected = filtered.some(opt => String(opt.value) === String(currentVal));
+                const grpToneCls = (() => {
+                    const low = String(g.label || '').toLowerCase();
+                    if (/liquidez|efectivo|ahorro.*cuent|billetera|banco/.test(low)) return 'is-grp-liquid';
+                    if (/bolsillo|meta/.test(low)) return 'is-grp-pocket';
+                    if (/tarjeta|cr[eé]dito/.test(low)) return 'is-grp-card';
+                    if (/pr[eé]stamo|deuda|cupo|rotativo/.test(low)) return 'is-grp-debt';
+                    if (/cobrar|favor|tercero/.test(low)) return 'is-grp-cxc';
+                    return 'is-grp-default';
+                })();
+                const iconBoxHtml = `<span class="bento-cat-acc-ico ${grpToneCls}">${getGroupIconSvg(g.label, false)}</span>`;
+                const countLabel = query
+                    ? `${filtered.length} ${filtered.length === 1 ? 'resultado' : 'resultados'}`
+                    : (hasSelected ? `✓ ${filtered.length}` : String(filtered.length));
+                const openAttr = (query || labeledGroupCount <= 1) ? ' open' : '';
+                const nameAttr = query ? '' : ' name="bento-acc-group"';
+                html += `
+                    <details class="bento-cat-accordion bento-acc-accordion${hasSelected ? ' has-selected' : ''}"${openAttr}${nameAttr}>
+                        <summary class="bento-cat-acc-head">
+                            <span class="bento-cat-acc-left">
+                                ${iconBoxHtml}
+                                <span class="bento-cat-acc-title">${escPick(g.label)}</span>
+                            </span>
+                            <span class="bento-cat-acc-right">
+                                <span class="bento-cat-acc-count">${escPick(countLabel)}</span>
+                                <svg class="bento-cat-acc-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                            </span>
+                        </summary>
+                        <div class="bento-cat-acc-body">
+                            ${filtered.map(opt => buildOptionBtnHtml(opt, 'bento-cat-sub-opt')).join('')}
+                        </div>
+                    </details>
+                `;
+            } else {
+                html += `<div class="bento-picker-group-wrap"><div class="bento-picker-island">`;
+                filtered.forEach(opt => {
+                    html += buildOptionBtnHtml(opt);
+                });
+                html += `</div></div>`;
+            }
         });
 
         if (totalVisible === 0) {

@@ -765,9 +765,9 @@
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                            <span>• <b style="color:var(--text-main);">Tarifa vigente:</b> En Colombia aplica el <b>4 por mil (0,4 %)</b>; las tarifas de 1, 2 y 3 por mil permiten simular escenarios.</span>
-                            <span>• <b style="color:var(--text-main);">Topes exentos del año:</b> Cuenta de ahorros marcada hasta <b>350 UVT/mes (${cap350Txt})</b> y billeteras bajo monto hasta <b>65 UVT/mes (${cap65Txt})</b>.</span>
-                            <span>• <b style="color:var(--text-main);">Beneficio tributario:</b> Quien declara renta puede deducir el <b>50 % del GMF</b> pagado y certificado por el banco (Art. 115 E.T.).</span>
+                            <span>- <b style="color:var(--text-main);">Tarifa vigente:</b> En Colombia aplica el <b>4 por mil (0,4 %)</b>; las tarifas de 1, 2 y 3 por mil permiten simular escenarios.</span>
+                            <span>- <b style="color:var(--text-main);">Topes exentos del año:</b> Cuenta de ahorros marcada hasta <b>350 UVT/mes (${cap350Txt})</b> y billeteras bajo monto hasta <b>65 UVT/mes (${cap65Txt})</b>.</span>
+                            <span>- <b style="color:var(--text-main);">Beneficio tributario:</b> Quien declara renta puede deducir el <b>50 % del GMF</b> pagado y certificado por el banco (Art. 115 E.T.).</span>
                         </div>
                     </details>
                     </div>

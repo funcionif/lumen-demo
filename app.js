@@ -918,9 +918,9 @@ document.addEventListener('click', async (e) => {
         else if (id === 'drawer-report-bug') { if (attemptCloseModals()) window.openUniversalInfoModal?.('bug'); }
         else if (id === 'drawer-share-app') {
             const demoUrl = 'https://funcionif.github.io/lumen-demo/';
-            const shareTitle = 'Lumen • Función IF';
+            const shareTitle = 'Lumen | Función IF';
             const shareText = [
-                'Gestiona tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada con *Lumen • Función IF* (sin conectar claves bancarias).',
+                'Gestiona tus finanzas personales, tarjetas, nómina y 4x1000 de forma 100% privada con *Lumen | Función IF* (sin conectar claves bancarias).',
                 '',
                 'Prueba aquí la demo interactiva sin registro:',
                 demoUrl
@@ -1826,7 +1826,7 @@ const renderSmartAlerts = (monthId, snap) => {
             isUrgent: nextDue.diffDays <= 3,
             urgentAmount: round2(nextDue.amount || 0),
             actionLabel: `${renderIcon('calendar', 12)} Calendario`,
-            onAction: () => downloadIcsEvent(`Pagar ${cleanCard}`, `Pago ${cleanCard} • Cuota mínima estimada: ${formatMoney(nextDue.amount)} • Saldo vigente: ${formatMoney(bal)}.`, payDate)
+            onAction: () => downloadIcsEvent(`Pagar ${cleanCard}`, `Pago ${cleanCard} - Cuota mínima estimada: ${formatMoney(nextDue.amount)} - Saldo vigente: ${formatMoney(bal)}.`, payDate)
         });
         }
     });
@@ -1848,8 +1848,8 @@ const renderSmartAlerts = (monthId, snap) => {
             title: `${renderIcon(iconKey, 14)} ${prefix}: ${escDebt}`,
             shortTitle: stripLeadingEmoji(debt.name),
             desc: nextDue.diffDays < 0
-                ? `Atrasada ${Math.abs(nextDue.diffDays)} día(s) • ${formatMoney(nextDue.amount)}`
-                : (nextDue.diffDays === 0 ? `¡Vence HOY! • ${formatMoney(nextDue.amount)}` : `Vence en ${nextDue.diffDays} día(s) • ${formatMoney(nextDue.amount)}`),
+                ? `Atrasada ${Math.abs(nextDue.diffDays)} día(s) | ${formatMoney(nextDue.amount)}`
+                : (nextDue.diffDays === 0 ? `¡Vence HOY! | ${formatMoney(nextDue.amount)}` : `Vence en ${nextDue.diffDays} día(s) | ${formatMoney(nextDue.amount)}`),
             dueDays: nextDue.diffDays,
             isUrgent: nextDue.diffDays <= 3,
             urgentAmount: round2(nextDue.amount || 0),
@@ -1887,8 +1887,8 @@ const renderSmartAlerts = (monthId, snap) => {
                         title: `${renderIcon('piggy', 14)} Fondo Cesantías: ${cleanSubTitle}`,
                         shortTitle: stripLeadingEmoji(sub.name),
                         desc: diffDays < 0
-                            ? `Pendiente consignar al fondo • ${formatMoney(amtCop)}`
-                            : (diffDays === 0 ? `Plazo legal hoy (14 feb.) • ${formatMoney(amtCop)}` : `Consignación legal en ${diffDays} día(s) • ${formatMoney(amtCop)}`),
+                            ? `Pendiente consignar al fondo | ${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Plazo legal hoy (14 feb.) | ${formatMoney(amtCop)}` : `Consignación legal en ${diffDays} día(s) | ${formatMoney(amtCop)}`),
                         dueDays: diffDays,
                         isUrgent: false,
                         urgentAmount: 0,
@@ -1903,30 +1903,14 @@ const renderSmartAlerts = (monthId, snap) => {
                         title: `${renderIcon('trending-up', 14)} Ingreso rec.: ${cleanSubTitle}`,
                         shortTitle: stripLeadingEmoji(sub.name),
                         desc: diffDays < 0
-                            ? `Pendiente recibir hace ${Math.abs(diffDays)} día(s) • +${formatMoney(amtCop)}`
-                            : (diffDays === 0 ? `Programado para hoy • +${formatMoney(amtCop)}` : `Por recibir en ${diffDays} día(s) • +${formatMoney(amtCop)}`),
+                            ? `Pendiente recibir hace ${Math.abs(diffDays)} día(s) | +${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Programado para hoy | +${formatMoney(amtCop)}` : `Por recibir en ${diffDays} día(s) | +${formatMoney(amtCop)}`),
                         dueDays: diffDays,
                         isUrgent: false,
                         urgentAmount: 0,
                         actionLabel: `${renderIcon('check', 12)} Recibir`,
                         onAction: () => {
-                            if (sub.isPayrollAuto) {
-                                if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
-                                return;
-                            }
-                            if (typeof window.openBentoConfirmModal === 'function') {
-                                window.openBentoConfirmModal({
-                                    title: 'Confirmar ingreso recurrente',
-                                    subtitle: stripLeadingEmoji(sub.name),
-                                    message: `¿Registrar el ingreso de <b>${cleanSubTitle}</b> por <b>+${formatMoney(amtCop)}</b> y actualizar la próxima fecha?`,
-                                    confirmText: 'Registrar ingreso',
-                                    cancelText: 'Cancelar',
-                                    danger: false,
-                                    onConfirm: () => {
-                                        if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
-                                    }
-                                });
-                            }
+                            if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
                         }
                     });
                 } else {
@@ -1935,26 +1919,14 @@ const renderSmartAlerts = (monthId, snap) => {
                         title: `${renderIcon('repeat', 14)} Recurrente: ${cleanSubTitle}`,
                         shortTitle: stripLeadingEmoji(sub.name),
                         desc: diffDays < 0
-                            ? `Vencido hace ${Math.abs(diffDays)} día(s) • ${formatMoney(amtCop)}`
-                            : (diffDays === 0 ? `Vence hoy • ${formatMoney(amtCop)}` : `Vence en ${diffDays} día(s) • ${formatMoney(amtCop)}`),
+                            ? `Vencido hace ${Math.abs(diffDays)} día(s) | ${formatMoney(amtCop)}`
+                            : (diffDays === 0 ? `Vence hoy | ${formatMoney(amtCop)}` : `Vence en ${diffDays} día(s) | ${formatMoney(amtCop)}`),
                         dueDays: diffDays,
                         isUrgent: diffDays <= 3,
                         urgentAmount: amtCop,
                         actionLabel: `${renderIcon('check', 12)} Pagar`,
                         onAction: () => {
-                            if (typeof window.openBentoConfirmModal === 'function') {
-                                window.openBentoConfirmModal({
-                                    title: 'Confirmar pago recurrente',
-                                    subtitle: stripLeadingEmoji(sub.name),
-                                    message: `¿Registrar el pago de <b>${cleanSubTitle}</b> por <b>${formatMoney(amtCop)}</b> e imputarlo a su subcategoría actualizando el próximo cobro?`,
-                                    confirmText: 'Registrar pago',
-                                    cancelText: 'Cancelar',
-                                    danger: false,
-                                    onConfirm: () => {
-                                        if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
-                                    }
-                                });
-                            }
+                            if (typeof processSubscriptionPayment === 'function') processSubscriptionPayment(sub.id);
                         }
                     });
                 }
@@ -2023,7 +1995,7 @@ const renderSmartAlerts = (monthId, snap) => {
 
             alerts.push({
             id: `accmgmt_${acc.id}_${currRealMonthId}`,
-            title: `${renderIcon(showInsuff ? 'alert' : 'bank', 14)} ${showInsuff ? 'Saldo insuficiente • Manejo' : 'Cuota de manejo próxima'}`,
+            title: `${renderIcon(showInsuff ? 'alert' : 'bank', 14)} ${showInsuff ? 'Saldo insuficiente | Manejo' : 'Cuota de manejo próxima'}`,
             shortTitle: `Manejo ${cleanAcc}`,
             desc: descTxt,
             dueDays: diffDays,
@@ -2087,12 +2059,12 @@ const renderSmartAlerts = (monthId, snap) => {
 
             const isDiscountUrgent = metrics.hasActiveDiscount && metrics.daysToDiscount <= 15;
             const descTxt = isDiscountUrgent
-                ? `Pronto pago (-${metrics.discPct}%) en ${metrics.daysToDiscount}d • ${formatMoney(metrics.discAmount)}`
+                ? `Pronto pago (-${metrics.discPct}%) en ${metrics.daysToDiscount}d | ${formatMoney(metrics.discAmount)}`
                 : (metrics.daysToDue < 0
-                    ? `Venció hace ${Math.abs(metrics.daysToDue)}d • ${formatMoney(metrics.effectiveTargetAmount)}`
+                    ? `Venció hace ${Math.abs(metrics.daysToDue)}d | ${formatMoney(metrics.effectiveTargetAmount)}`
                     : (metrics.daysToDue === 0
-                        ? `Vence hoy • ${formatMoney(metrics.effectiveTargetAmount)}`
-                        : `Vence en ${metrics.daysToDue}d • ${formatMoney(metrics.effectiveTargetAmount)}`));
+                        ? `Vence hoy | ${formatMoney(metrics.effectiveTargetAmount)}`
+                        : `Vence en ${metrics.daysToDue}d | ${formatMoney(metrics.effectiveTargetAmount)}`));
 
             const obDueDays = isDiscountUrgent ? metrics.daysToDiscount : metrics.daysToDue;
         alerts.push({
@@ -2127,16 +2099,16 @@ const renderSmartAlerts = (monthId, snap) => {
             if (isDirectBridge) {
                 const entLbl = escCxc(b.primaryLiabilityName || 'Crédito');
                 descTxt = dDays < 0
-                    ? `Venció hace ${Math.abs(dDays)}d en <b>${entLbl}</b> (a tu nombre) • Verifica pago de ${formatMoney(targetQuotaAmt)}`
+                    ? `Venció hace ${Math.abs(dDays)}d en <b>${entLbl}</b> (a tu nombre) | Verifica pago de ${formatMoney(targetQuotaAmt)}`
                     : (dDays === 0
-                        ? `¡Vence HOY en <b>${entLbl}</b>! • Confirma que ${escCxc(item.name)} pague ${formatMoney(targetQuotaAmt)}`
-                        : `Vence en ${dDays}d en <b>${entLbl}</b> (a tu nombre) • Cuota ${formatMoney(targetQuotaAmt)}`);
+                        ? `¡Vence HOY en <b>${entLbl}</b>! | Confirma que ${escCxc(item.name)} pague ${formatMoney(targetQuotaAmt)}`
+                        : `Vence en ${dDays}d en <b>${entLbl}</b> (a tu nombre) | Cuota ${formatMoney(targetQuotaAmt)}`);
             } else {
                 descTxt = dDays < 0
-                    ? `Cobro vencido hace ${Math.abs(dDays)} día${Math.abs(dDays) === 1 ? '' : 's'} • ${formatMoney(targetQuotaAmt)}`
+                    ? `Cobro vencido hace ${Math.abs(dDays)} día${Math.abs(dDays) === 1 ? '' : 's'} - ${formatMoney(targetQuotaAmt)}`
                     : (dDays === 0
-                        ? `Cobro acordado para HOY • ${formatMoney(targetQuotaAmt)}`
-                        : `Cobro en ${dDays} día${dDays === 1 ? '' : 's'} • ${formatMoney(targetQuotaAmt)}`);
+                        ? `Cobro acordado para HOY | ${formatMoney(targetQuotaAmt)}`
+                        : `Cobro en ${dDays} día${dDays === 1 ? '' : 's'} - ${formatMoney(targetQuotaAmt)}`);
             }
 
             alerts.push({
@@ -2522,7 +2494,7 @@ const renderAccountSelects = (onlyAssetsForMain = false, forcedSelectedId = null
         if (includeLiabilities && revolvingDebts.length > 0) {
             const visibleRev = forExpenseOrigin ? revolvingDebts : revolvingDebts.filter(d => currentBalances[d.id] > 0 || !forExpenseOrigin);
             if (visibleRev.length > 0) {
-                html += `<optgroup label="Cupos Rotativos / BNPL">`;
+                html += `<optgroup label="Cupos a cuotas">`;
                 visibleRev.forEach(d => { html += `<option value="${escAttr(d.id)}">${escOpt(stripLeadingEmoji(d.name))}</option>`; });
                 html += `</optgroup>`;
             }
@@ -2751,13 +2723,6 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
         'btn-open-budget-calibrator': 'expert',
 
         // Omni-Modal y banners dinámicos
-        'tx-templates-strip': 'intermediate',
-        'tx-pending-toggle-row': 'intermediate',
-        'tx-advanced-disclosure': 'intermediate',
-        'btn-toggle-sms-importer': 'expert',
-        'tx-sms-importer-wrap': 'expert',
-        'group-tags': 'expert',
-        'tx-gmf-impact-box': 'expert',
         'lumen-daily-pulse': 'intermediate',
         'unassigned-surplus-banner': 'intermediate'
     });
@@ -2833,10 +2798,7 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
 
         // Opciones multidivisa (USD / EUR) en el Omni-Modal solo en Experto
         document.querySelectorAll('#tx-currency-pills .pill-btn[data-curr]').forEach((btn) => {
-            const curr = String(btn.getAttribute('data-curr') || '').toUpperCase();
-            if (curr && curr !== 'COP') {
-                btn.setAttribute('data-min-mode', 'expert');
-            }
+            btn.removeAttribute('data-min-mode');
         });
 
         // Alertas y Calendario: ciclo de mes, inicio de semana y pendientes (Intermedio) + proyecciones (Experto)
@@ -3286,7 +3248,7 @@ document.getElementById('quick-month-input')?.addEventListener('change', () => s
         if (impact.isDowngrade && impact.hasHiddenData && typeof window.openBentoConfirmModal === 'function') {
             const esc = window.escapeHtml || ((s) => String(s ?? ''));
             const itemsHtml = impact.hiddenModules
-                .map((m) => `• <b>${esc(m.label)}</b>${m.count > 1 ? ` (${m.count})` : ''}`)
+                .map((m) => `- <b>${esc(m.label)}</b>${m.count > 1 ? ` (${m.count})` : ''}`)
                 .join('<br>');
 
             window.openBentoConfirmModal({

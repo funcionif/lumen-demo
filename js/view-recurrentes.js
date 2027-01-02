@@ -746,7 +746,7 @@ window.advanceSubscriptionNextDate = (sub, fallbackDateStr = null) => {
     sub.nextBillingDate = nextD.toLocaleDateString('en-CA');
 };
 
-window.processSubscriptionPayment = (subId) => {
+window.processSubscriptionPayment = (subId, opts = {}) => {
     const sub = financeData.subscriptions.find(s => String(s.id) === String(subId));
     if (!sub) return;
     const subType = sub.type === 'income' ? 'income' : 'expense';
@@ -754,7 +754,7 @@ window.processSubscriptionPayment = (subId) => {
     const now = new Date();
     const txDateStr = sub.nextBillingDate || now.toLocaleDateString('en-CA');
 
-    if ((sub.isPayrollAuto || sub.isPatrimonialOnly) && typeof openQuickIncomeModal === 'function') {
+    if (!opts?.immediate && (sub.isPayrollAuto || sub.isPatrimonialOnly) && typeof openQuickIncomeModal === 'function') {
         const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
         const targetMonth = /^\d{4}-\d{2}/.test(txDateStr) ? txDateStr.slice(0, 7) : getMonthId(now);
         const billYear = parseInt(txDateStr.slice(0, 4), 10) || now.getFullYear();
@@ -764,7 +764,7 @@ window.processSubscriptionPayment = (subId) => {
             const cYr = Number(sub.causationYear) || (billYear - 1);
             openQuickIncomeModal({
                 title: 'Consignar Cesantías Anuales',
-                subtitle: `Causadas ${cYr} • Fondo de Cesantías`,
+                subtitle: `Causadas ${cYr} - Fondo de Cesantías`,
                 category: 'Cesantías e Intereses',
                 benefitType: 'cesantias',
                 description: `Cesantías Anuales (${cYr})`,
@@ -821,7 +821,7 @@ window.processSubscriptionPayment = (subId) => {
             const cYr = Number(sub.causationYear) || (billYear - 1);
             openQuickIncomeModal({
                 title: 'Registrar Int. de Cesantías',
-                subtitle: `Causados ${cYr} • Pago directo`,
+                subtitle: `Causados ${cYr} - Pago directo`,
                 category: 'Cesantías e Intereses',
                 benefitType: 'intereses_cesantias',
                 description: `Intereses sobre Cesantías (${cYr})`,
@@ -834,6 +834,53 @@ window.processSubscriptionPayment = (subId) => {
             return;
         }
     }
+
+    if (!opts?.immediate && typeof window.openOmniModal === 'function') {
+        const fallbackCat = isInc ? 'Otros Ingresos' : 'Otros Gastos';
+        const catName = String(sub.category || fallbackCat).split('::')[0] || fallbackCat;
+        const subName = sub.subcategory || (String(sub.category || '').includes('::') ? String(sub.category).split('::')[1] : 'General') || 'General';
+        const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
+        const targetAccId = sub.accountId || (typeof getDefaultAccountId === 'function' ? getDefaultAccountId(isInc) : '');
+        const cleanName = typeof stripLeadingEmoji === 'function' ? stripLeadingEmoji(sub.name || '') : String(sub.name || '');
+        const inheritedTags = Array.isArray(sub.tags)
+            ? Array.from(new Set(sub.tags.map(tg => String(tg || '').replace(/^#+/, '').trim().toLowerCase()).filter(Boolean)))
+            : [];
+        const inheritedMerch = sub.merchant && String(sub.merchant).trim()
+            ? (typeof sanitizeMerchantName === 'function' ? sanitizeMerchantName(sub.merchant) : String(sub.merchant).trim().slice(0, 60))
+            : '';
+        const cameFromSubsModal = Boolean(
+            document.getElementById('subscriptions-modal') &&
+            !document.getElementById('subscriptions-modal').classList.contains('hidden')
+        );
+        const assetObligationContext = (!isInc && sub.linkedAssetId && sub.linkedObligationId)
+            ? {
+                assetId: sub.linkedAssetId,
+                obId: sub.linkedObligationId,
+                dueYear: /^\d{4}/.test(String(sub.nextBillingDate || '')) ? parseInt(String(sub.nextBillingDate).slice(0, 4), 10) : now.getFullYear()
+            }
+            : null;
+
+        window.openOmniModal({
+            mode: 'create',
+            type: subType,
+            title: isInc ? 'Confirmar Ingreso' : 'Confirmar Pago',
+            lockType: true,
+            amount: amtCop,
+            account: targetAccId,
+            category: `${catName}::${subName}`,
+            description: `${isInc ? 'Ingreso recurrente' : 'Recurrente'}: ${cleanName}`,
+            merchant: inheritedMerch,
+            tags: inheritedTags,
+            status: 'closed',
+            dateMs: now.getTime(),
+            hideRecurrence: true,
+            subscriptionId: sub.id,
+            assetObligationContext,
+            returnToSubscriptions: cameFromSubsModal
+        });
+        return;
+    }
+
     const txDateObj = new Date(txDateStr + 'T12:00:00');
     const txMonthId = getMonthId(txDateObj);
     const [bYear, bMNum] = txMonthId.split('-').map(Number);

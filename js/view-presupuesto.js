@@ -1843,11 +1843,11 @@ const renderBudgetView = () => {
                     <div class="subcat-inline-rec-fields hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-color); display:flex; flex-direction:column; gap:8px;">
                         <div>
                             <label style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Pago recurrente asociado</label>
-                            <select class="subcat-inline-rec-existing modal-input" aria-label="Pago recurrente • ${escA(cleanTitle)}">${inlineExistingOpts}</select>
+                            <select class="subcat-inline-rec-existing modal-input" aria-label="Pago recurrente | ${escA(cleanTitle)}">${inlineExistingOpts}</select>
                         </div>
                         <div>
                             <label style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Cuenta o tarjeta de pago</label>
-                            <select class="subcat-inline-rec-account modal-input" aria-label="Cuenta de pago • ${escA(cleanTitle)}">${inlineAccOpts}</select>
+                            <select class="subcat-inline-rec-account modal-input" aria-label="Cuenta de pago | ${escA(cleanTitle)}">${inlineAccOpts}</select>
                         </div>
                         <div>
                             <label style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Próximo cobro</label>
@@ -1855,7 +1855,7 @@ const renderBudgetView = () => {
                         </div>
                         <div class="subcat-inline-rec-prorate-wrap hidden">
                             <label style="display:block; font-size:0.6562rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Modo en presupuesto</label>
-                            <select class="subcat-inline-rec-prorate modal-input" aria-label="Modo de reserva • ${escA(cleanTitle)}">
+                            <select class="subcat-inline-rec-prorate modal-input" aria-label="Modo de reserva | ${escA(cleanTitle)}">
                                 <option value="monthly">Provisionar mes a mes (prorrateo)</option>
                                 <option value="billing_month">Cargar solo el mes del cobro</option>
                             </select>
@@ -1875,14 +1875,14 @@ const renderBudgetView = () => {
                     <div class="add-subcat-grid">
                         <input type="text" class="subcat-name-input modal-input" placeholder="Nombre de subcategoría..." required>
                         <input type="text" inputmode="decimal" class="subcat-limit-input money-input modal-input" placeholder="${metaPlaceholder}">
-                        <select class="subcat-freq-select modal-input" aria-label="Frecuencia • ${escA(cleanTitle)}">
+                        <select class="subcat-freq-select modal-input" aria-label="Frecuencia | ${escA(cleanTitle)}">
                             <option value="monthly">Mensual</option>
                             <option value="bimonthly">Bimestral</option>
                             <option value="quarterly">Trimestral</option>
                             <option value="semiannual">Semestral</option>
                             <option value="annual">Anual</option>
                         </select>
-                        <select class="subcat-month-select modal-input" aria-label="Mes inicial • ${escA(cleanTitle)}">
+                        <select class="subcat-month-select modal-input" aria-label="Mes inicial | ${escA(cleanTitle)}">
                             ${['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map((m, i) => `<option value="${i}">${m}</option>`).join('')}
                         </select>
                     </div>

@@ -213,7 +213,7 @@ window.renderNotificationsCenter = () => {
         const parts = [];
         if (u > 0) parts.push(`${u} urgente${u === 1 ? '' : 's'} (≤ 3d)`);
         if (o > 0) parts.push(`${o} aviso${o === 1 ? '' : 's'}`);
-        return parts.join(' • ');
+        return parts.join(' - ');
     }
 
     if (dismissAllBtn) dismissAllBtn.classList.toggle('hidden', totalCount === 0);
@@ -362,7 +362,7 @@ window.renderNotificationsCenter = () => {
         const buildPayrollRow = (item) => {
             if (typeof item === 'string') {
                 const cleanStr = item.replace(/^TC\s+TC\b/i, 'TC');
-                return `<div style="font-size:0.7188rem; color:var(--text-main); font-weight:600;">• ${esc(cleanStr)}</div>`;
+                return `<div style="font-size:0.7188rem; color:var(--text-main); font-weight:600;">- ${esc(cleanStr)}</div>`;
             }
             const cleanName = String(item.name || '').replace(/^TC\s+TC\b/i, 'TC');
             const dateBadge = item.dateStr
@@ -656,7 +656,7 @@ window.triggerPayrollQuincenaAlert = async (refDateStr) => {
         await LocalNotifications.schedule({
             notifications: [{
                 id: 8888,
-                title: `Nómina registrada • ${periodTitle}`,
+                title: `Nómina registrada | ${periodTitle}`,
                 body: bodyText,
                 channelId: 'lumen_alerts_v4',
                 sound: 'lumen_notify.wav',
@@ -816,7 +816,9 @@ window.getActiveTxAmountCop = () => {
 
 window.setActiveTxCurrency = (currCode = 'COP', options = {}) => {
     const rawCode = String(currCode || 'COP').trim().toUpperCase() || 'COP';
-    const allowMulticurrency = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_multicurrency');
+    const allowMulticurrency = typeof window.isTxModalFeatureEnabled === 'function'
+        ? (window.isTxModalFeatureEnabled('multicurrency') || Boolean(document.getElementById('edit-id')?.value && rawCode !== 'COP'))
+        : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_multicurrency'));
     const code = allowMulticurrency ? rawCode : 'COP';
     const pillsWrap = document.getElementById('tx-currency-pills');
     if (pillsWrap) {
@@ -1980,13 +1982,30 @@ window.openOmniModal = (config = {}) => {
         requestAnimationFrame(() => window.syncOmniRichAccountTriggers(type, title));
     }
     if (category && type !== 'transfer') {
-        document.getElementById('trans-category').value = category;
+        const catSelEl = document.getElementById('trans-category');
+        if (catSelEl) {
+            const fallbackCatOpt = `${String(category).split('::')[0]}::General`;
+            if (Array.from(catSelEl.options).some(o => o.value === category)) {
+                catSelEl.value = category;
+            } else if (Array.from(catSelEl.options).some(o => o.value === fallbackCatOpt)) {
+                catSelEl.value = fallbackCatOpt;
+            } else {
+                catSelEl.value = category;
+            }
+        }
         userEditedBudgetField = false; 
         if (typeof autoFillBudgetedAmountForTransaction === 'function') autoFillBudgetedAmountForTransaction(true);
     }
     if (description) document.getElementById('description').value = description;
     const merchEl = document.getElementById('trans-merchant');
     if (merchEl) merchEl.value = merchant ? (typeof sanitizeMerchantName === 'function' ? sanitizeMerchantName(merchant) : String(merchant).trim()) : '';
+    const tagsEl = document.getElementById('trans-tags');
+    if (tagsEl && Array.isArray(config.tags) && config.tags.length > 0) {
+        tagsEl.value = config.tags
+            .map(tg => `#${String(tg || '').replace(/^#+/, '').trim()}`)
+            .filter(x => x.length > 1)
+            .join(' ');
+    }
 
     const targetDate = dateMs ? new Date(dateMs) : new Date();
             let resolvedDateIso = targetDate.toLocaleDateString('en-CA');
@@ -1996,7 +2015,7 @@ window.openOmniModal = (config = {}) => {
                 const linkedSubObj = (!dateMs && config.subscriptionId && Array.isArray(financeData?.subscriptions))
                     ? financeData.subscriptions.find(s => String(s?.id) === String(config.subscriptionId))
                     : null;
-                if (typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay && (!hasExplicitMonth || String(selectedCalendarDay).startsWith(String(defaultMonth)))) {
+                if (!dateMs && typeof selectedCalendarDay !== 'undefined' && selectedCalendarDay && (!hasExplicitMonth || String(selectedCalendarDay).startsWith(String(defaultMonth)))) {
                     resolvedDateIso = selectedCalendarDay;
                 } else if (linkedSubObj && /^\d{4}-\d{2}-\d{2}$/.test(String(linkedSubObj.nextBillingDate || '')) && (status === 'pending' || String(linkedSubObj.nextBillingDate) <= resolvedDateIso)) {
                     resolvedDateIso = String(linkedSubObj.nextBillingDate);
@@ -2043,6 +2062,7 @@ window.openOmniModal = (config = {}) => {
     pendingOmniPayrollLibranza = null;
             pendingOmniSubscriptionId = config.subscriptionId || null;
             window.pendingOmniAssetObligation = config.assetObligationContext || null;
+            window.returnToSubscriptionsModal = Boolean(config.returnToSubscriptions);
             window._pendingOmniPayrollPrefill = (mode === 'create' && (payrollPeriod || amount !== ''))
                 ? {
                     payrollPeriod: String(payrollPeriod || ''),
@@ -2051,6 +2071,24 @@ window.openOmniModal = (config = {}) => {
                 : null;
             if (typeof hasUnsavedChanges !== 'undefined') hasUnsavedChanges = false;
             tModal.classList.remove('hidden');
+            if (account) {
+                requestAnimationFrame(() => {
+                    const accElLock = document.getElementById('account');
+                    if (accElLock && Array.from(accElLock.options).some(o => String(o.value) === String(account))) {
+                        accElLock.dataset.userTouched = '1';
+                        if (String(accElLock.value) !== String(account)) {
+                            accElLock.value = account;
+                            accElLock.dispatchEvent(new Event('change', { bubbles: true }));
+                            window.syncOmniRichAccountTriggers?.(type, title);
+                        }
+                    }
+                });
+            }
+            if (pendingOmniSubscriptionId) {
+                requestAnimationFrame(() => {
+                    document.getElementById('omni-recurring-prefill-box')?.classList.add('hidden');
+                });
+            }
 
     if (
         mode === 'create'
@@ -3574,6 +3612,8 @@ form?.addEventListener('submit', (e) => {
 
     const prevPocketId = window.returnToPocketHistoryId;
     const prevExpCat = window.returnToExpenseCategoryDetail;
+    const prevReturnSubs = Boolean(window.returnToSubscriptionsModal);
+    window.returnToSubscriptionsModal = false;
     localStorage.setItem('myFinances', JSON.stringify(financeData));
     if (typeof window.playLumenTxSound === 'function') window.playLumenTxSound(type);
     if (typeof viewDate !== 'undefined') viewDate = typeof toCycleViewDate === 'function' ? toCycleViewDate(baseDateObj, 0) : new Date(baseDateObj.getFullYear(), baseDateObj.getMonth(), 1);
@@ -3589,6 +3629,9 @@ form?.addEventListener('submit', (e) => {
         if (typeof window.openExpenseCategoryDetail === 'function') {
             window.openExpenseCategoryDetail(prevExpCat.catKey, getMonthId(viewDate), prevExpCat.accentColor);
         }
+    } else if (prevReturnSubs) {
+        document.getElementById('subscriptions-modal')?.classList.remove('hidden');
+        if (typeof renderSubscriptionsView === 'function') renderSubscriptionsView();
     }
 
     if (tariffSyncPromptPayload && typeof window.openBentoConfirmModal === 'function') {
@@ -3613,6 +3656,9 @@ form?.addEventListener('submit', (e) => {
                     }
                     localStorage.setItem('myFinances', JSON.stringify(financeData));
                     updateDashboard();
+                    if (typeof renderSubscriptionsView === 'function' && !document.getElementById('subscriptions-modal')?.classList.contains('hidden')) {
+                        renderSubscriptionsView();
+                    }
                 }
             });
         }, 220);
@@ -3740,7 +3786,7 @@ const renderOmniRecurringPrefillSuggestion = () => {
     box.innerHTML = `
         <div style="min-width:0; flex:1; color:var(--text-main); line-height:1.35;">
             <strong style="display:block; color:${isIncRec ? 'var(--positive)' : 'var(--accent)'}; font-size:0.7188rem;">${isIncRec ? 'Ingreso recurrente pendiente' : 'Pago recurrente pendiente'}</strong>
-            <span style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(stripLeadingEmoji(pendingRec.name))} • <b class="privacy-sensitive">${formatMoney(amtCop)}</b></span>
+            <span style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(stripLeadingEmoji(pendingRec.name))} - <b class="privacy-sensitive">${formatMoney(amtCop)}</b></span>
         </div>
         <button type="button" data-apply-rec-id="${escA(pendingRec.id)}" class="mini-action-btn" style="color:var(--accent); background:var(--card-bg); border:1px solid color-mix(in srgb, var(--accent) 32%, var(--border-color)); padding:6px 11px; border-radius:9px; font-weight:800; flex-shrink:0;">Autocompletar</button>
     `;
@@ -4602,54 +4648,58 @@ const autoFillBudgetedAmountForTransaction = (force = false) => {
     }
 
     const savedBudgetVal = parseMoneyInput(budgetInput.value);
-    const cleanLabel = `${cleanCatName(catName || '')}${subName && subName !== 'General' ? ` (${cleanCatName(subName)})` : ''}`;
+    const budgetWrapEl = document.getElementById('group-budgeted-amount');
 
     if (bannerEl) {
         if (info.hasBudget) {
             const isIncome = typeSelect.value === 'income';
-            const titleLabel = isIncome ? 'Meta presupuestada restante' : 'Presupuesto disponible';
+            const titleLabel = isIncome ? 'Meta restante' : 'Presupuesto';
+            const limLabel = isIncome ? 'Meta' : 'Tope';
             const execLabel = isIncome ? 'Recibido' : 'Gastado';
-            const remColor = isIncome ? (info.remaining <= 0 ? 'var(--positive)' : 'var(--accent)') : (info.remaining > 0 ? 'var(--positive)' : 'var(--negative)');
+            const remColor = isIncome
+                ? (info.remaining <= 0 ? 'var(--positive)' : 'var(--accent)')
+                : (info.remaining > 0 ? 'var(--positive)' : 'var(--negative)');
+            const fmtShort = typeof formatCompact === 'function' ? formatCompact : formatMoney;
 
-            let breakdownText = `Tope: ${formatMoney(info.totalLimit)} • ${execLabel}: ${formatMoney(info.spent)}`;
+            let breakdownText = `${limLabel} ${fmtShort(info.totalLimit)} \u00B7 ${execLabel} ${fmtShort(info.spent)}`;
             if (info.rolloverAmt !== 0) {
-                const rollSign = info.rolloverAmt > 0 ? '+' : '−';
-                breakdownText = `Base: ${formatCompact(info.baseLimit)} ${rollSign} Arrastre: ${formatCompact(Math.abs(info.rolloverAmt))} • ${execLabel}: ${formatCompact(info.spent)}`;
+                const rollSign = info.rolloverAmt > 0 ? '+' : '-';
+                breakdownText = `Base ${fmtShort(info.baseLimit)} ${rollSign} Arr. ${fmtShort(Math.abs(info.rolloverAmt))} \u00B7 ${execLabel} ${fmtShort(info.spent)}`;
             }
 
-            bannerEl.style.borderColor = 'var(--accent-border)';
+            budgetWrapEl?.classList.remove('tx-budget-no-limit');
+            bannerEl.style.borderColor = '';
             bannerEl.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.7188rem; font-weight:700; color:var(--accent);">
-                        ${renderIcon('target', 14)} ${titleLabel}:
+                <div class="tx-budget-strip-row">
+                    <span class="tx-budget-strip-main">
+                        <span class="tx-budget-strip-ico">${renderIcon('target', 12)}</span>
+                        <span class="tx-budget-strip-lbl">${titleLabel}:</span>
+                        <strong class="tx-budget-strip-val privacy-sensitive" style="color:${remColor};">${formatMoney(info.remaining)}</strong>
                     </span>
-                    <strong style="font-size:0.8125rem; color:${remColor};">${formatMoney(info.remaining)}</strong>
+                    <span class="tx-budget-strip-meta privacy-sensitive">${breakdownText}</span>
                 </div>
-                <small style="display:block; font-size:0.6562rem; color:var(--text-muted); margin-top:4px; font-weight:600;">${breakdownText}</small>
             `;
         } else if (savedBudgetVal > 0) {
-            bannerEl.style.borderColor = 'var(--accent-border)';
+            budgetWrapEl?.classList.remove('tx-budget-no-limit');
+            bannerEl.style.borderColor = '';
             bannerEl.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.7188rem; font-weight:700; color:var(--accent);">
-                        ${renderIcon('target', 14)} Presupuesto registrado:
+                <div class="tx-budget-strip-row">
+                    <span class="tx-budget-strip-main">
+                        <span class="tx-budget-strip-ico">${renderIcon('target', 12)}</span>
+                        <span class="tx-budget-strip-lbl">Presupuesto:</span>
+                        <strong class="tx-budget-strip-val privacy-sensitive" style="color:var(--text-main);">${formatMoney(savedBudgetVal)}</strong>
                     </span>
-                    <strong style="font-size:0.8125rem; color:var(--text-main);">${formatMoney(savedBudgetVal)}</strong>
                 </div>
             `;
         } else {
-            bannerEl.style.borderColor = 'var(--border-color)';
-            bannerEl.innerHTML = `
-                <div style="display:flex; align-items:center; gap:7px; font-size:0.7188rem; color:var(--text-muted); line-height:1.35;">
-                    <span style="display:inline-flex; flex-shrink:0;">${renderIcon('info', 14)}</span>
-                    <span>No hay un valor presupuestado para <b>${(window.escapeHtml || ((s) => String(s ?? '')))(cleanLabel || 'esta categoría')}</b> este mes.</span>
-                </div>
-            `;
+            budgetWrapEl?.classList.add('tx-budget-no-limit');
+            bannerEl.innerHTML = '';
         }
     }
 
     renderTxBudgetVariancePreview();
 };
+window.refreshTxBudgetPreview = () => autoFillBudgetedAmountForTransaction(false);
 
 document.getElementById('trans-category')?.addEventListener('change', () => { userEditedBudgetField = false; autoFillBudgetedAmountForTransaction(true); });
 document.getElementById('trans-date')?.addEventListener('change', () => autoFillBudgetedAmountForTransaction(false));
@@ -5215,21 +5265,21 @@ const resolveAllocationCycleMeta = (item, toAcc, refDate) => {
         const cycleKey = payDateObj.toLocaleDateString('en-CA');
 
         let status = 'current';
-        let groupTitle = `Ciclo en curso • Pago ${payShort}`;
+        let groupTitle = `Ciclo en curso | Pago ${payShort}`;
         let groupSub = `Corte ${cutShort}`;
         let tone = 'accent';
 
         if (payDateObj < refStart) {
             status = 'overdue';
-            groupTitle = `Ciclo vencido • Pago ${payShort}`;
+            groupTitle = `Ciclo vencido | Pago ${payShort}`;
             tone = 'danger';
         } else if (cutDateObj <= refEnd) {
             status = 'billed';
-            groupTitle = `Extracto al cobro • Pago ${payShort}`;
+            groupTitle = `Extracto al cobro | Pago ${payShort}`;
             tone = 'good';
         } else if (inBilledPaymentWindow || (cycleWin && payDateObj.getTime() > cycleWin.activePayDate.getTime())) {
             status = 'next';
-            groupTitle = `Próximo ciclo • Pago ${payShort}`;
+            groupTitle = `Próximo ciclo | Pago ${payShort}`;
             groupSub = `Post-corte (corta ${cutShort})`;
             tone = 'neutral';
         }
@@ -5241,7 +5291,7 @@ const resolveAllocationCycleMeta = (item, toAcc, refDate) => {
             const isoSettled = settledArr.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
             const maxIso = isoSettled.length ? isoSettled[isoSettled.length - 1] : '';
             if (settledArr.includes(cycleKey) || settledArr.includes(payYm) || (maxIso && cycleKey <= maxIso)) {
-                isPreSettled = true; groupTitle = `Extracto marcado pagado \u2022 Pago ${payShort}`; tone = 'neutral';
+                isPreSettled = true; groupTitle = `Extracto marcado pagado | Pago ${payShort}`; tone = 'neutral';
             }
         }
         return { cycleKey, sortTs: payDateObj.getTime(), purchLabel, payShort, cutShort, status, tone, groupTitle, groupSub, isPreSettled };
@@ -5265,7 +5315,7 @@ const resolveAllocationCycleMeta = (item, toAcc, refDate) => {
         cutShort: '',
         status: isOverdue ? 'overdue' : (isCurrentMonth ? 'billed' : 'next'),
         tone: isOverdue ? 'danger' : (isCurrentMonth ? 'good' : 'neutral'),
-        groupTitle: isOverdue ? `Cuotas vencidas • ${getShortMonthLabel(dueDateObj)} ${dueY}` : `Ciclo de pago • ${getShortMonthLabel(dueDateObj)} ${dueY}`,
+        groupTitle: isOverdue ? `Cuotas vencidas | ${getShortMonthLabel(dueDateObj)} ${dueY}` : `Ciclo de pago | ${getShortMonthLabel(dueDateObj)} ${dueY}`,
         groupSub: toAcc.paymentDay ? `Día pago ${toAcc.paymentDay}` : 'Según fecha de compra'
     };
 };
@@ -6284,12 +6334,12 @@ const renderOmniSubscriptionSuggestions = (rawText) => {
         if (sub.nextBillingDate) {
             const [y, m, d] = sub.nextBillingDate.split('-').map(Number);
             const dt = new Date(y, m - 1, d);
-            dateTag = ` • ${d} ${dt.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}.`;
+            dateTag = ` - ${d} ${dt.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '')}.`;
         }
         return `
             <button type="button" data-omni-sub-id="${escSA(sub.id)}" style="display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:999px; border:1px solid var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--card-inner-bg)); color:var(--text-main); font-size:0.7188rem; font-weight:700; cursor:pointer;">
                 <span style="color:var(--accent);">↻</span>
-                <span>${cleanName} • ${formatMoney(amtCop)}${dateTag}</span>
+                <span>${cleanName} - ${formatMoney(amtCop)}${dateTag}</span>
             </button>
         `;
     }).join('');
@@ -6787,12 +6837,12 @@ const renderSplitItems = () => {
                         <input type="text" class="money-input split-amt-input" data-index="${index}" inputmode="decimal" value="${item.amount > 0 ? formatNumberInput(item.amount) : ''}" placeholder="Monto ($)" style="font-weight:700;">
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
-                        <select id="split-cat-${index}" class="split-cat-select" data-index="${index}" aria-label="Categoría • Parte ${index + 1}">${catOptionsHtml}</select>
+                        <select id="split-cat-${index}" class="split-cat-select" data-index="${index}" aria-label="Categoría | Parte ${index + 1}">${catOptionsHtml}</select>
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group" style="margin-bottom:0;">
-                        <select id="split-acc-${index}" class="split-acc-select" data-index="${index}" aria-label="Cuenta • Parte ${index + 1}">${accOptionsHtml}</select>
+                        <select id="split-acc-${index}" class="split-acc-select" data-index="${index}" aria-label="Cuenta | Parte ${index + 1}">${accOptionsHtml}</select>
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <input type="text" class="split-desc-input" data-index="${index}" value="${escSpA(item.description || '')}" placeholder="Nota (Ej. Aseo)">
@@ -7511,7 +7561,7 @@ document.getElementById('btn-confirm-splits')?.addEventListener('click', () => {
     forceCloseAllModals(); updateDashboard();
     showSplitToast(
         useSharedInSplit
-            ? `Dividido en ${validItems.length} partes (Tu parte: ${formatMoney(totalMyNet)} • Por cobrar: ${formatMoney(splitOwedTotal)})`
+            ? `Dividido en ${validItems.length} partes (Tu parte: ${formatMoney(totalMyNet)} - Por cobrar: ${formatMoney(splitOwedTotal)})`
             : `Transacción dividida y guardada en ${validItems.length} partes`
     );
 });
@@ -8063,17 +8113,7 @@ window.renderUpcoming7DaysWidget = (viewMonthId) => {
             if (kind === 'subscription' && typeof processSubscriptionPayment === 'function') {
                 const sub = (financeData.subscriptions || []).find(s => String(s.id) === String(refId));
                 if (!sub) return;
-                const amtCop = typeof getRecurringAmountInCOP === 'function' ? getRecurringAmountInCOP(sub) : round2(sub.amount);
-                const escS = window.escapeHtml || ((s) => String(s ?? ''));
-                window.openBentoConfirmModal?.({
-                    title: 'Confirmar pago recurrente',
-                    subtitle: stripLeadingEmoji(sub.name),
-                    message: `¿Registrar el pago de <b>${escS(stripLeadingEmoji(sub.name))}</b> por <b>${formatMoney(amtCop)}</b>?`,
-                    confirmText: 'Registrar pago',
-                    cancelText: 'Cancelar',
-                    danger: false,
-                    onConfirm: () => processSubscriptionPayment(sub.id)
-                });
+                processSubscriptionPayment(sub.id);
             } else if (kind === 'card' || kind === 'debt') {
                 if (attemptCloseModals()) {
                     openAccountDetail(refId, 'home');
@@ -8618,8 +8658,10 @@ const _applyTxGmfAmountToInput = (newAmountCop, nextState = null) => {
 const renderTransactionGmfPreview = () => {
     const box = document.getElementById('tx-gmf-impact-box');
     if (!box) return;
-    box.setAttribute('data-min-mode', 'expert');
-    const allowGmf = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('gmf_tax');
+    box.removeAttribute('data-min-mode');
+    const allowGmf = typeof window.isTxModalFeatureEnabled === 'function'
+        ? window.isTxModalFeatureEnabled('gmfImpact')
+        : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('gmf_tax'));
     if (!allowGmf || document.body?.classList.contains('app-locked') || window.LumenSecurity?.isVaultLocked?.()) {
         _txGmfInverseState = null;
         box.classList.add('hidden');
@@ -9010,6 +9052,7 @@ document.querySelectorAll('#tx-currency-pills .pill-btn').forEach(btn => {
         setTimeout(renderTransactionGmfPreview, 20);
     });
 });
+window.refreshTxGmfPreview = renderTransactionGmfPreview;
 document.addEventListener('lumen:tx-modal-open', () => {
     setTimeout(renderTransactionGmfPreview, 40);
 });
@@ -9025,7 +9068,8 @@ window.addEventListener('lumen:vault-locked', () => {
 // Registro automático e idempotente del débito 4x1000 (GMF) y marca de transferencia mismo banco
 window.ensureGmfTaxForClosedTx = (parentTx, opts = {}) => {
     if (!parentTx || parentTx.isDeleted || typeof calculateTransactionGmf !== 'function') return null;
-    if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax')) {
+    const allowTxGmfSwitch = typeof window.isTxModalFeatureEnabled === 'function' && window.isTxModalFeatureEnabled('gmfImpact', parentTx.type || 'expense');
+    if (!allowTxGmfSwitch && typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax')) {
         const hasPriorGmf = (financeData?.transactions || []).some(
             (t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(parentTx.id)
         );
@@ -9116,7 +9160,7 @@ document.addEventListener('submit', (e) => {
         const existingGmfRef = editId
             ? (financeData.transactions || []).find((t) => t && !t.isDeleted && t.isGmfTax && String(t.parentId) === String(editId)) || null
             : null;
-        if (typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax') && !existingGmfRef) {
+        if (!(typeof window.isTxModalFeatureEnabled === 'function' && window.isTxModalFeatureEnabled('gmfImpact', document.getElementById('type')?.value || 'expense')) && typeof window.hasLumenFeature === 'function' && !window.hasLumenFeature('gmf_tax') && !existingGmfRef) {
             return;
         }
         const wasPending = Boolean(prevTx && prevTx.status === 'pending');
@@ -9368,7 +9412,7 @@ window.openGmfWelcomeModal = () => {
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                     <strong style="font-size:0.8125rem; color:var(--text-main); min-width:0; flex:1;">${safeName}</strong>
                     <div style="flex-shrink:0; width:175px;">
-                        <select class="gmf-welcome-subtype" data-acc-id="${safeId}" data-bento-compact="1" aria-label="Tipo • ${escGA(stripLeadingEmoji(acc.name))}">
+                        <select class="gmf-welcome-subtype" data-acc-id="${safeId}" data-bento-compact="1" aria-label="Tipo | ${escGA(stripLeadingEmoji(acc.name))}">
                             <option value="savings" ${defaultSub === 'savings' ? 'selected' : ''}>Cuenta de Ahorros</option>
                             <option value="wallet" ${defaultSub === 'wallet' ? 'selected' : ''}>Billetera (65 UVT)</option>
                             <option value="checking" ${defaultSub === 'checking' ? 'selected' : ''}>Cuenta Corriente</option>
@@ -10130,15 +10174,19 @@ document.querySelectorAll('.modal, .profile-body').forEach(el => {
 
 
 window.addEventListener('lumen:mode-changed', () => {
-    if (typeof window.hasLumenFeature === 'function') {
-        if (!window.hasLumenFeature('tx_multicurrency') && activeTxCurrency !== 'COP') {
-            window.setActiveTxCurrency('COP', { preserveAmount: true, clearOnSwitch: false });
-        }
-        if (!window.hasLumenFeature('gmf_tax')) {
-            document.getElementById('gmf-welcome-modal')?.classList.add('hidden');
-            renderTransactionGmfPreview();
-        }
+    const allowMultiNow = typeof window.isTxModalFeatureEnabled === 'function'
+        ? window.isTxModalFeatureEnabled('multicurrency')
+        : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('tx_multicurrency'));
+    if (!allowMultiNow && activeTxCurrency !== 'COP') {
+        window.setActiveTxCurrency('COP', { preserveAmount: true, clearOnSwitch: false });
     }
+    const allowGmfNow = typeof window.isTxModalFeatureEnabled === 'function'
+        ? window.isTxModalFeatureEnabled('gmfImpact')
+        : (typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('gmf_tax'));
+    if (!allowGmfNow) {
+        document.getElementById('gmf-welcome-modal')?.classList.add('hidden');
+    }
+    renderTransactionGmfPreview();
 });
 
 globalThis.LumenAppOmnimodal = Object.freeze({

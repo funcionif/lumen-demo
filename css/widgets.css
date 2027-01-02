@@ -2669,3 +2669,11 @@ body.no-animations .lw-bar-fill {
     text-align: center;
     cursor: pointer;
 }
+
+/* === LUMEN FIX: ESTABILIDAD DE SCROLL EN ACORDEONES DE PATRIMONIO === */
+#widget-balance-sheet,
+#widget-balance-sheet #balance-sheet-list,
+#widget-balance-sheet details.bs-group-card {
+    overflow-anchor: none;
+}
+/* === END LUMEN FIX: ESTABILIDAD DE SCROLL EN ACORDEONES DE PATRIMONIO === */

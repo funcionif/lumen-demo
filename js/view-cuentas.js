@@ -349,7 +349,7 @@ const syncEditWaiverUI = () => {
         const esc = window.escapeHtml || ((s) => String(s ?? ''));
         let toneBg = 'var(--accent-soft)';
         let toneColor = 'var(--accent)';
-        let title = `Pendiente • Día ${st.day}`;
+        let title = `Pendiente | Día ${st.day}`;
         let desc = st.autoCharge
             ? (st.insufficientFunds
                 ? `Saldo insuficiente (${formatMoney(st.balance)}) para el cobro automático de ${formatMoney(st.amount)}.`
@@ -374,7 +374,7 @@ const syncEditWaiverUI = () => {
             desc = 'El cobro de este mes fue enviado a la Papelera y no se repetirá solo.';
         } else if (st.status === 'before_config') {
             toneBg = 'var(--hover-bg)'; toneColor = 'var(--text-muted)';
-            title = `Inicia el próximo mes • Día ${st.day}`;
+            title = `Inicia el próximo mes | Día ${st.day}`;
             desc = `Como el día ${st.day} ya pasó cuando la activaste, el cobro automático (${formatMoney(st.amount)}) arrancará el próximo ciclo. Si deseas registrarlo también en este mes, toca "Cobrar este mes".`;
         } else if (st.insufficientFunds) {
             toneBg = 'var(--negative-bg)'; toneColor = 'var(--negative)';
@@ -564,7 +564,7 @@ const syncEditWaiverUI = () => {
                     ? `Manejo cobrado (${formatCompact(st.amount)})`
                     : (st.status === 'before_config'
                         ? `Manejo desde próx. mes (Día ${st.day})`
-                        : `Manejo: ${formatCompact(st.amount)} • Día ${st.day}`));
+                        : `Manejo: ${formatCompact(st.amount)} - Día ${st.day}`));
             footerRow.prepend(pill);
         });
     };
@@ -967,8 +967,8 @@ window.openCardStatementChargeModal = (acc, currentBal, est) => {
                             <span style="color:var(--text-muted);">▾</span>
                         </summary>
                         <div style="margin-top:9px; padding-top:9px; border-top:1px solid var(--border-color); font-size:0.7188rem; color:var(--text-muted); line-height:1.45; display:flex; flex-direction:column; gap:6px;">
-                            <span>• <b style="color:var(--text-main);">Pago total del extracto:</b> ingresa el saldo total del corte; la app calcula la diferencia frente a tu saldo actual y descuenta los cargos fijos marcados abajo para no duplicarlos.</span>
-                            <span>• <b style="color:var(--text-main);">Ejemplo:</b> si en la app debes <b style="color:var(--text-main);">$ 6.974.470,30</b> y el extracto reporta <b style="color:var(--text-main);">$ 7.190.945,18</b> (diferencia de <b style="color:var(--text-main);">$ 216.474,88</b>) con manejo de <b style="color:var(--text-main);">$ 9.451</b>, el campo de intereses queda en <b style="color:var(--text-main);">$ 207.023,88</b>.</span>
+                            <span>- <b style="color:var(--text-main);">Pago total del extracto:</b> ingresa el saldo total del corte; la app calcula la diferencia frente a tu saldo actual y descuenta los cargos fijos marcados abajo para no duplicarlos.</span>
+                            <span>- <b style="color:var(--text-main);">Ejemplo:</b> si en la app debes <b style="color:var(--text-main);">$ 6.974.470,30</b> y el extracto reporta <b style="color:var(--text-main);">$ 7.190.945,18</b> (diferencia de <b style="color:var(--text-main);">$ 216.474,88</b>) con manejo de <b style="color:var(--text-main);">$ 9.451</b>, el campo de intereses queda en <b style="color:var(--text-main);">$ 207.023,88</b>.</span>
                         </div>
                     </details>
 
@@ -1050,7 +1050,7 @@ window.openCardStatementChargeModal = (acc, currentBal, est) => {
         const parts = [];
         if (est.mgmtFeeAmt > 0) parts.push(`Manejo: ${formatMoney(est.mgmtFeeAmt)}`);
         if (est.insuranceAmt > 0) parts.push(`Seguro: ${formatMoney(est.insuranceAmt)}`);
-        autoDesc.innerText = parts.join(' • ');
+        autoDesc.innerText = parts.join(' - ');
     } else {
         autoBox.classList.add('hidden');
         autoCheck.checked = false;
@@ -1722,8 +1722,8 @@ const renderCardsBreakdown = (balances) => {
         const allowCardInterm = typeof window.hasLumenFeature !== 'function' || window.hasLumenFeature('cards_intermediate');
         const expSuffix = (allowCardInterm && card.expiryMMYY) ? ` · Exp ${card.expiryMMYY}` : '';
         const cycleText = allowCardInterm
-            ? `Corte ${card.cutoffDay || '—'} · Pago ${card.paymentDay || '—'}${expSuffix}`
-            : `Pago día ${card.paymentDay || '—'}`;
+            ? `Corte ${card.cutoffDay || '-'} · Pago ${card.paymentDay || '-'}${expSuffix}`
+            : `Pago día ${card.paymentDay || '-'}`;
         const minPayAmt = (allowCardInterm && debt > 0 && round2(minEst.totalMinPayment || 0) > 0)
             ? round2(minEst.totalMinPayment)
             : 0;
@@ -2576,7 +2576,7 @@ window.openExpenseCategoryDetail = (catKey, targetMonthId = null, accentColor = 
                         <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-main); font-weight:600;">${esc(sl.label)}</span>
                     </span>
                     <span class="privacy-sensitive" style="flex-shrink:0; white-space:nowrap; font-size:0.6875rem; color:var(--text-muted); font-weight:700;">
-                        <b style="color:var(--text-main);">${formatCompact(sl.value)}</b> • ${pct.toFixed(0)}%
+                        <b style="color:var(--text-main);">${formatCompact(sl.value)}</b> - ${pct.toFixed(0)}%
                     </span>
                 </div>
             `;
@@ -2632,8 +2632,8 @@ window.openExpenseCategoryDetail = (catKey, targetMonthId = null, accentColor = 
     const subEl = document.getElementById('exp-cat-detail-subtitle');
     if (subEl) {
         const capWord = isInc ? 'Meta' : 'Presupuesto';
-        const budgetTag = catBudgetLimit > 0 ? ` • ${capWord}: ${formatCompact(catBudgetLimit)}` : '';
-        subEl.textContent = `${currM.fullLabel.toUpperCase()} • ${monthCatTxs.length} mov.${budgetTag}`;
+        const budgetTag = catBudgetLimit > 0 ? ` - ${capWord}: ${formatCompact(catBudgetLimit)}` : '';
+        subEl.textContent = `${currM.fullLabel.toUpperCase()} - ${monthCatTxs.length} mov.${budgetTag}`;
     }
 
     const sparkleSvgCat = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`;
@@ -2787,7 +2787,7 @@ window.openExpenseCategoryDetail = (catKey, targetMonthId = null, accentColor = 
 
             if (visible.length === 0) {
                 const emptyText = activeSubcat !== 'all'
-                    ? `Sin movimientos en «${esc(activeSubcat)}» durante ${esc(currM.fullLabel)}.`
+                    ? `Sin movimientos en "${esc(activeSubcat)}" durante ${esc(currM.fullLabel)}.`
                     : `Sin movimientos registrados en esta categoría durante ${esc(currM.fullLabel)}.`;
                 const addBtnLbl = activeSubcat !== 'all' && activeSubcat !== 'General'
                     ? `+ Registrar en ${esc(activeSubcat)}`
@@ -2803,7 +2803,7 @@ window.openExpenseCategoryDetail = (catKey, targetMonthId = null, accentColor = 
 
             listSlot.innerHTML = visible.map(({ tx, isRefund, isPending, subKey, amt }) => {
                 const showSub = activeSubcat === 'all' && subKey && subKey !== 'General' && !isRefund;
-                const subPart = showSub ? ` • ${esc(subKey)}` : '';
+                const subPart = showSub ? ` - ${esc(subKey)}` : '';
                 const accLabel = esc(stripLeadingEmoji(getAccountObj(tx.account).name));
                 const sign = (isInc || isRefund) ? '+' : '−';
                 const amtCls = (isInc || isRefund) ? 'positive' : 'negative';
@@ -2819,7 +2819,7 @@ window.openExpenseCategoryDetail = (catKey, targetMonthId = null, accentColor = 
                                 <strong style="font-size:0.8125rem; color:var(--text-main); line-height:1.25; overflow-wrap:break-word;">${esc(stripLeadingEmoji(tx.description || cleanTarget))}</strong>
                                 ${badgesHtml}
                             </div>
-                            <small style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px;">${esc(tx.date || '')} • ${accLabel}${subPart}</small>
+                            <small style="display:block; font-size:0.6875rem; color:var(--text-muted); margin-top:2px;">${esc(tx.date || '')} - ${accLabel}${subPart}</small>
                         </div>
                         <strong class="${amtCls} privacy-sensitive" style="font-size:0.8125rem; font-weight:800; white-space:nowrap; flex-shrink:0; font-variant-numeric:tabular-nums lining-nums;">${sign}${formatMoney(amt)}</strong>
                     </div>
@@ -4026,7 +4026,7 @@ window.openAccountDetail = (accountId, originType = 'home') => {
         const limit = round2(acc.creditLimit || 0), available = round2(limit - currentBal), availEl = document.getElementById('detail-card-available');
         if (document.getElementById('detail-card-limit')) document.getElementById('detail-card-limit').innerText = formatMoney(limit);
         if (availEl) { availEl.innerText = formatMoney(available); availEl.className = available >= 0 ? 'positive' : 'negative'; }
-        if (document.getElementById('detail-card-dates')) document.getElementById('detail-card-dates').innerText = `Corte: día ${acc.cutoffDay || '-'} • Pago: día ${acc.paymentDay || '-'}`;
+        if (document.getElementById('detail-card-dates')) document.getElementById('detail-card-dates').innerText = `Corte: día ${acc.cutoffDay || '-'} - Pago: día ${acc.paymentDay || '-'}`;
 
         const est = calculateCardMinPaymentEstimate(acc, currentBal);
         if (typeof window.renderCardSplitBalanceBar === 'function') {
@@ -4127,7 +4127,7 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                             </div>
                             ${hasDetail ? `
                                 <div id="${detailId}" class="statement-line-detail hidden">
-                                    <span>Capital: <b class="positive">${formatMoney(it.principal)}</b> • Interés: <b class="negative">${formatMoney(it.interest)}</b></span>
+                                    <span>Capital: <b class="positive">${formatMoney(it.principal)}</b> - Interés: <b class="negative">${formatMoney(it.interest)}</b></span>
                                     ${it.txId ? `<button type="button" class="mini-action-btn" style="padding:2px 7px; font-size:0.625rem;" data-stmt-edit-btn="${escStA(it.txId)}">Editar</button>` : ''}
                                 </div>` : ''}
                         </div>`;
@@ -4313,7 +4313,7 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                     const maxNext = new Date(currentDate.getFullYear(), currentDate.getMonth() + 2, 0).getDate();
                     payDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, Math.min(pDay, maxNext), 8, 30, 0);
                 }
-                downloadIcsEvent(`Pagar Tarjeta ${stripLeadingEmoji(acc.name)}`, `Pago tarjeta ${stripLeadingEmoji(acc.name)} • Mínimo estimado: ${formatMoney(est.totalMinPayment)} • Saldo total: ${formatMoney(currentBal)}.`, payDate);
+                downloadIcsEvent(`Pagar Tarjeta ${stripLeadingEmoji(acc.name)}`, `Pago tarjeta ${stripLeadingEmoji(acc.name)} - Mínimo estimado: ${formatMoney(est.totalMinPayment)} - Saldo total: ${formatMoney(currentBal)}.`, payDate);
             };
         }
 
@@ -4368,8 +4368,8 @@ window.openAccountDetail = (accountId, originType = 'home') => {
             const cxcObj = getAccountObj(item.cxcAccountId);
             const debtorLbl = escFn(stripLeadingEmoji(cxcObj?.name || 'Tercero').replace(/^Me debe:\s*/i, '').trim());
             const modeLbl = item.cxcRepaymentMode === 'direct_to_lender' ? 'Paga directo' : 'Me transfiere';
-            const waiveLbl = item.cxcWaiveInterest ? ' • Solo cap.' : '';
-            return `<div style="margin-top:0.3125rem;"><span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.625rem; font-weight:800; padding:0.125rem 0.5rem 0.125rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem; border:none; border-left:2.5px solid var(--sem-income); background:var(--sem-income-soft); color:var(--sem-income);">Por cobrar: ${debtorLbl} • ${modeLbl}${waiveLbl}</span></div>`;
+            const waiveLbl = item.cxcWaiveInterest ? ' - Solo cap.' : '';
+            return `<div style="margin-top:0.3125rem;"><span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.625rem; font-weight:800; padding:0.125rem 0.5rem 0.125rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem; border:none; border-left:2.5px solid var(--sem-income); background:var(--sem-income-soft); color:var(--sem-income);">Por cobrar: ${debtorLbl} - ${modeLbl}${waiveLbl}</span></div>`;
         };
 
         const deferredListEl = document.getElementById('card-deferred-list');
@@ -4490,7 +4490,7 @@ window.openAccountDetail = (accountId, originType = 'home') => {
                     const debtorLbl = cxcObj ? escRev(stripLeadingEmoji(cxcObj.name).replace(/^Me debe:\s*/i, '').trim()) : '';
                     const modeLbl = item.cxcRepaymentMode === 'direct_to_lender' ? 'Paga directo' : 'Me transfiere';
                     const bridgeBadge = (item.isBridgeCredit && debtorLbl)
-                        ? `<div style="margin-top:0.3125rem;"><span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.625rem; font-weight:800; padding:0.125rem 0.5rem 0.125rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem; border:none; border-left:2.5px solid var(--sem-income); background:var(--sem-income-soft); color:var(--sem-income);">Por cobrar: ${debtorLbl} • ${modeLbl}</span></div>`
+                        ? `<div style="margin-top:0.3125rem;"><span style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.625rem; font-weight:800; padding:0.125rem 0.5rem 0.125rem 0.4375rem; border-radius:0.25rem 0.4375rem 0.4375rem 0.25rem; border:none; border-left:2.5px solid var(--sem-income); background:var(--sem-income-soft); color:var(--sem-income);">Por cobrar: ${debtorLbl} - ${modeLbl}</span></div>`
                         : '';
                     extraCount += 1;
                     extraCapSum = round2(extraCapSum + round2(item.remCapital || 0));
@@ -5169,26 +5169,26 @@ const historyList = document.getElementById('detail-account-history');
                     if (t.type === 'income' || (t.type === 'transfer' && String(t.toAccount || '') === accIdStr)) { sign = '+'; colorClass = 'positive'; } else { sign = '-'; colorClass = 'negative'; }
                 }
 
-                let metaExtra = isPayrollColillaCost ? ' • Descontado en colilla (no suma a deuda)' : '';
+                let metaExtra = isPayrollColillaCost ? ' - Descontado en colilla (no suma a deuda)' : '';
                 if (isCxcDetail) {
                     const toObj = t.toAccount ? getAccountObj(t.toAccount) : null;
                     if (typeof isBridgeCreditTx === 'function' && isBridgeCreditTx(t)) {
                         const srcLiab = getAccountObj(t.linkedLiabilityId || t.account);
                         const instCnt = Math.max(1, parseInt(t.installments, 10) || 1);
                         const qText = instCnt > 1 ? ` (${t.paidInstallments || 0}/${instCnt}c)` : ' (1c)';
-                        const wText = t.cxcWaiveInterest ? ' • Solo cap.' : '';
-                        metaExtra = ` • Cupo/Crédito: ${escH(stripLeadingEmoji(srcLiab.name))}${qText}${wText}`;
+                        const wText = t.cxcWaiveInterest ? ' - Solo cap.' : '';
+                        metaExtra = ` - Cupo/Crédito: ${escH(stripLeadingEmoji(srcLiab.name))}${qText}${wText}`;
                     } else if (typeof isCreditSaleTx === 'function' && isCreditSaleTx(t)) {
-                        metaExtra = ` • Venta al cobro (${escH(cleanCatName(t.category || 'Otros Ingresos'))})`;
+                        metaExtra = ` - Venta al cobro (${escH(cleanCatName(t.category || 'Otros Ingresos'))})`;
                     } else if (t.type === 'transfer' && String(t.account) === accIdStr && toObj && isLiabilityCategory(toObj.category)) {
                         const intPaid = round2(t.thirdPartyInterestAssumed || 0) > 0
                             ? ` (+${isPrivacyMode ? '****' : escH(formatCompact(t.thirdPartyInterestAssumed))} int.)`
                             : '';
-                        metaExtra = ` • Pago directo a ${escH(stripLeadingEmoji(toObj.name))}${intPaid}`;
+                        metaExtra = ` - Pago directo a ${escH(stripLeadingEmoji(toObj.name))}${intPaid}`;
                     } else if (t.type === 'transfer' && String(t.account) === accIdStr && round2(t.realizedIncomeAmt || 0) > 0) {
-                        metaExtra = ` • Ingreso reconocido: ${isPrivacyMode ? '****' : escH(formatCompact(t.realizedIncomeAmt))}`;
+                        metaExtra = ` - Ingreso reconocido: ${isPrivacyMode ? '****' : escH(formatCompact(t.realizedIncomeAmt))}`;
                     } else if (t.isCxcWriteOff) {
-                        metaExtra = ' • Condonado / Incobrable';
+                        metaExtra = ' - Condonado / Incobrable';
                     }
                 }
 
@@ -5393,7 +5393,7 @@ const renderCardOrRevolvingExtraSimUI = (acc, currentBal) => {
                 ${zeroIntNotice}
                 <div class="extra-sim-compare-grid">
                     <div class="extra-sim-option-card is-recommended">
-                        <span class="extra-sim-tag">Opción A • Reducir Plazo</span>
+                        <span class="extra-sim-tag">Opción A | Reducir Plazo</span>
                         <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-top:3px;">
                             ${sim.termPlan.monthsSaved > 0 ? `-${sim.termPlan.monthsSaved} mes${sim.termPlan.monthsSaved !== 1 ? 'es' : ''}` : `${sim.termPlan.months} mes(es)`}
                         </strong>
@@ -5408,7 +5408,7 @@ const renderCardOrRevolvingExtraSimUI = (acc, currentBal) => {
                     </div>
 
                     <div class="extra-sim-option-card">
-                        <span class="extra-sim-tag neutral">Opción B • Reducir Cuota</span>
+                        <span class="extra-sim-tag neutral">Opción B | Reducir Cuota</span>
                         <strong style="display:block; font-size:0.8438rem; color:var(--text-main); margin-top:3px;">
                             ${formatCompact(sim.quotaPlan.monthlyQuota)}/m
                         </strong>
@@ -6656,7 +6656,7 @@ window.shareCxcReminder = async (accountId) => {
     }
 
     const accInfo = typeof getCxcAccountSummary === 'function' ? getCxcAccountSummary(accountId, bal, currentDate) : { name: 'Contacto' };
-    const shareTitle = `Recordatorio de pago • ${accInfo.name}`;
+    const shareTitle = `Recordatorio de pago | ${accInfo.name}`;
 
     try {
         if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Share?.share) {
@@ -7011,8 +7011,8 @@ const syncNewReceivableOriginUI = (accountChanged = false) => {
             const waiveOn = canOfferWaive && !!waiveChk?.checked;
             const debtorQuota = waiveOn ? round2(financedCap / inst) : amort.payment;
             const dianNote = isCard
-                ? `• Reporta <b>${formatMoney(financedCap)}</b> en tu tope DIAN de Consumos con TC.${repayMode === 'via_me' ? ' Al recibir pagos en tu banco también sumará a Consignaciones.' : ''}`
-                : (repayMode === 'via_me' ? '• Al recibir el dinero en tu cuenta bancaria sumará a tu tope DIAN de Consignaciones.' : '• Si paga directo a la entidad, no toca tus cuentas ni suma a Consignaciones DIAN.');
+                ? `- Reporta <b>${formatMoney(financedCap)}</b> en tu tope DIAN de Consumos con TC.${repayMode === 'via_me' ? ' Al recibir pagos en tu banco también sumará a Consignaciones.' : ''}`
+                : (repayMode === 'via_me' ? '- Al recibir el dinero en tu cuenta bancaria sumará a tu tope DIAN de Consignaciones.' : '- Si paga directo a la entidad, no toca tus cuentas ni suma a Consignaciones DIAN.');
 
             previewEl.innerHTML = `
                 <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:3px;">
@@ -7023,7 +7023,7 @@ const syncNewReceivableOriginUI = (accountChanged = false) => {
                     <span style="color:var(--text-muted);">Cuota a cobrar (${inst}c):</span>
                     <strong class="positive">${formatMoney(debtorQuota)}/mes</strong>
                 </div>
-                ${waiveOn && amort.totalInterest > 0 ? `<small style="display:block; font-size:0.6562rem; color:#d97706; margin-bottom:3px;">• Tú asumirás aprox. <b>${formatMoney(amort.totalInterest)}</b> de intereses totales en tu TC.</small>` : ''}
+                ${waiveOn && amort.totalInterest > 0 ? `<small style="display:block; font-size:0.6562rem; color:#d97706; margin-bottom:3px;">- Tú asumirás aprox. <b>${formatMoney(amort.totalInterest)}</b> de intereses totales en tu TC.</small>` : ''}
                 <small style="display:block; font-size:0.625rem; color:var(--text-muted); line-height:1.35;">${dianNote}</small>
             `;
         }
@@ -7228,7 +7228,7 @@ document.getElementById('new-receivable-form')?.addEventListener('submit', (e) =
 
             if (srcObj.category === 'debt' && srcObj.debtType !== 'revolving') {
                 const fixedMode = document.getElementById('new-recv-fixed-debt-mode')?.value || 'mirror_existing';
-                confirmSubtitle = `Crédito respaldado • ${cleanSrc}`;
+                confirmSubtitle = `Crédito respaldado | ${cleanSrc}`;
                 if (fixedMode === 'mirror_existing') {
                     financeData.transactions.push({
                         id: txId, monthId: mId, type: 'income', status: 'closed',
@@ -7273,7 +7273,7 @@ document.getElementById('new-receivable-form')?.addEventListener('submit', (e) =
                     : { payment: round2(financedPrincipal / inst), totalWithInterest: financedPrincipal };
                 const waiveInterest = Boolean(srcObj.category === 'credit_card' && inst > 1 && !isZero && rateVal > 0 && document.getElementById('new-recv-waive-interest')?.checked);
 
-                confirmSubtitle = srcObj.category === 'credit_card' ? `Tarjeta prestada • ${cleanSrc}` : `Cupo prestado • ${cleanSrc}`;
+                confirmSubtitle = srcObj.category === 'credit_card' ? `Tarjeta prestada | ${cleanSrc}` : `Cupo prestado | ${cleanSrc}`;
                 let descText = `${srcObj.category === 'credit_card' ? 'Compra con' : 'Cupo'} ${cleanSrc} (${rawName})`;
                 if (fianzaAmt > 0) descText += ` (+Fianza ${formatCompact(fianzaAmt)})`;
 
@@ -7393,7 +7393,7 @@ function renderDebtPlanner() {
                 <div style="display:flex; align-items:flex-start; gap:8px;">
                     <span style="color:#d97706; display:inline-flex; margin-top:1px; flex-shrink:0;">${renderIcon('alert', 16)}</span>
                     <div>
-                        <strong style="display:block; color:#d97706; margin-bottom:2px;">Plan Incompleto • Obligaciones al 0% excluidas</strong>
+                        <strong style="display:block; color:#d97706; margin-bottom:2px;">Plan Incompleto | Obligaciones al 0% excluidas</strong>
                         <span style="color:var(--text-muted);">Se excluyeron <b>${excludedNames}</b> porque registran tasa <b>0%</b> o no tienen % de interés configurado. Financieramente no conviene acelerar deudas sin costo financiero.</span>
                     </div>
                 </div>
@@ -9210,7 +9210,7 @@ globalThis.LumenViewCuentas = Object.freeze({
                 <summary>
                     <span style="display:inline-flex; align-items:center; gap:6px;">
                         ${helpIcon}
-                        <span>¿Cómo funciona «Le debo»?</span>
+                        <span>¿Cómo funciona "Le debo"?</span>
                     </span>
                     <span style="color:var(--text-muted);">▾</span>
                 </summary>
@@ -9218,7 +9218,7 @@ globalThis.LumenViewCuentas = Object.freeze({
                     <p class="rules-guide-lead">
                         Anota dinero que te prestan amigos o familia sin configurar cuotas ni tasas. Queda integrado en tu <b>Hoja de Balance</b> al 0 % de interés.
                     </p>
-                    <small class="rules-guide-footnote">• <b>Afectar saldo hoy activado:</b> suma el dinero recibido a tu cuenta bancaria sin inflar tus ingresos del mes.<br>• <b>Desactivado:</b> anota un compromiso anterior sin modificar el saldo actual de tus bancos.</small>
+                    <small class="rules-guide-footnote">- <b>Afectar saldo hoy activado:</b> suma el dinero recibido a tu cuenta bancaria sin inflar tus ingresos del mes.<br>- <b>Desactivado:</b> anota un compromiso anterior sin modificar el saldo actual de tus bancos.</small>
                 </div>
             </details>
 
@@ -9258,7 +9258,7 @@ globalThis.LumenViewCuentas = Object.freeze({
                     <label for="ql-inp-account">Cuenta donde recibiste el dinero</label>
                     <select id="ql-inp-account" class="rule-native-select">${accOpts}</select>
                 </div>
-                <button type="submit" class="btn btn-primary" style="width:100%; min-height:40px; font-size:0.8125rem;">Guardar «Le debo»</button>
+                <button type="submit" class="btn btn-primary" style="width:100%; min-height:40px; font-size:0.8125rem;">Guardar "Le debo"</button>
             </form>
 
             <div class="rules-list-head">
@@ -9388,7 +9388,7 @@ globalThis.LumenViewCuentas = Object.freeze({
             }
             if (typeof updateDashboard === 'function') updateDashboard();
             renderBorrowedPane();
-            window.showLumenToast?.('Préstamo «Le debo» guardado', 'success');
+            window.showLumenToast?.('Préstamo "Le debo" guardado', 'success');
         });
     };
 

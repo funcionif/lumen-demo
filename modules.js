@@ -2997,7 +2997,13 @@ document.addEventListener('click', (e) => {
 // MÓDULO 16: SERVICE WORKER Y ARRANQUE ÚNICO DE LA APLICACIÓN
 // ==========================================
 const isCapacitorNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
-if (isCapacitorNativeApp && 'serviceWorker' in navigator) {
+const isLocalHttpDev = location.protocol === 'http:' && (
+    location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1'
+) && localStorage.getItem('lumen_enable_dev_sw') !== '1';
+
+if ((isCapacitorNativeApp || isLocalHttpDev) && 'serviceWorker' in navigator) {
+    document.getElementById('sw-update-toast')?.classList.add('hidden');
     navigator.serviceWorker.getRegistrations().then((regs) => {
         regs.forEach((r) => r.unregister().catch(() => {}));
     }).catch(() => {});
@@ -3007,15 +3013,28 @@ if (isCapacitorNativeApp && 'serviceWorker' in navigator) {
         }).catch(() => {});
     }
 }
-const canRegisterSw = !isCapacitorNativeApp && 'serviceWorker' in navigator && (
+
+const canRegisterSw = !isCapacitorNativeApp && !isLocalHttpDev && 'serviceWorker' in navigator && (
     location.protocol === 'https:' ||
     (location.protocol === 'http:' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1'))
 );
+
 if (canRegisterSw) {
     window.addEventListener('load', async () => {
         try {
             let refreshing = false;
             let deferredWaitingWorker = null;
+            const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+            const SW_RELOAD_COOLDOWN_MS = 15000;
+
+            const wasRecentlyReloadedBySw = () => {
+                try {
+                    const lastReload = Number(sessionStorage.getItem('lumen_sw_reloaded_at')) || 0;
+                    return lastReload > 0 && (Date.now() - lastReload) < SW_RELOAD_COOLDOWN_MS;
+                } catch (_) {
+                    return false;
+                }
+            };
 
             const isUserEditingOrModalOpen = () => Boolean(
                 (typeof hasUnsavedChanges !== 'undefined' && hasUnsavedChanges) ||
@@ -3023,22 +3042,29 @@ if (canRegisterSw) {
             );
 
             const triggerSafeReload = async () => {
-                if (refreshing) return;
+                if (refreshing || !hadControllerAtBoot || wasRecentlyReloadedBySw()) {
+                    document.getElementById('sw-update-toast')?.classList.add('hidden');
+                    return;
+                }
                 refreshing = true;
+                try { sessionStorage.setItem('lumen_sw_reloaded_at', String(Date.now())); } catch (_) {}
                 try { await window.LumenSecurity?.flushVault?.(); } catch (_) {}
                 try { await window.LumenDB?.flush?.(); } catch (_) {}
-                try { sessionStorage.setItem('lumen_sw_reloaded_at', String(Date.now())); } catch (_) {}
                 window.location.reload();
             };
 
             navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (isUserEditingOrModalOpen()) return;
                 triggerSafeReload();
             });
 
             const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
 
             const activateWaitingWorkerSafely = async (worker) => {
-                if (!worker || refreshing) return;
+                if (!worker || refreshing || wasRecentlyReloadedBySw()) {
+                    document.getElementById('sw-update-toast')?.classList.add('hidden');
+                    return;
+                }
                 const toast = document.getElementById('sw-update-toast');
                 if (toast) toast.classList.remove('hidden');
                 try { await window.LumenSecurity?.flushVault?.(); } catch (_) {}
@@ -3047,9 +3073,7 @@ if (canRegisterSw) {
 
                 setTimeout(() => {
                     if (refreshing) return;
-                    let lastReload = 0;
-                    try { lastReload = Number(sessionStorage.getItem('lumen_sw_reloaded_at')) || 0; } catch (_) {}
-                    if (Date.now() - lastReload > 10000) {
+                    if (!wasRecentlyReloadedBySw()) {
                         triggerSafeReload();
                     } else if (toast) {
                         toast.classList.add('hidden');
@@ -3058,7 +3082,7 @@ if (canRegisterSw) {
             };
 
             const promptUpdate = (worker) => {
-                if (!worker) return;
+                if (!worker || wasRecentlyReloadedBySw()) return;
                 if (isUserEditingOrModalOpen()) {
                     deferredWaitingWorker = worker;
                     return;
@@ -3088,7 +3112,7 @@ if (canRegisterSw) {
             });
 
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
+                if (document.visibilityState === 'visible' && !wasRecentlyReloadedBySw()) {
                     reg.update().catch(() => {});
                 }
             });
