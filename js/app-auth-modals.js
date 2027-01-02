@@ -1747,23 +1747,608 @@ const initAuthUI = async (forceLock = false) => {
         if (typeof checkWhatsNewBanner === 'function') checkWhatsNewBanner();
     }
 
-    // Cierre limpio del Splash: en Android instalado o bloqueo rápido se retira en 0 ms sin pisar el PIN
+    // [LUMEN-SPLASH-VUELO-START]
     const splashEl = document.getElementById('lumen-splash-screen');
     if (splashEl && !splashEl.dataset.dismissed) {
         splashEl.dataset.dismissed = '1';
-        const skipAnim = forceLock || document.body.classList.contains('no-animations');
+        const prefersReduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+        const skipAnim = Boolean(
+            forceLock ||
+            globalThis.LUMEN_IS_PC_CLIENT ||
+            prefersReduced ||
+            document.body.classList.contains('no-animations')
+        );
+
         if (skipAnim) {
             splashEl.remove();
         } else {
-            const elapsedMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
-                ? performance.now()
-                : 0;
-            const remainingMs = Math.max(150, 1100 - elapsedMs);
-            await new Promise((resolve) => setTimeout(resolve, remainingMs));
-            splashEl.classList.add('splash-hide');
-            setTimeout(() => splashEl.remove(), 380);
+            splashEl.style.overflow = 'hidden';
+            // Ritmo 0.35x para dibujo caligrafico fluido; vuelo desacoplado en ms reales
+            const DRAW_SPEED = 0.35;
+            const DRAW_HOLD_BASE_MS = 965;
+            const DRAW_HOLD_REAL_MS = DRAW_HOLD_BASE_MS / DRAW_SPEED;
+            const DIRECT_HOME_MODE = 'fly';
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+
+            const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+            const segProgress = (t, a, b) => clamp01((t - a) / Math.max(0.0001, b - a));
+            const smoothStep = (x) => x * x * (3 - 2 * x);
+
+            const createBezier = (x1, y1, x2, y2) => {
+                const cx = 3 * x1;
+                const bx = 3 * (x2 - x1) - cx;
+                const ax = 1 - cx - bx;
+                const cy = 3 * y1;
+                const by = 3 * (y2 - y1) - cy;
+                const ay = 1 - cy - by;
+                const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+                const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+                const sampleDX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+                return (x) => {
+                    if (x <= 0) return 0;
+                    if (x >= 1) return 1;
+                    let t = x;
+                    for (let i = 0; i < 6; i++) {
+                        const dx = sampleX(t) - x;
+                        if (Math.abs(dx) < 1e-6) return sampleY(t);
+                        const d = sampleDX(t);
+                        if (Math.abs(d) < 1e-6) break;
+                        t -= dx / d;
+                    }
+                    let lo = 0;
+                    let hi = 1;
+                    t = x;
+                    for (let i = 0; i < 10; i++) {
+                        const sx = sampleX(t);
+                        if (Math.abs(sx - x) < 1e-6) break;
+                        if (sx < x) lo = t;
+                        else hi = t;
+                        t = 0.5 * (lo + hi);
+                    }
+                    return sampleY(t);
+                };
+            };
+
+            const easeEditorial = createBezier(0.22, 1, 0.36, 1);
+            const easeIsoDraw = createBezier(0.35, 0, 0.25, 1);
+            const easeCarriage = createBezier(0.33, 0.02, 0.24, 1);
+            const easeWordFlow = createBezier(0.32, 0.02, 0.24, 1);
+            const easeSharedFlight = createBezier(0.4, 0, 0.2, 1);
+            const easeOutQuad = (x) => 1 - (1 - x) * (1 - x);
+            // Curva de plumilla sin frenazo intermedio (velocidad continua entre 0.70x y 1.30x)
+            const easeNib = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x - (0.30 / (2 * Math.PI)) * Math.sin(2 * Math.PI * x));
+
+            if (document.fonts?.ready) {
+                await Promise.race([
+                    document.fonts.ready.catch(() => {}),
+                    new Promise((r) => setTimeout(r, 120))
+                ]);
+            }
+            await new Promise((r) => requestAnimationFrame(r));
+
+            const bgEl = splashEl.querySelector('.lumen-splash-bg');
+            const lockupEl = splashEl.querySelector('.lumen-splash-lockup');
+            const isotipoEl = splashEl.querySelector('#lumen-splash-isotipo');
+            const isoPathEl = splashEl.querySelector('#lumen-splash-path');
+            const wordSvgEl = splashEl.querySelector('#lumen-splash-word-svg');
+            const footerEl = splashEl.querySelector('.lumen-splash-footer');
+
+            // 1. Medir longitud real del isotipo L-loop con entrada progresiva de punta redonda
+            let isoLen = 256.4;
+            try {
+                const rawLen = isoPathEl?.getTotalLength?.();
+                if (Number.isFinite(rawLen) && rawLen > 20) isoLen = rawLen;
+            } catch (_) {}
+            const isoSpan = isoLen + 5.2;
+            if (isoPathEl) {
+                isoPathEl.setAttribute('stroke-dasharray', `${isoLen.toFixed(2)} ${(isoLen + 36).toFixed(2)}`);
+                isoPathEl.setAttribute('stroke-dashoffset', isoSpan.toFixed(2));
+                isoPathEl.style.opacity = '0';
+            }
+
+            // 2. Mascara caligrafica multi-trazo sin retrocesos sobre Montserrat 800 real
+            const WORD = 'Lumen';
+            const FONT_SIZE = 30.67;
+            const TRACKING = -0.8;
+            const SVG_H = 40;
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const fontSpec = `800 ${FONT_SIZE}px Montserrat, system-ui, -apple-system, sans-serif`;
+            if (ctx) ctx.font = fontSpec;
+
+            let asc = FONT_SIZE * 0.71;
+            let desc = FONT_SIZE * 0.04;
+            if (ctx) {
+                const mAll = ctx.measureText(WORD);
+                if (mAll.actualBoundingBoxAscent > 0) asc = mAll.actualBoundingBoxAscent;
+                if (mAll.actualBoundingBoxDescent >= 0) desc = mAll.actualBoundingBoxDescent;
+            }
+            let baselineY = (SVG_H + asc - desc) / 2;
+            try {
+                const probeWrap = document.createElement('span');
+                probeWrap.style.cssText = `position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;font:800 ${FONT_SIZE}px/1 Montserrat,system-ui,-apple-system,sans-serif;letter-spacing:${TRACKING}px;white-space:nowrap;`;
+                probeWrap.textContent = WORD;
+                const probeBase = document.createElement('span');
+                probeBase.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';
+                probeWrap.appendChild(probeBase);
+                splashEl.appendChild(probeWrap);
+                const wRect = probeWrap.getBoundingClientRect();
+                const bRect = probeBase.getBoundingClientRect();
+                probeWrap.remove();
+                if (wRect.height > 8) {
+                    baselineY = SVG_H * 0.5 + (bRect.top - (wRect.top + wRect.height * 0.5));
+                }
+            } catch (_) {}
+
+            const fallbackBoxes = [];
+            for (let i = 0; i < WORD.length; i++) {
+                const prevW = ctx ? ctx.measureText(WORD.slice(0, i)).width : i * 21;
+                const currW = ctx ? ctx.measureText(WORD.slice(0, i + 1)).width : (i + 1) * 21;
+                const x = i === 0 ? 0 : prevW + i * TRACKING;
+                const w = Math.max(8, currW - prevW);
+                fallbackBoxes.push({ x, w });
+            }
+            let svgW = Math.ceil(
+                fallbackBoxes[fallbackBoxes.length - 1].x +
+                fallbackBoxes[fallbackBoxes.length - 1].w
+            );
+
+            const subStrokes = [];
+            const charSettlements = [];
+
+            if (wordSvgEl) {
+                while (wordSvgEl.firstChild) wordSvgEl.removeChild(wordSvgEl.firstChild);
+
+                const defs = document.createElementNS(SVG_NS, 'defs');
+                const mask = document.createElementNS(SVG_NS, 'mask');
+                mask.setAttribute('id', 'lumenSpWriteMask');
+                mask.setAttribute('maskUnits', 'userSpaceOnUse');
+                mask.setAttribute('maskContentUnits', 'userSpaceOnUse');
+
+                const gText = document.createElementNS(SVG_NS, 'g');
+                gText.setAttribute('mask', 'url(#lumenSpWriteMask)');
+
+                const textEl = document.createElementNS(SVG_NS, 'text');
+                textEl.setAttribute('x', '0');
+                textEl.setAttribute('y', baselineY.toFixed(2));
+                textEl.setAttribute('fill', 'var(--text-main, var(--sp-word))');
+                textEl.setAttribute('font-family', 'Montserrat, system-ui, -apple-system, sans-serif');
+                textEl.setAttribute('font-weight', '800');
+                textEl.setAttribute('font-size', String(FONT_SIZE));
+                textEl.setAttribute('letter-spacing', String(TRACKING));
+                textEl.style.letterSpacing = `${TRACKING}px`;
+                textEl.textContent = WORD;
+
+                gText.appendChild(textEl);
+                wordSvgEl.appendChild(defs);
+                wordSvgEl.appendChild(gText);
+
+                const boxes = fallbackBoxes.map((b) => ({ x: b.x, w: b.w }));
+                try {
+                    const compLen = textEl.getComputedTextLength?.();
+                    if (Number.isFinite(compLen) && compLen > 40) {
+                        svgW = Math.ceil(compLen);
+                    }
+                    for (let i = 0; i < WORD.length; i++) {
+                        const ext = textEl.getExtentOfChar(i);
+                        if (ext && ext.width > 4) {
+                            boxes[i] = { x: ext.x, w: ext.width };
+                        }
+                    }
+                } catch (_) {}
+
+                wordSvgEl.setAttribute('width', String(svgW));
+                wordSvgEl.setAttribute('height', String(SVG_H));
+                wordSvgEl.setAttribute('viewBox', `0 0 ${svgW} ${SVG_H}`);
+                mask.setAttribute('x', '-6');
+                mask.setAttribute('y', '-4');
+                mask.setAttribute('width', String(svgW + 12));
+                mask.setAttribute('height', String(SVG_H + 8));
+
+                const capTop = baselineY - FONT_SIZE * 0.715;
+                const xTop = baselineY - FONT_SIZE * 0.53;
+                const base = baselineY;
+                const midY = xTop + (base - xTop) * 0.47;
+
+                // Sub-trazos siempre hacia adelante (cero retrocesos sobre tinta ya revelada)
+                const buildCharStrokes = (idx, gx, gw) => {
+                    if (idx === 0) {
+                        // L: bajada vertical + curva suave en esquina + pie horizontal
+                        return [{
+                            coreW: 9.8,
+                            d: `M ${(gx + gw * 0.24).toFixed(2)} ${(capTop - 2.4).toFixed(2)} L ${(gx + gw * 0.24).toFixed(2)} ${(base - 4.2).toFixed(2)} Q ${(gx + gw * 0.24).toFixed(2)} ${(base - 2.4).toFixed(2)} ${(gx + gw * 0.38).toFixed(2)} ${(base - 2.4).toFixed(2)} L ${(gx + gw + 2.2).toFixed(2)} ${(base - 2.4).toFixed(2)}`
+                        }];
+                    }
+                    if (idx === 1) {
+                        // u: (1) asta izq. + curva inferior | (2) asta der. limpia de arriba abajo
+                        return [
+                            {
+                                coreW: 8.8,
+                                d: `M ${(gx + gw * 0.21).toFixed(2)} ${(xTop - 2.2).toFixed(2)} L ${(gx + gw * 0.21).toFixed(2)} ${(base - 5.8).toFixed(2)} C ${(gx + gw * 0.21).toFixed(2)} ${(base + 1.2).toFixed(2)} ${(gx + gw * 0.68).toFixed(2)} ${(base + 1.2).toFixed(2)} ${(gx + gw * 0.75).toFixed(2)} ${(base - 4.8).toFixed(2)}`
+                            },
+                            {
+                                coreW: 9.0,
+                                d: `M ${(gx + gw * 0.79).toFixed(2)} ${(xTop - 2.2).toFixed(2)} L ${(gx + gw * 0.79).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                            }
+                        ];
+                    }
+                    if (idx === 2) {
+                        // m: (1) baston izq. | (2) primer hombro + pata central | (3) segundo hombro + pata der.
+                        return [
+                            {
+                                coreW: 8.4,
+                                d: `M ${(gx + gw * 0.135).toFixed(2)} ${(xTop - 2.2).toFixed(2)} L ${(gx + gw * 0.135).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                            },
+                            {
+                                coreW: 8.6,
+                                d: `M ${(gx + gw * 0.16).toFixed(2)} ${(xTop + 4.8).toFixed(2)} C ${(gx + gw * 0.21).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.48).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.50).toFixed(2)} ${(xTop + 5.0).toFixed(2)} L ${(gx + gw * 0.50).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                            },
+                            {
+                                coreW: 8.8,
+                                d: `M ${(gx + gw * 0.53).toFixed(2)} ${(xTop + 4.8).toFixed(2)} C ${(gx + gw * 0.58).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.85).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.865).toFixed(2)} ${(xTop + 5.0).toFixed(2)} L ${(gx + gw * 0.865).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                            }
+                        ];
+                    }
+                    if (idx === 3) {
+                        // e: (1) barra fina sin invadir ojos | (2) envolvente C continua
+                        return [
+                            {
+                                coreW: 6.4,
+                                overlapNext: 0.42,
+                                d: `M ${(gx + gw * 0.17).toFixed(2)} ${midY.toFixed(2)} L ${(gx + gw * 0.87).toFixed(2)} ${midY.toFixed(2)}`
+                            },
+                            {
+                                coreW: 8.8,
+                                d: `M ${(gx + gw * 0.87).toFixed(2)} ${(midY - 0.3).toFixed(2)} C ${(gx + gw * 0.88).toFixed(2)} ${(xTop - 1.7).toFixed(2)} ${(gx + gw * 0.15).toFixed(2)} ${(xTop - 1.7).toFixed(2)} ${(gx + gw * 0.15).toFixed(2)} ${(midY + 0.4).toFixed(2)} C ${(gx + gw * 0.15).toFixed(2)} ${(base + 2.0).toFixed(2)} ${(gx + gw * 0.72).toFixed(2)} ${(base + 1.8).toFixed(2)} ${(gx + gw * 0.90).toFixed(2)} ${(base - 3.6).toFixed(2)}`
+                            }
+                        ];
+                    }
+                    // n: (1) baston izq. | (2) hombro + pata der.
+                    return [
+                        {
+                            coreW: 8.8,
+                            d: `M ${(gx + gw * 0.21).toFixed(2)} ${(xTop - 2.2).toFixed(2)} L ${(gx + gw * 0.21).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                        },
+                        {
+                            coreW: 9.0,
+                            d: `M ${(gx + gw * 0.24).toFixed(2)} ${(xTop + 4.8).toFixed(2)} C ${(gx + gw * 0.31).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.76).toFixed(2)} ${(xTop - 2.1).toFixed(2)} ${(gx + gw * 0.79).toFixed(2)} ${(xTop + 5.2).toFixed(2)} L ${(gx + gw * 0.79).toFixed(2)} ${(base + 2.0).toFixed(2)}`
+                        }
+                    ];
+                };
+
+                for (let i = 0; i < WORD.length; i++) {
+                    const clipX = i === 0 ? -6 : (boxes[i - 1].x + boxes[i - 1].w + boxes[i].x) * 0.5;
+                    const clipR = i === WORD.length - 1 ? svgW + 6 : (boxes[i].x + boxes[i].w + boxes[i + 1].x) * 0.5;
+                    const clipW = Math.max(4, clipR - clipX);
+
+                    const cp = document.createElementNS(SVG_NS, 'clipPath');
+                    cp.setAttribute('id', `lumenSpClip${i}`);
+                    const cpRect = document.createElementNS(SVG_NS, 'rect');
+                    cpRect.setAttribute('x', clipX.toFixed(2));
+                    cpRect.setAttribute('y', '-4');
+                    cpRect.setAttribute('width', clipW.toFixed(2));
+                    cpRect.setAttribute('height', String(SVG_H + 8));
+                    cp.appendChild(cpRect);
+                    defs.appendChild(cp);
+
+                    const gChar = document.createElementNS(SVG_NS, 'g');
+                    gChar.setAttribute('clip-path', `url(#lumenSpClip${i})`);
+
+                    const strokeDefs = buildCharStrokes(i, boxes[i].x, boxes[i].w);
+                    for (let sIdx = 0; sIdx < strokeDefs.length; sIdx++) {
+                        const sd = strokeDefs[sIdx];
+                        const haloW = sd.coreW + 3.0;
+
+                        const haloEl = document.createElementNS(SVG_NS, 'path');
+                        haloEl.setAttribute('d', sd.d);
+                        haloEl.setAttribute('fill', 'none');
+                        haloEl.setAttribute('stroke', '#ffffff');
+                        haloEl.setAttribute('stroke-width', haloW.toFixed(2));
+                        haloEl.setAttribute('stroke-linecap', 'round');
+                        haloEl.setAttribute('stroke-linejoin', 'round');
+                        haloEl.style.opacity = '0';
+
+                        const coreEl = document.createElementNS(SVG_NS, 'path');
+                        coreEl.setAttribute('d', sd.d);
+                        coreEl.setAttribute('fill', 'none');
+                        coreEl.setAttribute('stroke', '#ffffff');
+                        coreEl.setAttribute('stroke-width', sd.coreW.toFixed(2));
+                        coreEl.setAttribute('stroke-linecap', 'round');
+                        coreEl.setAttribute('stroke-linejoin', 'round');
+                        coreEl.style.opacity = '0';
+
+                        gChar.appendChild(haloEl);
+                        gChar.appendChild(coreEl);
+
+                        subStrokes.push({
+                            charIdx: i,
+                            coreEl,
+                            haloEl,
+                            coreW: sd.coreW,
+                            haloW,
+                            overlapNext: sd.overlapNext || 0,
+                            len: 28,
+                            coreSpan: 33,
+                            haloSpan: 35,
+                            rawStart: 0,
+                            rawEnd: 1,
+                            uStart: 0,
+                            uEnd: 1
+                        });
+                    }
+
+                    const fullRect = document.createElementNS(SVG_NS, 'rect');
+                    fullRect.setAttribute('x', clipX.toFixed(2));
+                    fullRect.setAttribute('y', '-4');
+                    fullRect.setAttribute('width', clipW.toFixed(2));
+                    fullRect.setAttribute('height', String(SVG_H + 8));
+                    fullRect.setAttribute('fill', '#ffffff');
+                    fullRect.setAttribute('opacity', '0');
+                    gChar.appendChild(fullRect);
+                    mask.appendChild(gChar);
+
+                    charSettlements.push({ rectEl: fullRect, uSettleStart: 0.8, uSettleEnd: 1 });
+                }
+
+                defs.appendChild(mask);
+
+                // Medir longitudes reales y armar cronograma continuo proporcional al recorrido
+                for (let k = 0; k < subStrokes.length; k++) {
+                    const st = subStrokes[k];
+                    try {
+                        const l = st.coreEl.getTotalLength();
+                        if (Number.isFinite(l) && l > 5) st.len = l;
+                    } catch (_) {}
+                    st.coreSpan = st.len + st.coreW * 0.55;
+                    st.haloSpan = st.len + st.haloW * 0.55;
+                    const coreGap = st.len + st.coreW * 2 + 12;
+                    const haloGap = st.len + st.haloW * 2 + 12;
+                    st.coreEl.setAttribute('stroke-dasharray', `${st.len.toFixed(2)} ${coreGap.toFixed(2)}`);
+                    st.coreEl.setAttribute('stroke-dashoffset', st.coreSpan.toFixed(2));
+                    st.haloEl.setAttribute('stroke-dasharray', `${st.len.toFixed(2)} ${haloGap.toFixed(2)}`);
+                    st.haloEl.setAttribute('stroke-dashoffset', st.haloSpan.toFixed(2));
+
+                    const weight = Math.pow(Math.max(11, st.len), 0.76);
+                    if (k === 0) {
+                        st.rawStart = 0;
+                        st.rawEnd = weight;
+                    } else {
+                        const prev = subStrokes[k - 1];
+                        const prevDur = prev.rawEnd - prev.rawStart;
+                        const sameChar = st.charIdx === prev.charIdx;
+                        const ov = prev.overlapNext || (sameChar ? 0.36 : 0.26);
+                        st.rawStart = Math.max(prev.rawStart + prevDur * 0.22, prev.rawEnd - prevDur * ov);
+                        st.rawEnd = st.rawStart + weight;
+                    }
+                }
+
+                const totalRaw = subStrokes.reduce((mx, s) => (s.rawEnd > mx ? s.rawEnd : mx), 1);
+                for (let k = 0; k < subStrokes.length; k++) {
+                    const st = subStrokes[k];
+                    st.uStart = st.rawStart / totalRaw;
+                    st.uEnd = st.rawEnd / totalRaw;
+                    const chSet = charSettlements[st.charIdx];
+                    if (chSet) {
+                        chSet.uSettleStart = st.uStart + (st.uEnd - st.uStart) * 0.64;
+                        chSet.uSettleEnd = st.uEnd;
+                    }
+                }
+            }
+
+            // 3. Acompanamiento continuo Centro -> Izquierda del bloque a medida que nace la palabra
+            const lockupW = lockupEl?.offsetWidth || (40 + 12 + svgW);
+            const iconW = isotipoEl?.getBoundingClientRect?.().width || 40;
+            const iconCenterOffset = Math.max(0, (lockupW - iconW) * 0.5);
+            if (isotipoEl) isotipoEl.style.transform = 'translate3d(0px, 0, 0)';
+            if (lockupEl) {
+                lockupEl.style.transform = `translate3d(${iconCenterOffset.toFixed(2)}px, 0, 0) scale(1)`;
+            }
+
+            // 4. Medicion sub-pixel del destino (.auth-top-logo o header .top-bar-brand)
+            let targetEl = null;
+            let prevTargetVis = '';
+            let flightVec = null;
+            let flightDurationRealMs = 520;
+
+            const prepareFlightTarget = () => {
+                if (flightVec) return;
+                splashEl.classList.add('is-flying');
+                if (isotipoEl) isotipoEl.style.transform = 'translate3d(0px, 0, 0)';
+                if (lockupEl) lockupEl.style.transform = 'translate3d(0px, 0, 0) scale(1)';
+                if (wordSvgEl) {
+                    wordSvgEl.style.opacity = '1';
+                    for (let c = 0; c < charSettlements.length; c++) {
+                        charSettlements[c].rectEl.setAttribute('opacity', '1');
+                    }
+                }
+                if (footerEl) footerEl.style.opacity = '0';
+
+                const isAuthOpen = Boolean(overlay && !overlay.classList.contains('hidden'));
+                if (!isAuthOpen && DIRECT_HOME_MODE === 'fade') {
+                    flightDurationRealMs = 360;
+                    flightVec = { dx: 0, dy: 0, scale: 1.012, wordDx: 0, wordDy: 0, fadeOnly: true, isAuthOpen: false };
+                    return;
+                }
+
+                targetEl = isAuthOpen
+                    ? overlay.querySelector('.auth-top-logo')
+                    : (
+                        document.querySelector('header .top-bar-brand') ||
+                        document.querySelector('header .lumen-brand-lockup') ||
+                        document.getElementById('app-title')?.parentElement ||
+                        null
+                    );
+
+                const targetSvg = targetEl?.querySelector?.('svg') || null;
+                const targetWord = targetEl?.querySelector?.('#app-title, h1, span, strong') || null;
+
+                const lockRect = lockupEl?.getBoundingClientRect?.();
+                const sIso = isotipoEl?.getBoundingClientRect?.();
+                const sWord = wordSvgEl?.getBoundingClientRect?.();
+                const tIso = targetSvg?.getBoundingClientRect?.();
+                const tWord = targetWord?.getBoundingClientRect?.();
+
+                if (
+                    targetEl && lockRect && sIso && tIso &&
+                    lockRect.width > 0 && sIso.height > 0 && tIso.height > 0
+                ) {
+                    const ox = lockRect.left + lockRect.width * 0.5;
+                    const oy = lockRect.top + lockRect.height * 0.5;
+                    const sIsoCx = sIso.left + sIso.width * 0.5;
+                    const sIsoCy = sIso.top + sIso.height * 0.5;
+                    const tIsoCx = tIso.left + tIso.width * 0.5;
+                    const tIsoCy = tIso.top + tIso.height * 0.5;
+
+                    const scale = Math.min(1.05, Math.max(0.42, tIso.height / sIso.height));
+                    const dx = tIsoCx - ox - scale * (sIsoCx - ox);
+                    const dy = tIsoCy - oy - scale * (sIsoCy - oy);
+
+                    let wordDx = 0;
+                    let wordDy = 0;
+                    if (sWord && tWord && sWord.width > 0 && tWord.width > 0) {
+                        const landedWordLeft = ox + dx + scale * (sWord.left - ox);
+                        const landedWordCy = oy + dy + scale * ((sWord.top + sWord.height * 0.5) - oy);
+                        const targetWordCy = tWord.top + tWord.height * 0.5;
+                        wordDx = (tWord.left - landedWordLeft) / scale;
+                        wordDy = (targetWordCy - landedWordCy) / scale;
+                    }
+
+                    prevTargetVis = targetEl.style.visibility;
+                    targetEl.style.visibility = 'hidden';
+                    flightDurationRealMs = isAuthOpen ? 480 : 540;
+                    flightVec = { dx, dy, scale, wordDx, wordDy, fadeOnly: false, isAuthOpen };
+                } else {
+                    targetEl = null;
+                    flightDurationRealMs = 360;
+                    flightVec = { dx: 0, dy: 0, scale: 1.012, wordDx: 0, wordDy: 0, fadeOnly: true, isAuthOpen };
+                }
+            };
+
+            const renderDrawPhase = (tBase) => {
+                // A. Isotipo L con curva sedosa y entrada sin sello brusco
+                const pIso = segProgress(tBase, 45, 435);
+                const eIso = easeIsoDraw(pIso);
+                if (isoPathEl) {
+                    isoPathEl.setAttribute('stroke-dashoffset', ((1 - eIso) * isoSpan).toFixed(2));
+                    isoPathEl.style.opacity = pIso <= 0 ? '0' : clamp01(pIso / 0.11).toFixed(3);
+                }
+
+                // B. Deslizamiento continuo de centrado optico (240 -> 865 ms base)
+                const pCarriage = segProgress(tBase, 240, 865);
+                const eCarriage = easeCarriage(pCarriage);
+                if (lockupEl) {
+                    const tx = (1 - eCarriage) * iconCenterOffset;
+                    lockupEl.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(1)`;
+                }
+
+                // C. Escritura caligrafica continua de "Lumen" (265 -> 875 ms base)
+                if (wordSvgEl) {
+                    const pWord = segProgress(tBase, 265, 875);
+                    const uWord = easeWordFlow(pWord);
+                    wordSvgEl.style.opacity = pWord > 0 ? '1' : '0';
+
+                    for (let k = 0; k < subStrokes.length; k++) {
+                        const st = subStrokes[k];
+                        const pLocal = segProgress(uWord, st.uStart, st.uEnd);
+                        if (pLocal <= 0) {
+                            st.coreEl.style.opacity = '0';
+                            st.haloEl.style.opacity = '0';
+                            continue;
+                        }
+                        const eCore = easeNib(pLocal);
+                        const eHalo = clamp01(eCore * 1.06);
+                        const tipFade = clamp01(pLocal / 0.13);
+                        st.coreEl.setAttribute('stroke-dashoffset', ((1 - eCore) * st.coreSpan).toFixed(2));
+                        st.haloEl.setAttribute('stroke-dashoffset', ((1 - eHalo) * st.haloSpan).toFixed(2));
+                        st.coreEl.style.opacity = tipFade.toFixed(3);
+                        st.haloEl.style.opacity = (tipFade * 0.36).toFixed(3);
+                    }
+
+                    for (let c = 0; c < charSettlements.length; c++) {
+                        const cs = charSettlements[c];
+                        const pSet = segProgress(uWord, cs.uSettleStart, cs.uSettleEnd);
+                        cs.rectEl.setAttribute('opacity', smoothStep(pSet).toFixed(3));
+                    }
+                }
+
+                // D. Pie editorial
+                if (footerEl) {
+                    const fIn = easeEditorial(segProgress(tBase, 470, 740));
+                    const fOut = easeEditorial(segProgress(tBase, 875, 960));
+                    const fOp = clamp01(fIn * (1 - fOut));
+                    footerEl.style.opacity = fOp.toFixed(3);
+                    footerEl.style.transform = `translate3d(0, ${((1 - fIn) * 4).toFixed(2)}px, 0)`;
+                }
+            };
+
+            const renderFlightPhase = (pFly) => {
+                if (!flightVec) return;
+                if (flightVec.fadeOnly) {
+                    const eFade = easeEditorial(pFly);
+                    if (lockupEl) {
+                        const cs = 1 + (flightVec.scale - 1) * eFade;
+                        lockupEl.style.transform = `translate3d(0, 0, 0) scale(${cs.toFixed(4)})`;
+                        lockupEl.style.opacity = (1 - eFade).toFixed(3);
+                    }
+                    if (bgEl) bgEl.style.opacity = (1 - eFade).toFixed(3);
+                    return;
+                }
+
+                const eFly = easeSharedFlight(pFly);
+                const bgDelay = flightVec.isAuthOpen ? 0.08 : 0.26;
+                const pBg = clamp01((pFly - bgDelay) / (1 - bgDelay));
+                const eBg = easeOutQuad(pBg);
+
+                if (lockupEl) {
+                    const cx = flightVec.dx * eFly;
+                    const cy = flightVec.dy * eFly;
+                    const cs = 1 + (flightVec.scale - 1) * eFly;
+                    lockupEl.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${cs.toFixed(4)})`;
+                }
+                if (wordSvgEl && (flightVec.wordDx !== 0 || flightVec.wordDy !== 0)) {
+                    const wx = flightVec.wordDx * eFly;
+                    const wy = flightVec.wordDy * eFly;
+                    wordSvgEl.style.transform = `translate3d(${wx.toFixed(2)}px, ${wy.toFixed(2)}px, 0)`;
+                }
+                if (bgEl) {
+                    bgEl.style.opacity = (1 - eBg).toFixed(3);
+                }
+            };
+
+            try {
+                await new Promise((resolve) => {
+                    const startTs = performance.now();
+                    const step = (now) => {
+                        const elapsedReal = Math.max(0, now - startTs);
+                        if (elapsedReal < DRAW_HOLD_REAL_MS) {
+                            renderDrawPhase(elapsedReal * DRAW_SPEED);
+                            requestAnimationFrame(step);
+                            return;
+                        }
+
+                        if (!flightVec) {
+                            renderDrawPhase(DRAW_HOLD_BASE_MS);
+                            prepareFlightTarget();
+                        }
+
+                        const pFly = clamp01((elapsedReal - DRAW_HOLD_REAL_MS) / flightDurationRealMs);
+                        renderFlightPhase(pFly);
+                        if (pFly >= 1) {
+                            resolve();
+                            return;
+                        }
+                        requestAnimationFrame(step);
+                    };
+                    requestAnimationFrame(step);
+                });
+            } finally {
+                if (targetEl) targetEl.style.visibility = prevTargetVis;
+                splashEl.remove();
+            }
         }
     }
+    // [LUMEN-SPLASH-VUELO-END]
 
     const bioAvailable = await isBiometricHardwareAvailable();
     if (!bioAvailable) {

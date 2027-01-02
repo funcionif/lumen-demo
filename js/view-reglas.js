@@ -575,18 +575,24 @@
          setTimeout(queueVv, 180);
      }
  }, true);
- document.addEventListener('focusout', () => {
-     setTimeout(() => {
-         const m = document.getElementById('classification-rules-modal');
-         const activeEl = document.activeElement;
-         if (!m || !activeEl || !m.contains(activeEl)) {
-             clearVv(m);
-             resetOrigin();
-         } else {
-             queueVv();
-         }
-     }, 90);
- }, true);
+ document.addEventListener('focusout', (ev) => {
+    const modalAtBlur = document.getElementById('classification-rules-modal');
+    if (!modalAtBlur || modalAtBlur.classList.contains('hidden')) return;
+    if (!ev || !ev.target || !modalAtBlur.contains(ev.target)) return;
+    const tag = String(ev.target.tagName || '').toUpperCase();
+    const wasEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    const hadKb = modalAtBlur.hasAttribute('data-rules-ios-kb');
+    setTimeout(() => {
+        const m = document.getElementById('classification-rules-modal');
+        const activeEl = document.activeElement;
+        if (!m || m.classList.contains('hidden') || !activeEl || !m.contains(activeEl)) {
+            clearVv(m);
+            if (wasEditable && hadKb) resetOrigin();
+        } else {
+            queueVv();
+        }
+    }, 90);
+}, true);
  window.addEventListener('lumen:vault-locked', () => {
      clearVv(document.getElementById('classification-rules-modal'));
  });

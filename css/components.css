@@ -5078,3 +5078,18 @@ body.no-animations .bento-cat-acc-chev {
     }
 }
 /* === END LUMEN FIX: ALTURA ESTANDAR NIVEL 1 EN SELECTOR BENTO === */
+
+/* === LUMEN FIX: ESTABILIZAR SCROLL Y DOCK EN IOS === */
+html, body, main, #dashboard-widgets-container {
+    overflow-anchor: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+    .bottom-nav, .lumen-tab-bar, .fab-container {
+        position: fixed;
+        will-change: transform;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+    }
+}
+/* === END LUMEN FIX: ESTABILIZAR SCROLL Y DOCK EN IOS === */

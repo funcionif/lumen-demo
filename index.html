@@ -17,20 +17,20 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
     <link rel="icon" type="image/png" href="./assets/icon.png">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-B2QMCM70LY"></script>
-    <script src="demo-analytics.js?v=2.3.2-r141"></script>
-    <script src="demo-data.js?v=2.3.2-r141"></script>
-    <script src="demo-showcase.js?v=2.3.2-r141"></script>
-    <script src="js/pc-bridge-boot.js?v=2.3.2-r141"></script>
-    <script src="security.js?v=2.3.2-r141"></script>
-    <script src="theme.js?v=2.3.2-r141"></script>
-    <link rel="stylesheet" href="css/base.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/views.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r141">
-    <link rel="stylesheet" href="css/components.css?v=2.3.2-r141">
+    <script src="demo-analytics.js?v=2.3.2-r146"></script>
+    <script src="demo-data.js?v=2.3.2-r146"></script>
+    <script src="demo-showcase.js?v=2.3.2-r146"></script>
+    <script src="js/pc-bridge-boot.js?v=2.3.2-r146"></script>
+    <script src="security.js?v=2.3.2-r146"></script>
+    <script src="theme.js?v=2.3.2-r146"></script>
+    <link rel="stylesheet" href="css/base.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/views.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/modules.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/modals.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/editorial-core.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/widgets.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/editorial-modals.css?v=2.3.2-r146">
+    <link rel="stylesheet" href="css/components.css?v=2.3.2-r146">
     <style id="lumen-boot-style">
         .hidden { display: none !important; }
         @media (max-width: 1023px) { .desktop-topbar-context, .desktop-shortcut-strip { display: none !important; } }
@@ -106,137 +106,129 @@
             --sp-stroke: #00C49F;
         }
 
-        html:not(.is-android):has(#lumen-splash-screen:not(.splash-hide)) {
-        height: 100% !important;
-        min-height: 100% !important;
-        background: var(--sp-bg) !important;
-        background-color: var(--sp-bg-solid) !important;
-    }
-    html:not(.is-android) body:has(#lumen-splash-screen:not(.splash-hide)) {
-        position: static !important;
-        height: 100% !important;
-        min-height: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: hidden !important;
-        background: var(--sp-bg) !important;
-        background-color: var(--sp-bg-solid) !important;
-    }
-    #lumen-splash-screen {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: auto;
-        min-height: 0;
-        box-sizing: border-box;
-        z-index: 99990;
-        background: var(--sp-bg);
-        background-color: var(--sp-bg-solid);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: env(safe-area-inset-top, 0px) 24px env(safe-area-inset-bottom, 0px) 24px;
-        will-change: opacity, transform;
-        backface-visibility: hidden;
-        -webkit-backface-visibility: hidden;
-        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s;
-    }
-        #lumen-splash-screen.splash-hide {
-            opacity: 0 !important;
-            transform: scale(1.03);
-            visibility: hidden !important;
-            pointer-events: none !important;
+        /* [LUMEN-SPLASH-VUELO-CSS-START] */
+        html:not(.is-android):has(#lumen-splash-screen:not(.splash-hide):not(.is-flying)) {
+            height: 100% !important;
+            min-height: 100% !important;
+            background: var(--sp-bg) !important;
+            background-color: var(--sp-bg-solid) !important;
         }
-        .lumen-splash-tile {
-            width: 88px;
-            height: 88px;
-            border-radius: 26px;
-            background: var(--sp-tile-bg);
-            border: 1px solid var(--sp-tile-border);
-            box-shadow: var(--sp-tile-shadow);
+        html:not(.is-android) body:has(#lumen-splash-screen:not(.splash-hide):not(.is-flying)) {
+            position: static !important;
+            height: 100% !important;
+            min-height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            background: var(--sp-bg) !important;
+            background-color: var(--sp-bg-solid) !important;
+        }
+        #lumen-splash-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99990;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            transform: translateZ(0);
+            padding: env(safe-area-inset-top, 0px) 24px env(safe-area-inset-bottom, 0px) 24px;
+            background: transparent;
+            pointer-events: auto;
+            -webkit-user-select: none;
+            user-select: none;
         }
-        @keyframes lumenStrokeDraw {
-            0% { stroke-dashoffset: 104; opacity: 0; }
-            12% { opacity: 1; }
-            100% { stroke-dashoffset: 0; opacity: 1; }
+        #lumen-splash-screen.is-flying {
+            pointer-events: none !important;
         }
-        @keyframes lumenWordReveal {
-            0% { opacity: 0; transform: translateY(7px); }
-            100% { opacity: 1; transform: translateY(0); }
+        .lumen-splash-bg {
+            position: absolute;
+            top: -64px;
+            left: 0;
+            right: 0;
+            bottom: -140px;
+            background: var(--sp-bg);
+            background-color: var(--sp-bg-solid);
+            z-index: 0;
+            pointer-events: none;
+            will-change: opacity;
+        }
+        .lumen-splash-lockup {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transform-origin: center center;
+            transform: translate3d(0, 0, 0) scale(1);
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        #lumen-splash-isotipo {
+            flex-shrink: 0;
+            overflow: visible;
+            transform: translate3d(0, 0, 0);
+            will-change: transform;
         }
         #lumen-splash-path {
-            stroke: url(#lumenSplashGradLight);
-            stroke-dasharray: 104;
-            stroke-dashoffset: 104;
+            stroke: url(#lumenSplashGradAuth);
             opacity: 0;
-            animation: lumenStrokeDraw 0.95s cubic-bezier(0.65, 0, 0.35, 1) 0.10s both;
         }
-        @media (prefers-color-scheme: dark) {
-            :root:not([data-color-mode="light"]) #lumen-splash-path {
-                stroke: url(#lumenSplashGradDark);
-            }
+        .lumen-splash-word-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            height: 40px;
         }
-        html[data-color-mode="dark"] #lumen-splash-path,
-        html[data-color-mode="black"] #lumen-splash-path {
-            stroke: url(#lumenSplashGradDark);
-        }
-        .lumen-splash-wordmark {
-            opacity: 0;
-            animation: lumenWordReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
-            text-align: center;
-        }
-        .lumen-splash-wordmark strong {
+        #lumen-splash-word-svg {
             display: block;
-            font-size: 1.75rem;
-            font-weight: 800;
-            color: var(--sp-word);
-            letter-spacing: -0.8px;
-            line-height: 1.05;
+            overflow: visible;
+            opacity: 0;
         }
         .lumen-splash-footer {
             position: absolute;
+            z-index: 1;
             bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-            opacity: 0;
-            animation: lumenWordReveal 0.48s ease-out 0.72s both;
             text-align: center;
             color: var(--sp-foot);
+            opacity: 0;
+            transform: translate3d(0, 4px, 0);
+            will-change: opacity, transform;
+            pointer-events: none;
         }
+        #lumen-splash-screen.splash-hide {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+            transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.32s;
+        }
+        /* [LUMEN-SPLASH-VUELO-CSS-END] */
     </style>
 </head>
 <body class="app-locked">
     <!-- SPLASH ANIMADO DE APERTURA (CAMBIA "adaptive" POR "vivid" SI QUIERES FONDO 100% RELLENO ESTILO BANCA MÓVIL) -->
-    <div id="lumen-splash-screen" data-splash-variant="adaptive" aria-hidden="true">
-        <div style="display:flex; flex-direction:column; align-items:center; gap:16px;">
-            <div class="lumen-splash-tile">
-                <svg width="58" height="58" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                        <linearGradient id="lumenSplashGradLight" x1="12%" y1="8%" x2="88%" y2="92%">
-                            <stop offset="0%" stop-color="#00C49F"/>
-                            <stop offset="50%" stop-color="#06B6D4"/>
-                            <stop offset="100%" stop-color="#0033AA"/>
-                        </linearGradient>
-                        <linearGradient id="lumenSplashGradDark" x1="12%" y1="8%" x2="88%" y2="92%">
-                            <stop offset="0%" stop-color="#00C49F"/>
-                            <stop offset="52%" stop-color="#06B6D4"/>
-                            <stop offset="100%" stop-color="#3B82F6"/>
-                        </linearGradient>
-                    </defs>
-                    <path id="lumen-splash-path" pathLength="100" d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </div>
-            <div class="lumen-splash-wordmark">
-                <strong>Lumen</strong>
+    <div id="lumen-splash-screen" aria-hidden="true">
+        <div class="lumen-splash-bg"></div>
+        <div class="lumen-splash-lockup">
+            <svg id="lumen-splash-isotipo" width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="lumenSplashGradAuth" x1="15%" y1="10%" x2="85%" y2="90%">
+                        <stop offset="0%" stop-color="#00C49F"/>
+                        <stop offset="50%" stop-color="#0033AA"/>
+                        <stop offset="100%" stop-color="#00C49F"/>
+                    </linearGradient>
+                </defs>
+                <path id="lumen-splash-path" d="M 48 74 L 48 24 A 10 10 0 0 0 28 24 L 28 54 A 12 12 0 0 0 40 66 L 76 66 A 10 10 0 0 1 76 86 L 60 86 A 12 12 0 0 1 48 74 Z" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="lumen-splash-word-wrap">
+                <svg id="lumen-splash-word-svg" width="112" height="40" viewBox="0 0 112 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
             </div>
         </div>
         <div class="lumen-splash-footer">
             <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.6562rem; font-weight:800; letter-spacing:1.2px; text-transform:uppercase;">
                 <span style="width:6px; height:6px; border-radius:50%; background:var(--sp-dot);"></span>
-                <span>Función IF | 100% Local</span>
+                <span>Función IF • 100% Local</span>
             </span>
         </div>
     </div>
@@ -9390,63 +9382,63 @@
             </div>
         </div>
     </div>
-    <script src="js/db.js?v=2.3.2-r141"></script>
-    <script src="core.js?v=2.3.2-r141"></script>
-    <script src="js/nomina-co.js?v=2.3.2-r141"></script>
-    <script src="js/creditos.js?v=2.3.2-r141"></script>
-    <script src="js/puntaje-crediticio.js?v=2.3.2-r141"></script>
-    <script src="js/rotativos.js?v=2.3.2-r141"></script>
-    <script src="js/proyecciones.js?v=2.3.2-r141"></script>
-    <script src="js/estadisticas.js?v=2.3.2-r141"></script>
-    <script src="js/recurrentes.js?v=2.3.2-r141"></script>
-    <script src="js/cxc.js?v=2.3.2-r141"></script>
-    <script src="js/viajes.js?v=2.3.2-r141"></script>
-    <script src="js/banca-co.js?v=2.3.2-r141"></script>
-    <script src="js/onboarding.js?v=2.3.2-r141"></script>
-    <script src="js/reglas.js?v=2.3.2-r141"></script>
-    <script src="js/hogar.js?v=2.3.2-r141"></script>
-    <script src="js/calculations.js?v=2.3.2-r141"></script>
-    <script src="js/info.js?v=2.3.2-r141"></script>
-    <script src="ui.js?v=2.3.2-r141"></script>
-    <script src="app.js?v=2.3.2-r141"></script>
-    <script src="js/app-auth-modals.js?v=2.3.2-r141"></script>
-    <script src="js/app-dashboard.js?v=2.3.2-r141"></script>
-    <script src="js/app-history.js?v=2.3.2-r141"></script>
-    <script src="js/app-omnimodal.js?v=2.3.2-r141"></script>
-    <script src="js/app-native-fx.js?v=2.3.2-r141"></script>
-    <script src="js/app-cdt-lumi.js?v=2.3.2-r141"></script>
-    <script src="js/app-tx-packs.js?v=2.3.2-r141"></script>
-    <script src="js/view-nomina.js?v=2.3.2-r141"></script>
-    <script src="js/view-ahorro.js?v=2.3.2-r141"></script>
-    <script src="js/view-recurrentes.js?v=2.3.2-r141"></script>
-    <script src="js/view-presupuesto.js?v=2.3.2-r141"></script>
-    <script src="js/view-cuentas.js?v=2.3.2-r141"></script>
-    <script src="js/view-reglas.js?v=2.3.2-r141"></script>
-    <script src="js/view-hogar.js?v=2.3.2-r141"></script>
-    <script src="js/view-simuladores.js?v=2.3.2-r141"></script>
-    <script src="js/view-activos.js?v=2.3.2-r141"></script>
-    <script src="js/view-analitica.js?v=2.3.2-r141"></script>
-    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r141"></script>
-    <script src="modules.js?v=2.3.2-r141"></script>
-    <script src="js/view-viajes.js?v=2.3.2-r141"></script>
-    <script src="js/view-bento-ui.js?v=2.3.2-r141"></script>
-    <script src="js/view-transactions.js?v=2.3.2-r141"></script>
-    <script src="js/view-onboarding.js?v=2.3.2-r141"></script>
-    <script src="js/view-perfil.js?v=2.3.2-r141"></script>
-    <script src="js/telemetry.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-security.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-nlp.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-memory.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-drafts.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-analytics.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-decisions.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-planner.js?v=2.3.2-r141"></script>
-    <script src="js/assistant.js?v=2.3.2-r141"></script>
-    <script src="js/lumi-evolution.js?v=2.3.2-r141"></script>
-    <script src="js/pc-bridge-crypto.js?v=2.3.2-r141"></script>
-    <script src="js/jsqr.min.js?v=2.3.2-r141"></script>
-    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r141"></script>
-    <script src="js/pc-bridge-host.js?v=2.3.2-r141"></script>
-    <script src="js/pc-bridge-client.js?v=2.3.2-r141"></script>
+    <script src="js/db.js?v=2.3.2-r146"></script>
+    <script src="core.js?v=2.3.2-r146"></script>
+    <script src="js/nomina-co.js?v=2.3.2-r146"></script>
+    <script src="js/creditos.js?v=2.3.2-r146"></script>
+    <script src="js/puntaje-crediticio.js?v=2.3.2-r146"></script>
+    <script src="js/rotativos.js?v=2.3.2-r146"></script>
+    <script src="js/proyecciones.js?v=2.3.2-r146"></script>
+    <script src="js/estadisticas.js?v=2.3.2-r146"></script>
+    <script src="js/recurrentes.js?v=2.3.2-r146"></script>
+    <script src="js/cxc.js?v=2.3.2-r146"></script>
+    <script src="js/viajes.js?v=2.3.2-r146"></script>
+    <script src="js/banca-co.js?v=2.3.2-r146"></script>
+    <script src="js/onboarding.js?v=2.3.2-r146"></script>
+    <script src="js/reglas.js?v=2.3.2-r146"></script>
+    <script src="js/hogar.js?v=2.3.2-r146"></script>
+    <script src="js/calculations.js?v=2.3.2-r146"></script>
+    <script src="js/info.js?v=2.3.2-r146"></script>
+    <script src="ui.js?v=2.3.2-r146"></script>
+    <script src="app.js?v=2.3.2-r146"></script>
+    <script src="js/app-auth-modals.js?v=2.3.2-r146"></script>
+    <script src="js/app-dashboard.js?v=2.3.2-r146"></script>
+    <script src="js/app-history.js?v=2.3.2-r146"></script>
+    <script src="js/app-omnimodal.js?v=2.3.2-r146"></script>
+    <script src="js/app-native-fx.js?v=2.3.2-r146"></script>
+    <script src="js/app-cdt-lumi.js?v=2.3.2-r146"></script>
+    <script src="js/app-tx-packs.js?v=2.3.2-r146"></script>
+    <script src="js/view-nomina.js?v=2.3.2-r146"></script>
+    <script src="js/view-ahorro.js?v=2.3.2-r146"></script>
+    <script src="js/view-recurrentes.js?v=2.3.2-r146"></script>
+    <script src="js/view-presupuesto.js?v=2.3.2-r146"></script>
+    <script src="js/view-cuentas.js?v=2.3.2-r146"></script>
+    <script src="js/view-reglas.js?v=2.3.2-r146"></script>
+    <script src="js/view-hogar.js?v=2.3.2-r146"></script>
+    <script src="js/view-simuladores.js?v=2.3.2-r146"></script>
+    <script src="js/view-activos.js?v=2.3.2-r146"></script>
+    <script src="js/view-analitica.js?v=2.3.2-r146"></script>
+    <script src="js/view-puntaje-crediticio.js?v=2.3.2-r146"></script>
+    <script src="modules.js?v=2.3.2-r146"></script>
+    <script src="js/view-viajes.js?v=2.3.2-r146"></script>
+    <script src="js/view-bento-ui.js?v=2.3.2-r146"></script>
+    <script src="js/view-transactions.js?v=2.3.2-r146"></script>
+    <script src="js/view-onboarding.js?v=2.3.2-r146"></script>
+    <script src="js/view-perfil.js?v=2.3.2-r146"></script>
+    <script src="js/telemetry.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-security.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-nlp.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-memory.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-drafts.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-analytics.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-decisions.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-planner.js?v=2.3.2-r146"></script>
+    <script src="js/assistant.js?v=2.3.2-r146"></script>
+    <script src="js/lumi-evolution.js?v=2.3.2-r146"></script>
+    <script src="js/pc-bridge-crypto.js?v=2.3.2-r146"></script>
+    <script src="js/jsqr.min.js?v=2.3.2-r146"></script>
+    <script src="js/pc-bridge-webrtc.js?v=2.3.2-r146"></script>
+    <script src="js/pc-bridge-host.js?v=2.3.2-r146"></script>
+    <script src="js/pc-bridge-client.js?v=2.3.2-r146"></script>
 </body>
 </html>
